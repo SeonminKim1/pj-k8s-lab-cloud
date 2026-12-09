@@ -25,3 +25,7 @@ pythonpath = ["."]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
+# 통합 테스트(실제 MongoDB)는 기본 실행에서 빼고 `uv run pytest -m integration`으로 따로 돌린다.
+# importlib 모드: tests/와 tests/integration/에 같은 파일 이름이 있어도 충돌하지 않게.
+addopts = "-m 'not integration' --import-mode=importlib"
+markers = ["integration: 실제 MongoDB에 붙는 통합 테스트"]

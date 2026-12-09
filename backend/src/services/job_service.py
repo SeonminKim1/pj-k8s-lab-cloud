@@ -1,0 +1,82 @@
+"""job 생성·삭제 규칙(개수 제한, 이름 중복, soft delete)."""
+
+from src.core.clock import Clock
+from src.core.exception.my_exception import ErrorEnum, MyApiError
+from src.models.job_models import (
+    MAX_JOBS_PER_USER,
+    DesiredState,
+    Job,
+    JobStatus,
+    JobType,
+    NotebookTemplate,
+)
+from src.models.k8s_names import JobName, UserId, namespace_for
+from src.repository.job_repository import (
+    JobNameConflictError,
+    JobRepository,
+    JobSlotConflictError,
+)
+from src.services.job_templates import build_notebook_manifests
+
+
+class JobService:
+    """job 도메인 로직. 저장은 저장소에, 현재 시각은 주입받은 시계에 맡긴다."""
+
+    def __init__(self, repository: JobRepository, clock: Clock) -> None:
+        self._repository = repository
+        self._clock = clock
+
+    async def create_job(
+        self, *, owner_id: UserId, name: JobName, template: NotebookTemplate
+    ) -> Job:
+        """notebook job을 만든다. 빈 슬롯이 없으면 한도 초과, 같은 이름이면 중복 에러.
+
+        owner_id·name은 호출 쪽(요청 스키마)에서 형식 검증을 마친 값이어야 한다.
+        """
+        # 1. 사용 중 슬롯을 읽어 빈 슬롯을 작은 번호부터 고른다.
+        used_slots = await self._repository.find_used_slots(owner_id)
+        free_slots = [s for s in range(MAX_JOBS_PER_USER) if s not in used_slots]
+        if not free_slots:
+            raise MyApiError(ErrorEnum.JOB_LIMIT_EXCEEDED)
+
+        job_id = self._repository.new_id()
+        namespace = namespace_for(owner_id)
+        now = self._clock.now()
+        resources = build_notebook_manifests(
+            job_id=job_id, namespace=namespace, name=name, template=template
+        )
+
+        # 2. 빈 슬롯마다 insert를 시도한다. 슬롯 충돌은 동시 요청이 먼저 가져간 것이다.
+        for slot in free_slots:
+            job = Job(
+                id=job_id,
+                owner_id=owner_id,
+                namespace=namespace,
+                name=name,
+                type=JobType.NOTEBOOK,
+                template=template,
+                resources=resources,
+                slot=slot,
+                desired_state=DesiredState.RUNNING,
+                status=JobStatus.PENDING,
+                created_at=now,
+                updated_at=now,
+            )
+            try:
+                await self._repository.insert(job)
+            except JobSlotConflictError:
+                continue
+            except JobNameConflictError:
+                raise MyApiError(ErrorEnum.JOB_NAME_DUPLICATED) from None
+            return job
+
+        # 3. 시도한 빈 슬롯을 모두 다른 요청이 가져갔다.
+        raise MyApiError(ErrorEnum.JOB_LIMIT_EXCEEDED)
+
+    async def delete_job(self, *, owner_id: UserId, job_id: str) -> None:
+        """자기 job을 soft delete한다. 없음·남의 것·이미 삭제됨·잘못된 ID는 모두 같은 404."""
+        deleted = await self._repository.soft_delete(
+            owner_id=owner_id, job_id=job_id, now=self._clock.now()
+        )
+        if not deleted:
+            raise MyApiError(ErrorEnum.JOB_NOT_FOUND)

@@ -17,10 +17,21 @@ cd backend && uv run uvicorn src.main:app --reload   # → http://localhost:8000
 cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
 ```
 
+**통합 테스트**: 동시성 규칙(개수 제한, 이름 중복)은 실제 MongoDB로 확인한다. 기본 `pytest`에서는 빠진다.
+
+```sh
+docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8   # 처음 한 번
+cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두 제외된다
+```
+
+- 테스트 전용 DB `k8s_lab_test`를 쓰고 테스트마다 비운다. 개발 DB(`k8s_lab`)는 건드리지 않는다.
+- 다른 MongoDB를 쓰려면 `MONGODB_TEST_URL`을 지정한다.
+
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB 접속 URL |
 | `MONGODB_DB_NAME` | `k8s_lab` | DB 이름 |
+| `MONGODB_TIMEOUT_MS` | `5000` | MongoDB 서버를 찾는 최대 대기 시간(ms). 넘으면 기동 실패 |
 
 | Method | Path | 설명 |
 |---|---|---|

@@ -49,7 +49,7 @@
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
 | 1 | 기반 | 가입·로그인(JWT), job 생성·목록·상세·삭제 API, notebook 템플릿 → 매니페스트, 개수 제한 | 개수 제한·이름 중복을 동시 요청에서도 지킴 |
-| 2 | operator | reconcile(Watch + resync), 네임스페이스·Quota 멱등 생성, soft delete된 job은 리소스를 모두 지운 뒤에만 정리 완료 | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
+| 2 | operator | reconcile(Watch + resync), 네임스페이스·Quota·NetworkPolicy 멱등 생성, soft delete된 job은 리소스를 모두 지운 뒤에만 정리 완료 | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
 | 3 | lifecycle | 중지·시작: `desired_state`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
 | 4 | notebook | job별 URL(Traefik Ingress + sslip.io), 서버가 만든 노트북 토큰 | 토큰은 본인에게만 |
 | 5 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재시작 시 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
@@ -93,8 +93,8 @@ flowchart LR
 | 컬렉션 | 주요 필드 | 제약 |
 |---|---|---|
 | `users` | user_id, email, password_hash, created_at | email·user_id 유니크 |
-| `jobs` | owner_id, namespace, name, type, template, resources(매니페스트), preset, desired_state, status, reason, last_active_at, is_deleted, created_at, updated_at, deleted_at | (owner_id, name) 부분 유니크, 개수 제한 슬롯 유니크 |
-| `usage_segments` | job_id, owner_id, preset, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | job당 열린 구간 1개(부분 유니크) |
+| `jobs` | owner_id, namespace, name, type, template(size), resources(매니페스트: PVC·Deployment·Service), slot, desired_state, status, reason, is_deleted, created_at, updated_at, deleted_at | (owner_id, name)·(owner_id, slot) 부분 유니크 |
+| `usage_segments` | job_id, owner_id, size, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | job당 열린 구간 1개(부분 유니크) |
 | `daily_usage` | owner_id, job_id, date, seconds, amount | (owner_id, job_id, date) 유니크 |
 
 필드·인덱스 확정은 기능 SPEC·PLAN에서 하고, 달라지면 이 표를 고친다.

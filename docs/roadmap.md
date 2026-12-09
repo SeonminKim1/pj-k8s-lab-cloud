@@ -17,7 +17,7 @@
 ### 1 기반
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. notebook 템플릿 → 매니페스트(Deployment + Service) 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, soft delete | 접속 URL·토큰은 4단계 |
+| [ ] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. notebook 템플릿 → 매니페스트(Deployment + Service) 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, soft delete | 접속 URL·토큰은 4단계. 토큰이 없으면 Ready(과금 시작)여도 유저가 노트북에 들어갈 수 없으므로, 실제 유저에게 열기 전에 `domain-job-notebook`을 끝낸다 |
 | [ ] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id를 어떻게 정할지(가입 시 입력 / 서버 생성)는 PRD에서 결정 |
 | [ ] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
 | [ ] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
@@ -28,7 +28,7 @@
 ### 2 operator
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange 멱등 생성, Ready를 보고 status 갱신(상태 전이 규칙 정의), Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게 |
+| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy(Traefik에서 오는 트래픽만 허용) 멱등 생성, Ready를 보고 status 갱신(상태 전이 규칙 정의), Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게. 저장된 매니페스트는 `replicas: 1` 고정이라, 중지(replicas 0)를 apply와 어떻게 함께 다룰지 PLAN에서 정한다(`docs/001-domain-job/implement.md` 메모) |
 | [ ] | `component-operator-cleanup` | soft delete된 job의 구성 리소스를 모두 지운 뒤에만 정리 완료로 표시. 같은 이름으로 다시 만든 job은 옛 리소스가 정리될 때까지 apply를 미룸 | |
 
 ### 3 lifecycle
