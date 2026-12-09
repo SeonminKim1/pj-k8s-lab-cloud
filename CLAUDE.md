@@ -13,7 +13,7 @@
 |---|---|---|
 | `backend/` | API + operator (Python, uv) | `backend/CLAUDE.md` → `.claude/stacks/fastapi.md` |
 | `console/` | 웹 콘솔 (React, npm) | `console/CLAUDE.md` → `.claude/stacks/react.md` |
-| `docs/` | 공통 설계·로드맵과 **모든** 기능 문서(`docs/<feature-name>/`) | |
+| `docs/` | 공통 설계·로드맵과 **모든** 기능 문서(`docs/NNN-<feature-name>/`) | |
 
 - **기능을 시작하기 전에 해당 폴더의 `CLAUDE.md`와 스택 파일을 먼저 읽는다**: `ui-*` 기능은 `console/CLAUDE.md`, 그 밖의 기능(`api-`·`component-`·`domain-`)은 `backend/CLAUDE.md`.
 - 스택 파일의 경로(`src/...`, `tests/...`)와 확인 명령(`uv run ...`, `npm run ...`)은 **그 하위 폴더 기준**이다. 예: `backend/src/routers/`, `cd backend && uv run pytest`.
@@ -21,7 +21,7 @@
 - 콘솔은 백엔드 API 계약(OpenAPI)을 따른다. 화면 작업 중 API를 바꿔야 하면 백엔드 기능을 먼저 고친다.
 
 ## 공통 모듈
-- SDD 방식: `sdd-feat` (`.claude/skills/sdd-feat/process.md`). 기능 문서는 `docs/<feature-name>/`. spec-kit(`sdd-speckit`)은 쓰지 않는다.
+- SDD 방식: `sdd-feat` (`.claude/skills/sdd-feat/process.md`). 기능 문서는 `docs/NNN-<feature-name>/`. spec-kit(`sdd-speckit`)은 쓰지 않는다.
 <!-- 이슈 트래커를 쓰면 아래를 채우고 주석을 푼다. 안 쓰면 이 블록을 지운다.
 - 이슈 트래커: GitHub Project (SDD 스킬이 `.claude/skills/sdd-feat/tracker-github.md`의 명령으로 연동, 비어 있으면 연동 안 함)
   - owner: `SeonminKim1`

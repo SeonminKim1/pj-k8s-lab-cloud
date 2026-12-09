@@ -4,7 +4,8 @@
 스택 규칙: @../.claude/stacks/fastapi.md
 
 - 스택 파일의 경로·명령은 이 폴더 기준이다(`src/` = `backend/src/`, 확인 명령은 `backend/`에서 실행).
-- 기능 문서는 루트 `docs/<feature-name>/`에 둔다(`backend/docs/`를 만들지 않는다).
+- 기능 문서는 루트 `docs/NNN-<feature-name>/`에 둔다(`backend/docs/`를 만들지 않는다).
+- **테스트 예외**: DB 제약으로 지키는 동시성 규칙(개수 제한, 이름 중복 등)은 실제 MongoDB에 붙는 통합 테스트로 확인한다. `@pytest.mark.integration`을 달고 기본 `uv run pytest`에서는 제외한다.
 
 ## 고유 모듈
 (경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)

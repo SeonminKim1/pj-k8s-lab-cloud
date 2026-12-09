@@ -1,6 +1,6 @@
 # 개요 — 멀티테넌트 실습 환경 플랫폼
 
-모든 기능 문서(`docs/<feature-name>/`)의 상위 문서. 서비스 규칙은 `CLAUDE.md` "서비스 요구사항", 기능별 진행은 `docs/roadmap.md`.
+모든 기능 문서(`docs/NNN-<feature-name>/`)의 상위 문서. 서비스 규칙은 `CLAUDE.md` "서비스 요구사항", 기능별 진행은 `docs/roadmap.md`.
 
 ## 1. 주제
 유저가 콘솔에서 **JupyterLab 실습 환경**을 만들어 브라우저로 바로 접속하고, 쓴 만큼 **초 단위로 과금**되며, 한동안 안 쓰면 **자동으로 멈추는** 멀티테넌트 플랫폼.
@@ -28,7 +28,7 @@
 | 중지 | replicas 0, 리소스 유지 | 재시작이 빠르고 중지 중엔 과금 없음 |
 | 인증 | API 안에 가입·로그인·JWT | 외부 인증 서비스 없이 최소 구현 |
 | GPU | 실제 GPU 대신 확장 리소스(`example.com/gpu`) | 비용 없이 흐름 검증 |
-| 개발 방식 | `/sdd-feat` (PRD → SPEC → PLAN → TASK → IMPLEMENT) | 기능 문서는 `docs/<feature-name>/` |
+| 개발 방식 | `/sdd-feat` (PRD → SPEC → PLAN → TASK → IMPLEMENT) | 기능 문서는 `docs/NNN-<feature-name>/` |
 
 ## 3. 구현 방침
 기능 SPEC·PLAN에서 따로 고민하지 않고 따른다.
@@ -48,10 +48,10 @@
 ### Tier 1 — 핵심 (약 2주)
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
-| 1 | 기반 | 가입·로그인(JWT), job 생성·목록·상세·삭제 API, 템플릿 → 매니페스트, 개수 제한 | 개수 제한·이름 중복을 동시 요청에서도 지킴 |
+| 1 | 기반 | 가입·로그인(JWT), job 생성·목록·상세·삭제 API, notebook 템플릿 → 매니페스트, 개수 제한 | 개수 제한·이름 중복을 동시 요청에서도 지킴 |
 | 2 | operator | reconcile(Watch + resync), 네임스페이스·Quota 멱등 생성, soft delete된 job은 리소스를 모두 지운 뒤에만 정리 완료 | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
 | 3 | lifecycle | 중지·시작: `desired_state`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
-| 4 | notebook | JupyterLab 템플릿, job별 URL(Traefik Ingress + sslip.io), 서버가 만든 노트북 토큰 | 토큰은 본인에게만 |
+| 4 | notebook | job별 URL(Traefik Ingress + sslip.io), 서버가 만든 노트북 토큰 | 토큰은 본인에게만 |
 | 5 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재시작 시 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
 | 6 | billing | 닫힌 구간을 UTC 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
 | 7 | console | 로그인 / 환경 목록 / 만들기 / 열기·중지·시작·삭제 / 사용량 차트 | 생성 → 준비 중 → "열기" 기다림을 화면으로(상태 폴링, 실패 사유) |

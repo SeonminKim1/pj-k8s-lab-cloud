@@ -2,7 +2,7 @@
 
 `docs/overview.md` 4장의 단계를 `/sdd-feat` 기능 하나씩으로 나눈 목록이다. 위에서부터 진행하고, 기능이 끝나면(PR 머지) 체크한다.
 
-- 기능 하나 = `docs/<feature-name>/` 폴더 하나 = 브랜치 `feature/<feature-name>` 하나.
+- 기능 하나 = `docs/NNN-<feature-name>/` 폴더 하나 = 브랜치 `feature/<feature-name>` 하나.
 - 접두사 규칙(`sdd-feat`): HTTP API `api-`, 백그라운드 컴포넌트 `component-`, 도메인 모델만 `domain-`, 화면 `ui-`. 한 기능이 둘에 걸치면 나눈다.
 - "시작 문장"은 `/sdd-feat` 뒤에 그대로 붙여 쓰는 PRD 초안 입력이다. 규칙은 `CLAUDE.md`에 있으므로 기능 고유의 내용만 적었다.
 - 순서나 범위가 바뀌면 이 문서를 고친다.
@@ -17,7 +17,7 @@
 ### 1 기반
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. 템플릿(web) → 매니페스트 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, desired_state/status와 상태 전이, soft delete | notebook 타입은 4단계에서 추가 |
+| [ ] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. notebook 템플릿 → 매니페스트(Deployment + Service) 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, soft delete | 접속 URL·토큰은 4단계 |
 | [ ] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id를 어떻게 정할지(가입 시 입력 / 서버 생성)는 PRD에서 결정 |
 | [ ] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
 | [ ] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
@@ -28,7 +28,7 @@
 ### 2 operator
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange 멱등 생성, Ready를 보고 status 갱신, Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게 |
+| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange 멱등 생성, Ready를 보고 status 갱신(상태 전이 규칙 정의), Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게 |
 | [ ] | `component-operator-cleanup` | soft delete된 job의 구성 리소스를 모두 지운 뒤에만 정리 완료로 표시. 같은 이름으로 다시 만든 job은 옛 리소스가 정리될 때까지 apply를 미룸 | |
 
 ### 3 lifecycle
@@ -39,7 +39,7 @@
 ### 4 notebook
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-job-notebook` | notebook(JupyterLab) job 타입 추가. readinessProbe, job별 접속 URL(Traefik Ingress + sslip.io), 서버가 만든 노트북 토큰 | job 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-job-get` 수정으로 |
+| [ ] | `domain-job-notebook` | notebook job에 접속 URL(Traefik Ingress + sslip.io)과 서버가 만든 노트북 토큰 추가 | job 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-job-get` 수정으로 |
 
 ### 5~6 metering·billing
 | ✔ | feature-name | 시작 문장 | 비고 |
