@@ -28,12 +28,12 @@
 - T2: Pod 보안 설정에 `automountServiceAccountToken: false` 추가(독립 리뷰 제안, 사용자 확인). spec.md에 반영.
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
-- [ ] 레이어 규칙·`ErrorEnum` 에러 표현 준수
-- [ ] 정상·에러 케이스 확인: 서비스 테스트, 통합 테스트(`uv run pytest -m integration`)
-- [ ] `uv run pytest` 통과(비즈니스 규칙마다 테스트 존재)
-- [ ] `backend/CLAUDE.md` 고유 모듈, 루트 README 갱신(라우터가 없어 API 표·`/redoc` 확인은 해당 없음)
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·`ErrorEnum` 에러 표현 준수
+- [x] 정상·에러 케이스 확인: 서비스 테스트, 통합 테스트(`uv run pytest -m integration`)
+- [x] `uv run pytest` 통과(비즈니스 규칙마다 테스트 존재)
+- [x] `backend/CLAUDE.md` 고유 모듈, 루트 README 갱신(라우터가 없어 API 표·`/redoc` 확인은 해당 없음)
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - T7 README: 통합 테스트는 반드시 `uv run pytest -m integration`(경로만 주면 모두 제외됨).
