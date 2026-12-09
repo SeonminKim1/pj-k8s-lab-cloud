@@ -28,7 +28,7 @@
 ### 2 operator
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy(Traefik에서 오는 트래픽만 허용) 멱등 생성, Ready를 보고 status 갱신(상태 전이 규칙 정의), Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게 |
+| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy(Traefik에서 오는 트래픽만 허용) 멱등 생성, Ready를 보고 status 갱신(상태 전이 규칙 정의), Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게. 저장된 매니페스트는 `replicas: 1` 고정이라, 중지(replicas 0)를 apply와 어떻게 함께 다룰지 PLAN에서 정한다(`docs/001-domain-job/implement.md` 메모) |
 | [ ] | `component-operator-cleanup` | soft delete된 job의 구성 리소스를 모두 지운 뒤에만 정리 완료로 표시. 같은 이름으로 다시 만든 job은 옛 리소스가 정리될 때까지 apply를 미룸 | |
 
 ### 3 lifecycle

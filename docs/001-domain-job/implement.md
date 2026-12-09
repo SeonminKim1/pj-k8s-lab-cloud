@@ -6,9 +6,12 @@
   - 독립 리뷰 반영: 이미지 태그 문법 검사·다이제스트 거절, `Job`의 namespace 일관성 검증, 시각은 시간대 있는 값만(`AwareDatetime`). 모델 검증 테스트(`test_job_models.py`)는 plan에 없던 파일로 추가.
 - ✔ T3 완료 — `ErrorEnum` 3개, `core/clock.py`(`Clock`, `SystemClock`, `truncate_to_millis`), `tests/test_clock.py`. 테스트 41개 통과.
   - 독립 리뷰 반영: 한도 초과 메시지에서 숫자 10을 뺌(`MAX_JOBS_PER_USER`와 따로 놀지 않게).
+- ✔ T2 완료 — `services/job_templates.py`, `tests/test_job_templates.py`. 테스트 52개 통과.
+  - 리뷰 전 수정: 리소스끼리 metadata dict 공유 제거.
+  - 독립 리뷰 반영: 보안 테스트에 `runAsUser`·`fsGroup` 확인 추가, selector·리소스 양 dict도 공유하지 않게 정리. `automountServiceAccountToken: false` 추가(spec 보안 설정에도 추가).
 
 ## spec과 달라진 점
-- 없음
+- T2: Pod 보안 설정에 `automountServiceAccountToken: false` 추가(독립 리뷰 제안, 사용자 확인). spec.md에 반영.
 
 ## 완료 체크리스트
 - [ ] `uv run ruff check .`, `uv run ruff format .` 통과
@@ -19,5 +22,6 @@
 - [ ] task.md 체크리스트 모두 완료
 
 ## 메모
+- 저장된 매니페스트는 `replicas: 1` 고정이다. operator가 중지를 별도 scale로 하면 다음 apply가 replicas를 되돌리거나 필드 소유 충돌이 날 수 있다. `component-operator-reconcile` PLAN에서 "apply 직전에 desired_state로 replicas를 덮어쓴다" 등으로 정한다(roadmap 비고에 적음).
 - 밀리초 맞춤은 `core/clock.truncate_to_millis` 한 곳에서만 한다. operator가 외부 시각(Ready 등)을 저장할 때도 이 함수를 쓴다. T6에서 `backend/CLAUDE.md` 고유 모듈에 적는다.
 - 통합 테스트용 MongoDB: `docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8`

@@ -62,7 +62,7 @@ CPU·메모리는 requests와 limits를 같은 값으로 둔다. 과금 단위�
   - 볼륨: PVC를 `/home/jovyan/work`에 마운트.
   - readinessProbe: `GET /api` (포트 8888). 이 경로는 토큰 없이 응답한다.
 - 보안 설정
-  - Pod: `runAsNonRoot: true`, `runAsUser: 1000`, `fsGroup: 100`, `seccompProfile: RuntimeDefault`
+  - Pod: `runAsNonRoot: true`, `runAsUser: 1000`, `fsGroup: 100`, `seccompProfile: RuntimeDefault`, `automountServiceAccountToken: false`(유저 코드가 도는 Pod에 쿠버네티스 API 토큰을 넣지 않는다)
   - 컨테이너: `allowPrivilegeEscalation: false`, `capabilities.drop: [ALL]`
 
 ### Service
