@@ -112,7 +112,7 @@ CPU·메모리는 requests와 limits를 같은 값으로 둔다. 과금 단위�
 | 상황 | 결과 |
 |---|---|
 | 같은 유저가 빈 슬롯보다 많이 동시에 생성 | 빈 슬롯 수만큼만 성공, 나머지는 `JOB_LIMIT_EXCEEDED` |
-| 같은 이름으로 동시에 생성 | 하나만 성공, 나머지는 `JOB_NAME_DUPLICATED` |
+| 같은 이름으로 동시에 생성 | 하나만 성공, 나머지는 `JOB_NAME_DUPLICATED`. 마지막 빈 슬롯을 두고 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다(둘 다 400) |
 | 같은 job을 동시에 삭제 | 하나만 성공, 나머지는 `JOB_NOT_FOUND` |
 
 ## 의존 리소스

@@ -22,7 +22,7 @@
 
 ### `src/repository/`
 - **`job_repository.py`** (새 파일): `JobRepository(db)`
-  - 문서 ↔ `Job` 변환에서 `_id`(ObjectId)와 `id`(str)를 바꾼다.
+  - `Job` → 문서 변환에서 `id`(str)를 `_id`(ObjectId)로 바꾼다. 읽는 방향 변환은 읽기 기능(`api-job-get` 등)에서 추가한다.
   - 내부 예외 `JobSlotConflictError`, `JobNameConflictError`를 이 모듈에 정의한다. `MyApiError`가 아니며, 서비스가 import해서 잡는다.
   - `ensure_indexes()`: 부분 유니크 인덱스 두 개를 이름을 붙여 만든다(`uniq_owner_slot`, `uniq_owner_name`).
   - `find_used_slots(owner_id) → set[int]`
@@ -53,7 +53,7 @@
 | `tests/integration/test_job_repository.py` | 실제 MongoDB로 저장소 단위: 충돌 종류 구분(슬롯·이름), `soft_delete` 조건(남의 job·이미 삭제된 job이면 `False`), 삭제 후 이름·슬롯 재사용 |
 | `tests/integration/test_job_service.py` | 실제 MongoDB + 서비스: 동시 생성 20개 중 10개만 성공, 같은 이름 동시 생성 1개만 성공, 같은 job 동시 삭제 1개만 성공 |
 
-- `pyproject.toml`: `markers = ["integration: ..."]`, `addopts = "-m 'not integration'"`. 통합 테스트는 `uv run pytest -m integration`으로 따로 돌린다.
+- `pyproject.toml`: `markers = ["integration: ..."]`, `addopts = "-m 'not integration' --import-mode=importlib"`. 통합 테스트는 `uv run pytest -m integration`으로 따로 돌린다(경로만 주면 모두 제외되므로 `-m`이 꼭 필요). importlib 모드는 `tests/`와 `tests/integration/`에 같은 이름의 `test_job_service.py`가 있어도 충돌하지 않게 한다.
 - 통합 테스트 격리
   - 테스트 전용 DB `k8s_lab_test`를 쓴다(환경 변수 `MONGODB_TEST_URL`, 기본 localhost).
   - 테스트마다 fixture가 비동기 클라이언트를 새로 만들고(이벤트 루프가 테스트마다 바뀌므로), 컬렉션을 비운 뒤 인덱스를 만든다.
@@ -77,7 +77,7 @@
 - 통합 테스트에 로컬 MongoDB가 필요하다(예: `docker run -d -p 27017:27017 mongo:8`). README에 적는다.
 
 ## 리스크 / 확인할 것
-- **어느 인덱스에서 충돌했는지 구분**: `DuplicateKeyError.details`의 `keyPattern`으로 판단한다. 슬롯과 이름이 함께 충돌하면 MongoDB는 하나만 알려 준다. 슬롯 충돌로 보고되면 다음 슬롯에서 이름 충돌이 드러나므로 결과는 같다.
+- **어느 인덱스에서 충돌했는지 구분**: `DuplicateKeyError.details`의 `keyPattern`으로 판단하고, 없으면 에러 메시지의 인덱스 이름으로 판단한다. 슬롯과 이름이 함께 충돌하면 MongoDB는 슬롯 쪽만 알려 준다(MongoDB 8에서 확인). 보통은 다음 슬롯에서 이름 충돌이 드러나지만, 그 슬롯이 마지막 빈 슬롯이었다면 `JOB_LIMIT_EXCEEDED`로 끝난다. 둘 다 맞는 거절(400)이라 그대로 둔다.
 - **lifespan이 MongoDB에 의존**: 앱을 띄울 때 MongoDB가 없으면 인덱스 생성에서 실패한다. 스모크 테스트(`TestClient(app)`)는 lifespan을 돌리지 않아 영향이 없다.
 - **매니페스트 키의 점(`.`)**: `app.kubernetes.io/managed-by` 같은 라벨 키가 `resources` 안에 필드 이름으로 저장된다. 저장은 문제없지만(MongoDB 5.0+, pymongo 4는 키 검사 안 함) 이 키로 조회하기는 어렵다. `resources`는 저장·반환만 하고 조회 조건으로 쓰지 않는다.
 - **PVC 쓰기 권한**: k3s 기본 StorageClass(local-path)에서 `fsGroup: 100`으로 jovyan이 쓸 수 있는지는 operator 기능에서 실제 클러스터로 확인한다.

@@ -9,8 +9,11 @@
 - ✔ T2 완료 — `services/job_templates.py`, `tests/test_job_templates.py`. 테스트 52개 통과.
   - 리뷰 전 수정: 리소스끼리 metadata dict 공유 제거.
   - 독립 리뷰 반영: 보안 테스트에 `runAsUser`·`fsGroup` 확인 추가, selector·리소스 양 dict도 공유하지 않게 정리. `automountServiceAccountToken: false` 추가(spec 보안 설정에도 추가).
+- ✔ T4 완료 — `repository/job_repository.py`, `pyproject.toml` 마커, `tests/integration/conftest.py`, `tests/integration/test_job_repository.py`. 기본 52개, 통합 8개 통과.
+  - 독립 리뷰 반영: 충돌 구분에 인덱스 이름 대비책 추가, 통합 테스트 보강(`is_deleted` 저장, 실제 매니페스트 저장, 인덱스 재생성), MongoDB가 꺼져 있으면 2초 만에 실패. 슬롯·이름 동시 충돌 시 결과를 spec·plan에 명시.
 
 ## spec과 달라진 점
+- T4: 동시 요청 표에 "마지막 빈 슬롯을 두고 이름까지 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다"를 추가(MongoDB가 슬롯 충돌만 알려 줌).
 - T2: Pod 보안 설정에 `automountServiceAccountToken: false` 추가(독립 리뷰 제안, 사용자 확인). spec.md에 반영.
 
 ## 완료 체크리스트
@@ -22,6 +25,7 @@
 - [ ] task.md 체크리스트 모두 완료
 
 ## 메모
+- T7 README: 통합 테스트는 반드시 `uv run pytest -m integration`(경로만 주면 모두 제외됨).
 - 저장된 매니페스트는 `replicas: 1` 고정이다. operator가 중지를 별도 scale로 하면 다음 apply가 replicas를 되돌리거나 필드 소유 충돌이 날 수 있다. `component-operator-reconcile` PLAN에서 "apply 직전에 desired_state로 replicas를 덮어쓴다" 등으로 정한다(roadmap 비고에 적음).
 - 밀리초 맞춤은 `core/clock.truncate_to_millis` 한 곳에서만 한다. operator가 외부 시각(Ready 등)을 저장할 때도 이 함수를 쓴다. T6에서 `backend/CLAUDE.md` 고유 모듈에 적는다.
 - 통합 테스트용 MongoDB: `docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8`
