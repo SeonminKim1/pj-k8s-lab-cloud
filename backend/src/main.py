@@ -5,8 +5,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from src.core.db.mongodb import create_mongo_client, get_database
+from src.core.dependencies import build_job_repository
 from src.core.exception.my_exception import MyApiError
-from src.repository.job_repository import JobRepository
 
 
 # 시작: DB 연결, 인덱스 생성. 종료: 연결 정리. API 프로세스는 클러스터 설정을 읽지 않는다.
@@ -15,7 +15,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     client = create_mongo_client()
     try:
         app.state.db = get_database(client)
-        await JobRepository(app.state.db).ensure_indexes()
+        await build_job_repository(app.state.db).ensure_indexes()
         yield
     finally:
         await client.close()

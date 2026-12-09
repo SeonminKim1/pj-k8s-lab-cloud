@@ -16,7 +16,7 @@ job은 유저 한 명의 JupyterLab 실습 환경 하나다.
 | `name` | str | DNS-1035 label, 1~30자 | 유저 |
 | `type` | str | `notebook` | 서버 |
 | `template` | object | `{size}`. size는 `small`, `medium`, `large` 중 하나 | 유저 |
-| `resources` | list[object] | 매니페스트 원본. PVC, Deployment, Service 순서 | 서버 |
+| `resources` | list[object] | 매니페스트 원본. PVC, Deployment, Service 순서. 라벨 키의 점(`.`)이 필드 이름에 들어가므로 경로로 조회·부분 수정하지 않고 통째로만 읽고 쓴다 | 서버 |
 | `slot` | int | 0~9. 개수 제한용 번호 | 서버 |
 | `desired_state` | str | `running` 또는 `stopped`. 생성 시 `running` | 유저(이후 기능) |
 | `status` | str | `pending`, `running`, `stopped`, `failed`. 생성 시 `pending` | operator |
@@ -114,6 +114,7 @@ CPU·메모리는 requests와 limits를 같은 값으로 둔다. 과금 단위�
 | 같은 유저가 빈 슬롯보다 많이 동시에 생성 | 빈 슬롯 수만큼만 성공, 나머지는 `JOB_LIMIT_EXCEEDED` |
 | 같은 이름으로 동시에 생성 | 하나만 성공, 나머지는 `JOB_NAME_DUPLICATED`. 마지막 빈 슬롯을 두고 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다(둘 다 400) |
 | 같은 job을 동시에 삭제 | 하나만 성공, 나머지는 `JOB_NOT_FOUND` |
+| 생성 도중 다른 요청이 남은 빈 슬롯을 가져가고, 또 다른 요청이 job을 삭제해 슬롯이 빔 | `JOB_LIMIT_EXCEEDED`일 수 있다. 사용 중 슬롯은 한 번만 읽으므로 그 뒤에 빈 슬롯은 시도하지 않는다. 다시 요청하면 성공한다(허용) |
 
 ## 의존 리소스
 - MongoDB `jobs` 컬렉션. 클러스터에는 접근하지 않는다.

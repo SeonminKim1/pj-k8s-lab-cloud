@@ -23,7 +23,9 @@ async def test_lifespan_creates_indexes(
     monkeypatch.setattr(
         main,
         "create_mongo_client",
-        lambda: AsyncMongoClient(MONGODB_TEST_URL, tz_aware=True),
+        lambda: AsyncMongoClient(
+            MONGODB_TEST_URL, tz_aware=True, serverSelectionTimeoutMS=2000
+        ),
     )
     monkeypatch.setattr(main, "get_database", lambda client: client[TEST_DB_NAME])
     with TestClient(main.app) as client:

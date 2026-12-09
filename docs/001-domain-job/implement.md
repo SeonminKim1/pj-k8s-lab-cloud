@@ -22,8 +22,10 @@
 - ✔ T7 완료 — `tests/integration/test_job_service.py`, 루트 README 통합 테스트 안내. 기본 66개, 통합 12개 통과(5회 연속).
   - 독립 리뷰 반영: 연결 풀이 빈 상태에서는 같은 이름 동시 생성이 사실상 순차로 돌아 경합 경로를 지나지 않았다(리뷰어가 실측). 풀을 데우고, 슬롯 충돌 횟수를 세어 경합이 실제로 일어났는지 단언한다. 동시 삭제는 성공 1개와 DB의 `is_deleted`·`deleted_at`까지 확인.
 - ■ 4단계 완료 — 모든 작업 완료.
+- 코드 리뷰(`/code-review`) 반영: lifespan의 저장소 조립을 `dependencies.build_job_repository`로, lifespan 통합 테스트 클라이언트에 2초 대기 시간. 문서: 슬롯이 비는 동시 상황의 `JOB_LIMIT_EXCEEDED` 허용(spec), `resources`는 통째로만 읽고 쓴다(spec·`backend/CLAUDE.md`), 토큰 전 공개 금지(roadmap).
 
 ## spec과 달라진 점
+- 코드 리뷰: 동시 요청 표에 "생성 도중 슬롯이 비는 경우 `JOB_LIMIT_EXCEEDED` 허용" 추가, `resources` 필드에 통째로만 읽고 쓰는 규칙 추가.
 - T4: 동시 요청 표에 "마지막 빈 슬롯을 두고 이름까지 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다"를 추가(MongoDB가 슬롯 충돌만 알려 줌).
 - T2: Pod 보안 설정에 `automountServiceAccountToken: false` 추가(독립 리뷰 제안, 사용자 확인). spec.md에 반영.
 
