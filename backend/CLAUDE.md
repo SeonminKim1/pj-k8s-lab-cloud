@@ -1,0 +1,10 @@
+# backend/CLAUDE.md
+`backend/`(API + operator)에만 해당하는 내용을 둔다. 프로젝트 개요·서비스 요구사항은 루트 `CLAUDE.md`, 어느 FastAPI 프로젝트에도 맞는 규칙(레이어, 의존성 주입, 에러 처리, 테스트 등)은 아래 스택 파일에 있다.
+
+스택 규칙: @../.claude/stacks/fastapi.md
+
+- 스택 파일의 경로·명령은 이 폴더 기준이다(`src/` = `backend/src/`, 확인 명령은 `backend/`에서 실행).
+- 기능 문서는 루트 `docs/<feature-name>/`에 둔다(`backend/docs/`를 만들지 않는다).
+
+## 고유 모듈
+(`/sdd-init-fastapi`와 기능 구현이 진행되면서 채운다. 경로 + 역할 한 줄 + 함께 고쳐야 하는 곳)

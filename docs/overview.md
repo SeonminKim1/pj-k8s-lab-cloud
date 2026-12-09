@@ -1,0 +1,107 @@
+# 개요 — 멀티테넌트 실습 환경 플랫폼
+
+모든 기능 문서(`docs/<feature-name>/`)의 상위 문서. 서비스 규칙은 `CLAUDE.md` "서비스 요구사항", 기능별 진행은 `docs/roadmap.md`.
+
+## 1. 주제
+유저가 콘솔에서 **JupyterLab 실습 환경**을 만들어 브라우저로 바로 접속하고, 쓴 만큼 **초 단위로 과금**되며, 한동안 안 쓰면 **자동으로 멈추는** 멀티테넌트 플랫폼.
+
+| 영역 | 하는 것 |
+|---|---|
+| 실습 환경 | JupyterLab 노트북 템플릿, job별 접속 URL |
+| 과금 | Ready부터 멈출 때까지 초 단위 적재 → 일 단위 멱등 집계 |
+| 리소스 관리 | 유저별 네임스페이스·ResourceQuota, operator가 상태를 계속 맞춤 |
+| GPU | 확장 리소스로 GPU 프리셋·쿼터·단가 흐름 검증 |
+| 인증 | 가입·로그인·JWT, 노트북 토큰은 본인에게만 |
+| 화면 | React·TypeScript 콘솔: 생성 → 준비 중 → 열기까지 한 화면 |
+| 안정성 | 이벤트 유실·operator 재시작에도 결국 일치 |
+| 비용 | 유휴 자동 중지로 낭비되는 과금·자원 회수 |
+
+## 2. 핵심 결정
+| 구분 | 결정 | 이유 |
+|---|---|---|
+| 제어 방식 | 선언형: API는 원하는 상태만 기록, operator가 클러스터를 맞춤 | 이벤트 유실·재시작에도 결국 일치. 부분 실패 롤백이 필요 없음 |
+| 원하는 상태 저장소 | CRD가 아니라 MongoDB | API·과금·콘솔이 같은 데이터를 보고, 유저·과금 데이터와 함께 다룸. 대가: kubectl로 desired가 안 보임 |
+| 프로세스 | API와 operator 분리, operator는 하나만 | 한쪽이 죽어도 다른 쪽은 동작 |
+| 동기화 | Watch + 주기적 resync, 재연결 지수 백오프 | Watch만으로는 재연결 공백에 이벤트를 놓침 |
+| 과금 기준 | Ready 시각부터 | 이미지 pull 지연·실패 시간을 과금하지 않음 |
+| 과금 데이터 | 구간(segment) 문서 + 일 집계 유니크 upsert | 멱등. 구간 닫기와 집계가 다른 문서라 트랜잭션 의존이 낮음 |
+| 중지 | replicas 0, 리소스 유지 | 재시작이 빠르고 중지 중엔 과금 없음 |
+| 인증 | API 안에 가입·로그인·JWT | 외부 인증 서비스 없이 최소 구현 |
+| GPU | 실제 GPU 대신 확장 리소스(`example.com/gpu`) | 비용 없이 흐름 검증 |
+| 개발 방식 | `/sdd-feat` (PRD → SPEC → PLAN → TASK → IMPLEMENT) | 기능 문서는 `docs/<feature-name>/` |
+
+## 3. 구현 방침
+기능 SPEC·PLAN에서 따로 고민하지 않고 따른다.
+
+| 방침 | 기능 |
+|---|---|
+| 유저 ID·DNS-1035 이름·이미지 참조·env 이름 형식 규칙은 한 모듈(`models/k8s_names.py`)에만 | `domain-job` |
+| 개수 제한은 슬롯 번호 유니크 인덱스, 이름 중복은 삭제 안 된 것만 부분 유니크 | `domain-job` |
+| 템플릿 → 매니페스트는 순수 함수 모듈(`services/job_templates.py`). 타입 추가 시 enum·템플릿 모델·생성 함수를 함께 늘림 | `domain-job`, `domain-job-notebook` |
+| 422 → 필드별 `ErrorEnum` 400 변환(`core/exception/validation_error.py`) | 첫 API |
+| 목록은 최신순 cursor 페이지네이션 + `status` 필터, cursor는 서버 시각 밀리초 | `api-job-list` |
+| lifespan에서 인덱스 생성, 종료 시 연결 정리. API 프로세스는 클러스터 설정을 읽지 않음 | `domain-job`, `component-operator-reconcile` |
+
+## 4. 기능 계획
+`/sdd-feat` 단위 목록과 진행 상태는 `docs/roadmap.md`.
+
+### Tier 1 — 핵심 (약 2주)
+| # | 단계 | 기능 | 핵심 포인트 |
+|---|---|---|---|
+| 1 | 기반 | 가입·로그인(JWT), job 생성·목록·상세·삭제 API, 템플릿 → 매니페스트, 개수 제한 | 개수 제한·이름 중복을 동시 요청에서도 지킴 |
+| 2 | operator | reconcile(Watch + resync), 네임스페이스·Quota 멱등 생성, soft delete된 job은 리소스를 모두 지운 뒤에만 정리 완료 | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
+| 3 | lifecycle | 중지·시작: `desired_state`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
+| 4 | notebook | JupyterLab 템플릿, job별 URL(Traefik Ingress + sslip.io), 서버가 만든 노트북 토큰 | 토큰은 본인에게만 |
+| 5 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재시작 시 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
+| 6 | billing | 닫힌 구간을 UTC 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
+| 7 | console | 로그인 / 환경 목록 / 만들기 / 열기·중지·시작·삭제 / 사용량 차트 | 생성 → 준비 중 → "열기" 기다림을 화면으로(상태 폴링, 실패 사유) |
+| 8 | 배포 | k3s(KT Cloud VM 또는 로컬) | |
+
+### Tier 2 — 확장 (3주 차)
+| # | 기능 | 목적 |
+|---|---|---|
+| 9 | 유휴 자동 중지: operator가 JupyterLab `/api/status`의 마지막 활동 시각을 확인, N분 무활동이면 `desired_state=stopped` | 비용 절감. 콘솔에 "N분 후 자동 중지" |
+| 10 | 부하 측정: k3d에서 50~100개 동시 생성 → running까지 p50/p95, resync 1회 소요 시간 | 병목 확인 |
+| 11 | GPU 모사: 확장 리소스 등록, `gpu` 프리셋, GPU Quota·단가 | GPU 과금 흐름 |
+| 12 | 테스트·CI: reconcile 시나리오 pytest, 콘솔 Vitest, GitHub Actions + k3d | 회귀 방지 |
+| 13 | 관측: operator 지표 `/metrics` | 운영 상태 확인 |
+
+### Tier 3 — 여유 있을 때
+- Quota·limits가 노드 cgroup(`cpu.max`, `memory.max`)으로 걸리는지 확인
+- 선불 크레딧: 사용량만큼 차감, 0이면 자동 중지
+- SSE 상태 갱신
+
+### 하지 않는 것
+실제 GPU, VM, 멀티 클러스터, 관리자 콘솔, 결제.
+
+## 5. 아키텍처
+```mermaid
+flowchart LR
+    U["React 콘솔"] -- "REST (JWT)" --> API["FastAPI<br/>auth·job·lifecycle·usage"]
+    API -- "원하는 상태 기록" --> DB[("MongoDB<br/>users · jobs · usage_segments · daily_usage")]
+    OP["operator<br/>reconcile · metering · idle"] <--> DB
+    OP -- "apply · scale · delete" --> K8S["k3s<br/>user-{id} 네임스페이스 + Quota"]
+    K8S -- "Watch" --> OP
+    OP -- "/api/status (유휴 확인)" --> NB["JupyterLab Pod"]
+    U -. "Ingress (job별 URL)" .-> NB
+    CRON["일 과금 집계"] --> DB
+```
+
+- API와 operator는 같은 `models/`·`repository/`를 쓰고 엔트리포인트만 다르다(예: `backend/src/main.py`, `backend/src/operator_main.py`. 확정은 `component-operator-reconcile` PLAN).
+
+### 데이터 모델 (MongoDB)
+| 컬렉션 | 주요 필드 | 제약 |
+|---|---|---|
+| `users` | user_id, email, password_hash, created_at | email·user_id 유니크 |
+| `jobs` | owner_id, namespace, name, type, template, resources(매니페스트), preset, desired_state, status, reason, last_active_at, is_deleted, created_at, updated_at, deleted_at | (owner_id, name) 부분 유니크, 개수 제한 슬롯 유니크 |
+| `usage_segments` | job_id, owner_id, preset, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | job당 열린 구간 1개(부분 유니크) |
+| `daily_usage` | owner_id, job_id, date, seconds, amount | (owner_id, job_id, date) 유니크 |
+
+필드·인덱스 확정은 기능 SPEC·PLAN에서 하고, 달라지면 이 표를 고친다.
+
+## 6. 일정 (3주)
+| 주차 | 할 일 | 끝나면 |
+|---|---|---|
+| 1주 | 1~4 | 노트북을 만들고 브라우저로 열 수 있음 |
+| 2주 | 5~8 | 과금·콘솔까지 배포된 최소 완성본 |
+| 3주 | 9~12 | 유휴 자동 중지, 측정 수치 |
