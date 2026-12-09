@@ -12,7 +12,7 @@
 | 폴더 | 내용 | 스택 규칙 |
 |---|---|---|
 | `backend/` | API + operator (Python, uv) | `backend/CLAUDE.md` → `.claude/stacks/fastapi.md` |
-| `console/` | 웹 콘솔 (7단계에서 생성) | `console/CLAUDE.md` → `.claude/stacks/react.md` |
+| `console/` | 웹 콘솔 (React, npm) | `console/CLAUDE.md` → `.claude/stacks/react.md` |
 | `docs/` | 공통 설계·로드맵과 **모든** 기능 문서(`docs/<feature-name>/`) | |
 
 - **기능을 시작하기 전에 해당 폴더의 `CLAUDE.md`와 스택 파일을 먼저 읽는다**: `ui-*` 기능은 `console/CLAUDE.md`, 그 밖의 기능(`api-`·`component-`·`domain-`)은 `backend/CLAUDE.md`.

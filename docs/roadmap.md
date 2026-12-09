@@ -8,8 +8,8 @@
 - 순서나 범위가 바뀌면 이 문서를 고친다.
 
 ## 0. 준비 (기능 아님)
-- [ ] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
-- [ ] `/sdd-init-fastapi`를 `backend/`에 — SDD 방식 `sdd-feat`, DB MongoDB, 외부 시스템 Kubernetes. 루트·`backend/` `CLAUDE.md`는 이미 있으므로 **덮어쓰지 말고 `backend/CLAUDE.md`의 "고유 모듈"만 채우게** 한다. `README.md`는 루트에 하나만 둔다
+- [x] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
+- [x] `/sdd-init-fastapi`를 `backend/`에 — SDD 방식 `sdd-feat`, DB MongoDB, 외부 시스템 Kubernetes. 루트·`backend/` `CLAUDE.md`는 이미 있으므로 **덮어쓰지 말고 `backend/CLAUDE.md`의 "고유 모듈"만 채우게** 한다. `README.md`는 루트에 하나만 둔다
 - [ ] (선택) GitHub 저장소·Project 생성 후 `CLAUDE.md` 이슈 트래커 블록 채우기
 
 ## Tier 1
@@ -51,7 +51,7 @@
 ### 7 console
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `ui-login` | 가입·로그인 화면 | 시작 전에 `/sdd-init-react`를 `console/`에 (`console/CLAUDE.md`는 `@../.claude/stacks/react.md` import) |
+| [ ] | `ui-login` | 가입·로그인 화면 | 콘솔 뼈대는 생성됨(`console/`) |
 | [ ] | `ui-job-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | |
 | [ ] | `ui-job-create` | 노트북 만들기(크기 선택) → 준비 중 → "열기" 활성화 | |
 | [ ] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | |

@@ -7,4 +7,6 @@
 - 기능 문서는 루트 `docs/<feature-name>/`에 둔다(`backend/docs/`를 만들지 않는다).
 
 ## 고유 모듈
-(`/sdd-init-fastapi`와 기능 구현이 진행되면서 채운다. 경로 + 역할 한 줄 + 함께 고쳐야 하는 곳)
+(경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)
+- `src/core/db/mongodb.py`: MongoDB 클라이언트·DB (`MONGODB_URL`, `MONGODB_DB_NAME`)
+- `src/services/k8s_service.py`: Kubernetes 래퍼. operator만 쓴다
