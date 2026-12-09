@@ -19,6 +19,9 @@
 - ▶ 4단계 (병렬) T6, T7 시작 — 하나씩 진행한다.
 - ✔ T6 완료 — `core/dependencies.py`, `main.py` lifespan, `tests/test_dependencies.py`, `tests/integration/test_main.py`, `backend/CLAUDE.md` 고유 모듈. 기본 66개, 통합 9개 통과.
   - 독립 리뷰 반영: 운영 MongoDB 클라이언트에 서버 대기 시간(`MONGODB_TIMEOUT_MS`, 기본 5초) 추가(README 환경 변수 표 갱신), CLAUDE.md 문장을 규칙 형태로.
+- ✔ T7 완료 — `tests/integration/test_job_service.py`, 루트 README 통합 테스트 안내. 기본 66개, 통합 12개 통과(5회 연속).
+  - 독립 리뷰 반영: 연결 풀이 빈 상태에서는 같은 이름 동시 생성이 사실상 순차로 돌아 경합 경로를 지나지 않았다(리뷰어가 실측). 풀을 데우고, 슬롯 충돌 횟수를 세어 경합이 실제로 일어났는지 단언한다. 동시 삭제는 성공 1개와 DB의 `is_deleted`·`deleted_at`까지 확인.
+- ■ 4단계 완료 — 모든 작업 완료.
 
 ## spec과 달라진 점
 - T4: 동시 요청 표에 "마지막 빈 슬롯을 두고 이름까지 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다"를 추가(MongoDB가 슬롯 충돌만 알려 줌).
