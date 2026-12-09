@@ -16,6 +16,9 @@
 - ✔ T5 완료 — `services/job_service.py`, `repository/job_repository.py`(`new_id`), `tests/test_job_service.py`. 기본 65개, 통합 8개 통과.
   - plan과 달라진 점: 새 ID 생성을 저장소 `new_id()`로, 잘못된 ID 판단은 저장소 `soft_delete`에 맡김(서비스가 bson을 모르게). plan.md 반영.
   - 독립 리뷰 반영: 가짜 저장소의 soft delete가 실제처럼 `deleted_at`·`updated_at`을 기록, 슬롯 충돌 뒤 이름 중복 테스트 추가, 서비스 인자 타입을 `UserId`·`JobName`으로.
+- ▶ 4단계 (병렬) T6, T7 시작 — 하나씩 진행한다.
+- ✔ T6 완료 — `core/dependencies.py`, `main.py` lifespan, `tests/test_dependencies.py`, `tests/integration/test_main.py`, `backend/CLAUDE.md` 고유 모듈. 기본 66개, 통합 9개 통과.
+  - 독립 리뷰 반영: 운영 MongoDB 클라이언트에 서버 대기 시간(`MONGODB_TIMEOUT_MS`, 기본 5초) 추가(README 환경 변수 표 갱신), CLAUDE.md 문장을 규칙 형태로.
 
 ## spec과 달라진 점
 - T4: 동시 요청 표에 "마지막 빈 슬롯을 두고 이름까지 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다"를 추가(MongoDB가 슬롯 충돌만 알려 줌).

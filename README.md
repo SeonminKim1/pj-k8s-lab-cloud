@@ -21,6 +21,7 @@ cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
 |---|---|---|
 | `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB 접속 URL |
 | `MONGODB_DB_NAME` | `k8s_lab` | DB 이름 |
+| `MONGODB_TIMEOUT_MS` | `5000` | MongoDB 서버를 찾는 최대 대기 시간(ms). 넘으면 기동 실패 |
 
 | Method | Path | 설명 |
 |---|---|---|
