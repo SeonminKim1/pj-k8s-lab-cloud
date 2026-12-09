@@ -37,6 +37,10 @@ class JobRepository:
     def __init__(self, db: AsyncDatabase) -> None:
         self._collection = db[COLLECTION_NAME]
 
+    def new_id(self) -> str:
+        """새 job ID(ObjectId 16진수 24자). insert 전에 매니페스트 라벨에 쓰려고 미리 만든다."""
+        return str(ObjectId())
+
     async def ensure_indexes(self) -> None:
         """개수 제한·이름 중복을 지키는 부분 유니크 인덱스를 만든다(이미 있으면 그대로)."""
         await self._collection.create_index(

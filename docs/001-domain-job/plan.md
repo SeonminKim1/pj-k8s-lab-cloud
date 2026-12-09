@@ -22,6 +22,7 @@
 
 ### `src/repository/`
 - **`job_repository.py`** (새 파일): `JobRepository(db)`
+  - `new_id() → str`: 새 job ID. 매니페스트 라벨에 쓰려고 insert 전에 만든다.
   - `Job` → 문서 변환에서 `id`(str)를 `_id`(ObjectId)로 바꾼다. 읽는 방향 변환은 읽기 기능(`api-job-get` 등)에서 추가한다.
   - 내부 예외 `JobSlotConflictError`, `JobNameConflictError`를 이 모듈에 정의한다. `MyApiError`가 아니며, 서비스가 import해서 잡는다.
   - `ensure_indexes()`: 부분 유니크 인덱스 두 개를 이름을 붙여 만든다(`uniq_owner_slot`, `uniq_owner_name`).
@@ -35,7 +36,7 @@
   - `build_notebook_manifests(job_id, namespace, name, template) → list[dict]`: PVC, Deployment, Service.
 - **`job_service.py`** (새 파일): `JobService(repository, clock)`. 시계도 생성자로 받는다(현재 시각은 입력만으로 정해지지 않으므로 주입 대상).
   - `create_job(owner_id, name, template) → Job`: SPEC의 슬롯 순회 로직.
-  - `delete_job(owner_id, job_id) → None`: `job_id`가 ObjectId 형식이 아니면 바로 `JOB_NOT_FOUND`.
+  - `delete_job(owner_id, job_id) → None`: 잘못된 ID는 저장소가 `False`로 돌려주고, 서비스는 `False`를 `JOB_NOT_FOUND`로 바꾼다(서비스는 bson을 모른다).
 
 ### `src/core/` / `src/main.py`
 - **`core/clock.py`** (새 파일): `Clock` Protocol(`now() → datetime`)과 `SystemClock`. UTC 현재 시각을 밀리초로 잘라 돌려준다. 테스트는 고정 시각을 돌려주는 가짜 시계를 주입한다.

@@ -12,6 +12,11 @@
 - ✔ T4 완료 — `repository/job_repository.py`, `pyproject.toml` 마커, `tests/integration/conftest.py`, `tests/integration/test_job_repository.py`. 기본 52개, 통합 8개 통과.
   - 독립 리뷰 반영: 충돌 구분에 인덱스 이름 대비책 추가, 통합 테스트 보강(`is_deleted` 저장, 실제 매니페스트 저장, 인덱스 재생성), MongoDB가 꺼져 있으면 2초 만에 실패. 슬롯·이름 동시 충돌 시 결과를 spec·plan에 명시.
 
+- ▶ 3단계 (순차) T5 시작 — 앞 작업을 묶어 생성·삭제 규칙을 완성한다.
+- ✔ T5 완료 — `services/job_service.py`, `repository/job_repository.py`(`new_id`), `tests/test_job_service.py`. 기본 65개, 통합 8개 통과.
+  - plan과 달라진 점: 새 ID 생성을 저장소 `new_id()`로, 잘못된 ID 판단은 저장소 `soft_delete`에 맡김(서비스가 bson을 모르게). plan.md 반영.
+  - 독립 리뷰 반영: 가짜 저장소의 soft delete가 실제처럼 `deleted_at`·`updated_at`을 기록, 슬롯 충돌 뒤 이름 중복 테스트 추가, 서비스 인자 타입을 `UserId`·`JobName`으로.
+
 ## spec과 달라진 점
 - T4: 동시 요청 표에 "마지막 빈 슬롯을 두고 이름까지 겹치면 `JOB_LIMIT_EXCEEDED`일 수 있다"를 추가(MongoDB가 슬롯 충돌만 알려 줌).
 - T2: Pod 보안 설정에 `automountServiceAccountToken: false` 추가(독립 리뷰 제안, 사용자 확인). spec.md에 반영.
