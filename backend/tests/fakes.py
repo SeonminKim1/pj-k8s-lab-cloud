@@ -2,7 +2,9 @@
 
 from datetime import datetime
 
+from src.models.job_models import Job
 from src.models.user_models import User
+from src.repository.job_repository import JobNameConflictError, JobSlotConflictError
 from src.repository.user_repository import UserEmailConflictError, UserIdConflictError
 
 
@@ -43,3 +45,40 @@ class FakeUserRepository:
 
     async def find_by_id(self, user_id: str) -> User | None:
         return next((u for u in self.users if u.id == user_id), None)
+
+
+class FakeJobRepository:
+    """메모리 저장소. 부분 유니크 인덱스(삭제 안 된 job의 슬롯·이름)를 흉내 낸다."""
+
+    def __init__(self) -> None:
+        self.jobs: list[Job] = []
+        # 동시 요청이 먼저 가져간 것처럼 insert 때 충돌을 낼 슬롯.
+        self.stolen_slots: set[int] = set()
+        self._next_id = 0
+
+    def new_id(self) -> str:
+        self._next_id += 1
+        return f"{self._next_id:024x}"
+
+    def _active(self, owner_id: str) -> list[Job]:
+        return [j for j in self.jobs if j.owner_id == owner_id and not j.is_deleted]
+
+    async def find_used_slots(self, owner_id: str) -> set[int]:
+        return {j.slot for j in self._active(owner_id)}
+
+    async def insert(self, job: Job) -> None:
+        active = self._active(job.owner_id)
+        if job.slot in self.stolen_slots or any(j.slot == job.slot for j in active):
+            raise JobSlotConflictError
+        if any(j.name == job.name for j in active):
+            raise JobNameConflictError
+        self.jobs.append(job)
+
+    async def soft_delete(self, *, owner_id: str, job_id: str, now: datetime) -> bool:
+        for job in self._active(owner_id):
+            if job.id == job_id:
+                job.is_deleted = True
+                job.deleted_at = now
+                job.updated_at = now
+                return True
+        return False

@@ -11,11 +11,14 @@ from src.models.job_models import (
     NotebookTemplate,
 )
 from src.models.k8s_names import JobName, UserId, namespace_for
+from src.models.user_models import User
 from src.repository.job_repository import (
     JobNameConflictError,
     JobRepository,
     JobSlotConflictError,
 )
+from src.schemas.job_request import CreateJobRequest
+from src.schemas.job_response import JobResponse
 from src.services.job_templates import build_notebook_manifests
 
 
@@ -25,6 +28,19 @@ class JobService:
     def __init__(self, repository: JobRepository, clock: Clock) -> None:
         self._repository = repository
         self._clock = clock
+
+    async def create(self, *, owner: User, request: CreateJobRequest) -> JobResponse:
+        """API용 생성: 요청을 템플릿 입력으로 바꿔 `create_job`을 부르고 응답으로 돌려준다.
+
+        소유자는 인증된 유저(`owner.id`)만 쓴다. 요청 본문에는 소유자 필드가 없다.
+        지금은 타입이 notebook뿐이라 `request.type`을 보지 않는다. 타입을 더하면 여기서 나눈다.
+        """
+        job = await self.create_job(
+            owner_id=owner.id,
+            name=request.name,
+            template=NotebookTemplate(size=request.size),
+        )
+        return JobResponse.from_job(job)
 
     async def create_job(
         self, *, owner_id: UserId, name: JobName, template: NotebookTemplate

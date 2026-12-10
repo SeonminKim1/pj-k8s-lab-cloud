@@ -11,64 +11,19 @@ from src.models.job_models import (
     JobStatus,
     NotebookTemplate,
 )
-from src.repository.job_repository import (
-    JobNameConflictError,
-    JobRepository,
-    JobSlotConflictError,
-)
+from src.models.user_models import User
+from src.repository.job_repository import JobRepository
+from src.schemas.job_request import CreateJobRequest
 from src.services.job_service import JobService
+from tests.fakes import FakeClock, FakeJobRepository
 
 _NOW = datetime(2026, 12, 10, 1, 2, 3, 456000, tzinfo=UTC)
 _TEMPLATE = NotebookTemplate(size=JobSize.SMALL)
 
 
-class FakeClock:
-    """항상 같은 시각을 돌려주는 가짜 시계."""
-
-    def now(self) -> datetime:
-        return _NOW
-
-
-class FakeJobRepository:
-    """메모리 저장소. 부분 유니크 인덱스(삭제 안 된 job의 슬롯·이름)를 흉내 낸다."""
-
-    def __init__(self) -> None:
-        self.jobs: list[Job] = []
-        # 동시 요청이 먼저 가져간 것처럼 insert 때 충돌을 낼 슬롯.
-        self.stolen_slots: set[int] = set()
-        self._next_id = 0
-
-    def new_id(self) -> str:
-        self._next_id += 1
-        return f"{self._next_id:024x}"
-
-    def _active(self, owner_id: str) -> list[Job]:
-        return [j for j in self.jobs if j.owner_id == owner_id and not j.is_deleted]
-
-    async def find_used_slots(self, owner_id: str) -> set[int]:
-        return {j.slot for j in self._active(owner_id)}
-
-    async def insert(self, job: Job) -> None:
-        active = self._active(job.owner_id)
-        if job.slot in self.stolen_slots or any(j.slot == job.slot for j in active):
-            raise JobSlotConflictError
-        if any(j.name == job.name for j in active):
-            raise JobNameConflictError
-        self.jobs.append(job)
-
-    async def soft_delete(self, *, owner_id: str, job_id: str, now: datetime) -> bool:
-        for job in self._active(owner_id):
-            if job.id == job_id:
-                job.is_deleted = True
-                job.deleted_at = now
-                job.updated_at = now
-                return True
-        return False
-
-
 # 가짜 저장소·시계를 넣은 서비스.
 def _service(repository: FakeJobRepository) -> JobService:
-    return JobService(cast(JobRepository, repository), FakeClock())
+    return JobService(cast(JobRepository, repository), FakeClock(_NOW))
 
 
 # 테스트 준비용: 이름 n개짜리 job을 미리 만든다.
@@ -170,6 +125,66 @@ async def test_create_job_all_free_slots_stolen() -> None:
             owner_id="alice", name="nb", template=_TEMPLATE
         )
     assert error.value.error_enum is ErrorEnum.JOB_LIMIT_EXCEEDED
+
+
+def _user(user_id: str) -> User:
+    return User(
+        id=user_id, email=f"{user_id}@example.com", password_hash="x", created_at=_NOW
+    )
+
+
+# API용 생성: 소유자는 인증된 유저, 크기는 기본 small, 응답에는 내부 필드가 없다.
+async def test_create() -> None:
+    repository = FakeJobRepository()
+    request = CreateJobRequest.model_validate(
+        {"name": "ml-practice", "type": "notebook", "owner_id": "mallory"}
+    )
+    response = await _service(repository).create(owner=_user("alice"), request=request)
+
+    [job] = repository.jobs
+    assert job.owner_id == "alice"
+    assert job.template.size is JobSize.SMALL
+    assert response.model_dump(mode="json") == {
+        "id": job.id,
+        "type": "notebook",
+        "name": "ml-practice",
+        "size": "small",
+        "desired_state": "running",
+        "status": "pending",
+        "reason": None,
+        "created_at": "2026-12-10T01:02:03.456Z",
+        "updated_at": "2026-12-10T01:02:03.456Z",
+    }
+
+
+# 고른 크기가 템플릿 입력으로 저장된다.
+async def test_create_with_size() -> None:
+    repository = FakeJobRepository()
+    request = CreateJobRequest.model_validate(
+        {"name": "ml-practice", "type": "notebook", "size": "large"}
+    )
+    response = await _service(repository).create(owner=_user("alice"), request=request)
+    assert repository.jobs[0].template.size is JobSize.LARGE
+    assert response.size is JobSize.LARGE
+
+
+# 한도·중복 에러는 create_job의 것이 그대로 나간다. 다른 유저와는 이름이 겹쳐도 된다.
+async def test_create_errors() -> None:
+    repository = FakeJobRepository()
+    service = _service(repository)
+    alice = _user("alice")
+    request = CreateJobRequest.model_validate({"name": "nb-0", "type": "notebook"})
+
+    await service.create(owner=_user("bob"), request=request)
+    await _create_many(service, 10)
+    with pytest.raises(MyApiError) as exc_info:
+        await service.create(owner=alice, request=request)
+    assert exc_info.value.error_enum is ErrorEnum.JOB_LIMIT_EXCEEDED
+
+    await service.delete_job(owner_id="alice", job_id=repository.jobs[-1].id)
+    with pytest.raises(MyApiError) as exc_info:
+        await service.create(owner=alice, request=request)
+    assert exc_info.value.error_enum is ErrorEnum.JOB_NAME_DUPLICATED
 
 
 # 정상 삭제: soft delete하고 시계의 시각을 쓴다.
