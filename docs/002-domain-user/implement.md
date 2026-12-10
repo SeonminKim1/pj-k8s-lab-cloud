@@ -7,6 +7,10 @@
 
 - ✔ T2 완료 — `services/password_hashing.py`, `ErrorEnum` 2개, `tests/test_password_hashing.py`, `argon2-cffi` 추가. 테스트 96개 통과.
   - 독립 리뷰 반영: 비ASCII 해시에서 `UnicodeEncodeError`가 올라와 500이 나던 것을 `ValueError` 계열까지 잡아 False로. "DB의 해시는 신뢰한다"를 plan 리스크에 추가.
+- ■ 1단계 완료 — 다음: 2단계 T3 (user 저장소)
+- ▶ 2단계 (순차) T3 시작 — 서비스가 기댈 저장소와 충돌 구분을 실제 MongoDB로 확인한다.
+- ✔ T3 완료 — `repository/user_repository.py`, `tests/integration/conftest.py`(users), `tests/integration/test_user_repository.py`, `tests/test_user_repository.py`. 기본 97개, 통합 18개 통과.
+  - 독립 리뷰: 고칠 것 없음. DB가 필요 없는 `new_id` 테스트를 단위 테스트로 옮김. plan에 없던 파일 `tests/test_user_repository.py` 추가.
 
 ## spec과 달라진 점
 - T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.
@@ -20,3 +24,4 @@
 - [ ] task.md 체크리스트 모두 완료
 
 ## 메모
+- 충돌 구분의 대비책(keyPattern이 없을 때 메시지 문자열 매칭)은 이메일 값이 메시지에 찍혀 이론상 오판할 수 있다. MongoDB 4.2+는 항상 keyPattern을 주고 가입 이메일 검증이 콜론·공백을 거절해 실제 위험은 없다. 바꾼다면 job 저장소와 함께 ` dup key:` 앞부분만 보게 한다.
