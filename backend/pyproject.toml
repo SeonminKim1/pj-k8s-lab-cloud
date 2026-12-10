@@ -3,6 +3,8 @@ name = "pj-k8s-lab-cloud"
 version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
+    "argon2-cffi>=25.1.0",
+    "email-validator>=2.4.0",
     "fastapi>=0.166.0",
     "kubernetes>=37.0.3",
     "pymongo>=4.20.2",

@@ -1,0 +1,42 @@
+# IMPLEMENT: domain-user
+
+## 진행 기록
+- ▶ 1단계 (병렬) T1, T2 시작 — 다른 작업이 기대는 모델·입력 타입과 해시 함수를 먼저 만든다. 하나씩 진행한다.
+- ✔ T1 완료 — `models/user_models.py`, `tests/test_user_models.py`, `email-validator` 추가. 테스트 91개 통과.
+  - 독립 리뷰: 고칠 것 없음. 앞뒤 공백 정책을 묻는 제안에 사용자가 "서버와 화면 둘 다 정리"로 결정. `normalize_email`과 가입 검증에서 공백을 지운다.
+
+- ✔ T2 완료 — `services/password_hashing.py`, `ErrorEnum` 2개, `tests/test_password_hashing.py`, `argon2-cffi` 추가. 테스트 96개 통과.
+  - 독립 리뷰 반영: 비ASCII 해시에서 `UnicodeEncodeError`가 올라와 500이 나던 것을 `ValueError` 계열까지 잡아 False로. "DB의 해시는 신뢰한다"를 plan 리스크에 추가.
+- ■ 1단계 완료 — 다음: 2단계 T3 (user 저장소)
+- ▶ 2단계 (순차) T3 시작 — 서비스가 기댈 저장소와 충돌 구분을 실제 MongoDB로 확인한다.
+- ✔ T3 완료 — `repository/user_repository.py`, `tests/integration/conftest.py`(users), `tests/integration/test_user_repository.py`, `tests/test_user_repository.py`. 기본 97개, 통합 18개 통과.
+  - 독립 리뷰: 고칠 것 없음. DB가 필요 없는 `new_id` 테스트를 단위 테스트로 옮김. plan에 없던 파일 `tests/test_user_repository.py` 추가.
+- ▶ 3단계 (순차) T4 시작 — 모델·해시·저장소를 묶어 가입·로그인·조회 규칙을 완성한다.
+- ✔ T4 완료 — `services/user_service.py`, `tests/test_user_service.py`. 테스트 107개 통과.
+  - Python 3.11이라 제네릭 함수 문법 대신 `TypeVar`·`TypeVarTuple`을 쓴다.
+  - 독립 리뷰: 고칠 것 없음. ID·이메일 동시 충돌 → 재시도 후 이메일 중복 테스트 추가, `_run_hash`의 인자 타입을 `TypeVarTuple`로 검사, 테스트 풀의 `cancel_futures` 전달.
+- ■ 3단계 완료 — 다음: 4단계 T5, T6
+- ▶ 4단계 (병렬) T5, T6 시작 — 하나씩 진행한다.
+- ✔ T5 완료 — `core/dependencies.py`, `main.py` lifespan, `tests/test_dependencies.py`, `tests/integration/test_main.py`, `backend/CLAUDE.md` 고유 모듈, README 환경 변수. 기본 109개, 통합 18개 통과.
+  - 독립 리뷰: 고칠 것 없음. 풀을 클라이언트보다 먼저 만들도록 순서 변경, README의 메모리 설명을 "해시 한 번에 64MiB, 워커 프로세스마다 따로"로, CLAUDE.md 해시 풀 설명을 `dependencies.py` 항목에 합침.
+- ✔ T6 완료 — `tests/integration/test_user_service.py`, `docs/overview.md` `users` 행. 기본 109개, 통합 19개 통과(5회 연속).
+  - 독립 리뷰: 요청 수를 `_CONCURRENT` 상수로 맞춤, overview 행을 다른 행 형식으로 줄임. 리뷰어 실측: 해시가 풀에서 병렬로 끝난 뒤 10개 insert가 5~12ms 안에 몰리고 `uniq_email` 충돌이 매번 9회. ID·이메일 충돌을 섞어도 spec "동시 요청" 표와 일치.
+- ■ 4단계 완료 — 모든 작업 완료.
+- 코드 리뷰(`/code-review`) 반영
+  - 짝 없는 서로게이트(JSON `"\ud800"`)가 든 비밀번호·로그인 이메일이 해시·BSON 인코딩에서 500을 내던 것을, 입력 타입의 `validate_utf8`로 거절해 형식 오류(400)로 바꿈. T2 리뷰는 "입력 단계에서 거절된다"고 봤지만 실제로는 통과했다.
+  - lifespan: 클라이언트 생성이 실패해도 해시 풀이 닫히도록 `try`를 중첩하고 회귀 테스트(`tests/test_main.py`) 추가. 풀 종료는 막히는 호출이라 `asyncio.to_thread`로 이벤트 루프 밖에서 기다린다.
+
+## spec과 달라진 점
+- T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.
+- 코드 리뷰: 비밀번호·로그인 입력에서 UTF-8로 인코딩할 수 없는 문자를 거절한다. spec "입력 형식"·에러 케이스 반영.
+
+## 완료 체크리스트
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·에러 표현(`ErrorEnum`) 준수: models → repository → services, 서비스는 내부 예외만 다룸
+- [x] spec의 정상·에러 케이스를 서비스·통합 테스트로 확인(라우터가 없어 `/docs`·`/redoc` 확인 대상과 README API 표 갱신 없음)
+- [x] `uv run pytest`(114개), `uv run pytest -m integration`(19개) 통과
+- [x] README 환경 변수 표, `backend/CLAUDE.md` 고유 모듈, `docs/overview.md` 갱신
+- [x] task.md 체크리스트 모두 완료
+
+## 메모
+- 충돌 구분의 대비책(keyPattern이 없을 때 메시지 문자열 매칭)은 이메일 값이 메시지에 찍혀 이론상 오판할 수 있다. MongoDB 4.2+는 항상 keyPattern을 주고 가입 이메일 검증이 콜론·공백을 거절해 실제 위험은 없다. 바꾼다면 job 저장소와 함께 ` dup key:` 앞부분만 보게 한다.

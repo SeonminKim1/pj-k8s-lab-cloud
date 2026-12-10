@@ -20,6 +20,19 @@ class ErrorEnum(Enum):
     # 없음·남의 것·삭제됨·잘못된 ID를 구분하지 않는다(존재 여부를 숨김).
     JOB_NOT_FOUND = ("job_not_found", 404, "job을 찾을 수 없습니다.")
 
+    # user
+    USER_EMAIL_DUPLICATED = (
+        "user_email_duplicated",
+        400,
+        "이미 가입된 이메일입니다.",
+    )
+    # 없는 이메일과 틀린 비밀번호를 구분하지 않는다(로그인에서 가입 여부를 숨김).
+    USER_INVALID_CREDENTIALS = (
+        "user_invalid_credentials",
+        401,
+        "이메일 또는 비밀번호가 올바르지 않습니다.",
+    )
+
     def __init__(self, code: str, status_code: int, message: str) -> None:
         self.code = code
         self.status_code = status_code
