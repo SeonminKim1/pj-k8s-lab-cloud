@@ -2,7 +2,7 @@
 
 새 필드에 전용 코드가 필요하면 `VALIDATION_FIELD_ERRORS`에 추가한다.
 이 표는 엔드포인트와 상관없이 body 최상위 필드 이름으로만 찾는다. 다른 의미의 필드에
-`email`·`password` 같은 이름을 쓰지 않는다(예: 노트북 토큰은 `password`가 아니라 `notebook_token`).
+`email`·`password`·`name` 같은 이름을 쓰지 않는다(예: 노트북 토큰은 `password`가 아니라 `notebook_token`).
 """
 
 from collections.abc import Mapping, Sequence
@@ -14,6 +14,7 @@ from src.core.exception.my_exception import ErrorEnum
 VALIDATION_FIELD_ERRORS: Mapping[str, ErrorEnum] = {
     "email": ErrorEnum.USER_INVALID_EMAIL,
     "password": ErrorEnum.USER_INVALID_PASSWORD,
+    "name": ErrorEnum.JOB_INVALID_NAME,
 }
 
 
