@@ -25,7 +25,9 @@
 | 동기화 | Watch + 주기적 resync, 재연결 지수 백오프 | Watch만으로는 재연결 공백에 이벤트를 놓침 |
 | 과금 기준 | Ready 시각부터 | 이미지 pull 지연·실패 시간을 과금하지 않음 |
 | 과금 데이터 | 구간(segment) 문서 + 일 집계 유니크 upsert | 멱등. 구간 닫기와 집계가 다른 문서라 트랜잭션 의존이 낮음 |
+| 금액 정밀도 | 단가는 정수(원/시간). 금액은 `Decimal`로 계산해 Decimal128로 저장하고, 저장·합산 단계에서는 반올림하지 않음. 표시할 때만 소수 둘째 자리 반올림(ROUND_HALF_UP) | float 오차가 없고, 일 집계를 다시 돌리거나 기간 합계를 내도 반올림 오차가 쌓이지 않음 |
 | 중지 | replicas 0, 리소스 유지 | 재시작이 빠르고 중지 중엔 과금 없음 |
+| 스토리지 과금 | 하지 않음. 컴퓨트(Ready 구간)만 과금하고, 중지 중 PVC 보관은 무료 | 과금 대상을 하나로 두어 구간·집계 모델을 단순하게 유지. 대가: 중지된 job이 디스크를 계속 차지해도 비용이 없음. 개수 제한(10개)과 프리셋의 고정 용량으로 총량을 묶음 |
 | 인증 | API 안에 가입·로그인·JWT | 외부 인증 서비스 없이 최소 구현 |
 | GPU | 실제 GPU 대신 확장 리소스(`example.com/gpu`) | 비용 없이 흐름 검증 |
 | 개발 방식 | `/sdd-feat` (PRD → SPEC → PLAN → TASK → IMPLEMENT) | 기능 문서는 `docs/NNN-<feature-name>/` |
@@ -95,7 +97,7 @@ flowchart LR
 | `users` | user_id, email, password_hash, created_at | email·user_id 유니크 |
 | `jobs` | owner_id, namespace, name, type, template(size), resources(매니페스트: PVC·Deployment·Service), slot, desired_state, status, reason, is_deleted, created_at, updated_at, deleted_at | (owner_id, name)·(owner_id, slot) 부분 유니크 |
 | `usage_segments` | job_id, owner_id, size, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | job당 열린 구간 1개(부분 유니크) |
-| `daily_usage` | owner_id, job_id, date, seconds, amount | (owner_id, job_id, date) 유니크 |
+| `daily_usage` | owner_id, job_id, date, seconds, amount(Decimal128) | (owner_id, job_id, date) 유니크 |
 
 필드·인덱스 확정은 기능 SPEC·PLAN에서 하고, 달라지면 이 표를 고친다.
 
