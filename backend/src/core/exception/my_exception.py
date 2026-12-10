@@ -33,6 +33,27 @@ class ErrorEnum(Enum):
         "이메일 또는 비밀번호가 올바르지 않습니다.",
     )
 
+    # 요청 검증 에러(422 → 400)의 필드별 코드. 비밀번호 메시지에 길이를 쓰지 않는 것은
+    # 가입(8~128자)과 로그인(1~128자)이 함께 쓰기 때문이다.
+    USER_INVALID_EMAIL = (
+        "user_invalid_email",
+        400,
+        "이메일 형식이 올바르지 않습니다.",
+    )
+    USER_INVALID_PASSWORD = (
+        "user_invalid_password",
+        400,
+        "비밀번호 형식이 올바르지 않습니다.",
+    )
+
+    # auth
+    # 헤더 없음·형식 오류·서명 불일치·만료·없는 유저를 구분하지 않는다.
+    AUTH_INVALID_TOKEN = (
+        "auth_invalid_token",
+        401,
+        "인증 토큰이 없거나 올바르지 않습니다.",
+    )
+
     def __init__(self, code: str, status_code: int, message: str) -> None:
         self.code = code
         self.status_code = status_code
