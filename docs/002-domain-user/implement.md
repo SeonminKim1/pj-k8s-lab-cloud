@@ -19,17 +19,20 @@
 - ▶ 4단계 (병렬) T5, T6 시작 — 하나씩 진행한다.
 - ✔ T5 완료 — `core/dependencies.py`, `main.py` lifespan, `tests/test_dependencies.py`, `tests/integration/test_main.py`, `backend/CLAUDE.md` 고유 모듈, README 환경 변수. 기본 109개, 통합 18개 통과.
   - 독립 리뷰: 고칠 것 없음. 풀을 클라이언트보다 먼저 만들도록 순서 변경, README의 메모리 설명을 "해시 한 번에 64MiB, 워커 프로세스마다 따로"로, CLAUDE.md 해시 풀 설명을 `dependencies.py` 항목에 합침.
+- ✔ T6 완료 — `tests/integration/test_user_service.py`, `docs/overview.md` `users` 행. 기본 109개, 통합 19개 통과(5회 연속).
+  - 독립 리뷰: 요청 수를 `_CONCURRENT` 상수로 맞춤, overview 행을 다른 행 형식으로 줄임. 리뷰어 실측: 해시가 풀에서 병렬로 끝난 뒤 10개 insert가 5~12ms 안에 몰리고 `uniq_email` 충돌이 매번 9회. ID·이메일 충돌을 섞어도 spec "동시 요청" 표와 일치.
+- ■ 4단계 완료 — 모든 작업 완료.
 
 ## spec과 달라진 점
 - T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
-- [ ] 레이어 규칙·에러 표현(`ErrorEnum`) 준수
-- [ ] spec의 정상·에러 케이스를 서비스·통합 테스트로 확인(라우터가 없어 `/docs` 확인 대상 없음)
-- [ ] `uv run pytest`, `uv run pytest -m integration` 통과
-- [ ] README 환경 변수 표, `backend/CLAUDE.md` 고유 모듈, `docs/overview.md` 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·에러 표현(`ErrorEnum`) 준수: models → repository → services, 서비스는 내부 예외만 다룸
+- [x] spec의 정상·에러 케이스를 서비스·통합 테스트로 확인(라우터가 없어 `/docs`·`/redoc` 확인 대상과 README API 표 갱신 없음)
+- [x] `uv run pytest`(109개), `uv run pytest -m integration`(19개) 통과
+- [x] README 환경 변수 표, `backend/CLAUDE.md` 고유 모듈, `docs/overview.md` 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - 충돌 구분의 대비책(keyPattern이 없을 때 메시지 문자열 매칭)은 이메일 값이 메시지에 찍혀 이론상 오판할 수 있다. MongoDB 4.2+는 항상 keyPattern을 주고 가입 이메일 검증이 콜론·공백을 거절해 실제 위험은 없다. 바꾼다면 job 저장소와 함께 ` dup key:` 앞부분만 보게 한다.

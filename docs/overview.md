@@ -94,7 +94,7 @@ flowchart LR
 ### 데이터 모델 (MongoDB)
 | 컬렉션 | 주요 필드 | 제약 |
 |---|---|---|
-| `users` | user_id, email, password_hash, created_at | email·user_id 유니크 |
+| `users` | _id(유저 ID), email, password_hash, created_at | email 유니크 |
 | `jobs` | owner_id, namespace, name, type, template(size), resources(매니페스트: PVC·Deployment·Service), slot, desired_state, status, reason, is_deleted, created_at, updated_at, deleted_at | (owner_id, name)·(owner_id, slot) 부분 유니크 |
 | `usage_segments` | job_id, owner_id, size, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | job당 열린 구간 1개(부분 유니크) |
 | `daily_usage` | owner_id, job_id, date, seconds, amount(Decimal128) | (owner_id, job_id, date) 유니크 |
