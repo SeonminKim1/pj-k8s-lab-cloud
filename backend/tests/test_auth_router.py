@@ -15,7 +15,13 @@ from src.main import app
 from src.repository.user_repository import UserRepository
 from src.schemas.auth_request import LOGIN_EXAMPLES, SIGNUP_EXAMPLES
 from src.schemas.auth_response import TOKEN_RESPONSE_EXAMPLE, TokenResponse
-from src.schemas.error_response import ERROR_400, ERROR_401, ERROR_500, ErrorResponse
+from src.schemas.error_response import (
+    ERROR_400,
+    ERROR_401,
+    ERROR_500,
+    LOGIN_ERROR_401,
+    ErrorResponse,
+)
 from src.schemas.user_response import USER_RESPONSE_EXAMPLE, UserResponse
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
@@ -77,11 +83,11 @@ def _post_json(client: TestClient, path: str, body: dict[str, str]) -> Any:
 
 
 def _assert_error(response: Any, status_code: int, code: str) -> None:
-    """에러 응답의 상태·code. 401에는 WWW-Authenticate: Bearer가 붙고 그 밖에는 없다."""
+    """에러 응답의 상태·code. 토큰 401에만 WWW-Authenticate: Bearer가 붙는다(로그인 실패 401에는 없다)."""
     assert response.status_code == status_code
     assert response.json()["code"] == code
     assert set(response.json()) == {"code", "message"}
-    if status_code == 401:
+    if code == "auth_invalid_token":
         assert response.headers["www-authenticate"] == "Bearer"
     else:
         assert "www-authenticate" not in response.headers
@@ -293,7 +299,7 @@ def test_response_examples() -> None:
     assert token.model_dump(mode="json") == TOKEN_RESPONSE_EXAMPLE
     user = UserResponse.model_validate(USER_RESPONSE_EXAMPLE)
     assert user.model_dump(mode="json") == USER_RESPONSE_EXAMPLE
-    for doc in (ERROR_400, ERROR_401, ERROR_500):
+    for doc in (ERROR_400, ERROR_401, LOGIN_ERROR_401, ERROR_500):
         for response in doc.values():
             example = response["content"]["application/json"]["example"]
             assert ErrorResponse.model_validate(example).model_dump() == example
@@ -312,3 +318,15 @@ def test_openapi() -> None:
     assert set(paths[_SIGNUP]["post"]["responses"]) == {"201", "400", "500"}
     assert set(paths[_LOGIN]["post"]["responses"]) == {"200", "400", "401", "500"}
     assert set(paths[_ME]["get"]["responses"]) == {"200", "401", "500"}
+    # 401 example은 실제로 돌려주는 code다.
+    login_401 = paths[_LOGIN]["post"]["responses"]["401"]
+    me_401 = paths[_ME]["get"]["responses"]["401"]
+    example = "content", "application/json", "example"
+    assert _dig(login_401, example)["code"] == "user_invalid_credentials"
+    assert _dig(me_401, example)["code"] == "auth_invalid_token"
+
+
+def _dig(value: Any, keys: tuple[str, ...]) -> Any:
+    for key in keys:
+        value = value[key]
+    return value

@@ -53,9 +53,14 @@ app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
 def _error_response(error: ErrorEnum) -> JSONResponse:
     """`ErrorEnum` 항목을 `{code, message}` 응답으로 만든다.
 
-    401에는 `WWW-Authenticate: Bearer`를 붙인다(RFC 7235는 401에 이 헤더를 요구한다).
+    토큰 401(`AUTH_INVALID_TOKEN`)에만 `WWW-Authenticate: Bearer`를 붙인다(RFC 6750).
+    로그인 실패 401에는 붙이지 않는다. Bearer 토큰으로 다시 시도하라는 뜻이라 클라이언트가 토큰 만료로 오해한다.
     """
-    headers = {"WWW-Authenticate": "Bearer"} if error.status_code == 401 else None
+    headers = (
+        {"WWW-Authenticate": "Bearer"}
+        if error is ErrorEnum.AUTH_INVALID_TOKEN
+        else None
+    )
     return JSONResponse(
         status_code=error.status_code,
         content={"code": error.code, "message": error.message},

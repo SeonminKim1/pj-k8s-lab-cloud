@@ -48,8 +48,15 @@ ERROR_400: dict[int | str, dict[str, Any]] = {
 }
 ERROR_401: dict[int | str, dict[str, Any]] = {
     401: _error_doc(
-        "인증 실패(토큰 없음·잘못됨·만료, 잘못된 자격 증명)",
+        "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
         _enum_body(ErrorEnum.AUTH_INVALID_TOKEN),
+    )
+}
+# 로그인 실패 401. 로그인은 토큰 에러가 아니라 자격 증명 에러를 돌려주므로 example이 다르다.
+LOGIN_ERROR_401: dict[int | str, dict[str, Any]] = {
+    401: _error_doc(
+        "이메일 또는 비밀번호가 틀림(없는 이메일과 구분하지 않음)",
+        _enum_body(ErrorEnum.USER_INVALID_CREDENTIALS),
     )
 }
 ERROR_500: dict[int | str, dict[str, Any]] = {

@@ -63,6 +63,7 @@
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
+| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | **외부 공개 전 필수**(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
 | [ ] | `component-idle-stop` | operator가 JupyterLab `/api/status`의 마지막 활동 시각을 주기적으로 확인해 N분 이상 활동이 없으면 desired_state=stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 `ui-job-list` 수정 |
 | [ ] | `domain-job-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
 | [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 job 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |

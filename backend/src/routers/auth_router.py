@@ -12,7 +12,7 @@ from src.schemas.auth_request import (
     SignupRequest,
 )
 from src.schemas.auth_response import TOKEN_RESPONSE_EXAMPLE, TokenResponse
-from src.schemas.error_response import ERROR_400, ERROR_401, ERROR_500
+from src.schemas.error_response import ERROR_400, ERROR_500, LOGIN_ERROR_401
 from src.schemas.user_response import USER_RESPONSE_EXAMPLE, UserResponse
 from src.services.auth_service import AuthService
 
@@ -44,7 +44,7 @@ async def signup(
     description=f"이메일과 비밀번호가 맞으면 access token을 발급한다. {_ERRORS_DOC}",
     responses={
         200: {"content": {"application/json": {"example": TOKEN_RESPONSE_EXAMPLE}}},
-        **ERROR_401,
+        **LOGIN_ERROR_401,
     },
 )
 async def login(

@@ -29,17 +29,25 @@
 - ▶ 6단계 (순차) T7 시작 — 실제 MongoDB 통합 테스트와 README·모듈 문서·설계 기록·로드맵 갱신.
 - ✔ T7 완료 — `tests/integration/test_auth_api.py`, 루트 `README.md`(API 표, 환경 변수, 실행 시 `JWT_SECRET_KEY`), `backend/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 4장(인증)·이력서 요약, `docs/roadmap.md`. 기본 232개, 통합 21개 통과.
   - 서버를 띄워 `/docs`·`/redoc`을 직접 확인하는 명령은 이 세션에서 실행 권한이 거부되어 하지 못했다. 같은 흐름은 통합 테스트(실제 lifespan·MongoDB·argon2·JWT)로, OpenAPI example은 T6 테스트로 확인했다.
+- ■ 6단계 완료 — 모든 작업 완료.
+- T7 독립 리뷰 반영: design-notes의 "401 케이스 12가지"를 "11가지와 만료"로, 이력서 요약의 "35종이 모두 401"을 테스트로 확인한 것과 리뷰어 실험(500 없음)으로 나눠 고쳤다. 4.3에 버린 선택지와 대가를 채웠다.
+- 코드 리뷰(`/code-review`) 반영
+  - 로그인 401 문서 example이 `auth_invalid_token`이었다 → `LOGIN_ERROR_401`(`user_invalid_credentials`)로 분리하고 OpenAPI 테스트에 example code 확인을 더했다.
+  - `WWW-Authenticate`를 토큰 401에만 붙인다(사용자 결정). spec 수정.
+  - 검증 에러 필드 표가 전역이라는 점을 주석·`backend/CLAUDE.md`에 적었다.
+  - 로그인 rate limit 없음(해시 풀 고갈·무차별 대입)은 범위 밖으로 두고 spec "알려진 위험", design-notes 4.4, 로드맵에 기록했다(사용자 결정).
 
 ## spec과 달라진 점
 - `JWT_EXPIRE_MINUTES`에 상한 1440분과 ASCII 숫자 형식을 더했다(spec 수정).
+- `WWW-Authenticate: Bearer`는 토큰 401에만 붙인다(spec 수정, 코드 리뷰).
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
-- [ ] 레이어 규칙·에러 표현(`ErrorEnum` / 상태 코드) 준수
-- [ ] spec의 정상·에러 케이스를 `/docs`에서 직접 호출해 확인
-- [ ] `uv run pytest`, `uv run pytest -m integration` 통과
-- [ ] `/redoc`에서 요청·응답 example이 실제 값으로 보임
-- [ ] README API 표·환경 변수 표 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·에러 표현(`ErrorEnum` / 상태 코드) 준수
+- [ ] spec의 정상·에러 케이스를 `/docs`에서 직접 호출해 확인 — 서버 실행 권한이 거부되어 사용자 확인 대기. 같은 흐름은 통합 테스트로 확인
+- [x] `uv run pytest`(232개), `uv run pytest -m integration`(21개) 통과
+- [ ] `/redoc`에서 요청·응답 example이 실제 값으로 보임 — 화면 확인은 사용자 대기. example 값은 T6 테스트로 확인
+- [x] README API 표·환경 변수 표 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모

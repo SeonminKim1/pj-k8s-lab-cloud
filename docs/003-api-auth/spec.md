@@ -38,7 +38,7 @@
 - body의 정의되지 않은 필드는 무시한다.
 
 ### 현재 유저 의존성
-보호된 API는 이 의존성으로 유저를 받는다. 아래 단계 중 하나라도 실패하면 모두 `AUTH_INVALID_TOKEN`(401)이다. 실패 이유는 응답으로 구분하지 않는다. 응답 본문은 다른 에러와 같은 `{code, message}`이고(FastAPI `HTTPBearer` 기본 응답 `{"detail"}`을 쓰지 않는다), 헤더에 `WWW-Authenticate: Bearer`를 붙인다(RFC 6750).
+보호된 API는 이 의존성으로 유저를 받는다. 아래 단계 중 하나라도 실패하면 모두 `AUTH_INVALID_TOKEN`(401)이다. 실패 이유는 응답으로 구분하지 않는다. 응답 본문은 다른 에러와 같은 `{code, message}`이고(FastAPI `HTTPBearer` 기본 응답 `{"detail"}`을 쓰지 않는다), 헤더에 `WWW-Authenticate: Bearer`를 붙인다(RFC 6750). 로그인 실패 401(`USER_INVALID_CREDENTIALS`)에는 붙이지 않는다. Bearer 토큰으로 다시 시도하라는 뜻이라 클라이언트가 토큰 만료로 오해하기 때문이다.
 1. `Authorization` 헤더가 `Bearer <토큰>` 형식인지 본다. scheme은 대소문자를 무시한다. 헤더가 없거나, scheme이 다르거나, 토큰이 비었으면 실패다.
 2. 서명(HS256)과 `exp`를 검증한다. `sub`·`iat`·`exp` 중 하나라도 없으면 실패다.
 3. `sub`가 유저 ID 형식(`models/k8s_names.py`)을 만족하는지 본다. 아니면 DB를 조회하지 않고 실패다.
@@ -150,6 +150,9 @@
 - MongoDB `users`(`domain-user`). 이 기능은 새 컬렉션·인덱스를 만들지 않는다.
 - 새 의존 패키지: JWT 라이브러리(PLAN에서 정한다).
 - 문서 갱신: README API 표, README 환경 변수(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`).
+
+## 알려진 위험 (범위 밖)
+- **로그인 시도 횟수 제한이 없다**: 로그인 요청을 대량으로 보내면 argon2 검증이 해시 풀(`PASSWORD_HASH_CONCURRENCY`)에 쌓여 다른 가입·로그인이 밀리고, 알려진 이메일에 대한 비밀번호 무차별 대입도 막지 못한다. PRD에서 rate limit을 범위 밖으로 정했다. 외부에 공개하기 전에 `api-auth-rate-limit`(로드맵)으로 막는다.
 
 ## 다른 기능에 넘기는 규칙
 | 기능 | 지켜야 할 것 |

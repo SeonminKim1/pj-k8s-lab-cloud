@@ -18,7 +18,7 @@ cd backend && uv run uvicorn src.main:app --reload   # → http://localhost:8000
 cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
 ```
 
-**통합 테스트**: 동시성 규칙(개수 제한, 이름 중복)은 실제 MongoDB로 확인한다. 기본 `pytest`에서는 빠진다.
+**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복)과 가입·로그인 흐름은 실제 MongoDB로 확인한다. 기본 `pytest`에서는 빠진다.
 
 ```sh
 docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8   # 처음 한 번

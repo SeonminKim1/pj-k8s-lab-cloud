@@ -92,3 +92,9 @@
 - **요청마다 DB 조회 1번**: 현재 유저 의존성이 매번 `users`를 `_id`로 조회한다. 기본 인덱스라 가볍고, 지워진 유저를 바로 막기 위해 PRD에서 정한 비용이다.
 - **OpenAPI 후처리**: FastAPI가 422 응답을 자동으로 넣는 방식이 바뀌면 `build_openapi`가 놓칠 수 있다. 라우터 테스트의 "OpenAPI에 422 없음"이 잡는다.
 - **로그인 401의 `WWW-Authenticate`**: 브라우저는 `Bearer` scheme에 로그인 창을 띄우지 않으므로 콘솔 동작에 영향이 없다.
+
+## 변경: 2026-12-11 코드 리뷰 반영
+- `main.py`: `WWW-Authenticate: Bearer`를 모든 401이 아니라 `AUTH_INVALID_TOKEN`에만 붙인다. 로그인 실패 401에 붙이면 클라이언트가 토큰 만료로 오해한다(사용자 결정).
+- `schemas/error_response.py`: 로그인 전용 401 문서 `LOGIN_ERROR_401`(example `user_invalid_credentials`). `ERROR_401`은 토큰 에러만 다룬다.
+- `core/exception/validation.py`: 필드 이름 표가 엔드포인트와 상관없이 적용된다는 점을 주석과 `backend/CLAUDE.md`에 적었다.
+- 로그인 rate limit은 범위 밖으로 두고 spec "알려진 위험"과 로드맵에 기록했다(사용자 결정).
