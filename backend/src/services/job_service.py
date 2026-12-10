@@ -33,8 +33,11 @@ class JobService:
         """API용 생성: 요청을 템플릿 입력으로 바꿔 `create_job`을 부르고 응답으로 돌려준다.
 
         소유자는 인증된 유저(`owner.id`)만 쓴다. 요청 본문에는 소유자 필드가 없다.
-        지금은 타입이 notebook뿐이라 `request.type`을 보지 않는다. 타입을 더하면 여기서 나눈다.
+        타입을 더하면 여기서 타입별 템플릿으로 나눈다.
         """
+        # 처리하지 않는 타입은 notebook으로 만들지 않고 실패시킨다(요청 스키마만 넓히는 실수 방지).
+        if request.type is not JobType.NOTEBOOK:
+            raise ValueError(f"처리하지 않는 job 타입: {request.type}")
         job = await self.create_job(
             owner_id=owner.id,
             name=request.name,

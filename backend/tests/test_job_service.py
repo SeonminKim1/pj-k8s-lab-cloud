@@ -157,6 +157,17 @@ async def test_create() -> None:
     }
 
 
+# 요청 스키마가 넓어져 처리하지 않는 타입이 들어오면 notebook을 만들지 않고 실패한다.
+async def test_create_unhandled_type() -> None:
+    repository = FakeJobRepository()
+    request = CreateJobRequest.model_construct(
+        name="site", type="web", size=JobSize.SMALL
+    )
+    with pytest.raises(ValueError, match="처리하지 않는 job 타입"):
+        await _service(repository).create(owner=_user("alice"), request=request)
+    assert repository.jobs == []
+
+
 # 고른 크기가 템플릿 입력으로 저장된다.
 async def test_create_with_size() -> None:
     repository = FakeJobRepository()

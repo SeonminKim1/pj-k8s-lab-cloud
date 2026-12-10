@@ -1,5 +1,7 @@
 from enum import Enum
 
+from src.models.k8s_names import JOB_NAME_RULE
+
 
 class ErrorEnum(Enum):
     """비즈니스 에러 종류별로 (코드, HTTP 상태 코드, 메시지)를 한 번에 정의한다."""
@@ -21,10 +23,7 @@ class ErrorEnum(Enum):
     JOB_INVALID_NAME = (
         "job_invalid_name",
         400,
-        (
-            "job 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며,"
-            " 영소문자·숫자·'-'만 쓸 수 있습니다."
-        ),
+        JOB_NAME_RULE,
     )
     # 없음·남의 것·삭제됨·잘못된 ID를 구분하지 않는다(존재 여부를 숨김).
     JOB_NOT_FOUND = ("job_not_found", 404, "job을 찾을 수 없습니다.")

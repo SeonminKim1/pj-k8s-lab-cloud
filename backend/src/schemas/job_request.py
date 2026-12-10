@@ -5,7 +5,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, Field
 
 from src.models.job_models import JobSize, JobType
-from src.models.k8s_names import JobName
+from src.models.k8s_names import JOB_NAME_RULE, JobName
 
 
 class CreateJobRequest(BaseModel):
@@ -16,8 +16,7 @@ class CreateJobRequest(BaseModel):
     """
 
     name: JobName = Field(
-        description="job 이름. DNS-1035 label: 영소문자로 시작, 영소문자·숫자·'-'만, "
-        "영소문자나 숫자로 끝나는 1~30자. 삭제되지 않은 자기 job끼리 중복 불가"
+        description=f"{JOB_NAME_RULE} 삭제되지 않은 자기 job끼리 중복 불가"
     )
     # 타입이 하나뿐이라 유니언이 아니라 Literal로 둔다(유니언은 에러 loc에 타입 이름이 끼어
     # 필드별 코드가 깨진다). JobType 전체가 아니라 값 하나만 허용해, enum이 늘어도 요청이

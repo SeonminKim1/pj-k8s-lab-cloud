@@ -13,6 +13,11 @@ _USER_ID_PATTERN = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")
 # job 이름: DNS-1035 label(소문자로 시작, 영숫자로 끝). 접속 URL 호스트를 위해 30자로 제한한다.
 JOB_NAME_MAX_LENGTH = 30
 _JOB_NAME_PATTERN = re.compile(r"[a-z]([-a-z0-9]*[a-z0-9])?")
+# 유저에게 보이는 job 이름 규칙 설명. 검증 에러·API 에러 메시지·`/docs`가 함께 쓴다.
+JOB_NAME_RULE = (
+    f"job 이름은 1~{JOB_NAME_MAX_LENGTH}자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며,"
+    " 영소문자·숫자·'-'만 쓸 수 있습니다."
+)
 
 NAMESPACE_PREFIX = "user-"
 
@@ -65,9 +70,7 @@ def validate_user_id(value: str) -> str:
 def validate_job_name(value: str) -> str:
     """job 이름 형식이 아니면 ValueError. Pydantic 검증기로도 쓴다."""
     if not is_job_name(value):
-        raise ValueError(
-            "job 이름은 소문자로 시작하고 소문자·숫자·'-'만, 영숫자로 끝나는 1~30자여야 합니다."
-        )
+        raise ValueError(JOB_NAME_RULE)
     return value
 
 
