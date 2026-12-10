@@ -3,20 +3,27 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+from src.core.auth_settings import load_auth_settings
 from src.core.db.mongodb import create_mongo_client, get_database
 from src.core.dependencies import (
     build_hash_executor,
     build_job_repository,
     build_user_repository,
 )
-from src.core.exception.my_exception import MyApiError
+from src.core.exception.my_exception import ErrorEnum, MyApiError
+from src.core.exception.validation import error_for_validation
+from src.core.openapi import build_openapi
+from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
-# 시작: DB 연결, 해시 풀, 인덱스 생성. 종료: 풀·연결 정리. API 프로세스는 클러스터 설정을 읽지 않는다.
+# 시작: JWT 설정, 해시 풀, DB 연결, 인덱스 생성. 종료: 풀·연결 정리. API 프로세스는 클러스터 설정을 읽지 않는다.
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # 설정을 가장 먼저 읽는다: 키가 없거나 약하면 아무것도 열기 전에 기동이 실패한다.
+    app.state.auth_settings = load_auth_settings()
     # 풀을 먼저 만든다: 풀 설정이 잘못돼 실패하면 아직 아무것도 열리지 않았다.
     # 이후 클라이언트 생성·인덱스 생성 중 어디서 실패해도 바깥 finally가 풀을 닫는다.
     hash_executor = build_hash_executor()
@@ -36,21 +43,39 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+# 422를 400으로 바꿔 응답하므로 문서에서도 422를 지운다.
+app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
+
+
+def _error_response(error: ErrorEnum) -> JSONResponse:
+    """`ErrorEnum` 항목을 `{code, message}` 응답으로 만든다.
+
+    401에는 `WWW-Authenticate: Bearer`를 붙인다(RFC 7235는 401에 이 헤더를 요구한다).
+    """
+    headers = {"WWW-Authenticate": "Bearer"} if error.status_code == 401 else None
+    return JSONResponse(
+        status_code=error.status_code,
+        content={"code": error.code, "message": error.message},
+        headers=headers,
+    )
 
 
 # MyApiError는 error_enum에 담긴 상태 코드로 구조화된 JSON 응답을 돌려준다.
 @app.exception_handler(MyApiError)
 async def my_api_error_handler(request: Request, exc: MyApiError) -> JSONResponse:
-    return JSONResponse(
-        status_code=exc.error_enum.status_code,
-        content={"code": exc.error_enum.code, "message": exc.error_enum.message},
-    )
+    return _error_response(exc.error_enum)
+
+
+# 요청 검증 에러(422)는 첫 에러의 필드에 맞는 코드 하나로 400 응답한다.
+# 에러에는 입력값(비밀번호 원문일 수 있음)이 들어 있으므로 응답에 싣지 않고 로그도 남기지 않는다.
+@app.exception_handler(RequestValidationError)
+async def validation_error_handler(
+    request: Request, exc: RequestValidationError
+) -> JSONResponse:
+    return _error_response(error_for_validation(exc.errors()))
 
 
 # 그 외 모든 예외는 500 unknown_error로 통일한다.
 @app.exception_handler(Exception)
 async def unknown_error_handler(request: Request, exc: Exception) -> JSONResponse:
-    return JSONResponse(
-        status_code=500,
-        content={"code": "unknown_error", "message": "알 수 없는 오류가 발생했습니다."},
-    )
+    return JSONResponse(status_code=500, content=UNKNOWN_ERROR_BODY)

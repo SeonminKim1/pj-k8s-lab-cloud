@@ -13,6 +13,10 @@
 - ▶ 3단계 (병렬) T3 시작 — 유저 서비스와 토큰 서비스를 묶어 가입·로그인·현재 유저 확인을 만든다.
 - ✔ T3 완료 — `services/auth_service.py`, `tests/test_auth_service.py`, `tests/fakes.py`(가짜 시계·저장소를 `test_user_service.py`·`test_token_service.py`에서 옮김, plan에 없던 파일). 테스트 177개 통과.
   - 독립 리뷰: 고칠 것 없음. 없는 이메일 로그인·중복 가입은 서비스 계층에서 이미 확인했고, HTTP에서는 T5 에러 표 테스트가 다룬다.
+- ▶ 3단계 (병렬) T4 시작 — lifespan 맨 앞 설정 로드, 검증 에러·401·500 핸들러, OpenAPI 422 제거.
+- ✔ T4 완료 — `main.py`, `core/openapi.py`, `tests/test_main.py`(키 없음), `tests/test_openapi.py`. 기본 180개, 통합 19개 통과.
+  - 독립 리뷰: 고칠 것 없음. 실제 앱에 임시 라우트를 붙여 검증 에러 응답·DEBUG 로그에 입력값이 없음, 401에만 `WWW-Authenticate`, 500 본문이 `UNKNOWN_ERROR_BODY`, `/openapi.json`에 422 없음을 확인했다. 500 대표 테스트는 task.md대로 T6에서 만든다.
+- ■ 3단계 완료 — 다음: 4단계 T5 (의존성 조립과 라우터 연결)
 
 ## spec과 달라진 점
 - `JWT_EXPIRE_MINUTES`에 상한 1440분과 ASCII 숫자 형식을 더했다(spec 수정).
