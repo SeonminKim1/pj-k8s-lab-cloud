@@ -31,15 +31,16 @@ user는 콘솔에 가입한 사람 한 명이다.
   - ASCII 주소만 받는다. 유니코드 로컬 부분은 소문자화 결과가 일정하지 않고, IDN 도메인은 유니코드와 punycode 표기가 서로 다른 문자열이 되어 중복 검사를 피해 갈 수 있다.
   - `allow_smtputf8=False`는 로컬 부분만 막는다. 그래서 입력과 `normalized`가 모두 ASCII인지 따로 확인한다. punycode 도메인(`xn--`)도 `normalized`가 유니코드로 바뀌므로 거절된다.
   - `test`, `localhost` 같은 특수 용도 도메인은 거절된다. 테스트와 example은 `example.com`을 쓴다.
+- 앞뒤 공백은 검증 전에 지운다. 콘솔을 거치지 않고 API를 바로 호출해도 같은 값이 되게 하기 위해서다. 입력 화면(`ui-login`)도 따로 정리한다.
 - 저장 값은 검증 결과의 `normalized`를 전체 소문자로 바꾼 것이다.
-- 소문자화는 `normalize_email` 함수 하나에서만 한다. 가입과 로그인이 함께 쓴다.
+- 공백 제거와 소문자화는 `normalize_email` 함수 하나에서만 한다. 가입과 로그인이 함께 쓴다.
 
 ### 입력 형식 (`models/user_models.py`)
 | 타입 | 쓰는 곳 | 규칙 |
 |---|---|---|
 | `Email` | 가입 | 위 "이메일 정규화"의 검증을 거친 뒤 정규화한 값 |
 | `Password` | 가입 | 8~128자(문자 수 기준). 문자 종류는 제한하지 않는다 |
-| 로그인 이메일·비밀번호 | 로그인 | 1~254자, 1~128자 문자열. 형식 규칙은 적용하지 않는다(규칙이 엄격해져도 기존 유저가 로그인할 수 있게). 이메일은 서비스가 `normalize_email`로 소문자화한다 |
+| 로그인 이메일·비밀번호 | 로그인 | 1~254자, 1~128자 문자열. 형식 규칙은 적용하지 않는다(규칙이 엄격해져도 기존 유저가 로그인할 수 있게). 이메일은 서비스가 `normalize_email`로 정규화한다 |
 
 ## 상태
 없음.
@@ -73,7 +74,7 @@ user는 콘솔에 가입한 사람 한 명이다.
 3. 만든 유저를 돌려준다.
 
 ### 자격 증명 확인 — `UserService.authenticate(email, password) → User`
-1. 이메일을 `normalize_email`로 소문자화해 유저를 찾는다.
+1. 이메일을 `normalize_email`로 정규화해 유저를 찾는다.
 2. 없으면 `verify_dummy`를 실행한 뒤 `USER_INVALID_CREDENTIALS`.
 3. 비밀번호가 틀리면 `USER_INVALID_CREDENTIALS`.
 4. 맞으면 유저를 돌려준다.

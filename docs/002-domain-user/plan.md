@@ -9,7 +9,7 @@
 
 ### `src/models/`
 - **`user_models.py`** (새 파일): user 도메인 모델과 입력 타입.
-  - `normalize_email(value) → str`: 소문자화. 가입·로그인이 함께 쓰는 유일한 정규화 함수다.
+  - `normalize_email(value) → str`: 앞뒤 공백 제거 + 소문자화. 가입·로그인이 함께 쓰는 유일한 정규화 함수다.
   - `validate_email_address(value) → str`: `email_validator.validate_email(check_deliverability=False, allow_smtputf8=False, strict=True)`로 검증한다. 입력과 `normalized`가 모두 ASCII가 아니면 거절하고(IDN·전각 도메인은 `allow_smtputf8`로 막히지 않는다), `normalized`를 `normalize_email`로 바꿔 돌려준다. 실패하면 `ValueError`(`EmailNotValidError`가 `ValueError`의 하위 클래스).
   - 입력 타입(`Annotated`)
     - `Email`: `validate_email_address` 검증기. 전체 254자와 로컬 부분 64자(`strict=True`)는 `email-validator`가 확인한다.
