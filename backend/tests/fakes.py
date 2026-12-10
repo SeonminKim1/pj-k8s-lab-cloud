@@ -2,10 +2,15 @@
 
 from datetime import datetime
 
+from src.core.auth_settings import AuthSettings
 from src.models.job_models import Job
 from src.models.user_models import User
 from src.repository.job_repository import JobNameConflictError, JobSlotConflictError
 from src.repository.user_repository import UserEmailConflictError, UserIdConflictError
+from src.services.token_service import TokenService
+
+# 라우터 테스트가 쓰는 고정 JWT 키(32바이트 이상).
+FAKE_JWT_SECRET_KEY = "router-test-secret-key-0123456789abcdef"
 
 
 class FakeClock:
@@ -16,6 +21,14 @@ class FakeClock:
 
     def now(self) -> datetime:
         return self.current
+
+
+def make_token_service(clock: FakeClock) -> TokenService:
+    """고정 키·만료 60분·주입한 시계로 만든 실제 토큰 서비스."""
+    return TokenService(
+        settings=AuthSettings(secret_key=FAKE_JWT_SECRET_KEY, expire_minutes=60),
+        clock=clock,
+    )
 
 
 class FakeUserRepository:

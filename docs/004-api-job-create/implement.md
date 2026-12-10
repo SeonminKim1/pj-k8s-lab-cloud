@@ -10,3 +10,7 @@
 - ✔ T2 완료 — `JobService.create`, `tests/fakes.py`(`FakeJobRepository` 이동), `tests/test_job_service.py`(공용 `FakeClock(now)` 사용, `create` 테스트 3개). 테스트 253개 통과.
   - 독립 리뷰: 고칠 것 없음. 기존 job 서비스 테스트 10개가 모두 남았고 순환 import가 없다. `create`가 `request.type`을 보지 않는 이유와 타입 추가 시 나눌 위치를 docstring에 적었다.
 - ■ 2단계 완료 — 다음: 3단계 T3 (라우터 연결과 에러 표·문서 확인)
+- ▶ 3단계 (순차) T3 시작 — `POST /api/v1/jobs`를 연결하고, 실제 토큰 흐름으로 SPEC 에러 표를 확인한다.
+- ✔ T3 완료 — `routers/job_router.py`, `main.py` 등록, `tests/fakes.py`(`make_token_service`), `tests/test_job_router.py`. 테스트 282개 통과.
+  - 독립 리뷰: 고칠 것 없음. SPEC 401 행의 만료·없는 유저 사례를 라우터 테스트에 더했고, parametrize 값을 바꾸던 `kwargs.pop`을 복사본에서 하도록 고쳤다. `test_auth_router.py`의 자체 토큰 서비스 조립은 범위 밖이라 그대로 둔다(plan).
+- ■ 3단계 완료 — 다음: 4단계 T4 (동시 생성 통합 테스트와 문서)
