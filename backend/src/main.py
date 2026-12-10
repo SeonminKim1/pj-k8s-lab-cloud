@@ -16,6 +16,7 @@ from src.core.dependencies import (
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.core.exception.validation import error_for_validation
 from src.core.openapi import build_openapi
+from src.routers import auth_router, user_router
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
@@ -43,6 +44,8 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(lifespan=lifespan)
+app.include_router(auth_router.router, prefix="/api/v1")
+app.include_router(user_router.router, prefix="/api/v1")
 # 422를 400으로 바꿔 응답하므로 문서에서도 422를 지운다.
 app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
 

@@ -17,6 +17,11 @@
 - ✔ T4 완료 — `main.py`, `core/openapi.py`, `tests/test_main.py`(키 없음), `tests/test_openapi.py`. 기본 180개, 통합 19개 통과.
   - 독립 리뷰: 고칠 것 없음. 실제 앱에 임시 라우트를 붙여 검증 에러 응답·DEBUG 로그에 입력값이 없음, 401에만 `WWW-Authenticate`, 500 본문이 `UNKNOWN_ERROR_BODY`, `/openapi.json`에 422 없음을 확인했다. 500 대표 테스트는 task.md대로 T6에서 만든다.
 - ■ 3단계 완료 — 다음: 4단계 T5 (의존성 조립과 라우터 연결)
+- ▶ 4단계 (순차) T5 시작 — 의존성 조립과 라우터를 `/api/v1`에 연결하고 SPEC 에러 표를 HTTP로 확인한다.
+- ✔ T5 완료 — `core/dependencies.py`(`get_current_user`, `CurrentUser`), `routers/auth_router.py`, `routers/user_router.py`, `main.py` 라우터 등록, `tests/test_auth_router.py`, `tests/test_dependencies.py`. 기본 225개, 통합 19개 통과.
+  - 짝 없는 서로게이트는 테스트 클라이언트가 UTF-8로 인코딩하지 못해 요청 전에 실패했다. 실제 요청처럼 JSON 이스케이프(`"\\ud800"`)로 보낸다.
+  - 독립 리뷰: 고칠 것 없음. `sub`·`iat` 누락도 HTTP로 확인하도록 추가. 실제 앱 OpenAPI에서 보안 스킴은 `/users/me`에만, 401 문서는 로그인·내 정보에, 가입은 201, 422 없음을 확인했고, `/me` 한 요청에 `AuthService`가 한 번만 만들어진다(의존성 캐시).
+- ■ 4단계 완료 — 다음: 5단계 T6 (문서·보안 확인 테스트)
 
 ## spec과 달라진 점
 - `JWT_EXPIRE_MINUTES`에 상한 1440분과 ASCII 숫자 형식을 더했다(spec 수정).
