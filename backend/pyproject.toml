@@ -7,6 +7,7 @@ dependencies = [
     "email-validator>=2.4.0",
     "fastapi>=0.166.0",
     "kubernetes>=37.0.3",
+    "pyjwt>=2.15.1",
     "pymongo>=4.20.2",
     "uvicorn>=0.56.0",
 ]

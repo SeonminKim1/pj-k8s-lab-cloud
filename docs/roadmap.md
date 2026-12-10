@@ -18,8 +18,8 @@
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [x] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. notebook 템플릿 → 매니페스트(Deployment + Service) 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, soft delete | 접속 URL·토큰은 4단계. 토큰이 없으면 Ready(과금 시작)여도 유저가 노트북에 들어갈 수 없으므로, 실제 유저에게 열기 전에 `domain-job-notebook`을 끝낸다 |
-| [ ] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id는 서버가 랜덤 생성, 로그인은 이메일(PRD에서 결정, `CLAUDE.md` 반영) |
-| [ ] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
+| [x] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id는 서버가 랜덤 생성, 로그인은 이메일(PRD에서 결정, `CLAUDE.md` 반영) |
+| [x] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
 | [ ] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
 | [ ] | `api-job-list` | 자기 job 목록. 최신순 cursor 페이지네이션, status 필터 | |
 | [ ] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 | 노트북 토큰·URL 노출은 4단계에서 수정 |
@@ -63,6 +63,7 @@
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
+| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | **외부 공개 전 필수**(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
 | [ ] | `component-idle-stop` | operator가 JupyterLab `/api/status`의 마지막 활동 시각을 주기적으로 확인해 N분 이상 활동이 없으면 desired_state=stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 `ui-job-list` 수정 |
 | [ ] | `domain-job-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
 | [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 job 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |

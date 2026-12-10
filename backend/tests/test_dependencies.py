@@ -7,19 +7,25 @@ from fastapi import Request
 from pymongo.asynchronous.database import AsyncDatabase
 
 from src.core import dependencies
+from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.dependencies import (
     build_hash_executor,
+    get_auth_service,
+    get_auth_settings,
     get_db,
     get_hash_executor,
     get_job_repository,
     get_job_service,
+    get_token_service,
     get_user_repository,
     get_user_service,
 )
 from src.repository.job_repository import JobRepository
 from src.repository.user_repository import UserRepository
+from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
 
@@ -67,3 +73,23 @@ def test_build_hash_executor(monkeypatch: pytest.MonkeyPatch) -> None:
         assert pool._max_workers == 2
     finally:
         pool.shutdown()
+
+
+# app.state의 JWT 설정 → 토큰 서비스(실제 시계) → auth 서비스 순서로 조립된다.
+def test_auth_dependency_chain() -> None:
+    settings = AuthSettings(secret_key="k" * 32, expire_minutes=60)
+    request = cast(
+        Request,
+        SimpleNamespace(
+            app=SimpleNamespace(state=SimpleNamespace(auth_settings=settings))
+        ),
+    )
+    assert get_auth_settings(request) is settings
+    token_service = get_token_service(settings)
+    assert isinstance(token_service, TokenService)
+    # 실제 시계와 앱 설정을 조립하는지가 핵심이라 내부 필드를 직접 확인한다.
+    assert isinstance(token_service._clock, SystemClock)
+    assert token_service._settings is settings
+    user_service = cast(UserService, object())
+    auth_service = get_auth_service(user_service, token_service)
+    assert isinstance(auth_service, AuthService)

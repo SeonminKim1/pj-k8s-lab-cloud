@@ -5,12 +5,17 @@ from concurrent.futures import Executor, ThreadPoolExecutor
 from typing import Annotated
 
 from fastapi import Depends, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pymongo.asynchronous.database import AsyncDatabase
 
+from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
+from src.models.user_models import User
 from src.repository.job_repository import JobRepository
 from src.repository.user_repository import UserRepository
+from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
 # 동시에 도는 비밀번호 해시·검증 수의 상한. argon2 한 번이 메모리 64MiB를 쓰므로 묶어 둔다.
@@ -73,3 +78,44 @@ def get_user_service(
     return UserService(
         repository=repository, clock=SystemClock(), hash_executor=hash_executor
     )
+
+
+def get_auth_settings(request: Request) -> AuthSettings:
+    """lifespan이 `app.state`에 둔 JWT 설정."""
+    return request.app.state.auth_settings
+
+
+def get_token_service(
+    settings: Annotated[AuthSettings, Depends(get_auth_settings)],
+) -> TokenService:
+    """토큰 서비스(실제 시계 조립)."""
+    return TokenService(settings=settings, clock=SystemClock())
+
+
+def get_auth_service(
+    user_service: Annotated[UserService, Depends(get_user_service)],
+    token_service: Annotated[TokenService, Depends(get_token_service)],
+) -> AuthService:
+    """auth 서비스."""
+    return AuthService(user_service=user_service, token_service=token_service)
+
+
+# auto_error=False: 헤더 없음·Bearer 아님·빈 토큰이면 None을 받고 서비스가 401로 바꾼다.
+# 기본값(True)은 `{"detail"}` 본문으로 응답해 에러 형식이 달라진다. OpenAPI 보안 스킴 등록도 이것으로 된다.
+bearer_scheme = HTTPBearer(
+    auto_error=False,
+    description="로그인 응답의 `access_token`. `Authorization: Bearer <토큰>`으로 보낸다",
+)
+
+
+async def get_current_user(
+    credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer_scheme)],
+    auth_service: Annotated[AuthService, Depends(get_auth_service)],
+) -> User:
+    """Bearer 토큰의 유저. 실패하면 AUTH_INVALID_TOKEN(401)."""
+    token = credentials.credentials if credentials else None
+    return await auth_service.current_user(token)
+
+
+# 보호된 라우터가 받는 현재 유저. 라우터는 이 값을 읽지 않고 서비스에 그대로 넘긴다.
+CurrentUser = Annotated[User, Depends(get_current_user)]

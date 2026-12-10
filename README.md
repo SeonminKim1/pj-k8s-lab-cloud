@@ -13,11 +13,12 @@ API + operator. Python 3.11+, uv, MongoDB, Kubernetes(k3s).
 
 ```sh
 cd backend && uv sync
+export JWT_SECRET_KEY=$(openssl rand -hex 32)       # 필수. 없거나 32바이트 미만이면 기동 실패
 cd backend && uv run uvicorn src.main:app --reload   # → http://localhost:8000/docs
 cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
 ```
 
-**통합 테스트**: 동시성 규칙(개수 제한, 이름 중복)은 실제 MongoDB로 확인한다. 기본 `pytest`에서는 빠진다.
+**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복)과 가입·로그인 흐름은 실제 MongoDB로 확인한다. 기본 `pytest`에서는 빠진다.
 
 ```sh
 docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8   # 처음 한 번
@@ -33,9 +34,14 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 | `MONGODB_DB_NAME` | `k8s_lab` | DB 이름 |
 | `MONGODB_TIMEOUT_MS` | `5000` | MongoDB 서버를 찾는 최대 대기 시간(ms). 넘으면 기동 실패 |
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
+| `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
+| `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
 
 | Method | Path | 설명 |
 |---|---|---|
+| POST | `/api/v1/auth/signup` | 가입. 유저 정보만 돌려주고 토큰은 주지 않는다 |
+| POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급 |
+| GET | `/api/v1/users/me` | 내 정보 조회(Bearer 토큰 필요) |
 
 (기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/fastapi.md`)
 
