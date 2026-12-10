@@ -5,6 +5,9 @@
 - ✔ T1 완료 — `models/user_models.py`, `tests/test_user_models.py`, `email-validator` 추가. 테스트 91개 통과.
   - 독립 리뷰: 고칠 것 없음. 앞뒤 공백 정책을 묻는 제안에 사용자가 "서버와 화면 둘 다 정리"로 결정. `normalize_email`과 가입 검증에서 공백을 지운다.
 
+- ✔ T2 완료 — `services/password_hashing.py`, `ErrorEnum` 2개, `tests/test_password_hashing.py`, `argon2-cffi` 추가. 테스트 96개 통과.
+  - 독립 리뷰 반영: 비ASCII 해시에서 `UnicodeEncodeError`가 올라와 500이 나던 것을 `ValueError` 계열까지 잡아 False로. "DB의 해시는 신뢰한다"를 plan 리스크에 추가.
+
 ## spec과 달라진 점
 - T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.
 
