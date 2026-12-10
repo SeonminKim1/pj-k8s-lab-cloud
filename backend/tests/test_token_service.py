@@ -7,6 +7,7 @@ import pytest
 from src.core.auth_settings import AuthSettings
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.services.token_service import TokenService
+from tests.fakes import FakeClock
 
 # 64바이트: HS512로 위조하는 테스트에서도 키 길이 경고 없이 "같은 키, 다른 알고리즘"을 확인한다.
 _KEY = "token-test-secret-key-" + "0123456789abcdef" * 2 + "0123456789"
@@ -16,23 +17,13 @@ _NOW = datetime(2026, 12, 10, 0, 0, 0, 900000, tzinfo=UTC)
 _NOW_SECONDS = int(datetime(2026, 12, 10, tzinfo=UTC).timestamp())
 
 
-class MutableClock:
-    """테스트가 시각을 옮길 수 있는 가짜 시계."""
-
-    def __init__(self, now: datetime) -> None:
-        self.current = now
-
-    def now(self) -> datetime:
-        return self.current
+@pytest.fixture
+def clock() -> FakeClock:
+    return FakeClock(_NOW)
 
 
 @pytest.fixture
-def clock() -> MutableClock:
-    return MutableClock(_NOW)
-
-
-@pytest.fixture
-def service(clock: MutableClock) -> TokenService:
+def service(clock: FakeClock) -> TokenService:
     return TokenService(
         settings=AuthSettings(secret_key=_KEY, expire_minutes=60), clock=clock
     )
@@ -70,7 +61,7 @@ def test_issue_and_verify(service: TokenService) -> None:
 
 
 # 만료 1초 전까지는 통과하고, 만료 시각이 되면 실패한다(leeway 0, 주입한 시계 기준).
-def test_expiry_boundary(service: TokenService, clock: MutableClock) -> None:
+def test_expiry_boundary(service: TokenService, clock: FakeClock) -> None:
     token = service.issue(_USER_ID).access_token
     clock.current = datetime.fromtimestamp(_NOW_SECONDS + 3599, tz=UTC)
     assert service.verify(token) == _USER_ID
@@ -79,7 +70,7 @@ def test_expiry_boundary(service: TokenService, clock: MutableClock) -> None:
 
 
 # 시스템 시각이 아니라 주입한 시계로 만료를 본다(먼 과거 시각의 토큰도 시계가 같으면 통과).
-def test_uses_injected_clock(clock: MutableClock) -> None:
+def test_uses_injected_clock(clock: FakeClock) -> None:
     clock.current = datetime(2000, 1, 1, tzinfo=UTC)
     service = TokenService(
         settings=AuthSettings(secret_key=_KEY, expire_minutes=1), clock=clock

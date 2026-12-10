@@ -9,6 +9,10 @@
 - ✔ T2 완료 — `pyjwt` 2.15.1, `core/auth_settings.py`, `services/token_service.py`, `tests/conftest.py`(autouse JWT 키), `tests/test_auth_settings.py`, `tests/test_token_service.py`. 기본 167개, 통합 19개 통과.
   - 고정 시각 토큰을 테스트에서 PyJWT 기본 옵션으로 디코드하자 시스템 시각 기준 만료로 실패했다. 서비스가 `Clock`으로 직접 만료를 비교해야 하는 이유와 같다.
   - 독립 리뷰: 고칠 것 없음(공격 토큰 35종에서 500 없음). `JWT_EXPIRE_MINUTES`를 ASCII 숫자 1~1440으로 좁히고, `iat`·`nbf`·`iss`를 보지 않는 이유를 spec "토큰"에 적었다.
+- ■ 2단계 완료 — 다음: 3단계 T3, T4 (auth 서비스, 앱 기반). 하나씩 진행한다.
+- ▶ 3단계 (병렬) T3 시작 — 유저 서비스와 토큰 서비스를 묶어 가입·로그인·현재 유저 확인을 만든다.
+- ✔ T3 완료 — `services/auth_service.py`, `tests/test_auth_service.py`, `tests/fakes.py`(가짜 시계·저장소를 `test_user_service.py`·`test_token_service.py`에서 옮김, plan에 없던 파일). 테스트 177개 통과.
+  - 독립 리뷰: 고칠 것 없음. 없는 이메일 로그인·중복 가입은 서비스 계층에서 이미 확인했고, HTTP에서는 T5 에러 표 테스트가 다룬다.
 
 ## spec과 달라진 점
 - `JWT_EXPIRE_MINUTES`에 상한 1440분과 ASCII 숫자 형식을 더했다(spec 수정).
