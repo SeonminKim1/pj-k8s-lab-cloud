@@ -42,6 +42,7 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 | POST | `/api/v1/auth/signup` | 가입. 유저 정보만 돌려주고 토큰은 주지 않는다 |
 | POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급 |
 | GET | `/api/v1/users/me` | 내 정보 조회(Bearer 토큰 필요) |
+| POST | `/api/v1/jobs` | job 생성(Bearer 토큰 필요). DB에만 기록하고 `pending`으로 바로 응답 |
 
 (기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/fastapi.md`)
 

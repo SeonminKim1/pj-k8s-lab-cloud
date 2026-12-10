@@ -4,7 +4,7 @@ from src.core.exception.my_exception import ErrorEnum
 from src.core.exception.validation import error_for_validation
 
 
-# body의 email·password 에러는 필드별 코드다. 누락(type missing)도 같다.
+# body의 email·password·name 에러는 필드별 코드다. 누락(type missing)도 같다.
 @pytest.mark.parametrize(
     ("loc", "error_type", "expected"),
     [
@@ -12,6 +12,8 @@ from src.core.exception.validation import error_for_validation
         (("body", "email"), "missing", ErrorEnum.USER_INVALID_EMAIL),
         (("body", "password"), "string_too_short", ErrorEnum.USER_INVALID_PASSWORD),
         (("body", "password"), "missing", ErrorEnum.USER_INVALID_PASSWORD),
+        (("body", "name"), "value_error", ErrorEnum.JOB_INVALID_NAME),
+        (("body", "name"), "missing", ErrorEnum.JOB_INVALID_NAME),
     ],
 )
 def test_field_errors(
@@ -24,7 +26,7 @@ def test_field_errors(
 # body 없음·JSON 객체 아님·깨진 JSON은 ("body",) 또는 ("body", 위치)다. 다른 필드도 일반 코드다.
 @pytest.mark.parametrize(
     "loc",
-    [("body",), ("body", 1), ("body", "name"), ("query", "email"), ()],
+    [("body",), ("body", 1), ("body", "size"), ("query", "email"), ()],
 )
 def test_other_errors(loc: tuple[str | int, ...]) -> None:
     assert error_for_validation([{"loc": loc}]) is ErrorEnum.INVALID_PARAMETER
