@@ -22,6 +22,11 @@
 
 ## 공통 모듈
 - SDD 방식: `sdd-feat` (`.claude/skills/sdd-feat/process.md`). 기능 문서는 `docs/NNN-<feature-name>/`. spec-kit(`sdd-speckit`)은 쓰지 않는다.
+
+## 설계 기록
+- 기능을 마칠 때(PR 전) 그 기능의 핵심 설계 고민을 `docs/design-notes.md`에 추가한다. 어려웠던 문제와 버린 선택지가 대상이다. 규칙을 옮겨 적는 것은 대상이 아니다.
+- 항목은 **문제 → 선택지 → 결정 → 대가 → 검증** 순서로 쓰고, 상태(**구현** / **설계**)를 붙인다. 테스트나 실측으로 확인한 것만 "구현"이라고 쓴다.
+- 문서 맨 위 "이력서 요약"도 함께 고친다. 한 줄에 하나씩, 무엇을 했고 어떻게 확인했는지를 쓴다.
 <!-- 이슈 트래커를 쓰면 아래를 채우고 주석을 푼다. 안 쓰면 이 블록을 지운다.
 - 이슈 트래커: GitHub Project (SDD 스킬이 `.claude/skills/sdd-feat/tracker-github.md`의 명령으로 연동, 비어 있으면 연동 안 함)
   - owner: `SeonminKim1`
