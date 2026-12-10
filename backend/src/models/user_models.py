@@ -26,6 +26,19 @@ def normalize_email(value: str) -> str:
     return value.strip().lower()
 
 
+def validate_utf8(value: str) -> str:
+    """UTF-8로 인코딩할 수 없는 문자열(짝 없는 서로게이트, 예: JSON "\\ud800")이면 ValueError.
+
+    이런 값은 argon2 해시와 BSON 인코딩에서 UnicodeEncodeError를 내 500이 된다.
+    입력 단계에서 거절해 형식 오류(400)로 만든다.
+    """
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("문자열에 인코딩할 수 없는 문자가 있습니다.") from None
+    return value
+
+
 def validate_email_address(value: str) -> str:
     """가입 이메일을 검증하고 정규화한 값을 돌려준다. 틀리면 ValueError."""
     # email-validator는 앞뒤 공백을 거절하므로 먼저 지운다(로그인과 같은 규칙).
@@ -47,14 +60,20 @@ Email = Annotated[str, AfterValidator(validate_email_address)]
 Password = Annotated[
     str,
     StringConstraints(min_length=PASSWORD_MIN_LENGTH, max_length=PASSWORD_MAX_LENGTH),
+    AfterValidator(validate_utf8),
 ]
 
 # 로그인 입력 타입. 형식 규칙이 바뀌어도 기존 유저가 로그인할 수 있게 길이만 본다.
+# 형식은 보지 않지만 해시·DB 조회가 실패하지 않도록 UTF-8 인코딩 가능 여부는 본다.
 LoginEmail = Annotated[
-    str, StringConstraints(min_length=1, max_length=EMAIL_MAX_LENGTH)
+    str,
+    StringConstraints(min_length=1, max_length=EMAIL_MAX_LENGTH),
+    AfterValidator(validate_utf8),
 ]
 LoginPassword = Annotated[
-    str, StringConstraints(min_length=1, max_length=PASSWORD_MAX_LENGTH)
+    str,
+    StringConstraints(min_length=1, max_length=PASSWORD_MAX_LENGTH),
+    AfterValidator(validate_utf8),
 ]
 
 

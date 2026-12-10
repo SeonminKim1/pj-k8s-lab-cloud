@@ -22,15 +22,19 @@
 - ✔ T6 완료 — `tests/integration/test_user_service.py`, `docs/overview.md` `users` 행. 기본 109개, 통합 19개 통과(5회 연속).
   - 독립 리뷰: 요청 수를 `_CONCURRENT` 상수로 맞춤, overview 행을 다른 행 형식으로 줄임. 리뷰어 실측: 해시가 풀에서 병렬로 끝난 뒤 10개 insert가 5~12ms 안에 몰리고 `uniq_email` 충돌이 매번 9회. ID·이메일 충돌을 섞어도 spec "동시 요청" 표와 일치.
 - ■ 4단계 완료 — 모든 작업 완료.
+- 코드 리뷰(`/code-review`) 반영
+  - 짝 없는 서로게이트(JSON `"\ud800"`)가 든 비밀번호·로그인 이메일이 해시·BSON 인코딩에서 500을 내던 것을, 입력 타입의 `validate_utf8`로 거절해 형식 오류(400)로 바꿈. T2 리뷰는 "입력 단계에서 거절된다"고 봤지만 실제로는 통과했다.
+  - lifespan: 클라이언트 생성이 실패해도 해시 풀이 닫히도록 `try`를 중첩하고 회귀 테스트(`tests/test_main.py`) 추가. 풀 종료는 막히는 호출이라 `asyncio.to_thread`로 이벤트 루프 밖에서 기다린다.
 
 ## spec과 달라진 점
 - T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.
+- 코드 리뷰: 비밀번호·로그인 입력에서 UTF-8로 인코딩할 수 없는 문자를 거절한다. spec "입력 형식"·에러 케이스 반영.
 
 ## 완료 체크리스트
 - [x] `uv run ruff check .`, `uv run ruff format .` 통과
 - [x] 레이어 규칙·에러 표현(`ErrorEnum`) 준수: models → repository → services, 서비스는 내부 예외만 다룸
 - [x] spec의 정상·에러 케이스를 서비스·통합 테스트로 확인(라우터가 없어 `/docs`·`/redoc` 확인 대상과 README API 표 갱신 없음)
-- [x] `uv run pytest`(109개), `uv run pytest -m integration`(19개) 통과
+- [x] `uv run pytest`(114개), `uv run pytest -m integration`(19개) 통과
 - [x] README 환경 변수 표, `backend/CLAUDE.md` 고유 모듈, `docs/overview.md` 갱신
 - [x] task.md 체크리스트 모두 완료
 

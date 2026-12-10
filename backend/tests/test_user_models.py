@@ -95,6 +95,21 @@ def test_login_types_length_rejected(adapter: TypeAdapter, value: str) -> None:
         adapter.validate_python(value)
 
 
+# 짝 없는 서로게이트(JSON "\\ud800")는 해시·BSON 인코딩에서 500이 나므로 입력 단계에서 거절한다.
+@pytest.mark.parametrize(
+    ("adapter", "value"),
+    [
+        (_PASSWORD, "abc\ud800defgh"),
+        (_LOGIN_PASSWORD, "abc\ud800"),
+        (_LOGIN_EMAIL, "a\ud800@example.com"),
+        (_EMAIL, "a\ud800@example.com"),
+    ],
+)
+def test_lone_surrogate_rejected(adapter: TypeAdapter, value: str) -> None:
+    with pytest.raises(ValidationError):
+        adapter.validate_python(value)
+
+
 # 정상 값으로 유저 모델을 만들 수 있다.
 def test_user_valid() -> None:
     user = User(
