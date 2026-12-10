@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -12,6 +13,10 @@ from src.core.auth_settings import AuthSettings
 from src.core.dependencies import get_token_service, get_user_service
 from src.main import app
 from src.repository.user_repository import UserRepository
+from src.schemas.auth_request import LOGIN_EXAMPLES, SIGNUP_EXAMPLES
+from src.schemas.auth_response import TOKEN_RESPONSE_EXAMPLE, TokenResponse
+from src.schemas.error_response import ERROR_400, ERROR_401, ERROR_500, ErrorResponse
+from src.schemas.user_response import USER_RESPONSE_EXAMPLE, UserResponse
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 from tests.fakes import FakeClock, FakeUserRepository
@@ -250,3 +255,60 @@ def test_me_expired(client: TestClient, clock: FakeClock) -> None:
     clock.current = _NOW + timedelta(hours=1)
     response = client.get(_ME, headers={"Authorization": f"Bearer {token}"})
     _assert_error(response, 401, "auth_invalid_token")
+
+
+# 형식이 틀린 가입에서 입력한 비밀번호가 응답에도, 어떤 로그(DEBUG 포함)에도 없다.
+# 앞의 둘은 비밀번호 에러(Pydantic 에러의 input이 비밀번호 원문)를 응답·로그에 싣는 실수를,
+# 마지막은 이메일 에러인데 요청 body 전체를 로그에 남기는 실수를 잡는다.
+@pytest.mark.parametrize(
+    "body",
+    [
+        {"email": _EMAIL, "password": "Sec7-pw"},
+        {"email": _EMAIL, "password": "SECRET-" + "p" * 130},
+        {"email": "not-an-email", "password": "SECRET-password-ok"},
+    ],
+    ids=["short-password", "long-password", "email-error-body"],
+)
+def test_validation_error_hides_password(
+    client: TestClient, caplog: pytest.LogCaptureFixture, body: dict[str, str]
+) -> None:
+    caplog.set_level(logging.DEBUG)
+    response = client.post(_SIGNUP, json=body)
+    assert response.status_code == 400
+    assert body["password"] not in response.text
+    assert body["password"] not in caplog.text
+
+
+# 요청 example을 실제로 보내면 가입·로그인이 성공한다.
+def test_request_examples(client: TestClient) -> None:
+    for example in SIGNUP_EXAMPLES.values():
+        assert client.post(_SIGNUP, json=example["value"]).status_code == 201
+    for example in LOGIN_EXAMPLES.values():
+        assert client.post(_LOGIN, json=example["value"]).status_code == 200
+
+
+# 응답 example은 응답 schema로 검증되고, 다시 직렬화해도 같은 값이다.
+def test_response_examples() -> None:
+    token = TokenResponse.model_validate(TOKEN_RESPONSE_EXAMPLE)
+    assert token.model_dump(mode="json") == TOKEN_RESPONSE_EXAMPLE
+    user = UserResponse.model_validate(USER_RESPONSE_EXAMPLE)
+    assert user.model_dump(mode="json") == USER_RESPONSE_EXAMPLE
+    for doc in (ERROR_400, ERROR_401, ERROR_500):
+        for response in doc.values():
+            example = response["content"]["application/json"]["example"]
+            assert ErrorResponse.model_validate(example).model_dump() == example
+
+
+# 실제 앱의 OpenAPI에 422가 없고, 내 정보 조회에만 Bearer 보안 스킴이 있다.
+def test_openapi() -> None:
+    schema = app.openapi()
+    assert '"422"' not in json.dumps(schema)
+    assert "HTTPValidationError" not in schema["components"]["schemas"]
+    assert schema["components"]["securitySchemes"]["HTTPBearer"]["scheme"] == "bearer"
+    paths = schema["paths"]
+    assert paths[_ME]["get"]["security"] == [{"HTTPBearer": []}]
+    assert "security" not in paths[_SIGNUP]["post"]
+    assert "security" not in paths[_LOGIN]["post"]
+    assert set(paths[_SIGNUP]["post"]["responses"]) == {"201", "400", "500"}
+    assert set(paths[_LOGIN]["post"]["responses"]) == {"200", "400", "401", "500"}
+    assert set(paths[_ME]["get"]["responses"]) == {"200", "401", "500"}

@@ -1,11 +1,21 @@
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
+from typing import cast
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from src import main
+from src.core.auth_settings import AuthSettings
+from src.core.dependencies import get_token_service, get_user_service
 from src.main import app
+from src.models.user_models import User
+from src.repository.user_repository import UserRepository
+from src.schemas.error_response import UNKNOWN_ERROR_BODY
+from src.services.token_service import TokenService
+from src.services.user_service import UserService
+from tests.fakes import FakeClock, FakeUserRepository
 
 client = TestClient(app)
 
@@ -57,3 +67,36 @@ async def test_lifespan_fails_without_jwt_key(monkeypatch: pytest.MonkeyPatch) -
         async with main.lifespan(FastAPI()):
             pass
     assert opened == []
+
+
+# 전역 500 대표 테스트: 처리하지 않은 예외는 500 `UNKNOWN_ERROR_BODY`이고 예외 메시지가 응답에 없다.
+# 500은 엔드포인트 규칙이 아니라 이 핸들러 하나의 동작이라 엔드포인트마다 테스트하지 않는다.
+def test_unknown_error_returns_500() -> None:
+    clock = FakeClock(datetime(2026, 12, 10, tzinfo=UTC))
+    repository = FakeUserRepository()
+
+    async def fail(user_id: str) -> User | None:
+        raise RuntimeError("db down: secret detail")
+
+    repository.find_by_id = fail  # type: ignore[method-assign]
+    pool = ThreadPoolExecutor(max_workers=1)
+    token_service = TokenService(
+        settings=AuthSettings(secret_key="k" * 32, expire_minutes=60), clock=clock
+    )
+    app.dependency_overrides[get_user_service] = lambda: UserService(
+        repository=cast(UserRepository, repository), clock=clock, hash_executor=pool
+    )
+    app.dependency_overrides[get_token_service] = lambda: token_service
+    try:
+        # 기본값이면 Starlette가 핸들러 응답 뒤에 예외를 다시 던져 테스트가 실패한다.
+        error_client = TestClient(app, raise_server_exceptions=False)
+        token = token_service.issue("u0123456789ab").access_token
+        response = error_client.get(
+            "/api/v1/users/me", headers={"Authorization": f"Bearer {token}"}
+        )
+    finally:
+        app.dependency_overrides.clear()
+        pool.shutdown()
+    assert response.status_code == 500
+    assert response.json() == UNKNOWN_ERROR_BODY
+    assert "secret detail" not in response.text
