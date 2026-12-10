@@ -1,0 +1,15 @@
+from collections.abc import Iterator
+
+import pytest
+
+# 테스트 전용 JWT 키(32바이트 이상).
+TEST_JWT_SECRET_KEY = "test-jwt-secret-key-0123456789abcdef"
+
+
+# 모든 테스트에 JWT 설정을 넣는다. lifespan을 돌리는 테스트가 키 없이 깨지지 않고,
+# 개발자 셸의 환경 변수와 상관없이 결과가 같게 한다. 키 없음 테스트만 delenv로 지운다.
+@pytest.fixture(autouse=True)
+def jwt_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET_KEY)
+    monkeypatch.delenv("JWT_EXPIRE_MINUTES", raising=False)
+    yield

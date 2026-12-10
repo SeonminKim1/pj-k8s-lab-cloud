@@ -4,9 +4,14 @@
 - ▶ 1단계 (순차) T1 시작 — 라우터가 쓸 요청·응답·에러 스키마, 새 `ErrorEnum`, 검증 에러 → 필드별 코드 매핑을 먼저 만든다.
 - ✔ T1 완료 — `schemas/auth_request.py`, `auth_response.py`, `user_response.py`, `error_response.py`, `common_response.py`, `core/exception/validation.py`, `ErrorEnum` 3개, `tests/test_validation.py`, `tests/test_common_response.py`. 테스트 128개 통과.
   - 독립 리뷰 반영: `created_at`이 Pydantic 기본 직렬화로 마이크로초 6자리(`.123000Z`)로 나가 example·"밀리초" 설명과 달랐다. 응답 시각 타입 `ResponseDatetime`(UTC·밀리초·`Z`)을 `schemas/common_response.py`에 두었다(plan에 없던 파일, 이후 job 응답도 쓴다). 깨진 JSON의 `loc`이 `("body",)`로도 온다는 실측에 맞춰 주석을 고쳤다.
+- ■ 1단계 완료 — 다음: 2단계 T2 (JWT 설정과 토큰 서비스)
+- ▶ 2단계 (순차) T2 시작 — 토큰 발급·검증을 PyJWT 하나로 감싸고, 만료를 주입한 시계로 비교한다.
+- ✔ T2 완료 — `pyjwt` 2.15.1, `core/auth_settings.py`, `services/token_service.py`, `tests/conftest.py`(autouse JWT 키), `tests/test_auth_settings.py`, `tests/test_token_service.py`. 기본 167개, 통합 19개 통과.
+  - 고정 시각 토큰을 테스트에서 PyJWT 기본 옵션으로 디코드하자 시스템 시각 기준 만료로 실패했다. 서비스가 `Clock`으로 직접 만료를 비교해야 하는 이유와 같다.
+  - 독립 리뷰: 고칠 것 없음(공격 토큰 35종에서 500 없음). `JWT_EXPIRE_MINUTES`를 ASCII 숫자 1~1440으로 좁히고, `iat`·`nbf`·`iss`를 보지 않는 이유를 spec "토큰"에 적었다.
 
 ## spec과 달라진 점
-- 없음.
+- `JWT_EXPIRE_MINUTES`에 상한 1440분과 ASCII 숫자 형식을 더했다(spec 수정).
 
 ## 완료 체크리스트
 - [ ] `uv run ruff check .`, `uv run ruff format .` 통과
