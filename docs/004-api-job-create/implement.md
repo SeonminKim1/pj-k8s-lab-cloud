@@ -14,3 +14,8 @@
 - ✔ T3 완료 — `routers/job_router.py`, `main.py` 등록, `tests/fakes.py`(`make_token_service`), `tests/test_job_router.py`. 테스트 282개 통과.
   - 독립 리뷰: 고칠 것 없음. SPEC 401 행의 만료·없는 유저 사례를 라우터 테스트에 더했고, parametrize 값을 바꾸던 `kwargs.pop`을 복사본에서 하도록 고쳤다. `test_auth_router.py`의 자체 토큰 서비스 조립은 범위 밖이라 그대로 둔다(plan).
 - ■ 3단계 완료 — 다음: 4단계 T4 (동시 생성 통합 테스트와 문서)
+- ▶ 4단계 (순차) T4 시작 — 실제 MongoDB에서 HTTP 동시 생성이 한도를 넘지 않는지 확인하고 문서를 갱신한다.
+- ✔ T4 완료 — `tests/integration/test_job_api.py`, README API 표, `backend/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 5장(5.1~5.3)·이력서 요약, `docs/roadmap.md`. 기본 282개, 통합 22개 통과(동시성 테스트 5회 반복 통과).
+  - 독립 리뷰 반영: 설계 기록 5.2·5.3에 빠진 선택지를 넣었다. 리뷰어 변이 검사(직렬로 바꾸면 충돌 단언만 실패, 실제 충돌 55~64회)를 5.3 검증에 적고, 이력서 요약의 중복을 HTTP 경로 중심으로 고쳤다.
+  - `/redoc` 확인은 서버 실행이 필요해 사용자에게 요청했다. 요청·응답 example과 OpenAPI 구조는 라우터 테스트로 확인했다.
+- ■ 4단계 완료 — 모든 작업 완료. 다음: `/code-review`

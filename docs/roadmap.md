@@ -20,7 +20,7 @@
 | [x] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. notebook 템플릿 → 매니페스트(Deployment + Service) 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, soft delete | 접속 URL·토큰은 4단계. 토큰이 없으면 Ready(과금 시작)여도 유저가 노트북에 들어갈 수 없으므로, 실제 유저에게 열기 전에 `domain-job-notebook`을 끝낸다 |
 | [x] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id는 서버가 랜덤 생성, 로그인은 이메일(PRD에서 결정, `CLAUDE.md` 반영) |
 | [x] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
-| [ ] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
+| [x] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
 | [ ] | `api-job-list` | 자기 job 목록. 최신순 cursor 페이지네이션, status 필터 | |
 | [ ] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 | 노트북 토큰·URL 노출은 4단계에서 수정 |
 | [ ] | `api-job-delete` | 자기 job soft delete. 개수 한도에서 바로 빠지고 정리는 operator가 함 | |
