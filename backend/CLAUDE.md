@@ -11,6 +11,13 @@
 (경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)
 - `src/core/db/mongodb.py`: MongoDB 클라이언트·DB (`MONGODB_URL`, `MONGODB_DB_NAME`, `MONGODB_TIMEOUT_MS`)
 - `src/core/dependencies.py`: 실제 객체 조립(DB → 저장소 → 서비스). DB는 `main.py` lifespan이 `app.state.db`에 둔다. 해시 풀(`build_hash_executor`, `PASSWORD_HASH_CONCURRENCY`)도 lifespan이 만들어 `app.state.hash_executor`에 두고 종료 때 닫는다
+  - 현재 유저 의존성 `CurrentUser`(`get_current_user`)도 여기 있다. 보호된 라우터는 `user: CurrentUser`로 받는다
+  - **레이어 규칙의 예외**: 라우터는 `CurrentUser`(`models.User`)를 받되 읽거나 반환하지 않고 서비스에 그대로 넘긴다
+- `src/core/auth_settings.py`: JWT 설정(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`). lifespan 맨 앞에서 읽어 `app.state.auth_settings`에 둔다. 잘못되면 기동 실패
+- `src/core/exception/validation.py`: 요청 검증 에러(422) → 필드별 `ErrorEnum`(400) 표. 새 필드에 전용 코드가 필요하면 `VALIDATION_FIELD_ERRORS`에 추가한다
+- `src/core/openapi.py`: OpenAPI에서 422를 지운다(`main.py`가 `app.openapi`에 연결)
+- `src/schemas/error_response.py`: 에러 응답 문서(`ERROR_400`·`ERROR_401`·`ERROR_500`)와 500 본문 상수
+- `src/schemas/common_response.py`: 응답 시각 타입 `ResponseDatetime`(UTC·밀리초·`Z`). 응답의 시각 필드는 이 타입을 쓴다
 - `src/core/clock.py`: 현재 시각(`Clock`). 서비스에 생성자로 주입한다. 밀리초 맞춤은 `truncate_to_millis`에서만 한다
 - `src/models/k8s_names.py`: 유저 ID·job 이름·이미지 참조 형식 규칙의 유일한 정의. 요청 스키마도 `UserId`·`JobName`으로 검증해야 한다
 - `src/models/job_models.py`: job 문서, 템플릿 입력, 크기 프리셋(`SIZE_PRESETS`), `MAX_JOBS_PER_USER`
@@ -22,4 +29,6 @@
 - `src/models/user_models.py`: user 문서, 가입·로그인 입력 타입(`Email`·`Password`·`LoginEmail`·`LoginPassword`). 이메일 검증·정규화(공백 제거·소문자)의 유일한 정의다. 요청 스키마도 이 타입으로 검증해야 한다
 - `src/services/password_hashing.py`: argon2id 해시·검증·더미 검증(순수 함수). 이벤트 루프에서 직접 부르지 않고 해시 풀에서 돌린다
 - `src/services/user_service.py`: 가입(ID 충돌 재시도)·로그인 확인(없는 이메일도 같은 401·비슷한 시간)·조회 규칙
+- `src/services/token_service.py`: access token 발급·검증. PyJWT는 여기서만 쓴다. 만료는 주입한 `Clock`으로 비교한다(PyJWT의 시스템 시각 검증은 끈다)
+- `src/services/auth_service.py`: 가입·로그인·현재 유저 확인. 토큰 없음·무효·없는 유저는 모두 `AUTH_INVALID_TOKEN`
 - `src/repository/user_repository.py`: `users` 접근. 유저 ID 생성(`u` + 16진수 12자)·`_id` 변환은 여기서만 한다. `_id`·`uniq_email` 충돌을 내부 예외로 바꾼다

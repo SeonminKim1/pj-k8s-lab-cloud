@@ -26,6 +26,9 @@
 - ✔ T6 완료 — `tests/test_auth_router.py`(비밀번호 노출, 요청·응답 example, OpenAPI), `tests/test_main.py`(전역 500 대표 테스트). 기본 232개 통과.
   - 독립 리뷰: 고칠 것 없음. 변이 검사로 테스트가 실제로 실패하는지 확인했다(핸들러가 errors·body를 로그·응답에 싣기, OpenAPI 후처리 연결 제거, 500에 예외 메시지 싣기·핸들러 제거). 테스트 순서를 바꿔도 통과. 케이스별 목적을 주석·id로 남겼다. `print` 같은 stdout 출력은 규칙("로그")의 범위 밖이라 확인하지 않는다.
 - ■ 5단계 완료 — 다음: 6단계 T7 (통합 테스트와 문서)
+- ▶ 6단계 (순차) T7 시작 — 실제 MongoDB 통합 테스트와 README·모듈 문서·설계 기록·로드맵 갱신.
+- ✔ T7 완료 — `tests/integration/test_auth_api.py`, 루트 `README.md`(API 표, 환경 변수, 실행 시 `JWT_SECRET_KEY`), `backend/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 4장(인증)·이력서 요약, `docs/roadmap.md`. 기본 232개, 통합 21개 통과.
+  - 서버를 띄워 `/docs`·`/redoc`을 직접 확인하는 명령은 이 세션에서 실행 권한이 거부되어 하지 못했다. 같은 흐름은 통합 테스트(실제 lifespan·MongoDB·argon2·JWT)로, OpenAPI example은 T6 테스트로 확인했다.
 
 ## spec과 달라진 점
 - `JWT_EXPIRE_MINUTES`에 상한 1440분과 ASCII 숫자 형식을 더했다(spec 수정).
