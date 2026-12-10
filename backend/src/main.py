@@ -5,19 +5,30 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from src.core.db.mongodb import create_mongo_client, get_database
-from src.core.dependencies import build_job_repository
+from src.core.dependencies import (
+    build_hash_executor,
+    build_job_repository,
+    build_user_repository,
+)
 from src.core.exception.my_exception import MyApiError
 
 
-# 시작: DB 연결, 인덱스 생성. 종료: 연결 정리. API 프로세스는 클러스터 설정을 읽지 않는다.
+# 시작: DB 연결, 해시 풀, 인덱스 생성. 종료: 풀·연결 정리. API 프로세스는 클러스터 설정을 읽지 않는다.
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+    # 둘 다 try 앞에서 만들어, 인덱스 생성이 실패해도 finally에서 확실히 닫힌다.
+    # 풀을 먼저 만든다: 풀 설정이 잘못돼 실패하면 아직 아무것도 열리지 않았다.
+    hash_executor = build_hash_executor()
     client = create_mongo_client()
     try:
         app.state.db = get_database(client)
+        app.state.hash_executor = hash_executor
         await build_job_repository(app.state.db).ensure_indexes()
+        await build_user_repository(app.state.db).ensure_indexes()
         yield
     finally:
+        # 처리 중인 해시가 끝날 때까지 기다린다(한 번에 수십 ms).
+        hash_executor.shutdown(wait=True)
         await client.close()
 
 

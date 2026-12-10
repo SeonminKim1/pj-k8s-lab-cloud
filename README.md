@@ -32,6 +32,7 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 | `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB 접속 URL |
 | `MONGODB_DB_NAME` | `k8s_lab` | DB 이름 |
 | `MONGODB_TIMEOUT_MS` | `5000` | MongoDB 서버를 찾는 최대 대기 시간(ms). 넘으면 기동 실패 |
+| `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 
 | Method | Path | 설명 |
 |---|---|---|

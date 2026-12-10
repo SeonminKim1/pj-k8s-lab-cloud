@@ -15,6 +15,10 @@
 - ✔ T4 완료 — `services/user_service.py`, `tests/test_user_service.py`. 테스트 107개 통과.
   - Python 3.11이라 제네릭 함수 문법 대신 `TypeVar`·`TypeVarTuple`을 쓴다.
   - 독립 리뷰: 고칠 것 없음. ID·이메일 동시 충돌 → 재시도 후 이메일 중복 테스트 추가, `_run_hash`의 인자 타입을 `TypeVarTuple`로 검사, 테스트 풀의 `cancel_futures` 전달.
+- ■ 3단계 완료 — 다음: 4단계 T5, T6
+- ▶ 4단계 (병렬) T5, T6 시작 — 하나씩 진행한다.
+- ✔ T5 완료 — `core/dependencies.py`, `main.py` lifespan, `tests/test_dependencies.py`, `tests/integration/test_main.py`, `backend/CLAUDE.md` 고유 모듈, README 환경 변수. 기본 109개, 통합 18개 통과.
+  - 독립 리뷰: 고칠 것 없음. 풀을 클라이언트보다 먼저 만들도록 순서 변경, README의 메모리 설명을 "해시 한 번에 64MiB, 워커 프로세스마다 따로"로, CLAUDE.md 해시 풀 설명을 `dependencies.py` 항목에 합침.
 
 ## spec과 달라진 점
 - T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.

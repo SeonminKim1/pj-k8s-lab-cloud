@@ -10,7 +10,7 @@
 ## 고유 모듈
 (경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)
 - `src/core/db/mongodb.py`: MongoDB 클라이언트·DB (`MONGODB_URL`, `MONGODB_DB_NAME`, `MONGODB_TIMEOUT_MS`)
-- `src/core/dependencies.py`: 실제 객체 조립(DB → 저장소 → 서비스). DB는 `main.py` lifespan이 `app.state.db`에 둔다
+- `src/core/dependencies.py`: 실제 객체 조립(DB → 저장소 → 서비스). DB는 `main.py` lifespan이 `app.state.db`에 둔다. 해시 풀(`build_hash_executor`, `PASSWORD_HASH_CONCURRENCY`)도 lifespan이 만들어 `app.state.hash_executor`에 두고 종료 때 닫는다
 - `src/core/clock.py`: 현재 시각(`Clock`). 서비스에 생성자로 주입한다. 밀리초 맞춤은 `truncate_to_millis`에서만 한다
 - `src/models/k8s_names.py`: 유저 ID·job 이름·이미지 참조 형식 규칙의 유일한 정의. 요청 스키마도 `UserId`·`JobName`으로 검증해야 한다
 - `src/models/job_models.py`: job 문서, 템플릿 입력, 크기 프리셋(`SIZE_PRESETS`), `MAX_JOBS_PER_USER`
@@ -19,3 +19,7 @@
 - `src/services/job_service.py`: job 생성(슬롯 순회)·삭제 규칙
 - `src/repository/job_repository.py`: `jobs` 접근. ObjectId 변환·새 ID 생성은 여기서만. 부분 유니크 인덱스(`uniq_owner_slot`, `uniq_owner_name`) 충돌을 내부 예외로 바꾼다. `resources`는 라벨 키에 점이 있어 통째로만 읽고 쓴다(경로 조회·부분 수정 금지)
 - `src/services/k8s_service.py`: Kubernetes 래퍼. operator만 쓴다
+- `src/models/user_models.py`: user 문서, 가입·로그인 입력 타입(`Email`·`Password`·`LoginEmail`·`LoginPassword`). 이메일 검증·정규화(공백 제거·소문자)의 유일한 정의다. 요청 스키마도 이 타입으로 검증해야 한다
+- `src/services/password_hashing.py`: argon2id 해시·검증·더미 검증(순수 함수). 이벤트 루프에서 직접 부르지 않고 해시 풀에서 돌린다
+- `src/services/user_service.py`: 가입(ID 충돌 재시도)·로그인 확인(없는 이메일도 같은 401·비슷한 시간)·조회 규칙
+- `src/repository/user_repository.py`: `users` 접근. 유저 ID 생성(`u` + 16진수 12자)·`_id` 변환은 여기서만 한다. `_id`·`uniq_email` 충돌을 내부 예외로 바꾼다
