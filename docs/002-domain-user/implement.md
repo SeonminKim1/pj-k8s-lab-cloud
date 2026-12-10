@@ -11,6 +11,10 @@
 - ▶ 2단계 (순차) T3 시작 — 서비스가 기댈 저장소와 충돌 구분을 실제 MongoDB로 확인한다.
 - ✔ T3 완료 — `repository/user_repository.py`, `tests/integration/conftest.py`(users), `tests/integration/test_user_repository.py`, `tests/test_user_repository.py`. 기본 97개, 통합 18개 통과.
   - 독립 리뷰: 고칠 것 없음. DB가 필요 없는 `new_id` 테스트를 단위 테스트로 옮김. plan에 없던 파일 `tests/test_user_repository.py` 추가.
+- ▶ 3단계 (순차) T4 시작 — 모델·해시·저장소를 묶어 가입·로그인·조회 규칙을 완성한다.
+- ✔ T4 완료 — `services/user_service.py`, `tests/test_user_service.py`. 테스트 107개 통과.
+  - Python 3.11이라 제네릭 함수 문법 대신 `TypeVar`·`TypeVarTuple`을 쓴다.
+  - 독립 리뷰: 고칠 것 없음. ID·이메일 동시 충돌 → 재시도 후 이메일 중복 테스트 추가, `_run_hash`의 인자 타입을 `TypeVarTuple`로 검사, 테스트 풀의 `cancel_futures` 전달.
 
 ## spec과 달라진 점
 - T1: 이메일 앞뒤 공백을 서버에서도 지운다(`normalize_email`, 가입 검증 전). spec·plan 반영.
