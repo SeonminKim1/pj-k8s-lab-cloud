@@ -1,8 +1,8 @@
-"""job 라우터의 요청 모델과 `/docs` 요청·쿼리 example."""
+"""job 라우터의 요청 모델과 `/docs` 요청·쿼리·경로 example."""
 
 from typing import Annotated, Any, Literal
 
-from fastapi import Query
+from fastapi import Path, Query
 from pydantic import BaseModel, Field
 
 from src.models.job_models import JobSize, JobStatus, JobType
@@ -55,5 +55,21 @@ ListJobsStatusQuery = Annotated[
         alias="status",
         description="이 상태의 job만 돌려준다. 생략하면 전체",
         openapi_examples=LIST_JOBS_STATUS_EXAMPLES,
+    ),
+]
+
+
+# 상세의 경로 example. 값은 응답 example의 `id`와 같다.
+JOB_ID_PATH_EXAMPLES: dict[str, Any] = {
+    "job": {"summary": "job ID", "value": "6758a1f2c3d4e5f6a7b8c9d0"},
+}
+
+# 경로의 job ID. 길이·패턴 제약을 걸지 않는다. 걸면 FastAPI가 400을 내,
+# 잘못된 ID도 없는 ID와 같은 404라는 규칙이 깨진다(형식은 저장소가 본다).
+JobIdPath = Annotated[
+    str,
+    Path(
+        description="job ID(소문자 16진수 24자). 형식이 틀려도 404",
+        openapi_examples=JOB_ID_PATH_EXAMPLES,
     ),
 ]
