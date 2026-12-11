@@ -85,7 +85,7 @@ class FakeJobRepository:
         # 실제 저장소처럼 (created_at, id) 내림차순. 가짜 ID는 같은 길이의 16진수라
         # 문자열 비교가 만든 순서와 같다.
         jobs = [
-            j for j in self._active(owner_id) if status is None or j.status is status
+            j for j in self._active(owner_id) if status is None or j.status == status
         ]
         return sorted(jobs, key=lambda j: (j.created_at, j.id), reverse=True)
 
