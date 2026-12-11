@@ -114,10 +114,13 @@ class JobService:
         # 3. 시도한 빈 슬롯을 모두 다른 요청이 가져갔다.
         raise MyApiError(ErrorEnum.JOB_LIMIT_EXCEEDED)
 
-    async def delete_job(self, *, owner_id: UserId, job_id: str) -> None:
-        """자기 job을 soft delete한다. 없음·남의 것·이미 삭제됨·잘못된 ID는 모두 같은 404."""
+    async def delete_job(self, *, owner: User, job_id: str) -> None:
+        """인증된 유저의 job을 soft delete한다. 없음·남의 것·이미 삭제됨·잘못된 ID는 모두 같은 404.
+
+        ID 형식은 저장소가 본다. 클러스터 정리는 operator가 한다.
+        """
         deleted = await self._repository.soft_delete(
-            owner_id=owner_id, job_id=job_id, now=self._clock.now()
+            owner_id=owner.id, job_id=job_id, now=self._clock.now()
         )
         if not deleted:
             raise MyApiError(ErrorEnum.JOB_NOT_FOUND)
