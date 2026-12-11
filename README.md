@@ -45,6 +45,7 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 | POST | `/api/v1/jobs` | job 생성(Bearer 토큰 필요). DB에만 기록하고 `pending`으로 바로 응답 |
 | GET | `/api/v1/jobs` | 내 job 목록(Bearer 토큰 필요). 삭제되지 않은 것 전체를 최신순으로, `status`로 거르기 |
 | GET | `/api/v1/jobs/{job_id}` | 내 job 상세(Bearer 토큰 필요). 없음·남의 것·삭제됨·잘못된 ID는 같은 404 |
+| DELETE | `/api/v1/jobs/{job_id}` | 내 job 삭제(Bearer 토큰 필요). soft delete 후 본문 없이 204, 클러스터 정리는 operator. 없음·남의 것·삭제됨·잘못된 ID는 같은 404 |
 
 (기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/fastapi.md`)
 

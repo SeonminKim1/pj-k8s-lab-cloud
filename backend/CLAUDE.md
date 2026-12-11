@@ -16,14 +16,14 @@
 - `src/core/auth_settings.py`: JWT 설정(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`). lifespan 맨 앞에서 읽어 `app.state.auth_settings`에 둔다. 잘못되면 기동 실패
 - `src/core/exception/validation.py`: 요청 검증 에러(422) → 필드별 `ErrorEnum`(400) 표. 새 필드에 전용 코드가 필요하면 `VALIDATION_FIELD_ERRORS`에 추가한다. 엔드포인트와 상관없이 필드 이름으로만 찾으므로 다른 의미의 필드에 `email`·`password`를 쓰지 않는다. `name`은 `job_invalid_name`이다(다른 리소스에 이름 필드가 생기면 표를 다시 본다)
 - `src/core/openapi.py`: OpenAPI에서 422를 지운다(`main.py`가 `app.openapi`에 연결)
-- `src/schemas/error_response.py`: 에러 응답 문서(`ERROR_400`·`ERROR_401`·`ERROR_404`·`ERROR_500`)와 500 본문 상수. job 라우터는 401·500만 라우터 수준에 두고, 400은 입력을 검증하는 엔드포인트에, 404는 상세에만 붙인다. `ERROR_404`의 example은 job이다(다른 리소스가 404를 내면 나눈다)
+- `src/schemas/error_response.py`: 에러 응답 문서(`ERROR_400`·`ERROR_401`·`ERROR_404`·`ERROR_500`)와 500 본문 상수. job 라우터는 401·500만 라우터 수준에 두고, 400은 입력을 검증하는 엔드포인트에, 404는 상세·삭제에만 붙인다. `ERROR_404`의 example은 job이다(다른 리소스가 404를 내면 나눈다)
 - `src/schemas/common_response.py`: 응답 시각 타입 `ResponseDatetime`(UTC·밀리초·`Z`). 응답의 시각 필드는 이 타입을 쓴다
 - `src/core/clock.py`: 현재 시각(`Clock`). 서비스에 생성자로 주입한다. 밀리초 맞춤은 `truncate_to_millis`에서만 한다
 - `src/models/k8s_names.py`: 유저 ID·job 이름·이미지 참조 형식 규칙의 유일한 정의. 요청 스키마도 `UserId`·`JobName`으로 검증해야 한다
 - `src/models/job_models.py`: job 문서, 템플릿 입력, 크기 프리셋(`SIZE_PRESETS`), `MAX_JOBS_PER_USER`
   - 타입을 추가하면 `JobType`, 템플릿 모델, `services/job_templates.py`의 생성 함수를 함께 늘린다
 - `src/services/job_templates.py`: 템플릿 → 매니페스트(순수 함수). 서버 고정 이미지 `NOTEBOOK_IMAGE`, operator 라벨 상수
-- `src/services/job_service.py`: job 생성(슬롯 순회)·목록·상세·삭제 규칙. 상세(`get_job`)는 없음 이유를 구분하지 않고 `JOB_NOT_FOUND` 하나다. `create`는 API용(요청 → 템플릿 입력, 결과 → `JobResponse`)이고 지금은 `type`을 보지 않는다. 타입을 추가하면 여기서 나눈다
+- `src/services/job_service.py`: job 생성(슬롯 순회)·목록·상세·삭제 규칙. 상세(`get_job`)·삭제(`delete_job`)는 `User`를 받고, 없음 이유를 구분하지 않고 `JOB_NOT_FOUND` 하나다. `create`는 API용(요청 → 템플릿 입력, 결과 → `JobResponse`)이고 지금은 `type`을 보지 않는다. 타입을 추가하면 여기서 나눈다
 - `src/schemas/job_request.py`: 목록 쿼리 타입 `ListJobsStatusQuery`(라우터가 `models/`를 직접 참조하지 않게 여기서 연다), 상세 경로 타입 `JobIdPath`(길이·패턴 제약 금지: 걸면 400이 나 "잘못된 ID도 404"가 깨진다). 필드 선언 순서(`name` → `type` → `size`)가 검증 에러 우선순위다. `type`은 유니언이 아니라 `Literal[JobType.NOTEBOOK]`이다(유니언은 에러 `loc`에 타입 이름이 끼어 필드별 코드가 깨진다). 타입을 추가하면 `core/exception/validation.py`의 매핑도 함께 고친다
 - `src/schemas/job_response.py`: job 응답(`JobResponse`). 목록·상세도 이 모양을 기본으로 쓴다. 내부 필드(`resources`·`slot`·`namespace`·`owner_id`)는 담지 않는다
   - 목록 `JobListResponse`는 페이지 없이 `items`만 둔다. 페이지네이션이 필요해지면 필드를 더한다(객체로 감싼 이유)
