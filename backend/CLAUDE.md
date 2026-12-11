@@ -24,9 +24,10 @@
   - 타입을 추가하면 `JobType`, 템플릿 모델, `services/job_templates.py`의 생성 함수를 함께 늘린다
 - `src/services/job_templates.py`: 템플릿 → 매니페스트(순수 함수). 서버 고정 이미지 `NOTEBOOK_IMAGE`, operator 라벨 상수
 - `src/services/job_service.py`: job 생성(슬롯 순회)·삭제 규칙. `create`는 API용(요청 → 템플릿 입력, 결과 → `JobResponse`)이고 지금은 `type`을 보지 않는다. 타입을 추가하면 여기서 나눈다
-- `src/schemas/job_request.py`: 필드 선언 순서(`name` → `type` → `size`)가 검증 에러 우선순위다. `type`은 유니언이 아니라 `Literal[JobType.NOTEBOOK]`이다(유니언은 에러 `loc`에 타입 이름이 끼어 필드별 코드가 깨진다). 타입을 추가하면 `core/exception/validation.py`의 매핑도 함께 고친다
+- `src/schemas/job_request.py`: 목록 쿼리 타입 `ListJobsStatusQuery`(라우터가 `models/`를 직접 참조하지 않게 여기서 연다). 필드 선언 순서(`name` → `type` → `size`)가 검증 에러 우선순위다. `type`은 유니언이 아니라 `Literal[JobType.NOTEBOOK]`이다(유니언은 에러 `loc`에 타입 이름이 끼어 필드별 코드가 깨진다). 타입을 추가하면 `core/exception/validation.py`의 매핑도 함께 고친다
 - `src/schemas/job_response.py`: job 응답(`JobResponse`). 목록·상세도 이 모양을 기본으로 쓴다. 내부 필드(`resources`·`slot`·`namespace`·`owner_id`)는 담지 않는다
-- `src/repository/job_repository.py`: `jobs` 접근. ObjectId 변환·새 ID 생성은 여기서만. 부분 유니크 인덱스(`uniq_owner_slot`, `uniq_owner_name`) 충돌을 내부 예외로 바꾼다. `resources`는 라벨 키에 점이 있어 통째로만 읽고 쓴다(경로 조회·부분 수정 금지)
+  - 목록 `JobListResponse`는 페이지 없이 `items`만 둔다. 페이지네이션이 필요해지면 필드를 더한다(객체로 감싼 이유)
+- `src/repository/job_repository.py`: `jobs` 접근. ObjectId 변환·새 ID 생성은 여기서만. 부분 유니크 인덱스(`uniq_owner_slot`, `uniq_owner_name`) 충돌을 내부 예외로 바꾼다. 삭제 안 된 job 조회는 조건에 `is_deleted: false`(`_NOT_DELETED`)를 그대로 넣어야 부분 인덱스를 탄다(`$ne`·생략 금지, 삭제 문서는 계속 쌓인다). `resources`는 라벨 키에 점이 있어 통째로만 읽고 쓴다(경로 조회·부분 수정 금지)
 - `src/services/k8s_service.py`: Kubernetes 래퍼. operator만 쓴다
 - `src/models/user_models.py`: user 문서, 가입·로그인 입력 타입(`Email`·`Password`·`LoginEmail`·`LoginPassword`). 이메일 검증·정규화(공백 제거·소문자)의 유일한 정의다. 요청 스키마도 이 타입으로 검증해야 한다
 - `src/services/password_hashing.py`: argon2id 해시·검증·더미 검증(순수 함수). 이벤트 루프에서 직접 부르지 않고 해시 풀에서 돌린다

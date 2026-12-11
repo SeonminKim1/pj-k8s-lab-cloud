@@ -1,10 +1,11 @@
 """job 라우터의 요청 모델과 `/docs` 요청·쿼리 example."""
 
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
+from fastapi import Query
 from pydantic import BaseModel, Field
 
-from src.models.job_models import JobSize, JobType
+from src.models.job_models import JobSize, JobStatus, JobType
 from src.models.k8s_names import JOB_NAME_RULE, JobName
 
 
@@ -45,3 +46,14 @@ LIST_JOBS_STATUS_EXAMPLES: dict[str, Any] = {
     "failed": {"summary": "실패한 job만", "value": "failed"},
     "running": {"summary": "실행 중인 job만", "value": "running"},
 }
+
+# 목록 API의 `status` 쿼리. 라우터는 `models/`를 직접 참조하지 않으므로 타입을 여기서 연다.
+# 파이썬 이름과 상관없이 쿼리 이름은 alias `status`다.
+ListJobsStatusQuery = Annotated[
+    JobStatus | None,
+    Query(
+        alias="status",
+        description="이 상태의 job만 돌려준다. 생략하면 전체",
+        openapi_examples=LIST_JOBS_STATUS_EXAMPLES,
+    ),
+]

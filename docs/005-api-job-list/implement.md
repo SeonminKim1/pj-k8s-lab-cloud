@@ -10,3 +10,14 @@
 - ✔ T2 완료 — `services/job_service.py`(`list_jobs`), `tests/test_job_service.py`(목록·필터·빈 목록 3개). 테스트 289개 통과.
   - 독립 리뷰: 고칠 것 없음. 변이(`owner.id` 대신 다른 값, `status` 무시, 순서 뒤집기, 결과 자르기)를 모두 테스트가 잡았다. 필터 테스트가 가짜 저장소 안의 객체를 직접 바꾸던 것을 `model_copy` + `insert`로 고쳤다.
 - ■ 2단계 완료 — 다음: 3단계 T3 (라우터 연결과 에러 표·문서 확인)
+- ▶ 3단계 (순차) T3 시작 — `GET /api/v1/jobs`를 연결하고, 실제 토큰 흐름으로 SPEC 에러 표를 확인한다.
+- ✔ T3 완료 — `routers/job_router.py`(`GET ""`), `schemas/job_request.py`(`ListJobsStatusQuery`), `tests/test_job_router.py`, README·`backend/CLAUDE.md`·design-notes(5.4)·로드맵. 단위 303개, 통합 24개 통과.
+  - 독립 리뷰: 라우터 주석이 "인증을 첫 인자로 둬서 401이 먼저"라고 했지만, `user`를 맨 뒤로 옮겨도 테스트가 모두 통과했다. FastAPI가 의존성을 쿼리 검증보다 먼저 풀기 때문이라 주석을 고쳤다. 변이(alias 제거, `status` 무시, 소유자·삭제 조건 제거)는 모두 테스트가 잡았다.
+  - `/redoc` 확인: 서버를 띄워 `/redoc` 200, 쿼리 example(`failed`, `running`)과 응답 example, 가입 → 로그인 → 생성 2건 → 목록 최신순, `?status=RUNNING` 400, 토큰 없음 401을 확인했다.
+
+## spec·plan과 달라진 점
+- **쿼리 타입 위치**: plan은 라우터에서 `Annotated[JobStatus | None, Query(...)]`로 받는다고 했지만, 라우터가 `models/`를 직접 참조하면 레이어 규칙 위반이라 `schemas/job_request.py`의 `ListJobsStatusQuery`로 옮겼다.
+- **검사 순서의 근거**: plan은 "`CurrentUser`를 첫 인자로 둬서" 401이 먼저라고 했다. 실제로는 인자 순서와 상관없이 FastAPI가 의존성을 먼저 푼다. 결과는 spec과 같다.
+
+## 메모
+- FastAPI는 OpenAPI example에서 값이 `None`인 필드를 뺀다. `/docs`·`/redoc`의 job example에 `reason`이 보이지 않는다(`api-job-create`부터 그랬다). 라우터 테스트는 `None`을 뺀 example과 비교한다.

@@ -9,11 +9,16 @@ from fastapi.testclient import TestClient
 
 from src.core.dependencies import get_job_service, get_token_service, get_user_service
 from src.main import app
-from src.models.job_models import MAX_JOBS_PER_USER, JobType
+from src.models.job_models import MAX_JOBS_PER_USER, JobStatus, JobType
 from src.repository.job_repository import JobRepository
 from src.repository.user_repository import UserRepository
-from src.schemas.job_request import CREATE_JOB_EXAMPLES
-from src.schemas.job_response import JOB_RESPONSE_EXAMPLE, JobResponse
+from src.schemas.job_request import CREATE_JOB_EXAMPLES, LIST_JOBS_STATUS_EXAMPLES
+from src.schemas.job_response import (
+    JOB_LIST_RESPONSE_EXAMPLE,
+    JOB_RESPONSE_EXAMPLE,
+    JobListResponse,
+    JobResponse,
+)
 from src.services.job_service import JobService
 from src.services.user_service import UserService
 from tests.fakes import (
@@ -49,6 +54,19 @@ class _App:
 
     def create(self, headers: dict[str, str], **kwargs: Any) -> Any:
         return self.client.post(_JOBS, headers=headers, **kwargs)
+
+    def create_named(self, headers: dict[str, str], name: str) -> str:
+        """이름만 정해 job을 만들고 ID를 돌려준다."""
+        response = self.create(headers, json={"name": name, "type": "notebook"})
+        assert response.status_code == 201
+        return response.json()["id"]
+
+    def list(self, headers: dict[str, str], params: Any = None) -> Any:
+        return self.client.get(_JOBS, headers=headers, params=params)
+
+    def stored(self, job_id: str) -> Any:
+        """가짜 저장소의 job. 상태·삭제처럼 API로 아직 못 바꾸는 값을 테스트가 직접 바꾼다."""
+        return next(j for j in self.jobs.jobs if j.id == job_id)
 
 
 @pytest.fixture
@@ -231,3 +249,118 @@ def test_openapi() -> None:
     assert request["properties"]["size"]["default"] == "small"
     example = operation["responses"]["401"]["content"]["application/json"]["example"]
     assert example["code"] == "auth_invalid_token"
+
+
+def _ids(response: Any) -> list[str]:
+    assert response.status_code == 200
+    assert set(response.json()) == {"items"}
+    return [item["id"] for item in response.json()["items"]]
+
+
+# 목록: 자기 job만 최신순(생성 시각, 같으면 ID 내림차순). 삭제된 job과 다른 유저의 job은 없다.
+def test_list(api: _App) -> None:
+    alice, bob = api.login("alice@example.com"), api.login("bob@example.com")
+    first = api.create_named(alice, "first")
+    second = api.create_named(alice, "second")  # first와 같은 시각, ID가 더 크다
+    deleted = api.create_named(alice, "deleted")
+    api.create_named(bob, "bob-nb")
+    api.clock.current = _NOW + timedelta(milliseconds=1)
+    newest = api.create_named(alice, "newest")
+    api.stored(deleted).is_deleted = True
+
+    response = api.list(alice)
+    assert _ids(response) == [newest, second, first]
+    item = response.json()["items"][0]
+    assert set(item) == _RESPONSE_FIELDS
+    assert item["created_at"] == "2026-12-11T09:30:00.124Z"
+    for internal in ("resources", "slot", "namespace", "owner_id", "user-"):
+        assert internal not in response.text
+
+
+# 상태 필터는 그 상태만. 반복하면 마지막 값, 정의되지 않은 쿼리(파이썬 이름 status_filter 포함)는 무시.
+@pytest.mark.parametrize(
+    ("params", "expected"),
+    [
+        ({"status": "failed"}, ["failed"]),
+        ({"status": "pending"}, ["pending"]),
+        ({"status": "stopped"}, []),
+        ([("status", "pending"), ("status", "failed")], ["failed"]),
+        ({"status_filter": "failed", "page": "2"}, ["pending", "failed"]),
+    ],
+    ids=["failed", "pending", "none-match", "repeated-last", "unknown-ignored"],
+)
+def test_list_status_filter(api: _App, params: Any, expected: list[str]) -> None:
+    alice = api.login()
+    ids = {"failed": api.create_named(alice, "failed")}
+    ids["pending"] = api.create_named(alice, "pending")
+    api.stored(ids["failed"]).status = JobStatus.FAILED
+    # 두 job은 같은 시각이라 ID가 큰 pending이 앞이다.
+    order = [ids["pending"], ids["failed"]]
+    assert _ids(api.list(alice, params)) == [
+        i for i in order if i in {ids[n] for n in expected}
+    ]
+
+
+# job이 없으면 빈 목록이다.
+def test_list_empty(api: _App) -> None:
+    response = api.list(api.login())
+    assert response.status_code == 200
+    assert response.json() == {"items": []}
+
+
+# 상태 값이 아니면(빈 값·대문자 포함) invalid_parameter다.
+@pytest.mark.parametrize("value", ["", "RUNNING", "deleted", "bogus"])
+def test_list_invalid_status(api: _App, value: str) -> None:
+    _assert_error(api.list(api.login(), {"status": value}), 400, "invalid_parameter")
+
+
+# 토큰이 없거나 틀리거나 만료·없는 유저면 401. 쿼리가 틀려도 401이 먼저다.
+def test_list_unauthenticated(api: _App) -> None:
+    for headers in ({}, {"Authorization": "Bearer not-a-token"}):
+        for params in (None, {"status": "bogus"}):
+            response = api.list(headers, params)
+            _assert_error(response, 401, "auth_invalid_token")
+            assert response.headers["www-authenticate"] == "Bearer"
+
+    expired = api.login()
+    api.clock.current = _NOW + timedelta(hours=1)
+    _assert_error(api.list(expired), 401, "auth_invalid_token")
+    token = make_token_service(api.clock).issue("u0123456789ab").access_token
+    unknown = {"Authorization": f"Bearer {token}"}
+    _assert_error(api.list(unknown), 401, "auth_invalid_token")
+
+
+# 쿼리 example을 실제로 보내면 200이고, 응답 example은 응답 schema로 왕복한다.
+def test_list_examples(api: _App) -> None:
+    alice = api.login()
+    for example in LIST_JOBS_STATUS_EXAMPLES.values():
+        assert api.list(alice, {"status": example["value"]}).status_code == 200
+    model = JobListResponse.model_validate(JOB_LIST_RESPONSE_EXAMPLE)
+    assert model.model_dump(mode="json") == JOB_LIST_RESPONSE_EXAMPLE
+
+
+# OpenAPI: 200·400·401·500만, Bearer 스킴, 쿼리는 선택 `status` 하나이고 JobStatus를 가리킨다.
+def test_list_openapi() -> None:
+    schema = app.openapi()
+    operation = schema["paths"][_JOBS]["get"]
+    assert set(operation["responses"]) == {"200", "400", "401", "500"}
+    assert operation["security"] == [{"HTTPBearer": []}]
+    [parameter] = operation["parameters"]
+    assert (parameter["name"], parameter["in"], parameter["required"]) == (
+        "status",
+        "query",
+        False,
+    )
+    refs = [s.get("$ref") for s in parameter["schema"]["anyOf"]]
+    assert "#/components/schemas/JobStatus" in refs
+    statuses = schema["components"]["schemas"]["JobStatus"]["enum"]
+    assert statuses == [s.value for s in JobStatus]
+    assert set(parameter["examples"]) == set(LIST_JOBS_STATUS_EXAMPLES)
+    # FastAPI는 OpenAPI example에서 값이 None인 필드(reason)를 뺀다.
+    example = operation["responses"]["200"]["content"]["application/json"]["example"]
+    assert example == {
+        "items": [
+            {k: v for k, v in item.items() if v is not None}
+            for item in JOB_LIST_RESPONSE_EXAMPLE["items"]
+        ]
+    }
