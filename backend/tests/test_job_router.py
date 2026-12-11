@@ -402,14 +402,14 @@ def test_get_failed_reason(api: _App) -> None:
 def test_get_not_found(api: _App) -> None:
     alice = api.login()
     bob = api.login("bob@example.com")
-    api.create_named(alice, "kept")
+    kept = api.create_named(alice, "kept")
     deleted = api.create_named(alice, "deleted")
     api.stored(deleted).is_deleted = True
     bobs = api.create_named(bob, "bob-nb")
 
-    # 대문자 ID는 가짜 저장소가 형식 검사를 하지 않아 여기서 의미 있게 볼 수 없다. 통합 테스트(test_job_api)에서 본다.
+    assert kept.upper() != kept  # 가짜 ID에는 영문자가 있다
     bodies = []
-    for job_id in ("f" * 24, bobs, deleted, "not-an-id"):
+    for job_id in ("f" * 24, bobs, deleted, kept.upper(), "not-an-id"):
         response = api.get(alice, job_id)
         _assert_error(response, 404, "job_not_found")
         bodies.append(response.json())
