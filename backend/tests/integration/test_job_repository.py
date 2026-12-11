@@ -122,6 +122,11 @@ async def test_soft_delete_conditions(db: AsyncDatabase) -> None:
     assert (
         await repository.soft_delete(owner_id="bob", job_id=job.id, now=_NOW) is False
     )
+    # 대문자 ID는 성공 삭제 전에 본다. 살아 있는 job이어도 대문자 ID로는 지워지지 않는다.
+    assert (
+        await repository.soft_delete(owner_id="alice", job_id=job.id.upper(), now=_NOW)
+        is False
+    )
     assert (
         await repository.soft_delete(owner_id="alice", job_id=job.id, now=_NOW) is True
     )
@@ -183,3 +188,23 @@ async def test_find_active_by_owner_status_filter(db: AsyncDatabase) -> None:
         )
         == []
     )
+
+
+# 상세: 자기 job이면 저장한 그대로 돌려준다. 남의 것·삭제됨·대문자 ID·없는 ID는 None.
+async def test_find_active_by_id(db: AsyncDatabase) -> None:
+    repository = JobRepository(db)
+    job, deleted = _job(name="a", slot=0), _job(name="b", slot=1)
+    await repository.insert(job)
+    await repository.insert(deleted)
+    await repository.soft_delete(owner_id="alice", job_id=deleted.id, now=_NOW)
+
+    assert await repository.find_active_by_id(owner_id="alice", job_id=job.id) == job
+    for owner_id, job_id in [
+        ("bob", job.id),
+        ("alice", deleted.id),
+        ("alice", job.id.upper()),
+        ("alice", str(ObjectId())),
+    ]:
+        assert (
+            await repository.find_active_by_id(owner_id=owner_id, job_id=job_id) is None
+        )

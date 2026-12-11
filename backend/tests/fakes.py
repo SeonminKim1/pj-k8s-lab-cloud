@@ -89,6 +89,10 @@ class FakeJobRepository:
         ]
         return sorted(jobs, key=lambda j: (j.created_at, j.id), reverse=True)
 
+    async def find_active_by_id(self, *, owner_id: str, job_id: str) -> Job | None:
+        # 형식 검사는 흉내 내지 않는다. 가짜 ID는 모두 소문자 24자라 틀린 형식은 맞는 job이 없다.
+        return next((j for j in self._active(owner_id) if j.id == job_id), None)
+
     async def insert(self, job: Job) -> None:
         active = self._active(job.owner_id)
         if job.slot in self.stolen_slots or any(j.slot == job.slot for j in active):
