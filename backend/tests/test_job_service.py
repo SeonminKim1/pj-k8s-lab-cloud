@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import cast
 
 import pytest
@@ -230,3 +230,64 @@ async def test_delete_job_not_found(case: str) -> None:
     with pytest.raises(MyApiError) as error:
         await service.delete_job(owner_id=owner_id, job_id=job_id)
     assert error.value.error_enum is ErrorEnum.JOB_NOT_FOUND
+
+
+# 목록: 인증된 유저의 삭제되지 않은 job만 최신순. 응답에는 내부 필드가 없다.
+async def test_list_jobs() -> None:
+    repository = FakeJobRepository()
+    service = _service(repository)
+    older, deleted = await _create_many(service, 2)
+    newer = older.model_copy(
+        update={
+            "id": repository.new_id(),
+            "name": "newer",
+            "slot": 5,
+            "created_at": _NOW + timedelta(milliseconds=1),
+        }
+    )
+    await repository.insert(newer)
+    await service.delete_job(owner_id="alice", job_id=deleted.id)
+    await service.create_job(owner_id="bob", name="bob-nb", template=_TEMPLATE)
+
+    response = await service.list_jobs(owner=_user("alice"), status=None)
+
+    assert [item.id for item in response.items] == [newer.id, older.id]
+    assert set(response.model_dump()["items"][0]) == {
+        "id",
+        "type",
+        "name",
+        "size",
+        "desired_state",
+        "status",
+        "reason",
+        "created_at",
+        "updated_at",
+    }
+
+
+# status를 저장소에 넘겨 그 상태만 받는다.
+async def test_list_jobs_status_filter() -> None:
+    repository = FakeJobRepository()
+    service = _service(repository)
+    [pending] = await _create_many(service, 1)
+    failed = pending.model_copy(
+        update={
+            "id": repository.new_id(),
+            "name": "failed",
+            "slot": 1,
+            "status": JobStatus.FAILED,
+        }
+    )
+    await repository.insert(failed)
+
+    response = await service.list_jobs(owner=_user("alice"), status=JobStatus.FAILED)
+    assert [item.id for item in response.items] == [failed.id]
+    assert pending.id not in {item.id for item in response.items}
+
+
+# job이 없으면 빈 목록이다.
+async def test_list_jobs_empty() -> None:
+    response = await _service(FakeJobRepository()).list_jobs(
+        owner=_user("alice"), status=None
+    )
+    assert response.items == []

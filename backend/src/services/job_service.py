@@ -1,4 +1,4 @@
-"""job 생성·삭제 규칙(개수 제한, 이름 중복, soft delete)."""
+"""job 생성·목록·삭제 규칙(개수 제한, 이름 중복, soft delete)."""
 
 from src.core.clock import Clock
 from src.core.exception.my_exception import ErrorEnum, MyApiError
@@ -18,7 +18,7 @@ from src.repository.job_repository import (
     JobSlotConflictError,
 )
 from src.schemas.job_request import CreateJobRequest
-from src.schemas.job_response import JobResponse
+from src.schemas.job_response import JobListResponse, JobResponse
 from src.services.job_templates import build_notebook_manifests
 
 
@@ -44,6 +44,18 @@ class JobService:
             template=NotebookTemplate(size=request.size),
         )
         return JobResponse.from_job(job)
+
+    async def list_jobs(
+        self, *, owner: User, status: JobStatus | None
+    ) -> JobListResponse:
+        """API용 목록: 인증된 유저의 삭제되지 않은 job을 최신순으로. status가 있으면 그 상태만.
+
+        페이지를 나누지 않는다(유저당 최대 10개). 정렬은 저장소가 한다.
+        """
+        jobs = await self._repository.find_active_by_owner(
+            owner_id=owner.id, status=status
+        )
+        return JobListResponse.from_jobs(jobs)
 
     async def create_job(
         self, *, owner_id: UserId, name: JobName, template: NotebookTemplate
