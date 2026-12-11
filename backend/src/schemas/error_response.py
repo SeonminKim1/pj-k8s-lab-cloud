@@ -59,6 +59,13 @@ LOGIN_ERROR_401: dict[int | str, dict[str, Any]] = {
         _enum_body(ErrorEnum.USER_INVALID_CREDENTIALS),
     )
 }
+# 지금은 job만 404를 내므로 example을 job으로 둔다. 다른 리소스가 404를 내면 example을 나눈다.
+ERROR_404: dict[int | str, dict[str, Any]] = {
+    404: _error_doc(
+        "없음·남의 것·삭제됨·잘못된 ID(구분하지 않음)",
+        _enum_body(ErrorEnum.JOB_NOT_FOUND),
+    )
+}
 ERROR_500: dict[int | str, dict[str, Any]] = {
     500: _error_doc("서버 내부 오류", UNKNOWN_ERROR_BODY)
 }

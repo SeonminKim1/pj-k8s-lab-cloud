@@ -291,3 +291,46 @@ async def test_list_jobs_empty() -> None:
         owner=_user("alice"), status=None
     )
     assert response.items == []
+
+
+# 상세: 인증된 유저의 자기 job을 응답으로 바꾼다. 응답에는 내부 필드가 없다.
+async def test_get_job() -> None:
+    repository = FakeJobRepository()
+    service = _service(repository)
+    [job] = await _create_many(service, 1)
+
+    response = await service.get_job(owner=_user("alice"), job_id=job.id)
+
+    assert response.id == job.id
+    assert response.name == job.name
+    assert response.status is JobStatus.PENDING
+    assert set(response.model_dump()) == {
+        "id",
+        "type",
+        "name",
+        "size",
+        "desired_state",
+        "status",
+        "reason",
+        "created_at",
+        "updated_at",
+    }
+
+
+# 없음·남의 것·삭제됨은 모두 같은 JOB_NOT_FOUND.
+# 잘못된 ID를 거르는 것은 저장소다(저장소 테스트에서 확인). 여기서는 없음을 404로 바꾸는지만 본다.
+@pytest.mark.parametrize("case", ["missing", "other_owner", "deleted"])
+async def test_get_job_not_found(case: str) -> None:
+    repository = FakeJobRepository()
+    service = _service(repository)
+    [job] = await _create_many(service, 1)
+    owner_id, job_id = "alice", job.id
+    if case == "missing":
+        job_id = "f" * 24
+    elif case == "other_owner":
+        owner_id = "bob"
+    elif case == "deleted":
+        await service.delete_job(owner_id="alice", job_id=job.id)
+    with pytest.raises(MyApiError) as error:
+        await service.get_job(owner=_user(owner_id), job_id=job_id)
+    assert error.value.error_enum is ErrorEnum.JOB_NOT_FOUND

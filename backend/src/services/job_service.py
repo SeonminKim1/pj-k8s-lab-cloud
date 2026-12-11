@@ -1,4 +1,4 @@
-"""job 생성·목록·삭제 규칙(개수 제한, 이름 중복, soft delete)."""
+"""job 생성·목록·상세·삭제 규칙(개수 제한, 이름 중복, soft delete)."""
 
 from src.core.clock import Clock
 from src.core.exception.my_exception import ErrorEnum, MyApiError
@@ -56,6 +56,16 @@ class JobService:
             owner_id=owner.id, status=status
         )
         return JobListResponse.from_jobs(jobs)
+
+    async def get_job(self, *, owner: User, job_id: str) -> JobResponse:
+        """API용 상세: 인증된 유저의 삭제되지 않은 job 하나. 없으면 `JOB_NOT_FOUND`.
+
+        없음·남의 것·삭제됨·잘못된 ID를 구분하지 않는다. ID 형식은 저장소가 본다.
+        """
+        job = await self._repository.find_active_by_id(owner_id=owner.id, job_id=job_id)
+        if job is None:
+            raise MyApiError(ErrorEnum.JOB_NOT_FOUND)
+        return JobResponse.from_job(job)
 
     async def create_job(
         self, *, owner_id: UserId, name: JobName, template: NotebookTemplate

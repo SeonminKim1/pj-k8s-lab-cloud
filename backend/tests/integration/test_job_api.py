@@ -17,6 +17,7 @@ pytestmark = pytest.mark.integration
 
 _PASSWORD = "correct-horse-battery"
 _REQUESTS = 15
+_LETTER_ID = "6758a1f2c3d4e5f6a7b8c9d0"
 
 
 @pytest.fixture
@@ -88,3 +89,24 @@ def test_concurrent_create_respects_limit(
         )
     assert len(docs) == MAX_JOBS_PER_USER
     assert sorted(d["slot"] for d in docs) == list(range(MAX_JOBS_PER_USER))
+
+
+# 실제 저장소로 HTTP 생성 → 상세. 대문자로 바꾼 같은 ID는 형식 검사(저장소)에 걸려 404다.
+# 가짜 저장소로는 형식 검사가 라우터까지 이어지는지 확인할 수 없어서 둔다.
+def test_get_created_job(client: TestClient, monkeypatch: pytest.MonkeyPatch) -> None:
+    # 숫자뿐인 ObjectId는 대문자로 바꿔도 같으므로, 영문자가 든 ID를 만들게 고정한다.
+    monkeypatch.setattr(JobRepository, "new_id", lambda self: _LETTER_ID)
+    headers = _login(client)
+    created = client.post(
+        "/api/v1/jobs", headers=headers, json={"name": "nb", "type": "notebook"}
+    )
+    assert created.status_code == 201
+    job_id = created.json()["id"]
+
+    response = client.get(f"/api/v1/jobs/{job_id}", headers=headers)
+    assert response.status_code == 200
+    assert response.json() == created.json()
+
+    upper = client.get(f"/api/v1/jobs/{job_id.upper()}", headers=headers)
+    assert upper.status_code == 404
+    assert upper.json()["code"] == "job_not_found"
