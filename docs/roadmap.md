@@ -23,7 +23,7 @@
 | [x] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
 | [x] | `api-job-list` | 자기 job 목록. 페이지 없이 전체를 최신순, status 필터 | 한도가 10개라 cursor 페이지네이션은 뺐다(PRD). 응답은 객체로 감싼다 |
 | [x] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 | 노트북 토큰·URL 노출은 4단계에서 수정 |
-| [ ] | `api-job-delete` | 자기 job soft delete. 개수 한도에서 바로 빠지고 정리는 operator가 함 | |
+| [x] | `api-job-delete` | 자기 job soft delete. 개수 한도에서 바로 빠지고 정리는 operator가 함 | |
 
 ### 2 operator
 | ✔ | feature-name | 시작 문장 | 비고 |

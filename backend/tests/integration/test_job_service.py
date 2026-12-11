@@ -1,5 +1,6 @@
 import asyncio
 from collections import Counter
+from datetime import UTC, datetime
 
 import pytest
 from pymongo.asynchronous.database import AsyncDatabase
@@ -7,6 +8,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from src.core.clock import SystemClock
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.models.job_models import Job, JobSize, NotebookTemplate
+from src.models.user_models import User
 from src.repository.job_repository import (
     COLLECTION_NAME,
     JobRepository,
@@ -17,6 +19,12 @@ from src.services.job_service import JobService
 pytestmark = pytest.mark.integration
 
 _TEMPLATE = NotebookTemplate(size=JobSize.SMALL)
+_ALICE = User(
+    id="alice",
+    email="alice@example.com",
+    password_hash="x",
+    created_at=datetime(2026, 12, 11, tzinfo=UTC),
+)
 
 
 class CountingJobRepository(JobRepository):
@@ -94,7 +102,7 @@ async def test_concurrent_delete_same_job(db: AsyncDatabase) -> None:
     service, _ = await _setup(db)
     job = await service.create_job(owner_id="alice", name="nb", template=_TEMPLATE)
     results = await asyncio.gather(
-        *(service.delete_job(owner_id="alice", job_id=job.id) for _ in range(5)),
+        *(service.delete_job(owner=_ALICE, job_id=job.id) for _ in range(5)),
         return_exceptions=True,
     )
     assert results.count(None) == 1

@@ -71,6 +71,12 @@ class _App:
     def get(self, headers: dict[str, str], job_id: str, params: Any = None) -> Any:
         return self.client.get(f"{_JOBS}/{job_id}", headers=headers, params=params)
 
+    def delete(self, headers: dict[str, str], job_id: str, **kwargs: Any) -> Any:
+        # TestClient의 `.delete()`는 `json=`을 받지 않아 본문을 붙이려면 `request`로 보낸다.
+        return self.client.request(
+            "DELETE", f"{_JOBS}/{job_id}", headers=headers, **kwargs
+        )
+
     def stored(self, job_id: str) -> Any:
         """가짜 저장소의 job. 상태·삭제처럼 API로 아직 못 바꾸는 값을 테스트가 직접 바꾼다."""
         return next(j for j in self.jobs.jobs if j.id == job_id)
@@ -474,3 +480,98 @@ def test_get_openapi() -> None:
     # FastAPI는 OpenAPI example에서 값이 None인 필드(reason)를 뺀다.
     ok = operation["responses"]["200"]["content"]["application/json"]["example"]
     assert ok == {k: v for k, v in JOB_RESPONSE_EXAMPLE.items() if v is not None}
+
+
+# 삭제: 본문·content-type 없는 204. 그 뒤 상세 404, 목록에서 빠지고, 같은 이름으로 다시 만들 수 있다.
+def test_delete(api: _App) -> None:
+    alice = api.login()
+    job_id = api.create_named(alice, "nb")
+    kept = api.create_named(alice, "kept")
+
+    response = api.delete(alice, job_id)
+
+    assert response.status_code == 204
+    assert response.content == b""
+    assert "content-type" not in response.headers
+    assert api.stored(job_id).is_deleted is True
+    assert api.stored(job_id).deleted_at == _NOW
+    _assert_error(api.get(alice, job_id), 404, "job_not_found")
+    assert [item["id"] for item in api.list(alice).json()["items"]] == [kept]
+    assert api.create(alice, json={"name": "nb", "type": "notebook"}).status_code == 201
+
+
+# 10개를 가진 유저가 하나를 지우면 하나 더 만들 수 있다.
+def test_delete_frees_slot(api: _App) -> None:
+    alice = api.login()
+    ids = [api.create_named(alice, f"nb-{i}") for i in range(MAX_JOBS_PER_USER)]
+    response = api.create(alice, json={"name": "extra", "type": "notebook"})
+    _assert_error(response, 400, "job_limit_exceeded")
+
+    assert api.delete(alice, ids[3]).status_code == 204
+    assert (
+        api.create(alice, json={"name": "extra", "type": "notebook"}).status_code == 201
+    )
+
+
+# 없음·남의 것·이미 삭제됨·형식이 틀린 ID는 모두 같은 404이고 아무 job도 지워지지 않는다.
+def test_delete_not_found(api: _App) -> None:
+    alice = api.login()
+    bob = api.login("bob@example.com")
+    kept = api.create_named(alice, "kept")
+    deleted = api.create_named(alice, "deleted")
+    assert api.delete(alice, deleted).status_code == 204
+    bobs = api.create_named(bob, "bob-nb")
+
+    assert kept.upper() != kept  # 가짜 ID에는 영문자가 있다
+    bodies = []
+    for job_id in ("f" * 24, bobs, deleted, kept.upper(), "not-an-id"):
+        response = api.delete(alice, job_id)
+        _assert_error(response, 404, "job_not_found")
+        bodies.append(response.json())
+    assert all(body == bodies[0] for body in bodies)
+    # 지운 것은 처음 하나뿐이다. 남의 job은 주인에게 여전히 보인다.
+    assert [j.id for j in api.jobs.jobs if j.is_deleted] == [deleted]
+    assert api.get(alice, kept).status_code == 200
+    assert api.get(bob, bobs).status_code == 200
+
+
+# 토큰이 없거나 틀리거나 만료·없는 유저면 401이고 지워지지 않는다. ID가 무엇이든 401이 먼저다.
+def test_delete_unauthenticated(api: _App) -> None:
+    alice = api.login()
+    job_id = api.create_named(alice, "nb")
+    for headers in ({}, {"Authorization": "Bearer not-a-token"}):
+        for target in (job_id, "not-an-id"):
+            response = api.delete(headers, target)
+            _assert_error(response, 401, "auth_invalid_token")
+            assert response.headers["www-authenticate"] == "Bearer"
+
+    api.clock.current = _NOW + timedelta(hours=1)
+    _assert_error(api.delete(alice, job_id), 401, "auth_invalid_token")
+    token = make_token_service(api.clock).issue("u0123456789ab").access_token
+    unknown = {"Authorization": f"Bearer {token}"}
+    _assert_error(api.delete(unknown, job_id), 401, "auth_invalid_token")
+    assert api.stored(job_id).is_deleted is False
+
+
+# 본문과 정의되지 않은 쿼리는 무시한다.
+def test_delete_ignores_body_and_query(api: _App) -> None:
+    alice = api.login()
+    job_id = api.create_named(alice, "nb")
+    response = api.delete(
+        alice, job_id, json={"owner_id": "bob"}, params={"force": "true"}
+    )
+    assert response.status_code == 204
+    assert api.stored(job_id).is_deleted is True
+
+
+# OpenAPI: 204·401·404·500만(400 없음), 204는 본문 없음, Bearer 스킴, 경로 파라미터는 상세와 같다.
+def test_delete_openapi() -> None:
+    schema = app.openapi()
+    path = schema["paths"][f"{_JOBS}/{{job_id}}"]
+    operation = path["delete"]
+    assert set(operation["responses"]) == {"204", "401", "404", "500"}
+    assert operation["responses"]["204"] == {"description": "Successful Response"}
+    assert operation["security"] == [{"HTTPBearer": []}]
+    assert operation["parameters"] == path["get"]["parameters"]
+    example = operation["responses"]["404"]["content"]["application/json"]["example"]
+    assert example["code"] == "job_not_found"

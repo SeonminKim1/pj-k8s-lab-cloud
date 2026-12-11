@@ -59,7 +59,7 @@ async def test_create_job_uses_lowest_free_slot() -> None:
     repository = FakeJobRepository()
     service = _service(repository)
     jobs = await _create_many(service, 3)
-    await service.delete_job(owner_id="alice", job_id=jobs[1].id)
+    await service.delete_job(owner=_user("alice"), job_id=jobs[1].id)
     job = await service.create_job(owner_id="alice", name="new", template=_TEMPLATE)
     assert job.slot == 1
 
@@ -90,7 +90,7 @@ async def test_create_job_reuses_deleted_name() -> None:
     repository = FakeJobRepository()
     service = _service(repository)
     old = await service.create_job(owner_id="alice", name="nb", template=_TEMPLATE)
-    await service.delete_job(owner_id="alice", job_id=old.id)
+    await service.delete_job(owner=_user("alice"), job_id=old.id)
     new = await service.create_job(owner_id="alice", name="nb", template=_TEMPLATE)
     assert new.slot == old.slot
 
@@ -192,7 +192,7 @@ async def test_create_errors() -> None:
         await service.create(owner=alice, request=request)
     assert exc_info.value.error_enum is ErrorEnum.JOB_LIMIT_EXCEEDED
 
-    await service.delete_job(owner_id="alice", job_id=repository.jobs[-1].id)
+    await service.delete_job(owner=_user("alice"), job_id=repository.jobs[-1].id)
     with pytest.raises(MyApiError) as exc_info:
         await service.create(owner=alice, request=request)
     assert exc_info.value.error_enum is ErrorEnum.JOB_NAME_DUPLICATED
@@ -203,7 +203,7 @@ async def test_delete_job() -> None:
     repository = FakeJobRepository()
     service = _service(repository)
     job = await service.create_job(owner_id="alice", name="nb", template=_TEMPLATE)
-    await service.delete_job(owner_id="alice", job_id=job.id)
+    await service.delete_job(owner=_user("alice"), job_id=job.id)
     assert repository.jobs[0].is_deleted is True
     assert repository.jobs[0].deleted_at == _NOW
     assert repository.jobs[0].updated_at == _NOW
@@ -224,11 +224,11 @@ async def test_delete_job_not_found(case: str) -> None:
     elif case == "other_owner":
         owner_id = "bob"
     elif case == "already_deleted":
-        await service.delete_job(owner_id="alice", job_id=job.id)
+        await service.delete_job(owner=_user("alice"), job_id=job.id)
     elif case == "bad_id":
         job_id = "not-an-id"
     with pytest.raises(MyApiError) as error:
-        await service.delete_job(owner_id=owner_id, job_id=job_id)
+        await service.delete_job(owner=_user(owner_id), job_id=job_id)
     assert error.value.error_enum is ErrorEnum.JOB_NOT_FOUND
 
 
@@ -246,7 +246,7 @@ async def test_list_jobs() -> None:
         }
     )
     await repository.insert(newer)
-    await service.delete_job(owner_id="alice", job_id=deleted.id)
+    await service.delete_job(owner=_user("alice"), job_id=deleted.id)
     await service.create_job(owner_id="bob", name="bob-nb", template=_TEMPLATE)
 
     response = await service.list_jobs(owner=_user("alice"), status=None)
@@ -330,7 +330,7 @@ async def test_get_job_not_found(case: str) -> None:
     elif case == "other_owner":
         owner_id = "bob"
     elif case == "deleted":
-        await service.delete_job(owner_id="alice", job_id=job.id)
+        await service.delete_job(owner=_user("alice"), job_id=job.id)
     with pytest.raises(MyApiError) as error:
         await service.get_job(owner=_user(owner_id), job_id=job_id)
     assert error.value.error_enum is ErrorEnum.JOB_NOT_FOUND
