@@ -41,7 +41,7 @@
 | 개수 제한은 슬롯 번호 유니크 인덱스, 이름 중복은 삭제 안 된 것만 부분 유니크 | `domain-job` |
 | 템플릿 → 매니페스트는 순수 함수 모듈(`services/job_templates.py`). 타입 추가 시 enum·템플릿 모델·생성 함수를 함께 늘림 | `domain-job`, `domain-job-notebook` |
 | 422 → 필드별 `ErrorEnum` 400 변환(`core/exception/validation_error.py`) | 첫 API |
-| 목록은 최신순 cursor 페이지네이션 + `status` 필터, cursor는 서버 시각 밀리초 | `api-job-list` |
+| job 목록은 페이지 없이 전체(최대 10개)를 최신순으로, `status` 필터. 순서는 생성 시각, 같으면 ID. 응답은 객체로 감싸 나중에 페이지 필드를 더할 수 있게 | `api-job-list` |
 | lifespan에서 인덱스 생성, 종료 시 연결 정리. API 프로세스는 클러스터 설정을 읽지 않음 | `domain-job`, `component-operator-reconcile` |
 
 ## 4. 기능 계획

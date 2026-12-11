@@ -21,7 +21,7 @@
 | [x] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id는 서버가 랜덤 생성, 로그인은 이메일(PRD에서 결정, `CLAUDE.md` 반영) |
 | [x] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
 | [x] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
-| [ ] | `api-job-list` | 자기 job 목록. 최신순 cursor 페이지네이션, status 필터 | |
+| [ ] | `api-job-list` | 자기 job 목록. 페이지 없이 전체를 최신순, status 필터 | 한도가 10개라 cursor 페이지네이션은 뺐다(PRD). 응답은 객체로 감싼다 |
 | [ ] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 | 노트북 토큰·URL 노출은 4단계에서 수정 |
 | [ ] | `api-job-delete` | 자기 job soft delete. 개수 한도에서 바로 빠지고 정리는 operator가 함 | |
 
@@ -59,6 +59,7 @@
 ### 8 배포 (기능 아님)
 - [ ] k3s(KT Cloud VM 또는 로컬) 배포 절차를 `docs/deploy.md`에 정리
 - [ ] README: 소개, 아키텍처 그림, 실행·배포 방법
+- [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)
 
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
