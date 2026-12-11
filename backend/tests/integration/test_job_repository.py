@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from bson import ObjectId
@@ -26,8 +26,16 @@ pytestmark = pytest.mark.integration
 _NOW = datetime(2026, 12, 10, 0, 0, 0, tzinfo=UTC)
 
 
-# 저장용 job 하나. 테스트에 필요한 값(소유자·이름·슬롯)만 받는다.
-def _job(*, owner_id: str = "alice", name: str = "nb", slot: int = 0) -> Job:
+# 저장용 job 하나. 테스트에 필요한 값(소유자·이름·슬롯·상태·생성 시각)만 받는다.
+# ID는 매번 새 ObjectId라 나중에 만든 job의 ID가 더 크다.
+def _job(
+    *,
+    owner_id: str = "alice",
+    name: str = "nb",
+    slot: int = 0,
+    status: JobStatus = JobStatus.PENDING,
+    created_at: datetime = _NOW,
+) -> Job:
     job_id = str(ObjectId())
     template = NotebookTemplate(size=JobSize.SMALL)
     return Job(
@@ -46,9 +54,9 @@ def _job(*, owner_id: str = "alice", name: str = "nb", slot: int = 0) -> Job:
         ),
         slot=slot,
         desired_state=DesiredState.RUNNING,
-        status=JobStatus.PENDING,
-        created_at=_NOW,
-        updated_at=_NOW,
+        status=status,
+        created_at=created_at,
+        updated_at=created_at,
     )
 
 
@@ -136,3 +144,42 @@ async def test_reuse_after_delete(db: AsyncDatabase) -> None:
     await repository.insert(old)
     await repository.soft_delete(owner_id="alice", job_id=old.id, now=_NOW)
     await repository.insert(_job(name="a", slot=0))
+
+
+# 목록: 생성 시각 내림차순, 같은 시각이면 _id 내림차순. 삭제된 job과 다른 유저의 job은 없다.
+async def test_find_active_by_owner_order_and_scope(db: AsyncDatabase) -> None:
+    repository = JobRepository(db)
+    same_first = _job(name="same-a", slot=1)
+    same_second = _job(name="same-b", slot=2)
+    # 생성 시각은 가장 이르지만 _id는 가장 크다. _id만으로 정렬하면 맨 앞에 와서 실패한다.
+    older = _job(name="older", slot=0, created_at=_NOW - timedelta(milliseconds=1))
+    deleted = _job(name="deleted", slot=3)
+    for job in (older, same_first, same_second, deleted):
+        await repository.insert(job)
+    await repository.insert(_job(owner_id="bob", name="bob-nb"))
+    await repository.soft_delete(owner_id="alice", job_id=deleted.id, now=_NOW)
+
+    jobs = await repository.find_active_by_owner(owner_id="alice", status=None)
+
+    assert [j.id for j in jobs] == [same_second.id, same_first.id, older.id]
+    # 문서에서 되살린 job이 저장한 것과 같다(_id → id, UTC 시각, 라벨 키의 점).
+    assert jobs[-1] == older
+
+
+# 상태 필터를 주면 그 상태만 돌려준다. 맞는 job이 없으면 빈 목록이다.
+async def test_find_active_by_owner_status_filter(db: AsyncDatabase) -> None:
+    repository = JobRepository(db)
+    failed = _job(name="failed", slot=0, status=JobStatus.FAILED)
+    await repository.insert(failed)
+    await repository.insert(_job(name="pending", slot=1))
+
+    found = await repository.find_active_by_owner(
+        owner_id="alice", status=JobStatus.FAILED
+    )
+    assert [j.id for j in found] == [failed.id]
+    assert (
+        await repository.find_active_by_owner(
+            owner_id="alice", status=JobStatus.STOPPED
+        )
+        == []
+    )

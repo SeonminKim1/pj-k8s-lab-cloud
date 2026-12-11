@@ -7,7 +7,7 @@ from bson import ObjectId
 from pymongo.asynchronous.database import AsyncDatabase
 from pymongo.errors import DuplicateKeyError
 
-from src.models.job_models import Job
+from src.models.job_models import Job, JobStatus
 
 COLLECTION_NAME = "jobs"
 SLOT_INDEX_NAME = "uniq_owner_slot"
@@ -29,6 +29,13 @@ def _to_document(job: Job) -> dict[str, Any]:
     document = job.model_dump()
     document["_id"] = ObjectId(document.pop("id"))
     return document
+
+
+def _from_document(document: dict[str, Any]) -> Job:
+    """MongoDB 문서 → Job 모델. `_id` ObjectId를 문자열 id로 바꾼다(`_to_document`의 반대)."""
+    data = dict(document)
+    data["id"] = str(data.pop("_id"))
+    return Job.model_validate(data)
 
 
 class JobRepository:
@@ -62,6 +69,20 @@ class JobRepository:
             {"owner_id": owner_id, **_NOT_DELETED}, {"slot": 1, "_id": 0}
         )
         return {document["slot"] async for document in cursor}
+
+    async def find_active_by_owner(
+        self, *, owner_id: str, status: JobStatus | None
+    ) -> list[Job]:
+        """유저의 삭제되지 않은 job. 최신순(생성 시각, 같으면 _id 내림차순). status가 있으면 그 상태만."""
+        # 조건에 `is_deleted: false`를 그대로 넣어야 부분 인덱스(uniq_owner_slot)를 쓴다.
+        # 빼거나 `$ne: true`로 바꾸면 쌓여 가는 삭제 문서까지 컬렉션을 훑는다.
+        query: dict[str, Any] = {"owner_id": owner_id, **_NOT_DELETED}
+        if status is not None:
+            query["status"] = status.value
+        # 결과가 최대 10개라 인덱스 없이 MongoDB 메모리 정렬로 충분하다.
+        # 페이지네이션을 더하면 이 정렬에 (created_at, _id) 범위 조건만 붙인다.
+        cursor = self._collection.find(query).sort([("created_at", -1), ("_id", -1)])
+        return [_from_document(document) async for document in cursor]
 
     async def insert(self, job: Job) -> None:
         """job을 저장한다. 유니크 충돌은 어느 인덱스인지 보고 도메인 예외로 바꾼다."""

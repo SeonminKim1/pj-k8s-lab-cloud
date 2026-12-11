@@ -1,4 +1,4 @@
-"""job 응답 모델과 `/docs` 응답 example. 이후 목록·상세도 이 모양을 기본으로 쓴다."""
+"""job 응답 모델과 `/docs` 응답 example. 목록·상세도 `JobResponse` 모양을 기본으로 쓴다."""
 
 from typing import Any
 
@@ -51,4 +51,39 @@ JOB_RESPONSE_EXAMPLE: dict[str, Any] = {
     "reason": None,
     "created_at": "2026-12-11T09:30:00.123Z",
     "updated_at": "2026-12-11T09:30:00.123Z",
+}
+
+
+class JobListResponse(BaseModel):
+    """job 목록. 페이지를 나누지 않는다(유저당 최대 10개).
+
+    목록을 객체로 감싸 두어, 나중에 페이지네이션이 필요해지면 다음 페이지 필드만 더한다.
+    """
+
+    items: list[JobResponse] = Field(
+        description="삭제되지 않은 자기 job. 최신순(생성 시각, 같으면 ID 내림차순). 없으면 빈 목록"
+    )
+
+    @classmethod
+    def from_jobs(cls, jobs: list[Job]) -> "JobListResponse":
+        """받은 순서를 그대로 유지해 각 job을 `JobResponse`로 바꾼다(정렬은 저장소가 한다)."""
+        return cls(items=[JobResponse.from_job(job) for job in jobs])
+
+
+JOB_LIST_RESPONSE_EXAMPLE: dict[str, Any] = {
+    "items": [
+        {
+            **JOB_RESPONSE_EXAMPLE,
+            "id": "6758a1f2c3d4e5f6a7b8c9d1",
+            "name": "data-viz",
+            "size": "medium",
+            "created_at": "2026-12-11T10:05:12.456Z",
+            "updated_at": "2026-12-11T10:05:12.456Z",
+        },
+        {
+            **JOB_RESPONSE_EXAMPLE,
+            "status": "running",
+            "updated_at": "2026-12-11T09:31:02.789Z",
+        },
+    ]
 }

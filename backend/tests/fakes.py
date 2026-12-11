@@ -3,7 +3,7 @@
 from datetime import datetime
 
 from src.core.auth_settings import AuthSettings
-from src.models.job_models import Job
+from src.models.job_models import Job, JobStatus
 from src.models.user_models import User
 from src.repository.job_repository import JobNameConflictError, JobSlotConflictError
 from src.repository.user_repository import UserEmailConflictError, UserIdConflictError
@@ -78,6 +78,16 @@ class FakeJobRepository:
 
     async def find_used_slots(self, owner_id: str) -> set[int]:
         return {j.slot for j in self._active(owner_id)}
+
+    async def find_active_by_owner(
+        self, *, owner_id: str, status: JobStatus | None
+    ) -> list[Job]:
+        # 실제 저장소처럼 (created_at, id) 내림차순. 가짜 ID는 같은 길이의 16진수라
+        # 문자열 비교가 만든 순서와 같다.
+        jobs = [
+            j for j in self._active(owner_id) if status is None or j.status == status
+        ]
+        return sorted(jobs, key=lambda j: (j.created_at, j.id), reverse=True)
 
     async def insert(self, job: Job) -> None:
         active = self._active(job.owner_id)
