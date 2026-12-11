@@ -1,4 +1,4 @@
-"""job 라우터의 요청 모델과 `/docs` 요청 example."""
+"""job 라우터의 요청 모델과 `/docs` 요청·쿼리 example."""
 
 from typing import Any, Literal
 
@@ -37,4 +37,11 @@ CREATE_JOB_EXAMPLES: dict[str, Any] = {
         "summary": "모든 필드",
         "value": {"name": "ml-practice", "type": "notebook", "size": "medium"},
     },
+}
+
+# 목록 API의 `status` 쿼리 example. 쿼리가 하나뿐이라 요청 모델은 두지 않는다.
+# 전체 목록은 쿼리를 생략하면 되므로 example에 넣지 않는다.
+LIST_JOBS_STATUS_EXAMPLES: dict[str, Any] = {
+    "failed": {"summary": "실패한 job만", "value": "failed"},
+    "running": {"summary": "실행 중인 job만", "value": "running"},
 }

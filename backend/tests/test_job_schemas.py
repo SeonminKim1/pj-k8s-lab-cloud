@@ -15,24 +15,29 @@ from src.models.job_models import (
     NotebookTemplate,
 )
 from src.schemas.job_request import CREATE_JOB_EXAMPLES, CreateJobRequest
-from src.schemas.job_response import JOB_RESPONSE_EXAMPLE, JobResponse
+from src.schemas.job_response import (
+    JOB_LIST_RESPONSE_EXAMPLE,
+    JOB_RESPONSE_EXAMPLE,
+    JobListResponse,
+    JobResponse,
+)
 from src.services.job_templates import build_notebook_manifests
 
 _NOW = datetime(2026, 12, 11, 9, 30, 0, 123000, tzinfo=UTC)
 _JOB_ID = "6758a1f2c3d4e5f6a7b8c9d0"
 
 
-def _job() -> Job:
+def _job(job_id: str = _JOB_ID) -> Job:
     template = NotebookTemplate(size=JobSize.MEDIUM)
     return Job(
-        id=_JOB_ID,
+        id=job_id,
         owner_id="u3f9c2a1b7d0e",
         namespace="user-u3f9c2a1b7d0e",
         name="ml-practice",
         type=JobType.NOTEBOOK,
         template=template,
         resources=build_notebook_manifests(
-            job_id=_JOB_ID,
+            job_id=job_id,
             namespace="user-u3f9c2a1b7d0e",
             name="ml-practice",
             template=template,
@@ -117,3 +122,22 @@ def test_examples() -> None:
         CreateJobRequest.model_validate(example["value"])
     model = JobResponse.model_validate(JOB_RESPONSE_EXAMPLE)
     assert model.model_dump(mode="json") == JOB_RESPONSE_EXAMPLE
+
+
+# 목록은 받은 순서를 그대로 유지하고(정렬은 저장소 몫), 항목은 `from_job`과 같다.
+def test_from_jobs_keeps_order() -> None:
+    first, second = _job("6758a1f2c3d4e5f6a7b8c9d1"), _job("6758a1f2c3d4e5f6a7b8c9d0")
+    body = JobListResponse.from_jobs([first, second]).model_dump(mode="json")
+    assert [item["id"] for item in body["items"]] == [first.id, second.id]
+    assert body["items"][0] == JobResponse.from_job(first).model_dump(mode="json")
+
+
+# job이 없으면 빈 목록을 담은 객체다.
+def test_from_jobs_empty() -> None:
+    assert JobListResponse.from_jobs([]).model_dump(mode="json") == {"items": []}
+
+
+# 목록 응답 example은 실제 직렬화 결과와 같은 형식이다.
+def test_list_example() -> None:
+    model = JobListResponse.model_validate(JOB_LIST_RESPONSE_EXAMPLE)
+    assert model.model_dump(mode="json") == JOB_LIST_RESPONSE_EXAMPLE
