@@ -2,6 +2,9 @@ from collections.abc import Iterator
 
 import pytest
 
+from src import main
+from tests.k8s_fakes import FakeK8sApiClient
+
 # 테스트 전용 JWT 키(32바이트 이상).
 TEST_JWT_SECRET_KEY = "test-jwt-secret-key-0123456789abcdef"
 
@@ -12,4 +15,14 @@ TEST_JWT_SECRET_KEY = "test-jwt-secret-key-0123456789abcdef"
 def jwt_env(monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setenv("JWT_SECRET_KEY", TEST_JWT_SECRET_KEY)
     monkeypatch.delenv("JWT_EXPIRE_MINUTES", raising=False)
+    monkeypatch.delenv("K8S_REQUEST_TIMEOUT_S", raising=False)
     yield
+
+
+# lifespan이 개발자의 kubeconfig에 기대지 않게 쿠버네티스 클라이언트를 가짜로 바꾼다(CI에는 kubeconfig가 없다).
+# 클러스터에 붙는 `tests/k8s/`는 lifespan을 돌리지 않고 자기 클라이언트를 만든다.
+@pytest.fixture(autouse=True)
+def fake_k8s_api_client(monkeypatch: pytest.MonkeyPatch) -> FakeK8sApiClient:
+    fake = FakeK8sApiClient()
+    monkeypatch.setattr(main, "build_k8s_api_client", lambda: fake)
+    return fake

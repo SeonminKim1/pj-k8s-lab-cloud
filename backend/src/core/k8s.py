@@ -1,6 +1,6 @@
 """쿠버네티스 API 클라이언트와 설정. CR 저장소(`repository/`)와 operator의 래퍼가 함께 쓴다.
 
-앱 lifespan 연결과 의존성 조립은 처음 쓰는 기능(`api-auth` 수정)에서 한다.
+API는 lifespan이 클라이언트를 하나 만들어 `app.state`에 두고 종료 때 닫는다.
 """
 
 import math
@@ -29,10 +29,15 @@ def build_k8s_api_client() -> client.ApiClient:
     """클러스터 안이면 서비스 계정, 밖이면 kubeconfig(현재 컨텍스트)로 클라이언트를 만든다.
 
     전역 기본 설정을 바꾸지 않게 새 `Configuration`에 읽는다.
+    자동 재시도는 끈다: 설정이 없으면 urllib3 기본값으로 연결 실패를 3번 더 시도해
+    요청 하나가 타임아웃의 4배까지 걸린다. 재시도는 호출하는 쪽이 정한다.
     """
+    configuration = client.Configuration()
+    configuration.retries = 0
     if os.getenv("KUBERNETES_SERVICE_HOST"):
-        configuration = client.Configuration()
         config.load_incluster_config(client_configuration=configuration)
         return client.ApiClient(configuration)
     # persist_config=False: 토큰을 갱신해도 개발자의 kubeconfig 파일을 고쳐 쓰지 않는다.
-    return config.new_client_from_config(persist_config=False)
+    return config.new_client_from_config(
+        persist_config=False, client_configuration=configuration
+    )

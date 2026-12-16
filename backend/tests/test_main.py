@@ -16,6 +16,7 @@ from src.schemas.error_response import UNKNOWN_ERROR_BODY
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 from tests.fakes import FakeClock, FakeUserRepository
+from tests.k8s_fakes import FakeK8sApiClient
 
 client = TestClient(app)
 
@@ -73,6 +74,31 @@ async def test_lifespan_fails_without_jwt_key(monkeypatch: pytest.MonkeyPatch) -
     assert opened == []
 
 
+# 쿠버네티스 설정이 틀리면 해시 풀·DB를 열기 전에 기동이 실패한다.
+@pytest.mark.parametrize("fail_at", ["timeout", "client"])
+async def test_lifespan_fails_on_bad_k8s_config(
+    monkeypatch: pytest.MonkeyPatch, fail_at: str
+) -> None:
+    opened: list[str] = []
+
+    def build_pool() -> ThreadPoolExecutor:
+        opened.append("pool")
+        return ThreadPoolExecutor(max_workers=1)
+
+    def no_kubeconfig() -> None:
+        raise RuntimeError("no kubeconfig")
+
+    if fail_at == "timeout":
+        monkeypatch.setenv("K8S_REQUEST_TIMEOUT_S", "0")
+    else:
+        monkeypatch.setattr(main, "build_k8s_api_client", no_kubeconfig)
+    monkeypatch.setattr(main, "build_hash_executor", build_pool)
+    with pytest.raises(RuntimeError):
+        async with main.lifespan(FastAPI()):
+            pass
+    assert opened == []
+
+
 class _FakeMongoClient:
     """닫혔는지만 기록하는 Mongo 클라이언트."""
 
@@ -100,9 +126,9 @@ class _FakeJobRepository:
         return None
 
 
-# PostgreSQL 연결 확인이 실패하면 기동이 실패하고, 만든 엔진·Mongo 클라이언트·해시 풀이 모두 닫힌다.
+# PostgreSQL 연결 확인이 실패하면 기동이 실패하고, 만든 엔진·Mongo 클라이언트·해시 풀·쿠버네티스 클라이언트가 모두 닫힌다.
 async def test_lifespan_closes_all_when_db_check_fails(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, fake_k8s_api_client: FakeK8sApiClient
 ) -> None:
     closed: list[str] = []
     pool = ThreadPoolExecutor(max_workers=1)
@@ -123,6 +149,8 @@ async def test_lifespan_closes_all_when_db_check_fails(
     assert closed == ["engine", "client"]
     with pytest.raises(RuntimeError):
         pool.submit(lambda: 1)
+    # 가장 먼저 만든 쿠버네티스 클라이언트는 마지막에 닫힌다.
+    assert fake_k8s_api_client.closed
 
 
 # 전역 500 대표 테스트: 처리하지 않은 예외는 500 `UNKNOWN_ERROR_BODY`이고 예외 메시지가 응답에 없다.

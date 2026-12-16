@@ -12,17 +12,33 @@ from src.core.db.postgres import check_connection, create_db_engine
 from src.core.dependencies import build_hash_executor, build_job_repository
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.core.exception.validation import error_for_validation
+from src.core.k8s import build_k8s_api_client, load_k8s_request_timeout
 from src.core.openapi import build_openapi
 from src.routers import auth_router, job_router, user_router
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
-# 시작: JWT 설정, 해시 풀, MongoDB(job 인덱스), PostgreSQL(연결 확인). 종료: 만든 반대 순서로 정리.
-# 스키마는 만들지 않는다(마이그레이션은 `alembic upgrade head`로 따로 실행). API 프로세스는 클러스터 설정을 읽지 않는다.
+# 시작: JWT 설정, 쿠버네티스 클라이언트, 해시 풀, MongoDB(job 인덱스), PostgreSQL(연결 확인).
+# 종료: 만든 반대 순서로 정리. 스키마는 만들지 않는다(마이그레이션은 `alembic upgrade head`로 따로 실행).
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 설정을 가장 먼저 읽는다: 키가 없거나 약하면 아무것도 열기 전에 기동이 실패한다.
     app.state.auth_settings = load_auth_settings()
+    # 쿠버네티스 설정도 아무것도 열기 전에 읽는다: kubeconfig가 없으면 배포 실수라 기동을 멈춘다.
+    # 클러스터에 붙어 보지는 않는다. 클러스터가 잠시 내려가도 가입·로그인은 되어야 한다.
+    app.state.k8s_request_timeout_s = load_k8s_request_timeout()
+    k8s_api_client = build_k8s_api_client()
+    try:
+        app.state.k8s_api_client = k8s_api_client
+        async with _open_stores(app):
+            yield
+    finally:
+        k8s_api_client.close()
+
+
+# 해시 풀, MongoDB, PostgreSQL을 열고 닫는다. 쿠버네티스 클라이언트와 들여쓰기를 나누려고 뗐다.
+@asynccontextmanager
+async def _open_stores(app: FastAPI) -> AsyncIterator[None]:
     # 풀을 먼저 만든다: 풀 설정이 잘못돼 실패하면 아직 아무것도 열리지 않았다.
     # 이후 어디서 실패해도 바깥 finally들이 그때까지 만든 것(엔진·클라이언트·풀)을 닫는다.
     hash_executor = build_hash_executor()

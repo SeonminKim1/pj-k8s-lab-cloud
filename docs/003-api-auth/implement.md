@@ -51,3 +51,12 @@
 - [x] task.md 체크리스트 모두 완료
 
 ## 메모
+
+## 변경: 2026-12-17 가입한 유저의 `Tenant` 만들기
+
+### 진행 기록
+- ▶ 1단계 (순차) T8 시작 — 쿠버네티스 클라이언트를 lifespan과 의존성에 연결하고, 자동 재시도를 끈다.
+- ✔ T8 완료 — `core/k8s.py`(`retries = 0`), `core/dependencies.py`(`build_tenant_repository`, `get_k8s_api_client`, `get_k8s_request_timeout`, `get_tenant_repository`), `main.py`(클라이언트 생성·종료, 저장소 열기를 `_open_stores`로 분리), 테스트 `conftest.py`(autouse 가짜 클라이언트)·`test_main.py`·`test_k8s.py`·`test_dependencies.py`. 기본 408개, 통합 29개, k8s 36개 통과.
+  - 실측: 닿지 않는 주소에 타임아웃 1초로 요청하면 재시도를 끈 뒤 1.02초에 `MaxRetryError`(끄기 전 4초).
+  - kubeconfig 기본 경로는 `kube_config.KUBE_CONFIG_DEFAULT_LOCATION`에 import 시점에 정해져, 테스트는 환경 변수가 아니라 상수를 바꾼다.
+  - 독립 리뷰: 고칠 것 없음. 유휴 연결 재사용 실패도 재시도하지 않는다는 점을 spec에 적었다.
