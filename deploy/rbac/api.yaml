@@ -1,0 +1,48 @@
+# API 서비스 계정과 권한. API는 Tenant·Workspace CR만 다룬다(하위 리소스는 operator만 쓴다).
+# status 서브리소스, watch, update는 주지 않는다. API가 뚫려도 Pod를 직접 만들 수 없다.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: k8slab-system
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: k8slab-api
+  namespace: k8slab-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8slab-api
+rules:
+  - apiGroups: [k8slab.io]
+    resources: [tenants]
+    verbs: [get, create]
+  - apiGroups: [k8slab.io]
+    resources: [workspaces]
+    verbs: [get, list, create, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: k8slab-api
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: k8slab-api
+subjects:
+  - kind: ServiceAccount
+    name: k8slab-api
+    namespace: k8slab-system
+---
+# 노트북 토큰 Secret 읽기. 클러스터 전체에 연결하지 않는다.
+# operator(component-operator-tenant)가 유저 네임스페이스마다 RoleBinding으로 k8slab-api에 연결한다.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8slab-api-secret-reader
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get]

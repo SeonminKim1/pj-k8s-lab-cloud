@@ -1,0 +1,156 @@
+"""`Workspace` CR 접근. CR은 원하는 상태의 저장소라 `repository/`에 둔다(레이어 규칙의 예외).
+
+네임스페이스는 유저 ID로 여기서만 정하고, 쿠버네티스 에러는 내부 예외로 바꾼다.
+그 밖의 에러(권한 없음, 스키마 위반, 5xx, 연결 실패·타임아웃)는 바꾸지 않고 올린다(500).
+"""
+
+from kubernetes.client import CustomObjectsApi
+from kubernetes.client.exceptions import ApiException
+
+from src.models.k8s_names import namespace_for
+from src.models.workspace_models import (
+    CRD_GROUP,
+    CRD_VERSION,
+    WORKSPACE_PLURAL,
+    Workspace,
+    WorkspaceDesiredState,
+    WorkspaceSpec,
+    build_workspace_body,
+)
+from src.repository.k8s_common import call_k8s, error_kind, error_message
+
+# Quota 거절(403)은 메시지로만 원인을 가를 수 있다(k3s v1.35 실측).
+# `exceeded quota`는 `tests/k8s/`가 확인한다. `status unknown for quota`는 재현이 비결정적이라
+# 수동 실측(`docs/008-domain-workspace-crd/spec.md`)으로만 확인했다.
+_QUOTA_EXCEEDED_MESSAGE = "exceeded quota"
+_QUOTA_NOT_READY_MESSAGE = "status unknown for quota"
+
+
+class WorkspaceAlreadyExists(Exception):
+    """같은 이름의 Workspace가 있다(정리 중 포함)."""
+
+
+class WorkspaceQuotaExceeded(Exception):
+    """ResourceQuota `count/workspaces.k8slab.io` 한도를 넘었다."""
+
+
+class WorkspaceQuotaNotReady(Exception):
+    """Quota 컨트롤러가 아직 사용량을 계산하지 않아 생성을 거절했다."""
+
+
+class NamespaceNotFound(Exception):
+    """유저 네임스페이스가 아직 없다(Tenant가 준비되지 않음)."""
+
+
+class WorkspaceNotFound(Exception):
+    """변경·삭제할 Workspace가 없다."""
+
+
+class WorkspaceRepository:
+    """Workspace CR의 만들기·조회·목록·원하는 상태 변경·삭제."""
+
+    def __init__(self, api: CustomObjectsApi, request_timeout_s: float) -> None:
+        self._api = api
+        self._timeout = request_timeout_s
+
+    async def create(
+        self, *, owner_id: str, name: str, spec: WorkspaceSpec
+    ) -> Workspace:
+        """Workspace를 만든다. 모르는 필드는 Strict 검증으로 거절된다(기본 Warn은 조용히 버린다)."""
+        namespace = namespace_for(owner_id)
+        body = build_workspace_body(name=name, namespace=namespace, spec=spec)
+        try:
+            obj = await call_k8s(
+                self._api.create_namespaced_custom_object,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                namespace=namespace,
+                plural=WORKSPACE_PLURAL,
+                body=body,
+                field_validation="Strict",
+            )
+        except ApiException as error:
+            if error.status == 409:
+                raise WorkspaceAlreadyExists from error
+            if error.status == 403:
+                message = error_message(error)
+                if _QUOTA_EXCEEDED_MESSAGE in message:
+                    raise WorkspaceQuotaExceeded from error
+                if _QUOTA_NOT_READY_MESSAGE in message:
+                    raise WorkspaceQuotaNotReady from error
+            if error.status == 404 and error_kind(error) == "namespaces":
+                raise NamespaceNotFound from error
+            raise
+        return Workspace.from_k8s(obj)
+
+    async def get(self, owner_id: str, name: str) -> Workspace | None:
+        """Workspace 하나. 없으면 None. 정리 중이어도 돌려준다(`deleting`으로 구분)."""
+        try:
+            obj = await call_k8s(
+                self._api.get_namespaced_custom_object,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                namespace=namespace_for(owner_id),
+                plural=WORKSPACE_PLURAL,
+                name=name,
+            )
+        except ApiException as error:
+            if error.status == 404:
+                return None
+            raise
+        return Workspace.from_k8s(obj)
+
+    async def set_desired_state(
+        self, *, owner_id: str, name: str, desired_state: WorkspaceDesiredState
+    ) -> Workspace:
+        """`spec.desiredState`만 merge patch한다. status는 건드리지 않는다. 정리 중인 CR도 바뀐다."""
+        try:
+            obj = await call_k8s(
+                self._api.patch_namespaced_custom_object,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                namespace=namespace_for(owner_id),
+                plural=WORKSPACE_PLURAL,
+                name=name,
+                # 클라이언트의 dict 본문 기본 Content-Type은 merge patch다.
+                body={"spec": {"desiredState": desired_state.value}},
+            )
+        except ApiException as error:
+            if error.status == 404:
+                raise WorkspaceNotFound from error
+            raise
+        return Workspace.from_k8s(obj)
+
+    async def delete(self, owner_id: str, name: str) -> None:
+        """Foreground 전파로 지운다(하위 리소스가 지워진 뒤 CR이 사라진다). 이미 정리 중이면 성공이다."""
+        try:
+            await call_k8s(
+                self._api.delete_namespaced_custom_object,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                namespace=namespace_for(owner_id),
+                plural=WORKSPACE_PLURAL,
+                name=name,
+                propagation_policy="Foreground",
+            )
+        except ApiException as error:
+            if error.status == 404:
+                raise WorkspaceNotFound from error
+            raise
+
+    # 내장 `list`를 가리므로 맨 끝에 둔다(뒤에 오는 메서드의 `list[...]` 주석이 이 메서드를 가리키게 된다).
+    async def list(self, owner_id: str) -> list[Workspace]:
+        """유저의 Workspace 전체(정리 중 포함, 정렬 안 함). 네임스페이스가 없으면 빈 목록이다."""
+        result = await call_k8s(
+            self._api.list_namespaced_custom_object,
+            request_timeout_s=self._timeout,
+            group=CRD_GROUP,
+            version=CRD_VERSION,
+            namespace=namespace_for(owner_id),
+            plural=WORKSPACE_PLURAL,
+        )
+        return [Workspace.from_k8s(item) for item in result["items"]]

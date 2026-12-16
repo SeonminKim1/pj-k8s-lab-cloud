@@ -60,7 +60,7 @@
 | 422 → 필드별 `ErrorEnum` 400 변환(`core/exception/validation.py`) | 첫 API |
 | workspace 목록은 페이지 없이 전체(최대 10개)를 최신순으로, `status` 필터. 응답은 객체로 감싸 나중에 페이지 필드를 더할 수 있게 | `api-job-list` |
 | kopf의 진행 상태는 annotations에 저장하고, handler는 값을 반환하지 않는다. CRD의 `status`는 스키마에 정의한 필드만 쓴다(정의 안 한 필드는 API 서버가 지운다) | `component-operator-tenant` |
-| 쿠버네티스 호출은 래퍼 한 곳에서만. API와 operator는 각자 필요한 권한만 가진 서비스 계정으로 붙는다 | `domain-workspace-crd` |
+| CR 읽기·쓰기는 저장소(`repository/`), 하위 리소스 조작은 `services/k8s_service.py`에서만. API와 operator는 각자 필요한 권한만 가진 서비스 계정으로 붙는다 | `domain-workspace-crd` |
 
 ## 4. 기능 계획
 `/sdd-feat` 단위 목록과 진행 상태는 `docs/roadmap.md`.
@@ -112,11 +112,11 @@ flowchart LR
 - API와 operator는 같은 `models/`를 쓰고 엔트리포인트만 다르다. 확정은 operator 첫 기능의 PLAN.
 - operator가 죽어 있어도 API는 CR을 받아 두고, operator가 돌아오면 밀린 것을 맞춘다.
 
-### CRD (초안, 확정은 `domain-workspace-crd`)
+### CRD (`k8slab.io/v1alpha1`, 상세는 `docs/008-domain-workspace-crd/spec.md`)
 | CR | 스코프 | spec | status |
 |---|---|---|---|
-| `Tenant` | 클러스터, 이름 = 유저 ID | 없음(한도는 모든 유저 공통, operator 환경 변수) | `phase`(`Pending`/`Ready`/`Failed`), `namespace` |
-| `Workspace` | 네임스페이스 `user-{유저 ID}` | `type`, `size`, `desiredState`, 타입별 `params` | `phase`, `reason`, `observedGeneration`, `url`, `conditions` |
+| `Tenant` | 클러스터, 이름 = 유저 ID | 없음(한도는 모든 유저 공통, operator 환경 변수) | `phase`(`Pending`/`Ready`/`Failed`), `namespace`, `reason` |
+| `Workspace` | 네임스페이스 `user-{유저 ID}` | `type`, `size`(둘 다 변경 불가), `desiredState` | `phase`, `reason`, `observedGeneration`. `url`은 `domain-workspace-notebook`에서 |
 
 노트북 접속 토큰은 CR에 넣지 않고 operator가 만든 Secret에만 둔다.
 

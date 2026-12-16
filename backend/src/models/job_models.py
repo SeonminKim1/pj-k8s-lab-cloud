@@ -1,9 +1,9 @@
-"""job 도메인 모델: `jobs` 문서, 템플릿 입력, 크기 프리셋."""
+"""job 도메인 모델: `jobs` 문서, 템플릿 입력. 크기 프리셋은 `workspace_models.SIZE_PRESETS`."""
 
 from enum import StrEnum
 from typing import Any
 
-from pydantic import AwareDatetime, BaseModel, ConfigDict, Field, model_validator
+from pydantic import AwareDatetime, BaseModel, Field, model_validator
 
 from src.models.k8s_names import JobName, UserId, namespace_for
 
@@ -18,7 +18,7 @@ class JobType(StrEnum):
 
 
 class JobSize(StrEnum):
-    """크기 프리셋 이름."""
+    """크기 프리셋 이름. 값은 `WorkspaceSize`와 같다(OpenAPI 이름을 지키려고 따로 둔다)."""
 
     SMALL = "small"
     MEDIUM = "medium"
@@ -39,23 +39,6 @@ class JobStatus(StrEnum):
     RUNNING = "running"
     STOPPED = "stopped"
     FAILED = "failed"
-
-
-class SizePreset(BaseModel):
-    """크기 프리셋 하나의 리소스 값. CPU·메모리는 requests와 limits에 같은 값으로 쓴다."""
-
-    model_config = ConfigDict(frozen=True)
-
-    cpu: str = Field(description="CPU 양(쿠버네티스 수량 표기, 예: 500m)")
-    memory: str = Field(description="메모리 양(예: 1Gi)")
-    storage: str = Field(description="PVC 저장 용량(예: 5Gi)")
-
-
-SIZE_PRESETS: dict[JobSize, SizePreset] = {
-    JobSize.SMALL: SizePreset(cpu="500m", memory="1Gi", storage="5Gi"),
-    JobSize.MEDIUM: SizePreset(cpu="1", memory="2Gi", storage="10Gi"),
-    JobSize.LARGE: SizePreset(cpu="2", memory="4Gi", storage="20Gi"),
-}
 
 
 class NotebookTemplate(BaseModel):

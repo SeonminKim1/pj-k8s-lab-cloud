@@ -1,0 +1,74 @@
+# Workspace: 유저의 실습 환경 하나(네임스페이스 user-{유저 ID}).
+# 값 목록(enum)과 이름 규칙은 backend/src/models/workspace_models.py·k8s_names.py와 같아야 한다
+# (backend/tests/test_crd_schema.py가 비교한다).
+apiVersion: apiextensions.k8s.io/v1
+kind: CustomResourceDefinition
+metadata:
+  name: workspaces.k8slab.io
+spec:
+  group: k8slab.io
+  scope: Namespaced
+  names:
+    kind: Workspace
+    singular: workspace
+    plural: workspaces
+    shortNames: [ws]
+    categories: [k8slab]
+  versions:
+    - name: v1alpha1
+      served: true
+      storage: true
+      subresources:
+        status: {}
+      additionalPrinterColumns:
+        - {name: Type, type: string, jsonPath: .spec.type}
+        - {name: Size, type: string, jsonPath: .spec.size}
+        - {name: Desired, type: string, jsonPath: .spec.desiredState}
+        - {name: Phase, type: string, jsonPath: .status.phase}
+        - {name: Age, type: date, jsonPath: .metadata.creationTimestamp}
+        - {name: Reason, type: string, jsonPath: .status.reason, priority: 1}
+      schema:
+        openAPIV3Schema:
+          type: object
+          required: [spec]
+          # 이름: DNS-1035 label, 1~30자(접속 URL 호스트 길이 때문). CEL은 metadata.name에 접근할 수 있다.
+          x-kubernetes-validations:
+            - rule: "self.metadata.name.matches('^[a-z]([-a-z0-9]*[a-z0-9])?$')"
+              message: "이름은 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다."
+            - rule: "self.metadata.name.size() <= 30"
+              message: "이름은 30자 이하여야 합니다."
+          properties:
+            spec:
+              type: object
+              required: [type, size]
+              properties:
+                type:
+                  type: string
+                  enum: [notebook]
+                  x-kubernetes-validations:
+                    - rule: "self == oldSelf"
+                      message: "type은 바꿀 수 없습니다."
+                size:
+                  type: string
+                  enum: [small, medium, large]
+                  # PVC 용량은 줄일 수 없고 크기 변경 기능이 없다.
+                  x-kubernetes-validations:
+                    - rule: "self == oldSelf"
+                      message: "size는 바꿀 수 없습니다."
+                desiredState:
+                  type: string
+                  enum: [Running, Stopped]
+                  default: Running
+            # status는 operator만 쓴다(status 서브리소스). 정의하지 않은 필드는 API 서버가 지운다.
+            status:
+              type: object
+              properties:
+                phase:
+                  type: string
+                  enum: [Pending, Running, Stopped, Failed]
+                reason:
+                  type: string
+                  maxLength: 64
+                observedGeneration:
+                  type: integer
+                  format: int64

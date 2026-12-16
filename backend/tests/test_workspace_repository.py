@@ -1,0 +1,206 @@
+from typing import Any, cast
+
+import pytest
+from kubernetes.client import CustomObjectsApi
+from kubernetes.client.exceptions import ApiException
+
+from src.models.workspace_models import (
+    WorkspaceDesiredState,
+    WorkspaceSize,
+    WorkspaceSpec,
+    WorkspaceType,
+)
+from src.repository.workspace_repository import (
+    NamespaceNotFound,
+    WorkspaceAlreadyExists,
+    WorkspaceNotFound,
+    WorkspaceQuotaExceeded,
+    WorkspaceQuotaNotReady,
+    WorkspaceRepository,
+)
+from tests.k8s_fakes import FakeCustomObjectsApi, api_error
+
+_SPEC = WorkspaceSpec(type=WorkspaceType.NOTEBOOK, size=WorkspaceSize.SMALL)
+_TIMEOUT = 3.0
+
+
+# API 서버가 돌려주는 Workspace 객체.
+def _obj(name: str = "nb") -> dict[str, Any]:
+    return {
+        "metadata": {
+            "name": name,
+            "namespace": "user-alice",
+            "uid": "uid-1",
+            "generation": 1,
+            "creationTimestamp": "2026-12-17T00:00:00Z",
+        },
+        "spec": {"type": "notebook", "size": "small", "desiredState": "Running"},
+    }
+
+
+@pytest.fixture
+def api() -> FakeCustomObjectsApi:
+    return FakeCustomObjectsApi()
+
+
+@pytest.fixture
+def repository(api: FakeCustomObjectsApi) -> WorkspaceRepository:
+    return WorkspaceRepository(cast(CustomObjectsApi, api), _TIMEOUT)
+
+
+# 생성: 네임스페이스는 user-{유저 ID}, Strict 필드 검증, 요청 타임아웃.
+async def test_create_call(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result("create_namespaced_custom_object", _obj())
+
+    workspace = await repository.create(owner_id="alice", name="nb", spec=_SPEC)
+
+    assert workspace.name == "nb"
+    method, kwargs = api.calls[0]
+    assert method == "create_namespaced_custom_object"
+    assert kwargs["namespace"] == "user-alice"
+    assert kwargs["group"] == "k8slab.io"
+    assert kwargs["version"] == "v1alpha1"
+    assert kwargs["plural"] == "workspaces"
+    assert kwargs["field_validation"] == "Strict"
+    assert kwargs["_request_timeout"] == _TIMEOUT
+    assert kwargs["body"]["metadata"] == {"name": "nb", "namespace": "user-alice"}
+    assert kwargs["body"]["spec"]["desiredState"] == "Running"
+
+
+# 생성 실패를 내부 예외로 바꾼다. 메시지는 k3s v1.35 실측 문구다.
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            api_error(409, 'workspaces.k8slab.io "nb" already exists'),
+            WorkspaceAlreadyExists,
+        ),
+        (
+            api_error(
+                403,
+                'workspaces.k8slab.io "nb" is forbidden: exceeded quota: q, requested: '
+                "count/workspaces.k8slab.io=1, used: count/workspaces.k8slab.io=10, "
+                "limited: count/workspaces.k8slab.io=10",
+            ),
+            WorkspaceQuotaExceeded,
+        ),
+        (
+            api_error(
+                403,
+                'workspaces.k8slab.io "nb" is forbidden: status unknown for quota: q, '
+                "resources: count/workspaces.k8slab.io",
+            ),
+            WorkspaceQuotaNotReady,
+        ),
+        (
+            api_error(404, 'namespaces "user-alice" not found', kind="namespaces"),
+            NamespaceNotFound,
+        ),
+    ],
+)
+async def test_create_translates_errors(
+    api: FakeCustomObjectsApi,
+    repository: WorkspaceRepository,
+    error: ApiException,
+    expected: type[Exception],
+) -> None:
+    api.set_result("create_namespaced_custom_object", error)
+    with pytest.raises(expected):
+        await repository.create(owner_id="alice", name="nb", spec=_SPEC)
+
+
+# 그 밖의 실패는 바꾸지 않고 올린다(전역 핸들러가 500).
+@pytest.mark.parametrize(
+    "error",
+    [
+        api_error(
+            403, 'workspaces.k8slab.io is forbidden: User "x" cannot create resource'
+        ),
+        api_error(
+            403,
+            "unable to create new content in namespace user-alice because it is being terminated",
+        ),
+        api_error(
+            404, "the server could not find the requested resource", kind="workspaces"
+        ),
+        api_error(422, 'Workspace.k8slab.io "NB" is invalid'),
+        api_error(500, "etcdserver: request timed out"),
+        ApiException(status=403, reason="Forbidden"),  # 본문 없음
+    ],
+)
+async def test_create_passes_other_errors(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository, error: ApiException
+) -> None:
+    api.set_result("create_namespaced_custom_object", error)
+    with pytest.raises(ApiException):
+        await repository.create(owner_id="alice", name="nb", spec=_SPEC)
+
+
+# 조회: 없으면 None, 정리 중이면 deleting.
+async def test_get(api: FakeCustomObjectsApi, repository: WorkspaceRepository) -> None:
+    deleting = _obj()
+    deleting["metadata"]["deletionTimestamp"] = "2026-12-17T00:01:00Z"
+    api.set_result("get_namespaced_custom_object", deleting, api_error(404))
+
+    found = await repository.get("alice", "nb")
+    missing = await repository.get("alice", "nb")
+
+    assert found is not None and found.deleting is True
+    assert missing is None
+    assert api.calls[0][1]["namespace"] == "user-alice"
+    assert api.calls[0][1]["name"] == "nb"
+
+
+# 조회의 404 말고 다른 실패는 올린다.
+async def test_get_passes_other_errors(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result("get_namespaced_custom_object", api_error(500))
+    with pytest.raises(ApiException):
+        await repository.get("alice", "nb")
+
+
+# 목록: 유저 네임스페이스의 항목을 모델로 바꾼다.
+async def test_list(api: FakeCustomObjectsApi, repository: WorkspaceRepository) -> None:
+    api.set_result("list_namespaced_custom_object", {"items": [_obj("a"), _obj("b")]})
+
+    workspaces = await repository.list("alice")
+
+    assert [w.name for w in workspaces] == ["a", "b"]
+    assert api.calls[0][1]["namespace"] == "user-alice"
+
+
+# 원하는 상태 변경: spec.desiredState만 담은 merge patch. 없으면 WorkspaceNotFound.
+async def test_set_desired_state(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result("patch_namespaced_custom_object", _obj(), api_error(404))
+
+    await repository.set_desired_state(
+        owner_id="alice", name="nb", desired_state=WorkspaceDesiredState.STOPPED
+    )
+    assert api.calls[0][1]["body"] == {"spec": {"desiredState": "Stopped"}}
+    assert api.calls[0][1]["namespace"] == "user-alice"
+
+    with pytest.raises(WorkspaceNotFound):
+        await repository.set_desired_state(
+            owner_id="alice", name="nb", desired_state=WorkspaceDesiredState.RUNNING
+        )
+
+
+# 삭제: Foreground 전파. 없으면 WorkspaceNotFound.
+async def test_delete(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result(
+        "delete_namespaced_custom_object", {"status": "Success"}, api_error(404)
+    )
+
+    await repository.delete("alice", "nb")
+    assert api.calls[0][1]["propagation_policy"] == "Foreground"
+    assert api.calls[0][1]["namespace"] == "user-alice"
+
+    with pytest.raises(WorkspaceNotFound):
+        await repository.delete("alice", "nb")

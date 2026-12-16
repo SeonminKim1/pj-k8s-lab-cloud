@@ -21,7 +21,7 @@ from src.schemas.job_response import (
     JobListResponse,
     JobResponse,
 )
-from src.services.job_templates import build_notebook_manifests
+from src.services.job_service import render_job_manifests
 
 _NOW = datetime(2026, 12, 11, 9, 30, 0, 123000, tzinfo=UTC)
 _JOB_ID = "6758a1f2c3d4e5f6a7b8c9d0"
@@ -36,11 +36,12 @@ def _job(job_id: str = _JOB_ID) -> Job:
         name="ml-practice",
         type=JobType.NOTEBOOK,
         template=template,
-        resources=build_notebook_manifests(
+        resources=render_job_manifests(
             job_id=job_id,
             namespace="user-u3f9c2a1b7d0e",
             name="ml-practice",
             template=template,
+            created_at=_NOW,
         ),
         slot=3,
         desired_state=DesiredState.RUNNING,

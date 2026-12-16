@@ -9,7 +9,7 @@ git submodule update --init   # .claude (ai-shared-dev-toolkit)
 ```
 
 ## backend
-API + operator. Python 3.11+, uv, PostgreSQL(유저), MongoDB(job, 전환 중), Kubernetes(k3s).
+API + operator. Python 3.11+, uv, PostgreSQL(유저), MongoDB(job, 전환 중), Kubernetes(k3s, CRD `k8slab.io/v1alpha1`).
 
 ```sh
 # 처음 한 번: 로컬 DB 컨테이너
@@ -36,6 +36,17 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 - 테스트 전용 DB `k8s_lab_test`(MongoDB·PostgreSQL)를 쓰고 테스트마다 비운다. PostgreSQL 테스트 DB는 없으면 만들고, 세션마다 스키마를 지운 뒤 마이그레이션을 적용한다. 개발 DB(`k8s_lab`)는 건드리지 않는다(이름이 같으면 테스트가 실패한다).
 - 다른 서버를 쓰려면 `MONGODB_TEST_URL`, `DATABASE_TEST_URL`을 지정한다.
 
+**로컬 클러스터(k3d)**: CRD(`Tenant`·`Workspace`)와 API 서비스 계정 권한을 설치한다. k3d·kubectl·Docker가 필요하다.
+
+```sh
+deploy/k3d/install.sh                      # 클러스터 k8s-lab이 없으면 만들고 설치. 여러 번 실행해도 된다
+kubectl get k8slab -A                      # Tenant·Workspace 함께 보기
+cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한)
+```
+
+- CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 이미 설치돼 있으면 몇 초면 끝난다.
+- 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다. 클러스터 테스트는 `user-t*` 네임스페이스만 만들고 지운다.
+
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab` | PostgreSQL 접속 URL(SQLAlchemy 형식). API와 `alembic`이 함께 쓴다 |
@@ -47,6 +58,7 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 | `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
 | `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
+| `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 타임아웃(초, 연결·읽기 각각). 0보다 커야 한다. 클러스터 밖에서는 kubeconfig의 현재 컨텍스트로 붙는다 |
 
 | Method | Path | 설명 |
 |---|---|---|

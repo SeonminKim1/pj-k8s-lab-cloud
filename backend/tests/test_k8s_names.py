@@ -4,9 +4,11 @@ from pydantic import TypeAdapter, ValidationError
 from src.models.k8s_names import (
     JobName,
     UserId,
+    WorkspaceName,
     is_image_ref,
     is_job_name,
     is_user_id,
+    is_workspace_name,
     namespace_for,
     validate_image_ref,
 )
@@ -91,3 +93,16 @@ def test_pydantic_types_use_same_rules() -> None:
         TypeAdapter(UserId).validate_python("Alice")
     with pytest.raises(ValidationError):
         TypeAdapter(JobName).validate_python("a" * 31)
+
+
+# workspace 이름은 job 이름과 같은 규칙이고, 타입으로도 검증된다.
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [("my-notebook-1", True), ("a" * 30, True), ("a" * 31, False), ("1nb", False)],
+)
+def test_is_workspace_name(value: str, expected: bool) -> None:
+    assert is_workspace_name(value) is expected
+    assert is_job_name(value) is expected
+    if not expected:
+        with pytest.raises(ValidationError):
+            TypeAdapter(WorkspaceName).validate_python(value)
