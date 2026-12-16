@@ -25,54 +25,59 @@
 | [x] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 | 노트북 토큰·URL 노출은 4단계에서 수정 |
 | [x] | `api-job-delete` | 자기 job soft delete. 개수 한도에서 바로 빠지고 정리는 operator가 함 | |
 
-### 2 operator
+### 2 전환 (MongoDB → PostgreSQL·CRD)
+1단계는 MongoDB 기준으로 끝났다. 규칙과 응답 모양은 유지하고 저장소만 옮긴다. 옛 설계는 브랜치 `archive/mongodb-operator-design`에 있다.
+
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-operator-reconcile` | API와 별도 프로세스인 operator. Watch + 주기적 resync로 job과 클러스터를 비교해 server-side apply, 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy(Traefik에서 오는 트래픽만 허용) 멱등 생성, Ready를 보고 status 갱신(상태 전이 규칙 정의), Watch 재연결 지수 백오프. desired_state=stopped면 replicas 0 | 가장 큰 기능. TASK에서 반나절~1일 단위로 잘게. 저장된 매니페스트는 `replicas: 1` 고정이라, 중지(replicas 0)를 apply와 어떻게 함께 다룰지 PLAN에서 정한다(`docs/001-domain-job/implement.md` 메모) |
-| [ ] | `component-operator-cleanup` | soft delete된 job의 구성 리소스를 모두 지운 뒤에만 정리 완료로 표시. 같은 이름으로 다시 만든 job은 옛 리소스가 정리될 때까지 apply를 미룸 | |
+| [ ] | `domain-user` (수정) | 유저 저장소를 PostgreSQL(SQLAlchemy, Alembic)로 옮긴다. 이메일 유니크·ID 충돌 재시도 규칙은 그대로 | 통합 테스트도 PostgreSQL로. job이 남아 있어 MongoDB는 아직 유지 |
+| [ ] | `domain-workspace-crd` | `Tenant`·`Workspace` CRD와 k3d 설치 스크립트, API용 서비스 계정 RBAC, CR 모델과 쿠버네티스 래퍼, 템플릿 렌더러의 입력을 Workspace spec으로 | 개수 제한용 `count/workspaces.<group>` 동작을 k3d에서 확인 |
+| [ ] | `api-auth` (수정) | 가입한 유저의 `Tenant` CR을 만든다 | 가입 시 생성, 실패해도 가입은 성공, workspace 생성 때 보정(`CLAUDE.md`) |
+| [ ] | `component-operator-tenant` | kopf operator. `Tenant`를 보고 네임스페이스·ResourceQuota(CPU·메모리·스토리지·workspace 개수)·LimitRange·NetworkPolicy(Traefik과 operator에서 오는 트래픽만)를 멱등 생성하고, 모두 만든 뒤 `Ready` | operator 엔트리포인트·패키지 구조를 여기서 정한다. 008에서 실측한 NetworkPolicy 동작을 재사용 |
+| [ ] | `api-workspace` | job API(생성·목록·상세·삭제)를 `Workspace` CR 조작으로 옮기고 경로를 `/api/v1/workspaces`로. Quota 개수 초과·이름 중복·정리 중을 400으로. MongoDB 제거 | 선행: `component-operator-tenant`. 기존 `api-job-*` 테스트 시나리오를 옮긴다. Quota 개수 제한·정리 중 이름은 가짜 객체로 확인할 수 없어 k3d + tenant operator 통합 테스트로 |
+| [ ] | `component-operator-workspace` | `Workspace` reconcile: 렌더러로 만든 PVC·Deployment·Service를 server-side apply(ownerReferences), Ready를 보고 status 계산(상태 전이 규칙), desiredState=Stopped면 replicas 0, 객체별 타이머로 재확인, finalizer로 삭제 | 실측 자료는 `archive/mongodb-operator-design`의 `docs/008-component-operator-reconcile/spec.md`(Quota 초과 신호, 실패 사유 코드). replicas 전 Quota 사전 확인은 하지 않는다(`docs/design-notes.md` 1.4) |
 
 ### 3 lifecycle
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `api-job-lifecycle` | 유저가 자기 job을 중지·시작한다. desired_state만 바꾸고 바로 응답. 이미 그 상태면 멱등 성공 | operator 쪽 replicas 0 처리는 `component-operator-reconcile`에 포함 |
+| [ ] | `api-workspace-lifecycle` | 유저가 자기 workspace를 중지·시작한다. `spec.desiredState`만 바꾸고 바로 응답. 이미 그 상태면 멱등 성공 | replicas 0 처리는 `component-operator-workspace`에 포함 |
 
 ### 4 notebook
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-job-notebook` | notebook job에 접속 URL(Traefik Ingress + sslip.io)과 서버가 만든 노트북 토큰 추가 | job 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-job-get` 수정으로 |
+| [ ] | `domain-workspace-notebook` | notebook workspace에 접속 URL(Traefik Ingress + sslip.io)과 operator가 만든 노트북 토큰(Secret) 추가 | 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-workspace` 수정으로 |
 
 ### 5~6 metering·billing
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-metering` | operator가 Ready 시각에 사용 구간을 열고 중지·삭제·실패 시각에 닫는다. 단가는 구간 시작 시 스냅샷. 재시작 시 resync에서 열린 구간을 실제 상태와 대조해 닫음 | |
-| [ ] | `component-billing-daily` | 닫힌 구간을 UTC 날짜 경계로 잘라 daily_usage에 (유저, job, 날짜) 유니크 upsert. 재실행해도 결과가 같음 | 구동 방식(operator 안 주기 작업 / 별도 크론)은 PRD에서 결정 |
+| [ ] | `component-metering` | operator가 Ready 시각에 사용 구간을 열고 중지·삭제(finalizer)·실패 시각에 닫는다. 단가는 구간 시작 시 스냅샷. 재시작 후 주기적 재확인에서 열린 구간을 실제 상태와 대조 | 구간은 CR `uid`로 잇는다 |
+| [ ] | `component-billing-daily` | 닫힌 구간을 UTC 날짜 경계로 잘라 daily_usage에 (유저, workspace, 날짜) 유니크 upsert. 재실행해도 결과가 같음 | 구동 방식(operator 안 주기 작업 / 별도 크론)은 PRD에서 결정 |
 | [ ] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | |
 
 ### 7 console
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [ ] | `ui-login` | 가입·로그인 화면 | 콘솔 뼈대는 생성됨(`console/`) |
-| [ ] | `ui-job-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | |
-| [ ] | `ui-job-create` | 노트북 만들기(크기 선택) → 준비 중 → "열기" 활성화 | |
+| [ ] | `ui-workspace-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | |
+| [ ] | `ui-workspace-create` | 노트북 만들기(크기 선택) → 준비 중 → "열기" 활성화 | |
 | [ ] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | |
 
 ### 8 배포 (기능 아님)
-- [ ] k3s(KT Cloud VM 또는 로컬) 배포 절차를 `docs/deploy.md`에 정리
+- [ ] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리
 - [ ] README: 소개, 아키텍처 그림, 실행·배포 방법
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)
 
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | **외부 공개 전 필수**(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
-| [ ] | `component-idle-stop` | operator가 JupyterLab `/api/status`의 마지막 활동 시각을 주기적으로 확인해 N분 이상 활동이 없으면 desired_state=stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 `ui-job-list` 수정 |
-| [ ] | `domain-job-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
-| [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 job 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
-| [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → running까지 p50/p95, resync 1회 소요 시간, 개선 전후. 결과는 `docs/benchmark.md` | 측정값만 기록 |
+| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | 상시 공개 링크를 두지 않으므로 **공개할 때만** 필요(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
+| [ ] | `component-idle-stop` | operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인해 N분 이상 활동이 없으면 desiredState=Stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 `ui-workspace-list` 수정 |
+| [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
+| [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
+| [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 측정값만 기록 |
 | [ ] | 테스트·CI (기능 아님) | reconcile 시나리오 pytest, 콘솔 Vitest, GitHub Actions + k3d | |
 
 ## 결정됨
 - **콘솔 위치**: 같은 저장소의 `console/` (모노레포). 스택 import는 하위 폴더 `CLAUDE.md`마다 하나씩 둔다(루트 `CLAUDE.md` "저장소 구성"). 기획서·로드맵·기능 문서는 루트 `docs/` 한 곳.
-
-## 확인 필요
-- **API·operator 엔트리포인트**: 같은 저장소 안 두 프로세스로 가정(`docs/overview.md` 5장). `component-operator-reconcile` PLAN에서 확정한다.
+- **방향 전환(2026-12-16)**: 원하는 상태를 MongoDB에서 CRD로, DB를 PostgreSQL로, operator를 kopf로. 도메인 이름 job → workspace. 근거는 `docs/design-notes.md` 1.2.
+- **배포**: 엘리스 클라우드 C-4(4코어, 8GB) VM 한 대 + k3s. 로컬은 k3d.
