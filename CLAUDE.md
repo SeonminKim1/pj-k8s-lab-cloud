@@ -49,9 +49,9 @@
 - **유저별 네임스페이스**: 유저의 리소스는 모두 전용 네임스페이스 `user-{유저 ID}`에만 둔다. operator가 `Tenant`를 반영할 때 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy를 멱등으로 만들고, 모두 만든 뒤에만 `Tenant`를 `Ready`로 바꾼다. NetworkPolicy는 Ingress 컨트롤러(Traefik)와 operator에서 오는 트래픽만 받게 해서, 다른 유저의 Pod가 접근하지 못하게 한다. 나가는 트래픽은 막지 않는다.
 - **ResourceQuota는 유저당 동시 실행 한도**다. 한도 값은 모든 유저가 같고 operator 환경 변수로 정한다(플랜 없음). 한도를 넘는 workspace는 `Failed`(한도 초과)가 되고, 한도가 생기면 회복한다.
 - **workspace 생성은 `Tenant`가 `Ready`일 때만** 받는다. 아니면 400(준비 중). 네임스페이스나 Quota가 아직 없을 때 만들면 개수 제한이 걸리지 않기 때문이다.
-- **유저당 workspace 개수 제한**: 10개까지. ResourceQuota의 `count/workspaces.<group>`으로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 정리 중인 workspace도 지워질 때까지 개수에 들어간다(목록에서 어떻게 보일지는 `api-workspace` PRD에서 정한다).
+- **유저당 workspace 개수 제한**: 10개까지. ResourceQuota의 `count/workspaces.k8slab.io`로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 정리 중인 workspace도 지워질 때까지 개수에 들어간다(목록에서 어떻게 보일지는 `api-workspace` PRD에서 정한다).
 - **이름**: workspace 이름은 DNS-1035 label이고 CR 이름이다. 자기 workspace끼리 중복 불가. 같은 이름이 정리 중이면 400(중복과 다른 코드).
-- **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`만 갖는다(`list`·`watch`·쓰기 없음). 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
+- **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`만 갖는다(`list`·`watch`·쓰기 없음). Secret 권한은 클러스터 전체가 아니라 operator가 유저 네임스페이스마다 만드는 RoleBinding으로만 준다. CR의 `status` 서브리소스는 쓰지 못한다. 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
 
 ### API 경로
 - 모든 HTTP API는 `/api/v1` 아래에 둔다. 요청·응답 본문은 JSON이다.
@@ -67,7 +67,7 @@
 ### 핵심 도메인 — workspace
 - **workspace**: 유저의 실습 환경 하나. `Workspace` CR(네임스페이스 `user-{유저 ID}`)이고, operator가 만드는 하위 리소스(PVC, Deployment, Service, Ingress, Secret)를 ownerReferences로 묶는다.
 - **템플릿 방식 입력**: 유저는 매니페스트를 보내지 않는다. 타입(지금은 `notebook` 하나), 크기 프리셋, 그 타입이 허용하는 필드만 `spec`에 담고, operator가 반영할 때 매니페스트를 만든다. 라벨·네임스페이스·requests/limits·보안 설정은 서버가 고정한다. 새 구성이 필요하면 타입이나 필드를 추가한다(operator의 reconcile 흐름은 고치지 않는다).
-- **입력 검증**은 CRD OpenAPI 스키마와 API 양쪽에서 한다.
+- **입력 검증**은 CRD OpenAPI 스키마와 API 양쪽에서 한다. 허용 값 목록(타입·크기·상태)은 코드 한 곳에서 정하고 스키마가 그것과 어긋나지 않게 한다.
 - **보안 기본값**: 권한 상승 금지, capabilities 모두 drop, runAsNonRoot, 이미지 `latest` 태그·태그 없음 금지.
 - **readinessProbe**: 모든 템플릿에 넣는다. Ready가 `Running`과 과금 시작의 기준이다.
 - **상태**:
