@@ -18,6 +18,7 @@ from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.signup_service import SignupService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
@@ -131,6 +132,14 @@ def get_auth_service(
 ) -> AuthService:
     """auth 서비스."""
     return AuthService(user_service=user_service, token_service=token_service)
+
+
+def get_signup_service(
+    user_service: Annotated[UserService, Depends(get_user_service)],
+    tenant_repository: Annotated[TenantRepository, Depends(get_tenant_repository)],
+) -> SignupService:
+    """가입 서비스. 가입만 쿠버네티스 클라이언트에 의존한다."""
+    return SignupService(user_service=user_service, tenant_repository=tenant_repository)
 
 
 # auto_error=False: 헤더 없음·Bearer 아님·빈 토큰이면 None을 받고 서비스가 401로 바꾼다.

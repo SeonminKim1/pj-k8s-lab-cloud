@@ -4,6 +4,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src import main
+from tests.fakes import FakeTenantRepository
 
 pytestmark = pytest.mark.integration
 
@@ -12,7 +13,7 @@ _PASSWORD = "correct-horse-battery"
 
 
 @pytest.fixture
-def client(app_databases: None) -> Iterator[TestClient]:
+def client(app_databases: FakeTenantRepository) -> Iterator[TestClient]:
     """실제 lifespan(JWT 설정·해시 풀·테스트 DB)으로 띄운 앱. `engine` fixture가 users를 비운다."""
     with TestClient(main.app) as test_client:
         yield test_client

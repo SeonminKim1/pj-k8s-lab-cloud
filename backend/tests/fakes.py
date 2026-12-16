@@ -122,3 +122,17 @@ class FakeJobRepository:
                 job.updated_at = now
                 return True
         return False
+
+
+class FakeTenantRepository:
+    """`ensure`를 부른 유저 ID를 기록한다. `error`를 정해 두면 그 예외를 던진다."""
+
+    def __init__(self, error: BaseException | None = None) -> None:
+        self.ensured: list[str] = []
+        self.error = error
+
+    async def ensure(self, user_id: str) -> object:
+        self.ensured.append(user_id)
+        if self.error is not None:
+            raise self.error
+        return object()

@@ -39,15 +39,24 @@ def token_service(clock: FakeClock) -> TokenService:
 
 
 @pytest.fixture
-def service(
-    repository: FakeUserRepository, clock: FakeClock, token_service: TokenService
-) -> Iterator[AuthService]:
+def user_service(
+    repository: FakeUserRepository, clock: FakeClock
+) -> Iterator[UserService]:
     pool = ThreadPoolExecutor(max_workers=1)
-    user_service = UserService(
+    yield UserService(
         repository=cast(UserRepository, repository), clock=clock, hash_executor=pool
     )
-    yield AuthService(user_service=user_service, token_service=token_service)
     pool.shutdown()
+
+
+@pytest.fixture
+def service(user_service: UserService, token_service: TokenService) -> AuthService:
+    return AuthService(user_service=user_service, token_service=token_service)
+
+
+async def _register(user_service: UserService) -> User:
+    """로그인할 유저를 만든다(가입 API 규칙은 `test_signup_service.py`)."""
+    return await user_service.register(email=_EMAIL, password=_PASSWORD)
 
 
 async def _assert_invalid_token(service: AuthService, token: str | None) -> None:
@@ -56,17 +65,9 @@ async def _assert_invalid_token(service: AuthService, token: str | None) -> None
     assert exc_info.value.error_enum is ErrorEnum.AUTH_INVALID_TOKEN
 
 
-# 가입은 유저 응답을 돌려주고, 응답에는 해시가 없다.
-async def test_signup(service: AuthService) -> None:
-    response = await service.signup(email=_EMAIL, password=_PASSWORD)
-    assert response.email == _EMAIL
-    assert response.created_at == _NOW
-    assert "password_hash" not in response.model_dump()
-
-
 # 로그인하면 sub가 그 유저 ID인 토큰을 준다.
-async def test_login(service: AuthService) -> None:
-    user = await service.signup(email=_EMAIL, password=_PASSWORD)
+async def test_login(service: AuthService, user_service: UserService) -> None:
+    user = await _register(user_service)
     token = await service.login(email=_EMAIL, password=_PASSWORD)
     claims = jwt.decode(
         token.access_token,
@@ -79,16 +80,18 @@ async def test_login(service: AuthService) -> None:
 
 
 # 틀린 비밀번호는 유저 규칙대로 USER_INVALID_CREDENTIALS다(토큰을 만들지 않는다).
-async def test_login_wrong_password(service: AuthService) -> None:
-    await service.signup(email=_EMAIL, password=_PASSWORD)
+async def test_login_wrong_password(
+    service: AuthService, user_service: UserService
+) -> None:
+    await _register(user_service)
     with pytest.raises(MyApiError) as exc_info:
         await service.login(email=_EMAIL, password="wrong-password")
     assert exc_info.value.error_enum is ErrorEnum.USER_INVALID_CREDENTIALS
 
 
 # 로그인 토큰으로 현재 유저를 얻는다.
-async def test_current_user(service: AuthService) -> None:
-    await service.signup(email=_EMAIL, password=_PASSWORD)
+async def test_current_user(service: AuthService, user_service: UserService) -> None:
+    await _register(user_service)
     token = await service.login(email=_EMAIL, password=_PASSWORD)
     user = await service.current_user(token.access_token)
     assert isinstance(user, User)
@@ -133,8 +136,8 @@ async def test_current_user_db_failure(
 
 
 # me는 현재 유저를 해시 없는 응답으로 바꾼다.
-async def test_me(service: AuthService) -> None:
-    await service.signup(email=_EMAIL, password=_PASSWORD)
+async def test_me(service: AuthService, user_service: UserService) -> None:
+    await _register(user_service)
     token = await service.login(email=_EMAIL, password=_PASSWORD)
     user = await service.current_user(token.access_token)
     response = service.me(user)

@@ -22,6 +22,7 @@ from src.core.dependencies import (
     get_job_service,
     get_k8s_api_client,
     get_k8s_request_timeout,
+    get_signup_service,
     get_tenant_repository,
     get_token_service,
     get_user_repository,
@@ -32,6 +33,7 @@ from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.signup_service import SignupService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
@@ -127,3 +129,12 @@ def test_tenant_dependency_chain() -> None:
     assert isinstance(repository._api, CustomObjectsApi)
     assert repository._api.api_client is api_client
     assert repository._timeout == 2.5
+
+
+# 가입 서비스는 유저 서비스와 Tenant 저장소로 조립된다.
+def test_signup_service_chain() -> None:
+    user_service = cast(UserService, object())
+    tenant_repository = cast(TenantRepository, object())
+    service = get_signup_service(user_service, tenant_repository)
+    assert isinstance(service, SignupService)
+    assert service._tenant_repository is tenant_repository

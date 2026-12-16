@@ -60,3 +60,11 @@
   - 실측: 닿지 않는 주소에 타임아웃 1초로 요청하면 재시도를 끈 뒤 1.02초에 `MaxRetryError`(끄기 전 4초).
   - kubeconfig 기본 경로는 `kube_config.KUBE_CONFIG_DEFAULT_LOCATION`에 import 시점에 정해져, 테스트는 환경 변수가 아니라 상수를 바꾼다.
   - 독립 리뷰: 고칠 것 없음. 유휴 연결 재사용 실패도 재시도하지 않는다는 점을 spec에 적었다.
+- ■ 1단계 완료 — 다음: 2단계 T9 (가입에서 `Tenant` 만들기)
+- ▶ 2단계 (순차) T9 시작 — `SignupService`로 가입을 옮기고 가입 뒤 `Tenant`를 만든다. 실패는 경고 로그만 남긴다.
+- ✔ T9 완료 — `services/signup_service.py`(새 파일), `auth_service.py`(`signup` 제거), `core/dependencies.py`(`get_signup_service`), `routers/auth_router.py`(가입 연결, `/docs` 설명), 테스트 `fakes.py`(`FakeTenantRepository`)·`test_signup_service.py`·`test_auth_service.py`·`test_auth_router.py`·`test_dependencies.py`·`test_job_router.py`·`integration/conftest.py`. 기본 416개, 통합 29개 통과.
+  - k3d 동작 확인: 로컬 uvicorn으로 가입하자 201이고 `kubectl get tenant <유저 ID>`로 생성을 확인했다(확인 뒤 삭제). 닿지 않는 클러스터(타임아웃 1초)로 가입하면 1.07초에 201이고, stderr에 `Tenant 생성 실패(가입은 성공): user_id=...`와 `MaxRetryError` 스택이 남는다. 이메일·비밀번호는 로그에 없다.
+  - 독립 리뷰: 고칠 것 없음. 통합 테스트의 `app_databases` 타입 표기를 `FakeTenantRepository`로 맞췄다.
+
+### spec과 달라진 점
+- 없음. plan과 달라진 점: `test_job_router.py`는 유저를 가입 API로 만들어 `get_tenant_repository`도 가짜로 덮어야 했다(plan은 "바꾸지 않는다"로 적었다).

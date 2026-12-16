@@ -10,6 +10,7 @@ from src.repository.job_repository import (
     NAME_INDEX_NAME,
     SLOT_INDEX_NAME,
 )
+from tests.fakes import FakeTenantRepository
 
 from .conftest import DATABASE_TEST_URL
 
@@ -19,7 +20,9 @@ pytestmark = pytest.mark.integration
 # 앱을 띄우면 lifespan이 job 인덱스·해시 풀·PostgreSQL 엔진을 준비하고, 종료 시 모두 닫는다.
 # lifespan이 만든 엔진의 연결은 TestClient 루프에 묶여 있어 테스트 루프에서 직접 쓰지 않고 HTTP로 확인한다.
 async def test_lifespan_prepares_and_closes(
-    app_databases: None, db: AsyncDatabase, monkeypatch: pytest.MonkeyPatch
+    app_databases: FakeTenantRepository,
+    db: AsyncDatabase,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     await db[COLLECTION_NAME].drop()
     created: list[AsyncEngine] = []
