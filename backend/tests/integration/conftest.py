@@ -13,8 +13,6 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from src.core.db import postgres
 from src.repository.job_repository import COLLECTION_NAME as JOBS_COLLECTION
 from src.repository.job_repository import JobRepository
-from src.repository.user_repository import COLLECTION_NAME as USERS_COLLECTION
-from src.repository.user_repository import UserRepository
 
 # 개발 DB와 섞이지 않게 테스트 전용 DB를 쓴다.
 MONGODB_TEST_URL = os.getenv("MONGODB_TEST_URL", "mongodb://localhost:27017")
@@ -30,9 +28,7 @@ async def db() -> AsyncIterator[AsyncDatabase]:
     )
     database = client[TEST_DB_NAME]
     await database[JOBS_COLLECTION].drop()
-    await database[USERS_COLLECTION].drop()
     await JobRepository(database).ensure_indexes()
-    await UserRepository(database).ensure_indexes()
     yield database
     await client.close()
 

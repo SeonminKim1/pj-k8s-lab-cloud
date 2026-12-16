@@ -53,3 +53,11 @@
   - 실측: NUL이 든 이메일로 조회하면 PostgreSQL이 `DataError`를 낸다. 변이 확인: 검증기를 빼면 테스트 4개가 실패한다.
   - 독립 리뷰: 고칠 것 없음. 사용자 입력이 조회에 닿는 경로는 로그인 이메일뿐이다(JWT `sub`은 `is_user_id`가 먼저 거절). 반영: 가입 경로 라우터 테스트 추가, 주석 문장 정리.
 - ■ 1단계 완료 — 다음: 2단계 T9 (user 저장소 PostgreSQL 전환)
+- ▶ 2단계 (순차) T9 시작 — 저장소를 PostgreSQL로 다시 쓰고 저장소·서비스 통합 테스트로 확인한다.
+- ✔ T9 완료 — `repository/user_repository.py`(Core, 제약 이름으로 충돌 구분, 읽을 때 UTC), `tests/test_user_repository.py`, `tests/integration/test_user_repository.py`, `tests/integration/test_user_service.py`, 통합 `conftest.py`(Mongo `users` 정리), `tests/fakes.py`. 기본 342개, 저장소·서비스·마이그레이션·job 통합 24개 통과. 앱 통합 테스트 3개는 계획대로 T10 전까지 lifespan의 `ensure_indexes`에서 요청 전에 실패한다.
+  - ID·이메일이 함께 겹치면 PostgreSQL은 `pk_users` 위반을 알린다(테스트로 고정).
+  - 변이 확인: 두 제약 이름을 틀리게, UTC 변환 제거, `begin()` 대신 `connect()`(리뷰어), 모르는 제약을 이메일 충돌로 바꾸기가 모두 테스트에 걸린다.
+  - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 동시 가입에서 insert 최대 10개가 겹치고 진 9개가 모두 `uq_users_email` 위반으로 끝난다. 반영: 늘 통과하던 롤백 테스트 삭제, 효과 없던 풀 데우기 삭제(기본 `pool_size` 5라 남지 않는다), 다시 올리는 분기 단위 테스트 추가, 테스트의 `create_async_engine`을 직접 import.
+
+## spec·plan과 달라진 점 (2026-12-16 변경)
+- T9: 통합 `test_main.py`의 `users` 인덱스 확인 삭제를 T10에서 T9로 당겼다. 기본 `uv run pytest`도 수집 단계에서 통합 모듈을 import해, 지운 상수 import가 기본 실행을 깨뜨리기 때문이다.

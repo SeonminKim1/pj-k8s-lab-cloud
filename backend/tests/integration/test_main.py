@@ -9,8 +9,6 @@ from src.repository.job_repository import (
     NAME_INDEX_NAME,
     SLOT_INDEX_NAME,
 )
-from src.repository.user_repository import COLLECTION_NAME as USERS_COLLECTION
-from src.repository.user_repository import EMAIL_INDEX_NAME
 
 from .conftest import MONGODB_TEST_URL, TEST_DB_NAME
 
@@ -22,7 +20,6 @@ async def test_lifespan_creates_indexes(
     db: AsyncDatabase, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     await db[COLLECTION_NAME].drop()
-    await db[USERS_COLLECTION].drop()
     monkeypatch.setattr(
         main,
         "create_mongo_client",
@@ -43,7 +40,3 @@ async def test_lifespan_creates_indexes(
         index["name"] async for index in await db[COLLECTION_NAME].list_indexes()
     }
     assert {SLOT_INDEX_NAME, NAME_INDEX_NAME} <= index_names
-    user_index_names = {
-        index["name"] async for index in await db[USERS_COLLECTION].list_indexes()
-    }
-    assert EMAIL_INDEX_NAME in user_index_names
