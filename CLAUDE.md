@@ -44,7 +44,8 @@
 - **노트북 접속 토큰**은 서버가 만들고, job 상세에서 소유자에게만 보여 준다.
 
 ### 멀티테넌시·제한
-- **유저별 네임스페이스**: 유저의 리소스는 모두 전용 네임스페이스 `user-{유저 ID}`에만 둔다. operator가 job을 반영하기 전에 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy를 멱등으로 만든다. NetworkPolicy는 Ingress 컨트롤러(Traefik)에서 오는 트래픽만 받게 해서, 다른 유저의 Pod가 접근하지 못하게 한다.
+- **유저별 네임스페이스**: 유저의 리소스는 모두 전용 네임스페이스 `user-{유저 ID}`에만 둔다. operator가 job을 반영하기 전에 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy를 멱등으로 만든다. NetworkPolicy는 Ingress 컨트롤러(Traefik)에서 오는 트래픽만 받게 해서, 다른 유저의 Pod가 접근하지 못하게 한다. 나가는 트래픽은 막지 않는다.
+- **ResourceQuota는 유저당 동시 실행 한도**다. 한도를 넘는 job은 `failed`(한도 초과)가 되고, 한도가 생기면 회복한다.
 - **유저당 job 개수 제한**: 삭제되지 않은 job은 10개까지. 동시 요청에서도 넘지 않는다(DB 유니크 제약으로 지킨다). 넘으면 400.
 - **이름**: job 이름은 DNS-1035 label, 삭제되지 않은 자기 job끼리 중복 불가. 삭제된 job의 이름은 다시 쓸 수 있지만, operator는 옛 리소스가 정리될 때까지 새 job의 apply를 미룬다.
 
@@ -65,12 +66,15 @@
 - **readinessProbe**: 모든 템플릿에 넣는다. Ready가 `running`과 과금 시작의 기준이다.
 - **상태**:
   - `desired_state`(`running`/`stopped`): 유저가 바꾸는 유일한 상태. 중지는 replicas 0(리소스는 유지해 재시작을 빠르게).
-  - `status`(`pending`/`running`/`stopped`/`failed`): operator만 바꾼다. 전이 `pending → running ⇄ stopped`, 어디서든 `failed`. 실패 사유는 `reason`.
+  - `status`(`pending`/`running`/`stopped`/`failed`): operator만 바꾼다. 이전 값과 상관없이 `desired_state`와 클러스터 관찰 결과로 매번 다시 계산한다. 실패 사유는 `failed`일 때만 `reason`에 쓴다.
+  - 전이: `pending → running ⇄ stopped`, `running → pending`(Ready를 잃음), `stopped → pending`(다시 시작), 어디서든 `failed`.
+  - `failed`는 종단 상태가 아니다. 원인이 사라지면 다른 상태로 돌아간다. 클러스터 연결 끊김·5xx 같은 일시적 오류는 상태를 바꾸지 않는다.
   - 삭제: soft delete(`is_deleted`, `deleted_at`). 개수 한도에서 바로 빠지고, 클러스터 정리는 operator가 한다.
 
 ### operator 패턴
 - MongoDB의 job 문서가 원하는 상태(desired), 클러스터가 실제 상태(actual)다.
 - API는 MongoDB에만 쓰고 바로 응답한다. 클러스터에 쓰지 않으며 생성 성공을 보장하지 않는다. 유저는 `status`로 진행을 본다.
+- API는 job을 바꿀 때마다 `updated_at`을 갱신한다. operator가 바뀐 job을 찾는 기준이다. operator는 `updated_at`을 바꾸지 않는다.
 - 클러스터에 쓰는 것은 operator뿐이다(server-side apply, scale, delete). operator는 API와 **별도 프로세스**이며 하나만 실행한다.
 - operator가 만드는 리소스에는 `app.kubernetes.io/managed-by`와 `job-id` 라벨을 붙인다.
 - Watch는 이벤트를 놓칠 수 있으므로 주기적으로 전체를 다시 점검(resync)한다. Watch가 끊기면 지수 백오프로 재연결한다.
