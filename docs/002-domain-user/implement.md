@@ -49,3 +49,7 @@
 - ✔ T7 완료 — `core/db/postgres.py`, `models/db_tables.py`, `alembic.ini`, `migrations/`(env, 템플릿, `0001_create_users`), 통합 `conftest.py` PostgreSQL fixture, `tests/test_postgres.py`, `tests/integration/test_migrations.py`, 패키지 3개. 기본 334개, 마이그레이션·job 통합 13개 통과. `alembic upgrade head`가 `backend/`와 저장소 루트 양쪽에서 된다.
   - 변이 확인: 스키마 비교가 VARCHAR 길이, TIMESTAMP 정밀도(3 → 6), 유니크 제약 유무·이름 차이를 잡는다. 범용 `DateTime`과 `TIMESTAMP(3)`의 차이는 잡지 못한다(정의에서 `TIMESTAMP(3)`을 직접 쓰는 이유).
   - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 앱 연결 `statement_timeout` 5s(`pg_sleep(6)`이 `QueryCanceled`), 마이그레이션 연결은 0, 닿지 않는 주소에 연결 시간 제한 2초. 반영: 이름 규칙을 `ix`·`uq`·`ck`·`fk`·`pk` 전체로(넘기면 기본 `ix`가 사라져 `index=True`가 깨진다), 리비전 템플릿을 프로젝트 스타일로 맞추고 번호를 `--rev-id`로 주는 규칙과 `file_template`을 `alembic.ini`에 둠.
+- ✔ T8 완료 — `models/user_models.py`(`validate_no_nul`을 `LoginEmail`에, docstring의 컬렉션·문서·`_id`·BSON 표현 정리), `tests/test_user_models.py`, `tests/test_auth_router.py`(가입·로그인 NUL 이메일 → `user_invalid_email` 400). 기본 340개 통과.
+  - 실측: NUL이 든 이메일로 조회하면 PostgreSQL이 `DataError`를 낸다. 변이 확인: 검증기를 빼면 테스트 4개가 실패한다.
+  - 독립 리뷰: 고칠 것 없음. 사용자 입력이 조회에 닿는 경로는 로그인 이메일뿐이다(JWT `sub`은 `is_user_id`가 먼저 거절). 반영: 가입 경로 라우터 테스트 추가, 주석 문장 정리.
+- ■ 1단계 완료 — 다음: 2단계 T9 (user 저장소 PostgreSQL 전환)

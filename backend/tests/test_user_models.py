@@ -95,7 +95,7 @@ def test_login_types_length_rejected(adapter: TypeAdapter, value: str) -> None:
         adapter.validate_python(value)
 
 
-# 짝 없는 서로게이트(JSON "\\ud800")는 해시·BSON 인코딩에서 500이 나므로 입력 단계에서 거절한다.
+# 짝 없는 서로게이트(JSON "\\ud800")는 해시·DB 조회에서 500이 나므로 입력 단계에서 거절한다.
 @pytest.mark.parametrize(
     ("adapter", "value"),
     [
@@ -108,6 +108,20 @@ def test_login_types_length_rejected(adapter: TypeAdapter, value: str) -> None:
 def test_lone_surrogate_rejected(adapter: TypeAdapter, value: str) -> None:
     with pytest.raises(ValidationError):
         adapter.validate_python(value)
+
+
+# NUL 문자가 든 로그인 이메일은 PostgreSQL 조회에서 500이 나므로 입력 단계에서 거절한다.
+# 가입 이메일은 email-validator가 거절한다. 로그인 비밀번호는 DB에 넣지 않으므로 받는다.
+@pytest.mark.parametrize("value", ["a\x00@example.com", "\x00", "a@example.com\x00"])
+def test_nul_rejected_in_emails(value: str) -> None:
+    with pytest.raises(ValidationError):
+        _LOGIN_EMAIL.validate_python(value)
+    with pytest.raises(ValidationError):
+        _EMAIL.validate_python(value)
+
+
+def test_nul_allowed_in_login_password() -> None:
+    assert _LOGIN_PASSWORD.validate_python("abc\x00def") == "abc\x00def"
 
 
 # 정상 값으로 유저 모델을 만들 수 있다.
