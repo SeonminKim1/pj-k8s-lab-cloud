@@ -98,3 +98,63 @@
 - `schemas/error_response.py`: 로그인 전용 401 문서 `LOGIN_ERROR_401`(example `user_invalid_credentials`). `ERROR_401`은 토큰 에러만 다룬다.
 - `core/exception/validation.py`: 필드 이름 표가 엔드포인트와 상관없이 적용된다는 점을 주석과 `backend/CLAUDE.md`에 적었다.
 - 로그인 rate limit은 범위 밖으로 두고 spec "알려진 위험"과 로드맵에 기록했다(사용자 결정).
+
+## 변경: 2026-12-17 가입한 유저의 `Tenant` 만들기
+가입 뒤 `TenantRepository.ensure`를 부르고, 실패는 로그로만 남긴다. 쿠버네티스 클라이언트를 처음으로 앱 lifespan에 연결한다. 경로는 모두 `backend/` 기준이다.
+
+### 변경 파일
+
+#### `src/schemas/`, `src/models/`, `src/repository/`
+- 변경 없음. `TenantRepository`(`domain-workspace-crd`)를 그대로 쓴다. 가입 응답 모양도 같다.
+
+#### `src/services/`
+- **`signup_service.py`** (새 파일): `SignupService(user_service=UserService, tenant_repository=TenantRepository)`.
+  - `signup(email, password) → UserResponse`: `register` 뒤 `_ensure_tenant(user.id)`를 부르고 `UserResponse`를 돌려준다.
+  - `_ensure_tenant(user_id) → None`: `ensure`를 부르고 `Exception`을 모두 잡아 `logger.warning(..., user_id, exc_info=True)`로 남긴다. `CancelledError`는 `BaseException`이라 잡히지 않는다(요청 취소는 그대로 전파). 로그 메시지에 이메일·비밀번호를 넣지 않는다.
+  - 모듈 로거 `logging.getLogger(__name__)`. 앱에 로깅 설정이 없으므로 파이썬 기본 처리(경고 이상을 stderr)로 남는다. 로깅 설정은 이 기능에서 정하지 않는다.
+  - `AuthService`에 저장소를 더하지 않고 나누는 이유: 현재 유저 의존성(`get_current_user`)이 `get_auth_service`를 받으므로, 거기에 저장소를 붙이면 `/users/me`와 job API 전체가 쿠버네티스 클라이언트에 의존하게 된다.
+- **`auth_service.py`**: `signup`을 지운다(`SignupService`로 옮김). 로그인·현재 유저·내 정보는 그대로다.
+
+#### `src/routers/`
+- **`auth_router.py`**: `POST /signup`이 `get_signup_service`로 받은 `SignupService.signup`을 부른다. 경로·응답·문서는 그대로다.
+
+#### `src/core/` / `src/main.py`
+- **`core/k8s.py`**
+  - `build_k8s_api_client`: 클라이언트 설정에 `retries = 0`을 넣어 urllib3 기본 재시도(연결 실패 3번)를 끈다(SPEC "쿠버네티스 클라이언트"). kubeconfig 경로는 `new_client_from_config(client_configuration=...)`로 같은 설정 객체를 쓴다. operator도 이 함수를 쓰지만 재시도는 kopf의 재처리가 맡으므로 같은 설정으로 둔다.
+  - 모듈 docstring의 "lifespan 연결은 처음 쓰는 기능에서" 문장을 지운다.
+- **`core/dependencies.py`**
+  - `build_tenant_repository(api_client, request_timeout_s) → TenantRepository`: `CustomObjectsApi(api_client)`로 저장소를 만든다.
+  - `get_k8s_api_client(request)`, `get_k8s_request_timeout(request)`: lifespan이 둔 `app.state.k8s_api_client`·`app.state.k8s_request_timeout_s`.
+  - `get_tenant_repository(api_client, request_timeout_s)`: 요청마다 저장소를 만든다(`CustomObjectsApi`는 클라이언트를 감싸기만 해 가볍다).
+  - `get_signup_service(user_service, tenant_repository)`. `get_auth_service`는 그대로다.
+- **`main.py`** lifespan
+  - JWT 설정 다음에 `load_k8s_request_timeout()`과 `build_k8s_api_client()`를 부른다. 설정이 틀리거나 kubeconfig가 없으면 해시 풀·DB를 열기 전에 기동이 실패한다(SPEC "환경 변수").
+  - 클러스터 연결 확인은 하지 않는다.
+  - 종료 때 가장 바깥 `finally`에서 `api_client.close()`를 부른다(urllib3 연결 풀 정리).
+  - 주석 "API 프로세스는 클러스터 설정을 읽지 않는다"를 지운다.
+
+#### `tests/`
+- **`conftest.py`**: autouse fixture로 `src.main.build_k8s_api_client`를 가짜 클라이언트로 바꾼다. lifespan을 돌리는 테스트가 개발자의 kubeconfig에 기대지 않게 한다(CI에는 없다). 설정 실패를 보는 테스트만 다시 덮는다.
+- **`fakes.py`**: `FakeTenantRepository`. `ensure` 호출한 유저 ID를 기록하고, 정해 둔 예외가 있으면 던진다.
+- **`test_signup_service.py`** (새 파일, `test_auth_service.py`의 가입 테스트를 옮긴다): 가입하면 그 유저 ID로 `ensure`가 불린다. `ensure`가 `ApiException`(500)·`urllib3.exceptions.MaxRetryError`(실제 연결 실패·타임아웃의 예외)·`RuntimeError`를 던져도 응답이 같고, 경고 로그에 유저 ID가 있고 이메일·비밀번호가 없다(`caplog`). 이메일 중복이면 `ensure`를 부르지 않는다.
+- **`test_auth_router.py`**: `get_tenant_repository`를 가짜로 바꾼다. `Tenant` 생성이 실패해도 가입은 201이고 본문이 같다.
+- **`test_dependencies.py`**: `get_signup_service`, `get_tenant_repository`(`build_tenant_repository`), `get_k8s_api_client`·`get_k8s_request_timeout`의 조립을 확인한다.
+- **`test_k8s.py`**: 만든 클라이언트의 설정에 `retries == 0`.
+- **`test_main.py`**: 쿠버네티스 설정이 틀리면 기동이 실패하고 아무것도 열지 않는다. 뒤 단계(DB 확인)가 실패하면 쿠버네티스 클라이언트도 닫힌다.
+- **`integration/conftest.py`** `app_databases`: yield fixture로 바꾸고 `get_tenant_repository`를 `FakeTenantRepository`로 덮은 뒤 teardown에서 지운다(`app.dependency_overrides`는 전역 `app`에 남는다). 통합 테스트가 개발 클러스터에 `Tenant`를 남기지 않게 하기 위해서다.
+- 보호된 API 테스트(`test_job_router.py`, `test_main.py`의 500 테스트)는 바꾸지 않는다. 현재 유저 의존성이 쿠버네티스를 끌어오지 않기 때문이다.
+
+### 데이터 변경
+- 없음. 테이블·CRD·RBAC(`tenants` `get`·`create`는 이미 있다)를 바꾸지 않는다.
+
+### 대안과 결정
+| 대안 | 버린 이유 |
+|---|---|
+| `BackgroundTasks`로 응답 뒤에 `Tenant` 생성 | 응답은 빨라지지만 실패가 테스트·응답 어디에도 드러나지 않고, 콘솔이 가입 직후 workspace를 만들 때 `Tenant`가 아직 없을 가능성이 커진다. 지연은 요청 타임아웃으로 묶인다 |
+| `Tenant` 생성이 실패하면 가입도 실패(유저 삭제) | DB와 쿠버네티스를 하나의 트랜잭션으로 묶을 수 없어 보상 삭제가 또 실패할 수 있다. `CLAUDE.md`가 "가입 성공 + workspace 생성 때 보정"으로 정했다 |
+| 기동 때 클러스터 연결 확인 | 클러스터가 잠깐 내려가도 가입·로그인은 되어야 한다(SPEC "환경 변수") |
+
+### 리스크 / 확인할 것
+- 재시도를 끈 클라이언트에서 닿지 않는 클러스터로 요청 하나가 `K8S_REQUEST_TIMEOUT_S` 안에 끝나는지 T8에서 실측한다.
+- 경고 로그가 uvicorn 실행에서 실제로 stderr에 보이는지 T2 동작 확인에서 본다.
+- k3d에서 API를 띄워 가입한 뒤 `kubectl get tenant <유저 ID>`로 확인한다(확인 뒤 그 `Tenant`는 지운다).

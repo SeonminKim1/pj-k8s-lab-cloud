@@ -1,6 +1,6 @@
 # API: auth
 
-가입, 로그인(access token 발급), 내 정보 조회 API와 보호된 API가 쓰는 현재 유저 의존성이다. 가입·자격 증명 확인·조회 규칙은 `domain-user`(`UserService`)를 그대로 쓴다.
+가입, 로그인(access token 발급), 내 정보 조회 API와 보호된 API가 쓰는 현재 유저 의존성이다. 가입·자격 증명 확인·조회 규칙은 `domain-user`(`UserService`)를 그대로 쓰고, 가입한 유저의 `Tenant` CR은 `domain-workspace-crd`의 `TenantRepository.ensure`로 만든다.
 
 ## 공통
 
@@ -18,7 +18,10 @@
 |---|---|---|---|
 | `JWT_SECRET_KEY` | 예 | 없음 | UTF-8로 32바이트 이상. 없거나 짧으면 API가 시작하지 않는다 |
 | `JWT_EXPIRE_MINUTES` | 아니요 | `60` | 1~1440(하루) 사이의 정수(ASCII 숫자만). 아니면 API가 시작하지 않는다. 상한은 사실상 만료 없는 토큰을 막기 위해 둔다 |
+| `K8S_REQUEST_TIMEOUT_S` | 아니요 | `5` | `domain-workspace-crd`에서 정의. 쿠버네티스 요청 하나의 전체 시간(초)이다. 가입의 `Tenant` 생성 요청에도 쓴다 |
 
+- **쿠버네티스 클라이언트는 자동 재시도를 하지 않는다**: 공식 클라이언트는 설정이 없으면 urllib3 기본값으로 연결 실패를 3번 더 시도한다(실측: 타임아웃 1초에 4초). 재시도는 호출하는 쪽이 정한다. 가입은 workspace 생성 때 보정하므로 다시 시도하지 않는다.
+- 쿠버네티스 접속 설정(클러스터 안이면 서비스 계정, 밖이면 kubeconfig 현재 컨텍스트)을 읽지 못하면 API가 시작하지 않는다. 설정 누락은 배포 실수라 빨리 드러나게 한다. 기동 때 클러스터에 실제로 붙어 보지는 않는다. 클러스터가 잠시 내려가 있어도 가입·로그인은 되어야 하기 때문이다.
 - 비밀 키를 바꾸면 이미 발급한 토큰은 모두 401이 된다. 다시 로그인하면 되므로 감수한다.
 - 비밀 키는 로그·에러 메시지에 남기지 않는다.
 
@@ -62,7 +65,7 @@
 
 ## API: 가입
 - **Method & Path**: `POST /api/v1/auth/signup`
-- **설명**: 이메일과 비밀번호로 유저를 만든다. 토큰은 주지 않는다.
+- **설명**: 이메일과 비밀번호로 유저를 만들고, 그 유저의 `Tenant` CR을 만든다. 토큰은 주지 않는다.
 - **Request (body, JSON)**
   | 필드 | 타입 | 필수 | 규칙 |
   |---|---|---|---|
@@ -70,8 +73,11 @@
   | `password` | str | 예 | `Password`(8~128자) |
 - **Response**: `201`, `UserResponse`
 - **비즈니스 로직 단계**
-  1. `UserService.register(email, password)`를 호출한다.
-  2. 만든 유저를 `UserResponse`로 돌려준다.
+  1. `UserService.register(email, password)`를 호출한다. 유저는 여기서 커밋된다.
+  2. `TenantRepository.ensure(유저 ID)`로 `Tenant`를 만든다(이미 있으면 그대로 둔다).
+     - 어떤 예외든(쿠버네티스 4xx·5xx, 연결 실패, 타임아웃) 잡아서 경고 로그를 남기고 3단계로 간다. 로그에는 유저 ID, 예외와 스택(쿠버네티스 응답 본문 포함)이 남는다. 이메일·비밀번호는 넣지 않는다.
+     - 응답을 보내기 전에 끝까지 기다린다. 쿠버네티스 클라이언트는 자동 재시도를 하지 않으므로(아래 "쿠버네티스 클라이언트") 요청 하나는 `K8S_REQUEST_TIMEOUT_S` 안에 끝난다. 409면 조회 요청이 하나 더 있어 가장 오래 걸리면 그 두 배다.
+  3. 만든 유저를 `UserResponse`로 돌려준다. 2단계 결과와 상관없이 응답이 같다.
 - **에러 케이스**
   | 상황 | 에러 식별자 | 결과 |
   |---|---|---|
@@ -80,7 +86,8 @@
   | body 없음, JSON 깨짐, JSON 객체가 아님 | `INVALID_PARAMETER` | 400 |
   | 이미 가입된 이메일(대소문자만 다른 것 포함) | `USER_EMAIL_DUPLICATED` | 400 |
   | DB 실패, 유저 ID 3번 연속 충돌 | `unknown_error` | 500 |
-- **의존 리소스**: `UserService`(MongoDB `users`, 해시 스레드 풀)
+  | `Tenant` 생성 실패(거절, 연결 실패, 타임아웃) | 없음 | 201 (경고 로그만) |
+- **의존 리소스**: `UserService`(PostgreSQL `users`, 해시 스레드 풀), `TenantRepository`(`Tenant` CR, API 서비스 계정의 `tenants` `create`·`get`)
 
 ## API: 로그인
 - **Method & Path**: `POST /api/v1/auth/login`
@@ -126,7 +133,7 @@
   | 만료, `sub`·`iat`·`exp` 누락 | `AUTH_INVALID_TOKEN` | 401 |
   | `sub`가 유저 ID 형식이 아님, DB에 없는 유저 | `AUTH_INVALID_TOKEN` | 401 |
   | DB 실패 | `unknown_error` | 500 |
-- **의존 리소스**: 현재 유저 의존성(`UserService.find_user`, MongoDB `users`)
+- **의존 리소스**: 현재 유저 의존성(`UserService.find_user`, PostgreSQL `users`)
 
 ---
 
@@ -143,20 +150,26 @@
 | 상황 | 결과 |
 |---|---|
 | 같은 이메일로 동시에 가입 | `domain-user`대로 하나만 201, 나머지는 `USER_EMAIL_DUPLICATED` |
+| 가입 직후 같은 유저의 `Tenant`를 다른 곳(workspace 생성 보정)이 동시에 만듦 | `ensure`가 409를 조회로 바꾸므로 둘 다 성공한다 |
 | 같은 유저가 여러 번 로그인 | 매번 새 토큰을 발급한다. 이전 토큰도 만료까지 유효하다 |
 | 토큰 검증 직후 유저가 사라짐 | 그 요청은 성공한다. 다음 요청부터 401이다(탈퇴가 없어 지금은 일어나지 않는다) |
 
 ## 의존 리소스
-- MongoDB `users`(`domain-user`). 이 기능은 새 컬렉션·인덱스를 만들지 않는다.
+- PostgreSQL `users`(`domain-user`). 이 기능은 새 테이블·인덱스를 만들지 않는다.
+- `Tenant` CR(`domain-workspace-crd`). 새 CRD·권한은 없다.
 - 새 의존 패키지: JWT 라이브러리(PLAN에서 정한다).
 - 문서 갱신: README API 표, README 환경 변수(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`).
 
 ## 알려진 위험 (범위 밖)
 - **로그인 시도 횟수 제한이 없다**: 로그인 요청을 대량으로 보내면 argon2 검증이 해시 풀(`PASSWORD_HASH_CONCURRENCY`)에 쌓여 다른 가입·로그인이 밀리고, 알려진 이메일에 대한 비밀번호 무차별 대입도 막지 못한다. PRD에서 rate limit을 범위 밖으로 정했다. 외부에 공개하기 전에 `api-auth-rate-limit`(로드맵)으로 막는다.
 
+- **클러스터 장애 동안 가입한 유저는 `Tenant`가 없다**: 가입은 성공하지만 workspace를 만들기 전까지 아무도 `Tenant`를 다시 만들지 않는다. 다시 만드는 일은 `api-workspace`가 맡는다(`CLAUDE.md` "유저·인증"). 그동안 가입 응답은 요청 타임아웃(최대 두 배)만큼 늦고, 그 시간 동안 이벤트 루프 기본 스레드 풀의 스레드 하나를 잡는다(`call_k8s`).
+- **요청이 취소돼도 `Tenant`가 생길 수 있다**: 쿠버네티스 호출은 스레드에서 돌아 취소되지 않는다. 유저는 이미 커밋됐으므로 문제없다.
+
 ## 다른 기능에 넘기는 규칙
 | 기능 | 지켜야 할 것 |
 |---|---|
 | `api-job-*`, `api-usage` | 현재 유저 의존성으로 유저를 받고, `owner_id`는 그 유저의 ID만 쓴다. 401 응답 문서를 엔드포인트에 붙인다 |
 | `api-job-*`, `api-usage` | 경로는 `/api/v1` 아래에 둔다. 새 필드의 검증 에러가 필드별 코드가 필요하면 위 "요청 검증 에러" 표에 추가한다 |
+| `api-workspace` | 생성 전에 `TenantRepository.ensure`를 다시 부른다. 가입 때 `Tenant` 생성이 실패했을 수 있다 |
 | `ui-login` | 로그인 응답의 `access_token`을 Bearer로 보낸다. 어느 API든 401(`auth_invalid_token`)이면 로그인 화면으로 보낸다. `expires_in`으로 만료를 미리 알 수 있다 |
