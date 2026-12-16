@@ -34,7 +34,7 @@ def test_signup_login_me(client: TestClient) -> None:
     assert me.json() == signup.json()
 
 
-# 대소문자만 다른 이메일로 다시 가입하면 유니크 인덱스가 막아 400이다.
+# 대소문자만 다른 이메일로 다시 가입하면 유니크 제약(`uq_users_email`)이 막아 400이다.
 def test_signup_duplicated(client: TestClient) -> None:
     body = {"email": _EMAIL, "password": _PASSWORD}
     assert client.post("/api/v1/auth/signup", json=body).status_code == 201

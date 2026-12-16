@@ -13,7 +13,7 @@ class Clock(Protocol):
 
 
 def truncate_to_millis(value: datetime) -> datetime:
-    """MongoDB 정밀도(밀리초)에 맞춰 마이크로초 아래를 버린다."""
+    """저장 정밀도(밀리초, `CLAUDE.md` "시각")에 맞춰 마이크로초 아래를 버린다(반올림하지 않는다)."""
     return value.replace(microsecond=value.microsecond // 1000 * 1000)
 
 

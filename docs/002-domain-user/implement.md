@@ -65,7 +65,21 @@
   - 변이 확인: `dispose` 제거, 연결 확인 제거가 테스트에 걸린다.
   - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 개발 DB로 uvicorn을 띄워 가입 201, 중복 400, 대문자 이메일 로그인 200, `/users/me` 200, 틀린 비밀번호 401(만든 행은 지움). PostgreSQL 연결 거부면 1초 안에, 응답 없는 주소면 약 6초 뒤 기동 실패하고 로그에 자격 정보가 없다. 반영: dispose 검증을 종료 전 풀을 잡아 두고 보도록 고침(dispose는 새 풀로 바꿔 끼운다), 헬퍼를 `db`·`engine`을 함께 요청하는 fixture로 바꿈, 쓰지 않는 가짜 메서드 삭제.
 - ■ 3단계 완료 — 다음: 4단계 T11 (문서 갱신과 MongoDB 흔적 확인)
+- ▶ 4단계 (순차) T11 시작 — 문서를 현재 상태로 맞추고 남은 MongoDB 흔적이 모두 job 쪽인지 확인한다.
+- ✔ T11 완료 — `backend/CLAUDE.md`(테스트 예외, 고유 모듈: `postgres.py`·`db_tables.py`·마이그레이션·통합 conftest, 유저 모듈 설명), `pyproject.toml`(markers·주석), README(스택, DB 컨테이너, 마이그레이션 순서, 환경 변수 3개, 통합 테스트 준비), `docs/overview.md`(`users` 제약 이름), `core/clock.py` docstring, `docs/design-notes.md`(3.7 추가, 3.1·3.5 보정, 이력서 요약), `docs/roadmap.md` 체크.
+  - 독립 리뷰 반영: 설계 노트의 풀 대기 설명을 "SQLAlchemy 기본 30초"로 정정(직접 정한 값이 아님), README `MONGODB_DB_NAME` 설명, overview 1단계 비고, auth 통합 테스트 주석(`uq_users_email`).
+  - `git grep`으로 남은 MongoDB 흔적을 확인했다. 모두 job 쪽이다(`core/db/mongodb.py`, lifespan의 Mongo 클라이언트·job 인덱스, `get_db`, job 통합 fixture, `pymongo`, `MONGODB_*`).
+- ■ 4단계 완료 — 모든 작업 완료.
 
 ## spec·plan과 달라진 점 (2026-12-16 변경)
 - T9: 통합 `test_main.py`의 `users` 인덱스 확인 삭제를 T10에서 T9로 당겼다. 기본 `uv run pytest`도 수집 단계에서 통합 모듈을 import해, 지운 상수 import가 기본 실행을 깨뜨리기 때문이다.
 - T10: 앱 통합 테스트의 DB 바꿔치기를 헬퍼 함수 `patch_app_databases` 대신 fixture `app_databases`로 만들었다. `db`·`engine` fixture를 함께 요청하게 강제해, 새 테스트가 스키마 준비 없이 앱을 띄우는 일을 막는다.
+
+## 완료 체크리스트 (2026-12-16 변경)
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙 준수: 저장소만 DB·드라이버 예외를 다루고, 서비스는 내부 예외만 다룬다(서비스 코드 변경 없음)
+- [x] spec의 에러 케이스를 테스트로 확인: 이메일 중복·ID 충돌(실제 PostgreSQL), NUL 이메일 400(라우터), DB 연결 실패 시 기동 실패(단위·리뷰어 실측)
+- [x] `uv run pytest`(343개), `uv run pytest -m integration`(29개) 통과
+- [x] README(환경 변수, 실행 순서), `backend/CLAUDE.md` 고유 모듈, `docs/overview.md`, `docs/design-notes.md` 갱신
+- [x] API가 바뀌지 않아 README API 표와 `/redoc` example은 그대로다
+- [x] task.md 체크리스트(T7~T11) 모두 완료

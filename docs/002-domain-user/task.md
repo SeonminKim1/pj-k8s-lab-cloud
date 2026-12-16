@@ -49,28 +49,28 @@
 4. (순차) T11
 
 ### 작업
-- [ ] T7 [domain-user] PostgreSQL 기반: 엔진, 테이블 정의, Alembic과 첫 마이그레이션 — 선행: 없음
+- [x] T7 [domain-user] PostgreSQL 기반: 엔진, 테이블 정의, Alembic과 첫 마이그레이션 — 선행: 없음
   - `uv add "sqlalchemy[asyncio]" alembic "psycopg[binary]"`
   - `core/db/postgres.py`, `models/db_tables.py`
   - `alembic.ini`, `migrations/env.py`, `migrations/script.py.mako`, `migrations/versions/0001_create_users.py`
   - `tests/integration/conftest.py`: `DATABASE_TEST_URL`, 같은 DB 방지, `pg_schema`(sync, 세션), `engine`(함수, `TRUNCATE users`)
   - 테스트: `tests/test_postgres.py`, `tests/integration/test_migrations.py`(`downgrade base` 왕복은 실패해도 `finally`에서 `upgrade head`로 되돌려 다른 테스트가 공유 스키마를 쓸 수 있게)
   - 직접 확인: 개발 DB에 `uv run alembic upgrade head`가 백엔드 폴더와 저장소 루트(`-c backend/alembic.ini`) 양쪽에서 된다
-- [ ] T8 [domain-user] 로그인 이메일 NUL 거절과 user 모델 docstring 정리 — 선행: 없음
+- [x] T8 [domain-user] 로그인 이메일 NUL 거절과 user 모델 docstring 정리 — 선행: 없음
   - `models/user_models.py`: `validate_no_nul`을 `LoginEmail`에, 모듈·`validate_utf8`·`User` docstring
   - 테스트: `tests/test_user_models.py`(NUL 거절, BSON 주석)
-- [ ] T9 [domain-user] user 저장소 PostgreSQL 전환 — 선행: T7
+- [x] T9 [domain-user] user 저장소 PostgreSQL 전환 — 선행: T7
   - `repository/user_repository.py` 다시 쓰기
   - `tests/integration/conftest.py`: Mongo `db` fixture에서 `users` 부분 삭제(저장소의 Mongo 상수·`ensure_indexes`가 없어지므로 같은 커밋에서)
   - 테스트: `tests/test_user_repository.py`, `tests/integration/test_user_repository.py`(다시 쓰기), `tests/integration/test_user_service.py`(엔진으로, `uniq_email` 주석)
   - `tests/fakes.py` docstring
-- [ ] T10 [domain-user] 조립·lifespan 연결과 앱 통합 테스트 — 선행: T9
+- [x] T10 [domain-user] 조립·lifespan 연결과 앱 통합 테스트 — 선행: T9
   - `core/dependencies.py`: `get_engine`, 유저 저장소 조립
   - `main.py` lifespan: 엔진 생성·연결 확인·`dispose`, `users` 인덱스 생성 삭제
   - `tests/integration/conftest.py`: `patch_app_databases`
   - 테스트: `tests/test_dependencies.py`, `tests/test_main.py`, `tests/integration/test_main.py`, `test_auth_api.py`(PostgreSQL 주석), `test_job_api.py`
   - 확인: `uv run pytest -m integration` 전체 통과
-- [ ] T11 [domain-user] 문서 갱신과 MongoDB 흔적 확인 — 선행: T10
+- [x] T11 [domain-user] 문서 갱신과 MongoDB 흔적 확인 — 선행: T10
   - `backend/CLAUDE.md`(테스트 예외, 고유 모듈), `pyproject.toml`(markers·주석), 루트 `README.md`(스택, 환경 변수, PostgreSQL 준비, 마이그레이션 순서, 통합 테스트 준비), `docs/overview.md` 5장 `users` 행
   - `core/clock.py` docstring
   - `git grep`으로 남은 MongoDB 흔적이 모두 job 쪽인지 확인

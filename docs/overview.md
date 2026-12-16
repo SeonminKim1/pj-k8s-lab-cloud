@@ -68,7 +68,7 @@
 ### Tier 1 — 핵심
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
-| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | 완료(MongoDB 기준). 2단계에서 옮김 |
+| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | 완료(MongoDB 기준). 유저는 2단계에서 PostgreSQL로 옮김, job은 `api-workspace`에서 |
 | 2 | 전환 | 유저 저장소를 PostgreSQL로, CRD 정의, job API를 workspace CR 조작으로 | 규칙과 응답 모양은 유지하고 저장소만 바꿈 |
 | 3 | operator | tenant(NS·Quota·LimitRange·NetworkPolicy), workspace reconcile(server-side apply, ownerReferences, Ready → `Running`, finalizer) | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
 | 4 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
@@ -123,7 +123,7 @@ flowchart LR
 ### 데이터 모델 (PostgreSQL)
 | 테이블 | 주요 컬럼 | 제약 |
 |---|---|---|
-| `users` | id(유저 ID), email, password_hash, created_at | email 유니크 |
+| `users` | id(유저 ID), email, password_hash, created_at | 기본 키 `pk_users`, email 유니크 `uq_users_email` |
 | `usage_segments` | id, workspace_uid, owner_id, workspace_name, size, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | `(workspace_uid) WHERE ended_at IS NULL` 부분 유니크 → 열린 구간은 workspace당 하나 |
 | `daily_usage` | owner_id, workspace_uid, date, seconds, amount(`NUMERIC`) | `(owner_id, workspace_uid, date)` 유니크 → `ON CONFLICT` upsert |
 
