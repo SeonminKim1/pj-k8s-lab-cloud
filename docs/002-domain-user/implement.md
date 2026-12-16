@@ -58,6 +58,14 @@
   - ID·이메일이 함께 겹치면 PostgreSQL은 `pk_users` 위반을 알린다(테스트로 고정).
   - 변이 확인: 두 제약 이름을 틀리게, UTC 변환 제거, `begin()` 대신 `connect()`(리뷰어), 모르는 제약을 이메일 충돌로 바꾸기가 모두 테스트에 걸린다.
   - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 동시 가입에서 insert 최대 10개가 겹치고 진 9개가 모두 `uq_users_email` 위반으로 끝난다. 반영: 늘 통과하던 롤백 테스트 삭제, 효과 없던 풀 데우기 삭제(기본 `pool_size` 5라 남지 않는다), 다시 올리는 분기 단위 테스트 추가, 테스트의 `create_async_engine`을 직접 import.
+- ■ 2단계 완료 — 다음: 3단계 T10 (조립·lifespan 연결과 앱 통합 테스트)
+- ▶ 3단계 (순차) T10 시작 — 엔진을 lifespan·조립에 연결하고 앱을 띄우는 통합 테스트를 두 DB로 옮긴다.
+- ✔ T10 완료 — `core/dependencies.py`(`get_engine`, 유저 저장소를 엔진으로), `main.py` lifespan(엔진 생성·연결 확인·`dispose`, `users` 인덱스 생성 삭제), 통합 `conftest.py`의 `app_databases` fixture, `tests/test_main.py`, `tests/test_dependencies.py`, 통합 `test_main.py`·`test_auth_api.py`·`test_job_api.py`. 기본 343개, 통합 29개 전체 통과. 테스트 후 개발 DB `users` 0건.
+  - lifespan 순서: JWT 설정 → 해시 풀 → MongoDB(job 인덱스) → PostgreSQL(연결 확인). 닫는 순서는 반대다. 둘 다 죽어 있으면 Mongo 에러만 보이지만 job이 아직 Mongo를 쓰므로 그대로 둔다.
+  - 변이 확인: `dispose` 제거, 연결 확인 제거가 테스트에 걸린다.
+  - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 개발 DB로 uvicorn을 띄워 가입 201, 중복 400, 대문자 이메일 로그인 200, `/users/me` 200, 틀린 비밀번호 401(만든 행은 지움). PostgreSQL 연결 거부면 1초 안에, 응답 없는 주소면 약 6초 뒤 기동 실패하고 로그에 자격 정보가 없다. 반영: dispose 검증을 종료 전 풀을 잡아 두고 보도록 고침(dispose는 새 풀로 바꿔 끼운다), 헬퍼를 `db`·`engine`을 함께 요청하는 fixture로 바꿈, 쓰지 않는 가짜 메서드 삭제.
+- ■ 3단계 완료 — 다음: 4단계 T11 (문서 갱신과 MongoDB 흔적 확인)
 
 ## spec·plan과 달라진 점 (2026-12-16 변경)
 - T9: 통합 `test_main.py`의 `users` 인덱스 확인 삭제를 T10에서 T9로 당겼다. 기본 `uv run pytest`도 수집 단계에서 통합 모듈을 import해, 지운 상수 import가 기본 실행을 깨뜨리기 때문이다.
+- T10: 앱 통합 테스트의 DB 바꿔치기를 헬퍼 함수 `patch_app_databases` 대신 fixture `app_databases`로 만들었다. `db`·`engine` fixture를 함께 요청하게 강제해, 새 테스트가 스키마 준비 없이 앱을 띄우는 일을 막는다.

@@ -10,6 +10,7 @@ from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from src import main
 from src.core.db import postgres
 from src.repository.job_repository import COLLECTION_NAME as JOBS_COLLECTION
 from src.repository.job_repository import JobRepository
@@ -94,3 +95,24 @@ async def engine(pg_schema: None) -> AsyncIterator[AsyncEngine]:
         await connection.execute(text("TRUNCATE users"))
     yield test_engine
     await test_engine.dispose()
+
+
+# --- 앱을 띄우는 테스트 ---
+# 앱을 띄우는 테스트는 이 fixture를 요청한다. lifespan이 개발 DB 대신 테스트 DB(MongoDB·PostgreSQL)에 붙고,
+# `db`·`engine` fixture가 Mongo 컬렉션 비우기와 PostgreSQL 스키마 준비·테이블 비우기를 함께 한다.
+# `create_db_engine`의 기본 URL은 정의 시점에 정해지므로 환경 변수가 아니라 `main`의 함수를 바꿔치운다.
+@pytest.fixture
+def app_databases(
+    db: AsyncDatabase, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(
+        main,
+        "create_mongo_client",
+        lambda: AsyncMongoClient(
+            MONGODB_TEST_URL, tz_aware=True, serverSelectionTimeoutMS=2000
+        ),
+    )
+    monkeypatch.setattr(main, "get_database", lambda client: client[TEST_DB_NAME])
+    monkeypatch.setattr(
+        main, "create_db_engine", lambda: postgres.create_db_engine(DATABASE_TEST_URL)
+    )

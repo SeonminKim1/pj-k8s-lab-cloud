@@ -5,6 +5,7 @@ from typing import cast
 import pytest
 from fastapi import Request
 from pymongo.asynchronous.database import AsyncDatabase
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core import dependencies
 from src.core.auth_settings import AuthSettings
@@ -14,6 +15,7 @@ from src.core.dependencies import (
     get_auth_service,
     get_auth_settings,
     get_db,
+    get_engine,
     get_hash_executor,
     get_job_repository,
     get_job_service,
@@ -45,15 +47,19 @@ def test_dependency_chain() -> None:
     assert isinstance(service._clock, SystemClock)
 
 
-# app.state의 DB·해시 풀 → user 저장소 → 서비스(실제 시계, 앱 공용 풀) 순서로 조립된다.
+# app.state의 PostgreSQL 엔진·해시 풀 → user 저장소 → 서비스(실제 시계, 앱 공용 풀) 순서로 조립된다.
 def test_user_dependency_chain() -> None:
-    fake_db = cast(AsyncDatabase, {"users": object()})
+    fake_engine = cast(AsyncEngine, object())
     pool = ThreadPoolExecutor(max_workers=1)
-    state = SimpleNamespace(db=fake_db, hash_executor=pool)
+    state = SimpleNamespace(engine=fake_engine, hash_executor=pool)
     request = cast(Request, SimpleNamespace(app=SimpleNamespace(state=state)))
     try:
-        repository = get_user_repository(get_db(request))
+        engine = get_engine(request)
+        assert engine is fake_engine
+        repository = get_user_repository(engine)
         assert isinstance(repository, UserRepository)
+        # 저장소가 Mongo DB가 아니라 엔진을 받는지가 핵심이라 내부 필드를 직접 확인한다.
+        assert repository._engine is fake_engine
         executor = get_hash_executor(request)
         assert executor is pool
         service = get_user_service(repository, executor)

@@ -8,11 +8,8 @@ from fastapi.responses import JSONResponse
 
 from src.core.auth_settings import load_auth_settings
 from src.core.db.mongodb import create_mongo_client, get_database
-from src.core.dependencies import (
-    build_hash_executor,
-    build_job_repository,
-    build_user_repository,
-)
+from src.core.db.postgres import check_connection, create_db_engine
+from src.core.dependencies import build_hash_executor, build_job_repository
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.core.exception.validation import error_for_validation
 from src.core.openapi import build_openapi
@@ -20,13 +17,14 @@ from src.routers import auth_router, job_router, user_router
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
-# 시작: JWT 설정, 해시 풀, DB 연결, 인덱스 생성. 종료: 풀·연결 정리. API 프로세스는 클러스터 설정을 읽지 않는다.
+# 시작: JWT 설정, 해시 풀, MongoDB(job 인덱스), PostgreSQL(연결 확인). 종료: 만든 반대 순서로 정리.
+# 스키마는 만들지 않는다(마이그레이션은 `alembic upgrade head`로 따로 실행). API 프로세스는 클러스터 설정을 읽지 않는다.
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 설정을 가장 먼저 읽는다: 키가 없거나 약하면 아무것도 열기 전에 기동이 실패한다.
     app.state.auth_settings = load_auth_settings()
     # 풀을 먼저 만든다: 풀 설정이 잘못돼 실패하면 아직 아무것도 열리지 않았다.
-    # 이후 클라이언트 생성·인덱스 생성 중 어디서 실패해도 바깥 finally가 풀을 닫는다.
+    # 이후 어디서 실패해도 바깥 finally들이 그때까지 만든 것(엔진·클라이언트·풀)을 닫는다.
     hash_executor = build_hash_executor()
     try:
         client = create_mongo_client()
@@ -34,8 +32,14 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
             app.state.db = get_database(client)
             app.state.hash_executor = hash_executor
             await build_job_repository(app.state.db).ensure_indexes()
-            await build_user_repository(app.state.db).ensure_indexes()
-            yield
+            engine = create_db_engine()
+            try:
+                # DB에 닿지 않으면 여기서 기동이 실패한다(스키마 버전은 보지 않는다).
+                await check_connection(engine)
+                app.state.engine = engine
+                yield
+            finally:
+                await engine.dispose()
         finally:
             await client.close()
     finally:

@@ -49,7 +49,7 @@ async def test_lifespan_closes_pool_when_client_fails(
         created[0].submit(lambda: 1)
 
 
-# JWT 키가 없으면 lifespan이 해시 풀·Mongo 클라이언트를 만들기 전에 실패한다.
+# JWT 키가 없으면 lifespan이 해시 풀·Mongo 클라이언트·PostgreSQL 엔진을 만들기 전에 실패한다.
 async def test_lifespan_fails_without_jwt_key(monkeypatch: pytest.MonkeyPatch) -> None:
     opened: list[str] = []
 
@@ -60,13 +60,69 @@ async def test_lifespan_fails_without_jwt_key(monkeypatch: pytest.MonkeyPatch) -
     def build_client() -> None:
         opened.append("client")
 
+    def build_engine() -> None:
+        opened.append("engine")
+
     monkeypatch.delenv("JWT_SECRET_KEY")
     monkeypatch.setattr(main, "build_hash_executor", build_pool)
     monkeypatch.setattr(main, "create_mongo_client", build_client)
+    monkeypatch.setattr(main, "create_db_engine", build_engine)
     with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
         async with main.lifespan(FastAPI()):
             pass
     assert opened == []
+
+
+class _FakeMongoClient:
+    """닫혔는지만 기록하는 Mongo 클라이언트."""
+
+    def __init__(self, closed: list[str]) -> None:
+        self._closed = closed
+
+    async def close(self) -> None:
+        self._closed.append("client")
+
+
+class _FakeEngine:
+    """닫혔는지만 기록하는 PostgreSQL 엔진."""
+
+    def __init__(self, closed: list[str]) -> None:
+        self._closed = closed
+
+    async def dispose(self) -> None:
+        self._closed.append("engine")
+
+
+class _FakeJobRepository:
+    """인덱스 생성만 흉내 낸다(DB에 붙지 않는다)."""
+
+    async def ensure_indexes(self) -> None:
+        return None
+
+
+# PostgreSQL 연결 확인이 실패하면 기동이 실패하고, 만든 엔진·Mongo 클라이언트·해시 풀이 모두 닫힌다.
+async def test_lifespan_closes_all_when_db_check_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    closed: list[str] = []
+    pool = ThreadPoolExecutor(max_workers=1)
+
+    async def fail_check(engine: object) -> None:
+        raise RuntimeError("db down")
+
+    monkeypatch.setattr(main, "build_hash_executor", lambda: pool)
+    monkeypatch.setattr(main, "create_mongo_client", lambda: _FakeMongoClient(closed))
+    monkeypatch.setattr(main, "get_database", lambda client: object())
+    monkeypatch.setattr(main, "build_job_repository", lambda db: _FakeJobRepository())
+    monkeypatch.setattr(main, "create_db_engine", lambda: _FakeEngine(closed))
+    monkeypatch.setattr(main, "check_connection", fail_check)
+    with pytest.raises(RuntimeError, match="db down"):
+        async with main.lifespan(FastAPI()):
+            pass
+    # 만든 반대 순서로 닫힌다: 엔진 → Mongo 클라이언트 → 해시 풀.
+    assert closed == ["engine", "client"]
+    with pytest.raises(RuntimeError):
+        pool.submit(lambda: 1)
 
 
 # 전역 500 대표 테스트: 처리하지 않은 예외는 500 `UNKNOWN_ERROR_BODY`이고 예외 메시지가 응답에 없다.
