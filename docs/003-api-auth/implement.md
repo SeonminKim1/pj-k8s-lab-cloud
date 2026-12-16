@@ -57,7 +57,7 @@
 ### 진행 기록
 - ▶ 1단계 (순차) T8 시작 — 쿠버네티스 클라이언트를 lifespan과 의존성에 연결하고, 자동 재시도를 끈다.
 - ✔ T8 완료 — `core/k8s.py`(`retries = 0`), `core/dependencies.py`(`build_tenant_repository`, `get_k8s_api_client`, `get_k8s_request_timeout`, `get_tenant_repository`), `main.py`(클라이언트 생성·종료, 저장소 열기를 `_open_stores`로 분리), 테스트 `conftest.py`(autouse 가짜 클라이언트)·`test_main.py`·`test_k8s.py`·`test_dependencies.py`. 기본 408개, 통합 29개, k8s 36개 통과.
-  - 실측: 닿지 않는 주소에 타임아웃 1초로 요청하면 재시도를 끈 뒤 1.02초에 `MaxRetryError`(끄기 전 4초).
+  - 실측: 닿지 않는 주소에 타임아웃 1초로 요청하면 재시도를 끈 뒤 1.02초에 `MaxRetryError`(끄기 전 4초는 문서 리뷰어 실측).
   - kubeconfig 기본 경로는 `kube_config.KUBE_CONFIG_DEFAULT_LOCATION`에 import 시점에 정해져, 테스트는 환경 변수가 아니라 상수를 바꾼다.
   - 독립 리뷰: 고칠 것 없음. 유휴 연결 재사용 실패도 재시도하지 않는다는 점을 spec에 적었다.
 - ■ 1단계 완료 — 다음: 2단계 T9 (가입에서 `Tenant` 만들기)
@@ -65,6 +65,18 @@
 - ✔ T9 완료 — `services/signup_service.py`(새 파일), `auth_service.py`(`signup` 제거), `core/dependencies.py`(`get_signup_service`), `routers/auth_router.py`(가입 연결, `/docs` 설명), 테스트 `fakes.py`(`FakeTenantRepository`)·`test_signup_service.py`·`test_auth_service.py`·`test_auth_router.py`·`test_dependencies.py`·`test_job_router.py`·`integration/conftest.py`. 기본 416개, 통합 29개 통과.
   - k3d 동작 확인: 로컬 uvicorn으로 가입하자 201이고 `kubectl get tenant <유저 ID>`로 생성을 확인했다(확인 뒤 삭제). 닿지 않는 클러스터(타임아웃 1초)로 가입하면 1.07초에 201이고, stderr에 `Tenant 생성 실패(가입은 성공): user_id=...`와 `MaxRetryError` 스택이 남는다. 이메일·비밀번호는 로그에 없다.
   - 독립 리뷰: 고칠 것 없음. 통합 테스트의 `app_databases` 타입 표기를 `FakeTenantRepository`로 맞췄다.
+- ■ 2단계 완료 — 다음: 3단계 T10 (문서 갱신)
+- ▶ 3단계 (순차) T10 시작 — 고유 모듈·README·로드맵·설계 기록을 갱신한다.
+- ✔ T10 완료 — `backend/CLAUDE.md`(`core/k8s.py`, `dependencies.py`, `auth_service.py`, `signup_service.py`), `README.md`(가입 설명, `K8S_REQUEST_TIMEOUT_S`), `docs/roadmap.md`(`domain-workspace-crd`·`api-auth` 수정 체크), `docs/design-notes.md`(4.5, 이력서 요약).
 
 ### spec과 달라진 점
 - 없음. plan과 달라진 점: `test_job_router.py`는 유저를 가입 API로 만들어 `get_tenant_repository`도 가짜로 덮어야 했다(plan은 "바꾸지 않는다"로 적었다).
+
+### 완료 체크리스트
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·에러 표현 준수(새 `ErrorEnum` 없음)
+- [x] spec의 정상·실패 케이스를 로컬 서버로 직접 호출해 확인(k3d 가입 → `Tenant` 생성, 닿지 않는 클러스터 → 201과 경고 로그)
+- [x] `uv run pytest`(416개), `uv run pytest -m integration`(29개), `uv run pytest -m k8s`(36개, T10에서 다시 실행) 통과
+- [x] `/redoc` 가입 설명 변경만 있고 요청·응답 example은 그대로(라우터 example 테스트 통과)
+- [x] README API 표·환경 변수 표 갱신
+- [x] task.md 체크리스트 모두 완료
