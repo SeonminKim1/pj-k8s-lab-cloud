@@ -19,7 +19,9 @@ from src.models.workspace_models import (
 )
 from src.repository.k8s_common import call_k8s, error_kind, error_message
 
-# Quota 거절(403)은 메시지로만 원인을 가를 수 있다(k3s v1.35 실측, `tests/k8s/`가 문구를 확인한다).
+# Quota 거절(403)은 메시지로만 원인을 가를 수 있다(k3s v1.35 실측).
+# `exceeded quota`는 `tests/k8s/`가 확인한다. `status unknown for quota`는 재현이 비결정적이라
+# 수동 실측(`docs/008-domain-workspace-crd/spec.md`)으로만 확인했다.
 _QUOTA_EXCEEDED_MESSAGE = "exceeded quota"
 _QUOTA_NOT_READY_MESSAGE = "status unknown for quota"
 

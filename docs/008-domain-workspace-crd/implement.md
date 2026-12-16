@@ -10,6 +10,9 @@
 - ■ 2단계 완료 — 다음: 3단계 T3 (권한·설치 스크립트·클러스터 테스트 기반)
 - ▶ 3단계 (순차) T3 시작 — 로컬 k3d에 CRD·권한 실제 설치
 - ✔ T3 완료 — `deploy/rbac/api.yaml`, `deploy/k3d/install.sh`(첫 실행 5분 2초, 두 번째 5.5초), 마커 `k8s`, `tests/k8s/`(설치 두 번, CRD 검증, 권한 허용·거절). `uv run pytest` 404, `-m k8s` 28 통과. 테스트 네임스페이스는 1분 안에 모두 지워짐. 첫 실행 직후 `kubectl get k8slab`이 discovery 캐시 때문에 실패했다가 캐시 갱신 뒤 동작
+- ■ 3단계 완료 — 다음: 4단계 T6 (저장소 클러스터 테스트)
+- ▶ 4단계 (순차) T6 시작 — 저장소를 실제 클러스터에 붙여 SPEC의 실측 값을 다시 확인
+- ✔ T6 완료 — `tests/k8s/test_workspace_repository.py`(왕복, 같은 이름 동시 생성 1개 성공, 없는 네임스페이스, 정리 중 CR, Quota 3에 동시 8개 → 3개 성공·5개 `WorkspaceQuotaExceeded`), `test_tenant_repository.py`(`ensure` 동시 5번). `-m k8s` 36 통과. 동시 호출 8개가 2ms 안에 시작해 서로 겹치는 것을 따로 확인. SPEC 실측 값과 달라진 것 없음
 
 ## spec과 달라진 점
 - `Workspace.owner_id`는 변환할 때가 아니라 읽을 때 `ValueError`를 낸다(`spec.md` 수정).
@@ -26,3 +29,4 @@
 - [ ] task.md 체크리스트 모두 완료
 
 ## 메모
+- 테스트하지 않은 것: `status unknown for quota` 문구(재현 비결정적, SPEC 단계 수동 실측), 동시 `set_desired_state`(merge patch라 마지막 값이 남는 것이 당연함), 삭제 직후 Quota 사용량 지연(`api-workspace`에서 허용 여부와 함께 확인).
