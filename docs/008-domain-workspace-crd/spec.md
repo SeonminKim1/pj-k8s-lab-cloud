@@ -157,6 +157,7 @@
   - `created_at`은 초 단위다. 최신순 정렬에서 같은 초는 이름으로 순서를 정한다.
   - 생성 응답 409의 메시지(`object is being deleted`)로 정리 중을 알 수 있지만, 문구에 기대지 않고 조회로 가린다.
   - 상세·변경·삭제는 먼저 조회해 `deleting`이면 404로 끝내고 patch·delete를 부르지 않는다(저장소는 정리 중 CR도 바꾼다).
+- **`component-operator-workspace`**: 렌더러가 Deployment `replicas`를 `desiredState`로 정해 넣는다. replicas는 server-side apply로만 바꾸고(고정 field manager, `force=True`) 따로 `scale`을 부르지 않는다. 둘을 섞으면 필드 매니저가 둘이 되어 apply가 충돌하거나 값을 서로 덮어쓴다.
 - **`component-operator-workspace`**: API 권한은 클러스터 전체라 `user-`가 아닌 네임스페이스에도 `Workspace`를 만들 수 있다. 그런 CR이나 `Tenant`가 없는 네임스페이스의 CR은 렌더링하지 않고 `Failed`로 둔다.
 - **operator 전반**: 생성 요청 본문은 저장소처럼 Strict 필드 검증을 쓴다.
 

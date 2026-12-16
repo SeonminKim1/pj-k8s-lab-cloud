@@ -51,7 +51,8 @@ async def test_create_job() -> None:
         "Deployment",
         "Service",
     ]
-    assert job.resources[0]["metadata"]["labels"]["job-id"] == job.id
+    assert job.resources[0]["metadata"]["labels"]["k8slab.io/workspace"] == job.name
+    assert job.resources[0]["metadata"]["ownerReferences"][0]["uid"] == job.id
 
 
 # 빈 슬롯 중 가장 작은 번호를 쓴다(삭제로 생긴 빈자리 포함).

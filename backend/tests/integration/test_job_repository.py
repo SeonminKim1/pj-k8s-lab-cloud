@@ -19,7 +19,7 @@ from src.repository.job_repository import (
     JobRepository,
     JobSlotConflictError,
 )
-from src.services.job_templates import build_notebook_manifests
+from src.services.job_service import render_job_manifests
 
 pytestmark = pytest.mark.integration
 
@@ -46,11 +46,12 @@ def _job(
         type=JobType.NOTEBOOK,
         template=template,
         # 실제 매니페스트를 넣어 라벨 키의 점(.)이 저장되는지도 확인한다.
-        resources=build_notebook_manifests(
+        resources=render_job_manifests(
             job_id=job_id,
             namespace=namespace_for(owner_id),
             name=name,
             template=template,
+            created_at=created_at,
         ),
         slot=slot,
         desired_state=DesiredState.RUNNING,

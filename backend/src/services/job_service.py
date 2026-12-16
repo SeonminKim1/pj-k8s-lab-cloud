@@ -1,5 +1,8 @@
 """job 생성·목록·상세·삭제 규칙(개수 제한, 이름 중복, soft delete)."""
 
+from datetime import datetime
+from typing import Any
+
 from src.core.clock import Clock
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.models.job_models import (
@@ -12,6 +15,12 @@ from src.models.job_models import (
 )
 from src.models.k8s_names import JobName, UserId, namespace_for
 from src.models.user_models import User
+from src.models.workspace_models import (
+    Workspace,
+    WorkspaceSize,
+    WorkspaceSpec,
+    WorkspaceType,
+)
 from src.repository.job_repository import (
     JobNameConflictError,
     JobRepository,
@@ -19,7 +28,35 @@ from src.repository.job_repository import (
 )
 from src.schemas.job_request import CreateJobRequest
 from src.schemas.job_response import JobListResponse, JobResponse
-from src.services.job_templates import build_notebook_manifests
+from src.services.workspace_templates import build_manifests
+
+
+def render_job_manifests(
+    *,
+    job_id: str,
+    namespace: str,
+    name: str,
+    template: NotebookTemplate,
+    created_at: datetime,
+) -> list[dict[str, Any]]:
+    """job을 `Workspace` 렌더러 입력으로 바꿔 매니페스트를 만든다(`api-workspace`에서 없앤다).
+
+    job에는 CR uid가 없어 job ID를 uid 자리에 넣는다. 이 매니페스트는 저장만 하고
+    클러스터에 apply하지 않으므로 ownerReferences의 uid가 실제 CR을 가리키지 않아도 된다.
+    """
+    workspace = Workspace(
+        name=name,
+        namespace=namespace,
+        uid=job_id,
+        generation=1,
+        created_at=created_at,
+        deleting=False,
+        spec=WorkspaceSpec(
+            type=WorkspaceType.NOTEBOOK,
+            size=WorkspaceSize(template.size.value),
+        ),
+    )
+    return build_manifests(workspace)
 
 
 class JobService:
@@ -83,8 +120,12 @@ class JobService:
         job_id = self._repository.new_id()
         namespace = namespace_for(owner_id)
         now = self._clock.now()
-        resources = build_notebook_manifests(
-            job_id=job_id, namespace=namespace, name=name, template=template
+        resources = render_job_manifests(
+            job_id=job_id,
+            namespace=namespace,
+            name=name,
+            template=template,
+            created_at=now,
         )
 
         # 2. 빈 슬롯마다 insert를 시도한다. 슬롯 충돌은 동시 요청이 먼저 가져간 것이다.
