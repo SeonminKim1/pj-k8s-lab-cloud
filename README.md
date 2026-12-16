@@ -9,29 +9,40 @@ git submodule update --init   # .claude (ai-shared-dev-toolkit)
 ```
 
 ## backend
-API + operator. Python 3.11+, uv, MongoDB, Kubernetes(k3s).
+API + operator. Python 3.11+, uv, PostgreSQL(유저), MongoDB(job, 전환 중), Kubernetes(k3s).
 
 ```sh
+# 처음 한 번: 로컬 DB 컨테이너
+docker run -d --name k8s-lab-postgres -e POSTGRES_USER=k8s_lab -e POSTGRES_PASSWORD=k8s_lab \
+  -e POSTGRES_DB=k8s_lab -p 127.0.0.1:5432:5432 postgres:17
+docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8
+
 cd backend && uv sync
+cd backend && uv run alembic upgrade head            # 스키마 마이그레이션. API 기동 전에, 스키마가 바뀔 때마다
 export JWT_SECRET_KEY=$(openssl rand -hex 32)       # 필수. 없거나 32바이트 미만이면 기동 실패
 cd backend && uv run uvicorn src.main:app --reload   # → http://localhost:8000/docs
 cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
 ```
 
-**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복)과 가입·로그인 흐름은 실제 MongoDB로 확인한다. 기본 `pytest`에서는 빠진다.
+- API는 기동할 때 스키마를 만들지 않고 PostgreSQL 연결만 확인한다. 마이그레이션 없이 띄우면 유저 요청이 500으로 실패한다.
+- 새 마이그레이션: `uv run alembic revision --autogenerate --rev-id 0002 -m "설명"` → op 확인 → `uv run ruff check --fix . && uv run ruff format .`
+
+**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복), 마이그레이션, 가입·로그인 흐름은 실제 DB(위 두 컨테이너)로 확인한다. 기본 `pytest`에서는 빠진다.
 
 ```sh
-docker run -d --name k8s-lab-mongo -p 127.0.0.1:27017:27017 mongo:8   # 처음 한 번
 cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두 제외된다
 ```
 
-- 테스트 전용 DB `k8s_lab_test`를 쓰고 테스트마다 비운다. 개발 DB(`k8s_lab`)는 건드리지 않는다.
-- 다른 MongoDB를 쓰려면 `MONGODB_TEST_URL`을 지정한다.
+- 테스트 전용 DB `k8s_lab_test`(MongoDB·PostgreSQL)를 쓰고 테스트마다 비운다. PostgreSQL 테스트 DB는 없으면 만들고, 세션마다 스키마를 지운 뒤 마이그레이션을 적용한다. 개발 DB(`k8s_lab`)는 건드리지 않는다(이름이 같으면 테스트가 실패한다).
+- 다른 서버를 쓰려면 `MONGODB_TEST_URL`, `DATABASE_TEST_URL`을 지정한다.
 
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
-| `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB 접속 URL |
-| `MONGODB_DB_NAME` | `k8s_lab` | DB 이름 |
+| `DATABASE_URL` | `postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab` | PostgreSQL 접속 URL(SQLAlchemy 형식). API와 `alembic`이 함께 쓴다 |
+| `DATABASE_CONNECT_TIMEOUT_S` | `5` | PostgreSQL 연결을 맺는 최대 대기 시간(초, 2 미만은 2). 넘으면 기동·요청 실패 |
+| `DATABASE_STATEMENT_TIMEOUT_MS` | `5000` | API 쿼리 하나의 최대 실행 시간(ms). 넘으면 500. 마이그레이션에는 걸지 않는다 |
+| `MONGODB_URL` | `mongodb://localhost:27017` | MongoDB 접속 URL(job) |
+| `MONGODB_DB_NAME` | `k8s_lab` | MongoDB DB 이름(job) |
 | `MONGODB_TIMEOUT_MS` | `5000` | MongoDB 서버를 찾는 최대 대기 시간(ms). 넘으면 기동 실패 |
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 | `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |

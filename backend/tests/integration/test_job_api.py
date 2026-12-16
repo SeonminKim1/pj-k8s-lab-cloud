@@ -3,8 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from fastapi.testclient import TestClient
-from pymongo import AsyncMongoClient, MongoClient
-from pymongo.asynchronous.database import AsyncDatabase
+from pymongo import MongoClient
 
 from src import main
 from src.models.job_models import MAX_JOBS_PER_USER, Job
@@ -21,16 +20,8 @@ _LETTER_ID = "6758a1f2c3d4e5f6a7b8c9d0"
 
 
 @pytest.fixture
-def client(db: AsyncDatabase, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """실제 lifespan(JWT 설정·해시 풀·테스트 DB 인덱스)으로 띄운 앱. db fixture가 컬렉션을 비운다."""
-    monkeypatch.setattr(
-        main,
-        "create_mongo_client",
-        lambda: AsyncMongoClient(
-            MONGODB_TEST_URL, tz_aware=True, serverSelectionTimeoutMS=2000
-        ),
-    )
-    monkeypatch.setattr(main, "get_database", lambda client: client[TEST_DB_NAME])
+def client(app_databases: None) -> Iterator[TestClient]:
+    """실제 lifespan(JWT 설정·해시 풀·테스트 DB)으로 띄운 앱. job은 MongoDB, 가입은 PostgreSQL에 쓴다."""
     with TestClient(main.app) as test_client:
         yield test_client
 

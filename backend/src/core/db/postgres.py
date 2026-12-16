@@ -1,0 +1,42 @@
+"""PostgreSQL 엔진. 앱(async)과 Alembic(sync)이 같은 접속 정보를 쓴다."""
+
+import os
+from typing import Any
+
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+
+# 접속 URL(SQLAlchemy 형식). 기본값은 로컬 개발용 컨테이너(README).
+DATABASE_URL = os.getenv(
+    "DATABASE_URL", "postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab"
+)
+# 연결을 맺을 때 기다리는 최대 시간(초). libpq는 정수 초만 받고 2 미만은 2로 본다.
+DATABASE_CONNECT_TIMEOUT_S = int(os.getenv("DATABASE_CONNECT_TIMEOUT_S", "5"))
+# 쿼리 하나가 실행되는 최대 시간(ms). 넘으면 DB가 쿼리를 취소하고 예외가 올라와 500이 된다.
+DATABASE_STATEMENT_TIMEOUT_MS = int(os.getenv("DATABASE_STATEMENT_TIMEOUT_MS", "5000"))
+
+
+def connect_args(*, statement_timeout: bool) -> dict[str, Any]:
+    """psycopg 연결 인자. 마이그레이션은 큰 DDL이 있을 수 있어 쿼리 시간 제한을 걸지 않는다."""
+    args: dict[str, Any] = {"connect_timeout": DATABASE_CONNECT_TIMEOUT_S}
+    if statement_timeout:
+        # `options`는 libpq conninfo로 그대로 넘어가 연결마다 서버 설정을 바꾼다.
+        args["options"] = f"-c statement_timeout={DATABASE_STATEMENT_TIMEOUT_MS}"
+    return args
+
+
+def create_db_engine(url: str = DATABASE_URL) -> AsyncEngine:
+    """앱의 async 엔진. 연결은 첫 사용 때 맺는다.
+
+    `pool_pre_ping`: DB가 재시작된 뒤 풀에 남은 끊긴 연결로 요청이 실패하지 않게 꺼낼 때 확인한다.
+    테스트는 같은 설정으로 URL만 바꿔 만든다(기본 인자는 정의 시점에 정해지므로 `DATABASE_URL`을 바꿔도 소용없다).
+    """
+    return create_async_engine(
+        url, pool_pre_ping=True, connect_args=connect_args(statement_timeout=True)
+    )
+
+
+async def check_connection(engine: AsyncEngine) -> None:
+    """`SELECT 1`로 DB에 닿는지 확인한다. 실패하면 예외가 올라가 기동이 실패한다."""
+    async with engine.connect() as connection:
+        await connection.execute(text("SELECT 1"))

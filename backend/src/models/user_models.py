@@ -1,4 +1,4 @@
-"""user 도메인 모델: `users` 문서, 가입·로그인 입력 타입, 이메일 정규화."""
+"""user 도메인 모델: `users` 테이블의 행, 가입·로그인 입력 타입, 이메일 정규화."""
 
 from typing import Annotated
 
@@ -14,7 +14,7 @@ from pydantic import (
 
 from src.models.k8s_names import UserId
 
-# 이메일 전체 최대 길이(RFC 5321). 로그인 입력 상한과 문서 필드에 쓴다.
+# 이메일 전체 최대 길이(RFC 5321). 로그인 입력 상한과 `users.email` 컬럼 길이에 쓴다.
 EMAIL_MAX_LENGTH = 254
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
@@ -29,13 +29,24 @@ def normalize_email(value: str) -> str:
 def validate_utf8(value: str) -> str:
     """UTF-8로 인코딩할 수 없는 문자열(짝 없는 서로게이트, 예: JSON "\\ud800")이면 ValueError.
 
-    이런 값은 argon2 해시와 BSON 인코딩에서 UnicodeEncodeError를 내 500이 된다.
+    이런 값은 argon2 해시와 DB 조회에서 UnicodeEncodeError를 내 500이 된다.
     입력 단계에서 거절해 형식 오류(400)로 만든다.
     """
     try:
         value.encode("utf-8")
     except UnicodeEncodeError:
         raise ValueError("문자열에 인코딩할 수 없는 문자가 있습니다.") from None
+    return value
+
+
+def validate_no_nul(value: str) -> str:
+    """NUL 문자(`\\x00`)가 있으면 ValueError.
+
+    PostgreSQL 문자열에는 NUL을 넣을 수 없어 조회 파라미터로 보내면 500이 된다.
+    DB 조회에 쓰는 로그인 이메일에만 붙인다(가입 이메일은 email-validator가, 비밀번호는 DB에 넣지 않아 해당 없음).
+    """
+    if "\x00" in value:
+        raise ValueError("문자열에 NUL 문자가 있습니다.")
     return value
 
 
@@ -64,11 +75,13 @@ Password = Annotated[
 ]
 
 # 로그인 입력 타입. 형식 규칙이 바뀌어도 기존 유저가 로그인할 수 있게 길이만 본다.
-# 형식은 보지 않지만 해시·DB 조회가 실패하지 않도록 UTF-8 인코딩 가능 여부는 본다.
+# 형식은 보지 않지만 해시·DB 조회가 실패하지 않도록 두 필드 모두 UTF-8 인코딩 가능 여부를 보고,
+# 이메일은 NUL 문자도 거절한다.
 LoginEmail = Annotated[
     str,
     StringConstraints(min_length=1, max_length=EMAIL_MAX_LENGTH),
     AfterValidator(validate_utf8),
+    AfterValidator(validate_no_nul),
 ]
 LoginPassword = Annotated[
     str,
@@ -78,9 +91,9 @@ LoginPassword = Annotated[
 
 
 class User(BaseModel):
-    """`users` 컬렉션 문서. 유저 ID는 `id`로 다루고 `_id` 변환은 저장소에서만 한다."""
+    """`users` 테이블의 행. 행 ↔ 모델 변환은 저장소에서만 한다."""
 
-    # 깨진 문서를 검증할 때 에러 메시지에 문서 전체(해시 포함)가 찍히지 않게 한다.
+    # 깨진 행을 검증할 때 에러 메시지에 행 전체(해시 포함)가 찍히지 않게 한다.
     model_config = ConfigDict(hide_input_in_errors=True)
 
     id: UserId = Field(description="유저 ID(`u` + 소문자 16진수 12자). 서버가 만든다")

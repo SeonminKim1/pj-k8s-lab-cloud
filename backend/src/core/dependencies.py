@@ -7,6 +7,7 @@ from typing import Annotated
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pymongo.asynchronous.database import AsyncDatabase
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
@@ -27,9 +28,9 @@ def build_job_repository(db: AsyncDatabase) -> JobRepository:
     return JobRepository(db)
 
 
-def build_user_repository(db: AsyncDatabase) -> UserRepository:
-    """user 저장소를 만든다. lifespan(인덱스 생성)과 `get_user_repository`가 함께 쓴다."""
-    return UserRepository(db)
+def build_user_repository(engine: AsyncEngine) -> UserRepository:
+    """user 저장소(PostgreSQL)를 만든다."""
+    return UserRepository(engine)
 
 
 def build_hash_executor() -> ThreadPoolExecutor:
@@ -40,8 +41,13 @@ def build_hash_executor() -> ThreadPoolExecutor:
 
 
 def get_db(request: Request) -> AsyncDatabase:
-    """lifespan이 `app.state`에 둔 DB."""
+    """lifespan이 `app.state`에 둔 MongoDB DB(job이 쓴다)."""
     return request.app.state.db
+
+
+def get_engine(request: Request) -> AsyncEngine:
+    """lifespan이 `app.state`에 둔 PostgreSQL 엔진(유저가 쓴다)."""
+    return request.app.state.engine
 
 
 def get_job_repository(
@@ -64,10 +70,10 @@ def get_hash_executor(request: Request) -> Executor:
 
 
 def get_user_repository(
-    db: Annotated[AsyncDatabase, Depends(get_db)],
+    engine: Annotated[AsyncEngine, Depends(get_engine)],
 ) -> UserRepository:
     """요청마다 쓰는 user 저장소."""
-    return build_user_repository(db)
+    return build_user_repository(engine)
 
 
 def get_user_service(

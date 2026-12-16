@@ -133,6 +133,7 @@ def test_signup_login_me(client: TestClient) -> None:
         ({"email": _EMAIL, "password": "a" * 7}, "user_invalid_password"),
         ({"email": _EMAIL, "password": "a" * 129}, "user_invalid_password"),
         ({"email": _EMAIL}, "user_invalid_password"),
+        ({"email": "a\x00@example.com", "password": _PASSWORD}, "user_invalid_email"),
         ({"email": _EMAIL, "password": "\ud800" * 8}, "user_invalid_password"),
     ],
 )
@@ -186,6 +187,8 @@ def test_login_invalid_credentials(client: TestClient) -> None:
         ({"email": "", "password": _PASSWORD}, "user_invalid_email"),
         ({"email": "a" * 255, "password": _PASSWORD}, "user_invalid_email"),
         ({"email": "\ud800", "password": _PASSWORD}, "user_invalid_email"),
+        # NUL은 PostgreSQL 조회에서 500이 나므로 입력 단계에서 거절한다(JSON "\u0000").
+        ({"email": "a\x00@example.com", "password": _PASSWORD}, "user_invalid_email"),
         ({"password": _PASSWORD}, "user_invalid_email"),
         ({"email": _EMAIL, "password": ""}, "user_invalid_password"),
         ({"email": _EMAIL, "password": "a" * 129}, "user_invalid_password"),

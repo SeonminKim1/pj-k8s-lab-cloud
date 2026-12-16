@@ -3,27 +3,41 @@
 ## 설명
 user는 콘솔에 가입한 사람 한 명이다.
 - `api-auth`가 이 도메인의 가입·자격 증명 확인·조회 로직을 호출한다.
+- 저장소는 PostgreSQL이다. job은 아직 MongoDB에 있어 두 DB를 함께 쓴다(`api-workspace`에서 MongoDB를 없앤다).
 - 유저 ID는 job의 `owner_id`와 네임스페이스 `user-{유저 ID}`에 쓰인다.
 
 ## 모델
 
-### user 문서 (MongoDB `users`)
-| 필드 | 타입 | 설명 | 정하는 쪽 |
+### `users` 테이블 (PostgreSQL)
+| 컬럼 | 타입 | 설명 | 정하는 쪽 |
 |---|---|---|---|
-| `_id` | str | 유저 ID. `u` + 소문자 16진수 12자(13자). 유저 ID 형식 규칙(`models/k8s_names.py`)을 만족한다. 바꿀 수 없다 | 서버 |
-| `email` | str | 정규화한 이메일(아래 "이메일 정규화"). 최대 254자 | 유저 |
-| `password_hash` | str | argon2id 해시(PHC 문자열). 원문은 저장하지 않는다 | 서버 |
-| `created_at` | datetime | UTC, 밀리초 | 서버 |
+| `id` | `VARCHAR(58)` | 유저 ID. `u` + 소문자 16진수 12자(13자). 유저 ID 형식 규칙(`models/k8s_names.py`, 최대 58자)을 만족한다. 바꿀 수 없다 | 서버 |
+| `email` | `VARCHAR(254)` | 정규화한 이메일(아래 "이메일 정규화") | 유저 |
+| `password_hash` | `TEXT` | argon2id 해시(PHC 문자열). 원문은 저장하지 않는다 | 서버 |
+| `created_at` | `TIMESTAMP(3) WITH TIME ZONE` | 가입 시각. UTC, 밀리초. 저장 전에 `Clock`이 밀리초로 자른다(PostgreSQL은 자르지 않고 반올림하므로 앱에서 먼저 자른다) | 서버 |
 
-- 유저 ID를 `_id`에 둔다. 따로 유니크 인덱스를 두지 않아도 겹치지 않고, 조회 키도 하나로 끝난다.
-- 모델 안에서는 `id` 필드로 다루고, `_id` 변환은 저장소에서만 한다(`jobs`와 같은 방식).
-- `User` 모델의 `password_hash`는 repr에서 빼고(`Field(repr=False)`), 검증 에러에도 입력값을 싣지 않는다(`hide_input_in_errors=True`). 예외 메시지나 로그에 모델이나 깨진 문서가 찍혀도 해시가 나오지 않게 하기 위해서다.
+- 모든 컬럼은 `NOT NULL`이다.
+- 테이블 정의는 SQLAlchemy Core `Table` 하나(`models/db_tables.py`)에만 둔다. 저장소가 쿼리에 쓰고, Alembic `env.py`가 `target_metadata`(autogenerate, 스키마 비교 테스트)로 쓴다.
+  - 마이그레이션 파일은 이 정의를 import하지 않는다. `op.create_table`에 컬럼과 제약 이름을 직접 적은 고정본이다. import하면 정의가 바뀐 뒤 빈 DB에 옛 마이그레이션을 적용할 때 새 모양이 만들어져 다음 마이그레이션이 깨진다.
+  - 여러 도메인의 테이블이 `MetaData` 하나를 함께 써야 해서 `<도메인>_models.py`가 아니라 내용으로 이름 짓는다(스택 규칙의 `models/enums.py`와 같은 예외). 이후 과금 테이블도 여기에 둔다.
+- 앱은 `User` 모델로 다루고, 행 ↔ 모델 변환은 저장소에서만 한다.
+- 읽을 때 `created_at`을 UTC로 바꾼다. 드라이버는 연결의 `TimeZone` 설정대로 시각을 돌려주므로, DB 서버 설정에 기대지 않기 위해서다.
+- `User` 모델의 `password_hash`는 repr에서 빼고(`Field(repr=False)`), 검증 에러에도 입력값을 싣지 않는다(`hide_input_in_errors=True`). 예외 메시지나 로그에 모델이나 깨진 행이 찍혀도 해시가 나오지 않게 하기 위해서다.
 
-### 인덱스
-| 키 | 조건 | 지키는 규칙 |
+### 제약
+| 이름 | 종류 | 지키는 규칙 |
 |---|---|---|
-| `_id` (기본) | — | 유저 ID 유일 |
-| `email` 유니크 (`uniq_email`) | 없음 | 이메일 중복 금지(대소문자 무시는 정규화로 지킨다) |
+| `pk_users` | 기본 키 `(id)` | 유저 ID 유일 |
+| `uq_users_email` | 유니크 `(email)` | 이메일 중복 금지(대소문자 무시는 정규화로 지킨다) |
+
+- 제약 이름은 `MetaData(naming_convention=...)`으로 정한다(`pk_%(table_name)s`, `uq_%(table_name)s_%(column_0_name)s`). 저장소가 충돌한 제약을 이름으로 구분하기 때문이다. 이후 테이블도 같은 규칙을 따른다.
+- 스키마 비교(`compare_metadata`)는 기본 키 이름의 차이를 잡지 못한다. 그래서 두 제약 이름은 통합 테스트에서 실제 충돌을 내어 확인한다.
+
+### 스키마 관리 (Alembic)
+- 스키마 변경은 Alembic 마이그레이션으로만 한다. 이 기능의 첫 마이그레이션이 `users` 테이블과 두 제약을 만든다.
+- 마이그레이션은 API 기동과 따로 실행한다(`uv run alembic upgrade head`). API 워커 여러 개나 이후의 operator가 동시에 마이그레이션하는 경합을 피하고, API의 DB 계정에 DDL 권한이 없어도 되게 하기 위해서다.
+- 마이그레이션 없이 API를 띄우면 기동은 되지만 유저 요청이 500으로 실패한다. 실행 순서는 README에 적는다.
+- 기존 MongoDB `users` 데이터는 옮기지 않는다(배포 전이라 옮길 데이터가 없다).
 
 ### 이메일 정규화
 - 가입 이메일은 `email_validator.validate_email`을 직접 호출해 검증한다(`check_deliverability=False`, `allow_smtputf8=False`, `strict=True`). `strict=True`는 로컬 부분 64자 제한을 위해 둔다.
@@ -40,7 +54,7 @@ user는 콘솔에 가입한 사람 한 명이다.
 |---|---|---|
 | `Email` | 가입 | 위 "이메일 정규화"의 검증을 거친 뒤 정규화한 값 |
 | `Password` | 가입 | 8~128자(문자 수 기준). 문자 종류는 제한하지 않지만, UTF-8로 인코딩할 수 없는 문자(짝 없는 서로게이트)는 거절한다 |
-| 로그인 이메일·비밀번호 | 로그인 | 1~254자, 1~128자 문자열. UTF-8로 인코딩할 수 없는 문자는 거절한다(해시·DB 조회에서 500이 나지 않게). 그 밖의 형식 규칙은 적용하지 않는다(규칙이 엄격해져도 기존 유저가 로그인할 수 있게). 이메일은 서비스가 `normalize_email`로 정규화한다 |
+| 로그인 이메일·비밀번호 | 로그인 | 1~254자, 1~128자 문자열. UTF-8로 인코딩할 수 없는 문자는 거절한다(해시·DB 조회에서 500이 나지 않게). 이메일은 NUL 문자(`\x00`)도 거절한다. PostgreSQL 문자열에는 NUL을 넣을 수 없어 조회가 500이 되기 때문이다(MongoDB는 받았다). 비밀번호는 DB에 넣지 않으므로 해당하지 않는다. 그 밖의 형식 규칙은 적용하지 않는다(규칙이 엄격해져도 기존 유저가 로그인할 수 있게). 이메일은 서비스가 `normalize_email`로 정규화한다 |
 
 ## 상태
 없음.
@@ -83,18 +97,21 @@ user는 콘솔에 가입한 사람 한 명이다.
 - 유저 ID로 찾는다. 없으면 None. 없을 때 어떤 에러로 응답할지는 호출하는 쪽(`api-auth`)이 정한다.
 
 ### 저장소 — `repository/user_repository.py`
-- `new_id()`가 `u` + `secrets.token_hex(6)`을 만든다. ID 생성은 저장소에서만 한다(`jobs`와 같은 방식).
-- insert의 `DuplicateKeyError`는 충돌한 키가 `_id`인지 `email`인지 보고 내부 예외로 바꾼다. 서비스는 이 내부 예외만 다룬다.
+- `new_id()`가 `u` + `secrets.token_hex(6)`을 만든다. ID 생성은 저장소에서만 한다.
+- SQLAlchemy Core로 쿼리한다(ORM 세션을 쓰지 않는다). 저장소는 `AsyncEngine`을 받고, 메서드마다 트랜잭션 하나를 열고 끝낸다. 지금은 쿼리 하나짜리 메서드뿐이라 세션 단위 트랜잭션이 필요 없다.
+- insert의 유니크 위반은 드라이버가 알려 주는 제약 이름으로 `pk_users`인지 `uq_users_email`인지 보고 내부 예외로 바꾼다. 그 밖의 무결성 에러는 그대로 올린다. 서비스는 이 내부 예외만 다룬다.
+  - 꺼내는 경로: `sqlalchemy.exc.IntegrityError`의 `.orig`(psycopg `UniqueViolation`, SQLSTATE 23505) → `.diag.constraint_name`. `diag`는 SQLAlchemy 예외가 아니라 `.orig`에 있다.
+- ID와 이메일이 함께 겹치면 PostgreSQL은 먼저 검사한 제약 하나만 알려 준다. 어느 쪽이 와도 결과는 맞다. ID 충돌이면 새 ID로 다시 시도해 이메일 충돌이 드러나고, 이메일 충돌이면 그대로 중복이다.
 
 ## 에러 케이스
 | 상황 | 에러 식별자 | 결과 |
 |---|---|---|
 | 가입: 이미 쓰인 이메일(대소문자만 다른 것 포함) | `USER_EMAIL_DUPLICATED` | 400 |
 | 로그인: 없는 이메일, 틀린 비밀번호 | `USER_INVALID_CREDENTIALS` | 401 |
-| 이메일·비밀번호 형식 오류(빈 값, 길이 초과, 형식 틀림, 표시 이름 포함, 비ASCII, 짝 없는 서로게이트) | 입력 모델 검증 에러 | 422 → 400 변환(`api-auth`)이 처리 |
+| 이메일·비밀번호 형식 오류(빈 값, 길이 초과, 형식 틀림, 표시 이름 포함, 비ASCII, 짝 없는 서로게이트, 로그인 이메일의 NUL 문자) | 입력 모델 검증 에러 | 422 → 400 변환(`api-auth`)이 처리 |
 | 유저 ID 3번 연속 충돌 | 내부 예외 | 500 (전역 핸들러) |
 | 저장된 해시가 깨짐 | — | `verify_password`가 False → `USER_INVALID_CREDENTIALS` |
-| DB 실패·타임아웃 | — | 500 (전역 핸들러) |
+| DB 실패·타임아웃(연결 실패, 테이블 없음 포함) | — | 500 (전역 핸들러) |
 
 ### 동시 요청
 | 상황 | 결과 |
@@ -104,11 +121,31 @@ user는 콘솔에 가입한 사람 한 명이다.
 | 가입·로그인이 한꺼번에 몰림 | 해시·검증은 동시에 `PASSWORD_HASH_CONCURRENCY`개까지만 돌고 나머지는 기다린다. API의 다른 요청은 막히지 않는다 |
 
 ## 의존 리소스
-- MongoDB `users` 컬렉션.
-- `core/dependencies.py`가 DB → `UserRepository` → `UserService` 순서로 조립한다. 시각은 `Clock`으로, 해시 스레드 풀은 생성자로 주입한다.
-- lifespan: 시작할 때 `users` 인덱스와 해시 스레드 풀을 만들고, 종료할 때 풀을 닫는다.
-- 새 의존 패키지: `argon2-cffi`(해시), `email-validator`(이메일 형식).
-- 문서 갱신: `docs/overview.md` 5장 `users` 표를 `_id`(유저 ID)·`email` 유니크로 고친다.
+- PostgreSQL `users` 테이블.
+- 접속 정보는 환경 변수 `DATABASE_URL`(SQLAlchemy URL, `postgresql+psycopg://...`)이다. 앱과 Alembic이 함께 쓴다. 연결 대기 시간은 `DATABASE_CONNECT_TIMEOUT_S`(초, 기본 5)다. 기본값은 로컬 개발용(`postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab`)이다.
+- 무한 대기를 막는 값은 셋이다. 넘으면 예외가 올라가 500이다.
+
+  | 대기 | 설정 | 기본 |
+  |---|---|---|
+  | 연결 맺기 | `DATABASE_CONNECT_TIMEOUT_S` → libpq `connect_timeout`(정수 초, 2 미만은 2) | 5초 |
+  | 쿼리 실행 | `DATABASE_STATEMENT_TIMEOUT_MS` → 연결 옵션 `statement_timeout` | 5000ms |
+  | 풀에서 연결 기다리기 | SQLAlchemy `pool_timeout` | 30초(라이브러리 기본) |
+
+- `pool_pre_ping`을 켠다. DB가 재시작된 뒤 풀에 남은 끊긴 연결로 요청이 500이 나지 않게 하기 위해서다. 대가는 연결을 꺼낼 때마다 왕복 한 번이다.
+- Alembic `env.py`는 `DATABASE_URL`로 엔진을 직접 만든다(`config.set_main_option`은 비밀번호의 `%`를 configparser가 보간해 깨진다).
+- `core/dependencies.py`가 엔진 → `UserRepository` → `UserService` 순서로 조립한다. 시각은 `Clock`으로, 해시 스레드 풀은 생성자로 주입한다.
+- lifespan
+  - 시작: 해시 스레드 풀과 `AsyncEngine`을 만들고 `SELECT 1`로 연결을 확인한다. DB에 닿지 않으면 기동이 실패한다(MongoDB 때 인덱스 생성이 하던 역할). 스키마 버전은 확인하지 않는다.
+  - 종료: 엔진을 닫고(`dispose`) 풀을 닫는다.
+- 새 의존 패키지: `sqlalchemy[asyncio]`, `alembic`, `psycopg[binary]`. psycopg 3 하나로 앱(async)과 Alembic(sync)이 함께 쓴다.
+- 문서 갱신
+  - `docs/overview.md` 5장 `users` 행(제약 이름).
+  - `backend/CLAUDE.md`: 테스트 예외(실제 DB에 PostgreSQL 포함), 고유 모듈(`user_models.py`·`user_repository.py`·`dependencies.py` 설명, 새 엔진 모듈·`db_tables.py`·마이그레이션).
+  - `pyproject.toml` pytest `markers`·주석의 "실제 MongoDB".
+  - 루트 README: 환경 변수, PostgreSQL 준비와 마이그레이션 실행 순서, 통합 테스트 준비.
+  - 코드의 docstring에 남은 "컬렉션 문서", "`_id` 변환", BSON 언급.
+- 이 기능 뒤에도 MongoDB는 job 때문에 남는다. `users` 관련 Mongo 코드(인덱스, 컬렉션 비우기)만 지운다.
+- 통합 테스트: 세션 시작 때 테스트 DB의 스키마를 비우고 `alembic upgrade head`를 적용한다(배포와 같은 경로). 테스트마다 `TRUNCATE users`로 비운다.
 
 ## 다른 기능에 넘기는 규칙
 | 기능 | 지켜야 할 것 |

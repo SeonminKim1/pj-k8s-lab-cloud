@@ -36,7 +36,7 @@ def make_token_service(clock: FakeClock) -> TokenService:
 
 
 class FakeUserRepository:
-    """메모리 저장소. `_id`·email 유니크를 흉내 낸다."""
+    """메모리 저장소. ID·email 유니크를 흉내 낸다."""
 
     def __init__(self) -> None:
         self.users: list[User] = []

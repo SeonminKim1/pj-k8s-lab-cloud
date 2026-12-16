@@ -5,12 +5,14 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from pydantic import TypeAdapter
-from pymongo.asynchronous.database import AsyncDatabase
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core.clock import SystemClock
 from src.core.exception.my_exception import ErrorEnum, MyApiError
+from src.models.db_tables import users
 from src.models.user_models import Email, User
-from src.repository.user_repository import COLLECTION_NAME, UserRepository
+from src.repository.user_repository import UserRepository
 from src.services.user_service import UserService
 
 pytestmark = pytest.mark.integration
@@ -41,14 +43,13 @@ def _outcomes(results: list[User | BaseException]) -> Counter[str]:
 
 
 # 대소문자·공백만 다른 같은 이메일로 10명이 동시에 가입하면 1명만 성공한다.
-# 서비스는 미리 조회하지 않으므로 중복은 오직 `uniq_email` 인덱스가 막는다.
+# 서비스는 미리 조회하지 않으므로 중복은 오직 `uq_users_email` 제약이 막는다.
 async def test_concurrent_register_same_email(
-    db: AsyncDatabase, hash_executor: ThreadPoolExecutor
+    engine: AsyncEngine, hash_executor: ThreadPoolExecutor
 ) -> None:
-    # 연결 풀을 데운다. 비어 있으면 첫 요청이 혼자 먼저 끝나 경합이 약해진다.
-    await asyncio.gather(*(db[COLLECTION_NAME].find_one({}) for _ in range(10)))
+    repository = UserRepository(engine)
     service = UserService(
-        repository=UserRepository(db), clock=SystemClock(), hash_executor=hash_executor
+        repository=repository, clock=SystemClock(), hash_executor=hash_executor
     )
     variants = ["a@example.com", "A@Example.com", " a@EXAMPLE.COM ", "A@EXAMPLE.COM"]
     emails = [
@@ -64,5 +65,6 @@ async def test_concurrent_register_same_email(
         "ok": 1,
         ErrorEnum.USER_EMAIL_DUPLICATED.code: _CONCURRENT - 1,
     }
-    assert await db[COLLECTION_NAME].count_documents({}) == 1
-    assert await db[COLLECTION_NAME].count_documents({"email": "a@example.com"}) == 1
+    async with engine.connect() as connection:
+        emails_saved = (await connection.execute(select(users.c.email))).scalars()
+        assert list(emails_saved) == ["a@example.com"]
