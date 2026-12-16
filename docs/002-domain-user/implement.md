@@ -40,3 +40,12 @@
 
 ## 메모
 - 충돌 구분의 대비책(keyPattern이 없을 때 메시지 문자열 매칭)은 이메일 값이 메시지에 찍혀 이론상 오판할 수 있다. MongoDB 4.2+는 항상 keyPattern을 주고 가입 이메일 검증이 콜론·공백을 거절해 실제 위험은 없다. 바꾼다면 job 저장소와 함께 ` dup key:` 앞부분만 보게 한다.
+
+## 변경: 2026-12-16 유저 저장소를 PostgreSQL로
+
+### 진행 기록
+- 브랜치: 옛 `feature/domain-user`가 남아 있어 `feature/domain-user-postgres`를 `origin/main`에서 새로 만들었다(사용자 결정).
+- ▶ 1단계 (병렬) T7, T8 시작 — PostgreSQL 기반(엔진·테이블·마이그레이션)을 먼저 만들고 모델 정리를 잇는다. 하나씩 진행한다.
+- ✔ T7 완료 — `core/db/postgres.py`, `models/db_tables.py`, `alembic.ini`, `migrations/`(env, 템플릿, `0001_create_users`), 통합 `conftest.py` PostgreSQL fixture, `tests/test_postgres.py`, `tests/integration/test_migrations.py`, 패키지 3개. 기본 334개, 마이그레이션·job 통합 13개 통과. `alembic upgrade head`가 `backend/`와 저장소 루트 양쪽에서 된다.
+  - 변이 확인: 스키마 비교가 VARCHAR 길이, TIMESTAMP 정밀도(3 → 6), 유니크 제약 유무·이름 차이를 잡는다. 범용 `DateTime`과 `TIMESTAMP(3)`의 차이는 잡지 못한다(정의에서 `TIMESTAMP(3)`을 직접 쓰는 이유).
+  - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 앱 연결 `statement_timeout` 5s(`pg_sleep(6)`이 `QueryCanceled`), 마이그레이션 연결은 0, 닿지 않는 주소에 연결 시간 제한 2초. 반영: 이름 규칙을 `ix`·`uq`·`ck`·`fk`·`pk` 전체로(넘기면 기본 `ix`가 사라져 `index=True`가 깨진다), 리비전 템플릿을 프로젝트 스타일로 맞추고 번호를 `--rev-id`로 주는 규칙과 `file_template`을 `alembic.ini`에 둠.
