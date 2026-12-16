@@ -7,7 +7,7 @@
 - 기능을 마칠 때마다 이 문서에 추가한다(`CLAUDE.md` "설계 기록").
 
 ## 이력서 요약
-- 선언형 제어(원하는 상태는 MongoDB, 클러스터는 operator가 맞춤)로 멀티테넌트 JupyterLab 실습 플랫폼을 설계했다.
+- 선언형 제어(원하는 상태는 CRD, 클러스터는 kopf operator가 맞춤)로 멀티테넌트 JupyterLab 실습 플랫폼을 설계했다. MongoDB 기반 직접 구현 operator를 끝까지 설계해 본 뒤, finalizer·ownerReferences·ResourceQuota 개수 제한으로 대체되는 부분을 비교해 CRD로 전환했다.
 - 유저당 job 10개 제한을 카운트 조회 대신 **슬롯 번호 부분 유니크 인덱스**로 구현해, 동시 요청 20건 중 정확히 10건만 성공함을 실제 MongoDB 경합 테스트로 확인했다.
 - 비동기 API 서버에서 argon2 해시가 이벤트 루프를 막는 문제를 **전용 스레드 풀**로 격리하고, 풀 크기로 동시 해시 수와 메모리 상한을 묶었다.
 - 이메일 정규화의 우회 경로(IDN·전각·punycode 도메인)와 민감 정보 누출 경로(모델 repr, 검증 에러, 인코딩 예외로 인한 500)를 찾아 막았다.
@@ -25,19 +25,31 @@
 ## 1. 아키텍처
 
 ### 1.1 선언형 제어: API는 원하는 상태만 기록한다 — 설계
-- **문제**: job 하나는 PVC·Deployment·Service 등 여러 리소스다. API가 클러스터에 직접 만들면 중간에 실패했을 때 롤백이 필요하고, 프로세스가 죽으면 상태가 어긋난다.
-- **선택지**: API가 동기로 생성하고 실패 시 롤백 / API는 DB에 원하는 상태만 쓰고 별도 operator가 클러스터를 맞춤(쿠버네티스 컨트롤러 패턴).
-- **결정**: 후자. API는 MongoDB에 쓰고 바로 응답하며, 유저는 `status`로 진행을 본다. operator는 API와 별도 프로세스로 하나만 돈다.
-- **대가**: 생성 성공을 API 응답으로 보장하지 못한다. 상태 전이(`pending → running ⇄ stopped`, 어디서든 `failed`)를 따로 설계해야 한다.
+- **문제**: workspace 하나는 PVC·Deployment·Service 등 여러 리소스다. API가 클러스터에 직접 만들면 중간에 실패했을 때 롤백이 필요하고, 프로세스가 죽으면 상태가 어긋난다.
+- **선택지**: API가 동기로 생성하고 실패 시 롤백 / API는 원하는 상태만 쓰고 별도 operator가 클러스터를 맞춤(쿠버네티스 컨트롤러 패턴).
+- **결정**: 후자. API는 CR을 쓰고 바로 응답하며, 유저는 `status`로 진행을 본다. operator는 API와 별도 프로세스로 하나만 돈다.
+- **대가**: 생성 성공을 API 응답으로 보장하지 못한다. 상태 전이(`Pending → Running ⇄ Stopped`, 어디서든 `Failed`)를 따로 설계해야 한다.
 
-### 1.2 원하는 상태를 CRD가 아니라 MongoDB에 둔다 — 설계
-- **문제**: 컨트롤러 패턴의 정석은 CRD다. 하지만 job은 유저·과금 데이터와 함께 조회되고, 콘솔과 과금 집계가 같은 데이터를 본다.
-- **결정**: MongoDB. API·과금·콘솔이 한 저장소를 본다.
-- **대가**: `kubectl`로 원하는 상태가 보이지 않는다. Watch 대상이 클러스터 쪽(실제 상태)뿐이라 DB 변경 감지는 resync에 기댄다.
+### 1.2 원하는 상태를 MongoDB에서 CRD로 옮긴다 — 설계
+- **문제**: 처음에는 workspace(당시 job) 문서를 MongoDB에 두고 operator를 직접 만들려 했다. operator 설계(`archive/mongodb-operator-design` 브랜치의 008 문서)를 끝까지 써 보니, 쿠버네티스가 기본으로 주는 기능을 다시 만들고 있었다.
+
+  | 직접 만들어야 했던 것 | CRD에서는 |
+  |---|---|
+  | DB 변경 감지(`updated_at` 폴링, 기준 시각 겹침, 중복 제외) | CR Watch |
+  | soft delete와 "리소스가 다 지워진 뒤 정리 완료" 확인 | finalizer + ownerReferences GC + Foreground 삭제 |
+  | 같은 이름의 옛 리소스가 남았을 때 apply 미루기 | 옛 CR이 사라지기 전엔 같은 이름을 만들 수 없음 |
+  | 개수 제한(슬롯 번호 부분 유니크 인덱스) | ResourceQuota `count/workspaces.<group>` |
+  | Watch 스레드·작업 큐·지수 백오프 | kopf |
+  | `kubectl`로 원하는 상태가 안 보임 | `kubectl get workspaces` |
+
+- **선택지**: MongoDB 유지 / CRD + MongoDB(유저·과금) / CRD + PostgreSQL(유저·과금).
+- **결정**: CRD + PostgreSQL + kopf. CRD로 옮기면 DB에 남는 것은 유저·사용 구간·일 집계뿐이고, 이는 관계형 제약(부분 유니크, `ON CONFLICT`, `NUMERIC`)이 가장 잘 맞는 데이터다.
+- **대가**: 1단계(MongoDB 기준)에서 만든 저장소·서비스 코드와 테스트를 옮겨야 한다. 상태가 etcd와 PostgreSQL 두 곳에 나뉘어 가입(유저 행 + `Tenant` CR)처럼 둘을 함께 쓰는 곳은 원자성이 없다. 목록·상세가 쿠버네티스 API를 거치므로 API 테스트에 쿠버네티스 가짜 객체가 필요하다.
+- **검증**: 전환 기능(`docs/roadmap.md` 2단계)에서 채운다.
 
 ### 1.3 Watch는 이벤트를 놓친다 — 설계
 - **문제**: Watch가 끊긴 사이의 이벤트는 사라진다.
-- **결정**: Watch + 주기적 전체 resync, 재연결은 지수 백오프. 모든 반영은 멱등(server-side apply)으로 만든다.
+- **결정**: Watch 재연결은 kopf에 맡기고, 객체별 타이머로 주기적으로 다시 맞춘다. 모든 반영은 멱등(server-side apply)으로 만든다.
 
 ---
 
