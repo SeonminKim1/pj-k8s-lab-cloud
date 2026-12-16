@@ -3,6 +3,8 @@
 ## 진행 기록
 - ▶ 1단계 (순차) T1 시작 — 뒤 작업이 모두 쓰는 CR 모델과 값 목록의 유일한 정의
 - ✔ T1 완료 — `workspace_models.py`·`tenant_models.py` 추가, 크기 프리셋 이동, `k8s_names.py`에 workspace 이름 규칙과 공개 패턴 상수. `uv run pytest` 366 통과
+- ▶ 2단계 (병렬) T2, T4, T5 시작 — 하나씩 진행. CRD 정의 → 렌더러 → 저장소
+- ✔ T2 완료 — `deploy/crds/` CRD 두 개(서버 dry-run 통과), `pyyaml` 개발 의존성, `tests/test_crd_schema.py`(enum·이름 CEL·필수·변경 금지·서브리소스 비교). `uv run pytest` 372 통과. 출력 열·약칭 같은 표시용 값은 코드와 연결되지 않아 T3의 `kubectl get`으로 확인한다
 
 ## spec과 달라진 점
 - `Workspace.owner_id`는 변환할 때가 아니라 읽을 때 `ValueError`를 낸다(`spec.md` 수정).
