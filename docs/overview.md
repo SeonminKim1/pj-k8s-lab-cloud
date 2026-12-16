@@ -16,6 +16,9 @@
 | 안정성 | 이벤트 유실·operator 재시작에도 결국 일치 |
 | 비용 | 유휴 자동 중지로 낭비되는 과금·자원 회수 |
 
+### 범위 원칙: 핵심 기능 최소화
+엘리스 클라우드의 핵심(API, 리소스 관리, 과금, 인증)에 대응하는 기능만 만든다. 엘리스에 있어도 핵심이 아니면 넣지 않는다(예: 요금제·플랜, 두 번째 workspace 타입). 확장(Tier 2·3)은 핵심이 끝난 뒤 선택한다.
+
 ### 교체 가능하게 둔 것
 이 프로젝트는 "멀티테넌트 실습 환경 플랫폼"이고, JupyterLab은 첫 번째 workspace 타입이며 배포 클라우드도 하나의 선택이다. 둘 다 바꿀 수 있게 설계를 유지한다.
 
@@ -112,7 +115,7 @@ flowchart LR
 ### CRD (초안, 확정은 `domain-workspace-crd`)
 | CR | 스코프 | spec | status |
 |---|---|---|---|
-| `Tenant` | 클러스터, 이름 = 유저 ID | Quota 프리셋 | `phase`(`Pending`/`Ready`/`Failed`), `namespace` |
+| `Tenant` | 클러스터, 이름 = 유저 ID | 없음(한도는 모든 유저 공통, operator 환경 변수) | `phase`(`Pending`/`Ready`/`Failed`), `namespace` |
 | `Workspace` | 네임스페이스 `user-{유저 ID}` | `type`, `size`, `desiredState`, 타입별 `params` | `phase`, `reason`, `observedGeneration`, `url`, `conditions` |
 
 노트북 접속 토큰은 CR에 넣지 않고 operator가 만든 Secret에만 둔다.

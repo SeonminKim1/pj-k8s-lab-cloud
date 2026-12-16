@@ -35,7 +35,7 @@
 | [ ] | `api-auth` (수정) | 가입한 유저의 `Tenant` CR을 만든다 | 가입 시 생성, 실패해도 가입은 성공, workspace 생성 때 보정(`CLAUDE.md`) |
 | [ ] | `component-operator-tenant` | kopf operator. `Tenant`를 보고 네임스페이스·ResourceQuota(CPU·메모리·스토리지·workspace 개수)·LimitRange·NetworkPolicy(Traefik과 operator에서 오는 트래픽만)를 멱등 생성하고, 모두 만든 뒤 `Ready` | operator 엔트리포인트·패키지 구조를 여기서 정한다. 008에서 실측한 NetworkPolicy 동작을 재사용 |
 | [ ] | `api-workspace` | job API(생성·목록·상세·삭제)를 `Workspace` CR 조작으로 옮기고 경로를 `/api/v1/workspaces`로. Quota 개수 초과·이름 중복·정리 중을 400으로. MongoDB 제거 | 선행: `component-operator-tenant`. 기존 `api-job-*` 테스트 시나리오를 옮긴다. Quota 개수 제한·정리 중 이름은 가짜 객체로 확인할 수 없어 k3d + tenant operator 통합 테스트로 |
-| [ ] | `component-operator-workspace` | `Workspace` reconcile: 렌더러로 만든 PVC·Deployment·Service를 server-side apply(ownerReferences), Ready를 보고 status 계산(상태 전이 규칙), desiredState=Stopped면 replicas 0, 객체별 타이머로 재확인, finalizer로 삭제 | 실측 자료는 `archive/mongodb-operator-design`의 `docs/008-component-operator-reconcile/spec.md`(Quota 초과 신호, 실패 사유 코드, replicas 결정) |
+| [ ] | `component-operator-workspace` | `Workspace` reconcile: 렌더러로 만든 PVC·Deployment·Service를 server-side apply(ownerReferences), Ready를 보고 status 계산(상태 전이 규칙), desiredState=Stopped면 replicas 0, 객체별 타이머로 재확인, finalizer로 삭제 | 실측 자료는 `archive/mongodb-operator-design`의 `docs/008-component-operator-reconcile/spec.md`(Quota 초과 신호, 실패 사유 코드). replicas 전 Quota 사전 확인은 하지 않는다(`docs/design-notes.md` 1.4) |
 
 ### 3 lifecycle
 | ✔ | feature-name | 시작 문장 | 비고 |
@@ -70,7 +70,7 @@
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | **외부 공개 전 필수**(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
+| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | 상시 공개 링크를 두지 않으므로 **공개할 때만** 필요(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
 | [ ] | `component-idle-stop` | operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인해 N분 이상 활동이 없으면 desiredState=Stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 `ui-workspace-list` 수정 |
 | [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
 | [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
