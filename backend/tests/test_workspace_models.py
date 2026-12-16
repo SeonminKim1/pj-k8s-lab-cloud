@@ -1,0 +1,145 @@
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from src.models.workspace_models import (
+    CRD_API_VERSION,
+    SIZE_PRESETS,
+    Workspace,
+    WorkspaceDesiredState,
+    WorkspacePhase,
+    WorkspaceSize,
+    WorkspaceSpec,
+    WorkspaceType,
+    build_workspace_body,
+)
+
+
+# 테스트용 쿠버네티스 Workspace 객체. 각 테스트가 필요한 값만 덮어쓴다.
+def _k8s_object(**metadata_overrides: Any) -> dict[str, Any]:
+    metadata: dict[str, Any] = {
+        "name": "my-notebook",
+        "namespace": "user-alice",
+        "uid": "3f1c2d4e-0000-4000-8000-000000000001",
+        "generation": 2,
+        "creationTimestamp": "2026-12-17T01:02:03Z",
+        "resourceVersion": "12345",  # 모델에 없는 필드는 무시한다
+        "managedFields": [],
+    }
+    metadata.update(metadata_overrides)
+    return {
+        "apiVersion": CRD_API_VERSION,
+        "kind": "Workspace",
+        "metadata": metadata,
+        "spec": {"type": "notebook", "size": "small", "desiredState": "Stopped"},
+        "status": {
+            "phase": "Failed",
+            "reason": "QuotaExceeded",
+            "observedGeneration": 2,
+            "extra": "ignored",
+        },
+    }
+
+
+# 쿠버네티스 객체를 모델로 바꾼다. 표기(camelCase)·시각·모르는 필드를 처리한다.
+def test_from_k8s() -> None:
+    workspace = Workspace.from_k8s(_k8s_object())
+
+    assert workspace.name == "my-notebook"
+    assert workspace.namespace == "user-alice"
+    assert workspace.uid == "3f1c2d4e-0000-4000-8000-000000000001"
+    assert workspace.generation == 2
+    assert workspace.created_at == datetime(2026, 12, 17, 1, 2, 3, tzinfo=UTC)
+    assert workspace.deleting is False
+    assert workspace.spec == WorkspaceSpec(
+        type=WorkspaceType.NOTEBOOK,
+        size=WorkspaceSize.SMALL,
+        desired_state=WorkspaceDesiredState.STOPPED,
+    )
+    assert workspace.status.phase is WorkspacePhase.FAILED
+    assert workspace.status.reason == "QuotaExceeded"
+    assert workspace.status.observed_generation == 2
+
+
+# deletionTimestamp가 있으면 정리 중이다.
+def test_from_k8s_deleting() -> None:
+    obj = _k8s_object(deletionTimestamp="2026-12-17T01:05:00Z")
+    assert Workspace.from_k8s(obj).deleting is True
+
+
+# operator가 아직 status를 쓰지 않았으면(없음·null) 모든 status 값이 None이다.
+@pytest.mark.parametrize("status", [None, "missing"])
+def test_from_k8s_without_status(status: str | None) -> None:
+    obj = _k8s_object()
+    if status == "missing":
+        del obj["status"]
+    else:
+        obj["status"] = None
+
+    workspace = Workspace.from_k8s(obj)
+
+    assert workspace.status.phase is None
+    assert workspace.status.reason is None
+    assert workspace.status.observed_generation is None
+
+
+# spec에 desiredState가 없으면 Running이다(CRD 기본값과 같다).
+def test_spec_default_desired_state() -> None:
+    spec = WorkspaceSpec.model_validate({"type": "notebook", "size": "large"})
+    assert spec.desired_state is WorkspaceDesiredState.RUNNING
+
+
+# 목록에 없는 값은 거절한다(CRD enum과 같은 목록).
+@pytest.mark.parametrize(
+    "spec",
+    [
+        {"type": "web", "size": "small"},
+        {"type": "notebook", "size": "xlarge"},
+        {"type": "notebook", "size": "small", "desiredState": "running"},
+    ],
+)
+def test_spec_rejects_unknown_values(spec: dict[str, str]) -> None:
+    with pytest.raises(ValidationError):
+        WorkspaceSpec.model_validate(spec)
+
+
+# spec은 쿠버네티스 표기로 나간다.
+def test_spec_to_k8s() -> None:
+    spec = WorkspaceSpec(type=WorkspaceType.NOTEBOOK, size=WorkspaceSize.MEDIUM)
+    assert spec.to_k8s() == {
+        "type": "notebook",
+        "size": "medium",
+        "desiredState": "Running",
+    }
+
+
+# 생성 요청 본문.
+def test_build_workspace_body() -> None:
+    spec = WorkspaceSpec(type=WorkspaceType.NOTEBOOK, size=WorkspaceSize.SMALL)
+    body = build_workspace_body(name="nb", namespace="user-alice", spec=spec)
+    assert body == {
+        "apiVersion": "k8slab.io/v1alpha1",
+        "kind": "Workspace",
+        "metadata": {"name": "nb", "namespace": "user-alice"},
+        "spec": {"type": "notebook", "size": "small", "desiredState": "Running"},
+    }
+
+
+# 소유자 유저 ID는 네임스페이스에서 user- 를 뗀 값이다.
+def test_owner_id() -> None:
+    assert Workspace.from_k8s(_k8s_object()).owner_id == "alice"
+
+
+# 유저 네임스페이스가 아니면 소유자를 알 수 없다.
+@pytest.mark.parametrize("namespace", ["kube-system", "user-", "user-Alice"])
+def test_owner_id_invalid_namespace(namespace: str) -> None:
+    workspace = Workspace.from_k8s(_k8s_object(namespace=namespace))
+    with pytest.raises(ValueError):
+        _ = workspace.owner_id
+
+
+# 모든 크기에 프리셋이 있다.
+def test_size_presets_cover_all_sizes() -> None:
+    assert set(SIZE_PRESETS) == set(WorkspaceSize)

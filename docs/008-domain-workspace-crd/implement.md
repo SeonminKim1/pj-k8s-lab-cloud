@@ -1,0 +1,18 @@
+# IMPLEMENT: domain-workspace-crd
+
+## 진행 기록
+- ▶ 1단계 (순차) T1 시작 — 뒤 작업이 모두 쓰는 CR 모델과 값 목록의 유일한 정의
+- ✔ T1 완료 — `workspace_models.py`·`tenant_models.py` 추가, 크기 프리셋 이동, `k8s_names.py`에 workspace 이름 규칙과 공개 패턴 상수. `uv run pytest` 366 통과
+
+## spec과 달라진 점
+- `Workspace.owner_id`는 변환할 때가 아니라 읽을 때 `ValueError`를 낸다(`spec.md` 수정).
+
+## 완료 체크리스트
+- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
+- [ ] 레이어 규칙(CR 저장소 예외 포함)·내부 예외 표현 준수
+- [ ] 설치 스크립트 실행과 `kubectl get k8slab -A`로 직접 확인
+- [ ] `uv run pytest`, `uv run pytest -m k8s`, `uv run pytest -m integration` 통과
+- [ ] README·`CLAUDE.md`·`backend/CLAUDE.md`·`docs/design-notes.md` 갱신
+- [ ] task.md 체크리스트 모두 완료
+
+## 메모

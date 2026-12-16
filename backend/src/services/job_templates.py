@@ -5,8 +5,9 @@
 
 from typing import Any
 
-from src.models.job_models import SIZE_PRESETS, NotebookTemplate, SizePreset
+from src.models.job_models import NotebookTemplate
 from src.models.k8s_names import validate_image_ref
+from src.models.workspace_models import SIZE_PRESETS, SizePreset
 
 # 서버가 고정하는 JupyterLab 이미지. 날짜 태그라 내용이 바뀌지 않는다.
 NOTEBOOK_IMAGE = "quay.io/jupyter/minimal-notebook:2026-12-07"

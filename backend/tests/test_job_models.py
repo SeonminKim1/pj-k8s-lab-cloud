@@ -11,6 +11,7 @@ from src.models.job_models import (
     JobType,
     NotebookTemplate,
 )
+from src.models.workspace_models import WorkspaceSize
 
 _NOW = datetime(2026, 12, 10, 0, 0, 0, tzinfo=UTC)
 
@@ -59,3 +60,8 @@ def test_job_rejects_naive_datetime() -> None:
 def test_job_rejects_slot_out_of_range(slot: int) -> None:
     with pytest.raises(ValidationError):
         Job(**_job_fields(slot=slot))
+
+
+# job 크기와 workspace 크기는 값이 같다(프리셋을 workspace 쪽에서 찾는다).
+def test_job_size_matches_workspace_size() -> None:
+    assert [size.value for size in JobSize] == [size.value for size in WorkspaceSize]

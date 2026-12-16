@@ -76,7 +76,7 @@
 | `status` | `status` | `phase`, `reason`, `observed_generation`. operator가 아직 안 썼으면 모두 비어 있다 |
 
 - 쿠버네티스 객체(dict) → 모델, 생성 요청 본문 ↔ 모델 변환을 모델에 둔다. 모르는 필드는 읽을 때 무시한다(쿠버네티스가 더하는 필드 때문).
-- `owner_id`는 네임스페이스에서 `user-`를 뗀 값이다. 접두사가 없거나 뗀 값이 유저 ID 형식이 아니면 변환에서 예외를 낸다.
+- `owner_id`는 네임스페이스에서 `user-`를 뗀 값이다. 접두사가 없거나 뗀 값이 유저 ID 형식이 아니면 이 값을 읽을 때 `ValueError`를 낸다(저장소는 `namespace_for()`로 정한 네임스페이스만 읽으므로 따로 처리하지 않는다).
 
 ### `Tenant` CR 모델 (`src/models/tenant_models.py`)
 - `name`(유저 ID), `created_at`, `status`(`phase`, `namespace`, `reason`).
