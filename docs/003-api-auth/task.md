@@ -43,3 +43,26 @@
   - `/redoc`에서 example이 실제 값으로 보이는지 확인
   - `docs/design-notes.md`: 설계 고민(만료 검증 기준 시각과 PyJWT, 검증 에러에 비밀번호 원문이 실리는 문제, 422 제거)과 맨 위 "이력서 요약"
   - `docs/roadmap.md`: `api-auth` 완료 표시
+
+## 변경: 2026-12-17 가입한 유저의 `Tenant` 만들기
+
+### 실행 흐름
+1. (순차) T8
+2. (순차) T9
+3. (순차) T10
+
+### 작업
+- [x] T8 [api-auth] 쿠버네티스 클라이언트를 lifespan과 의존성에 연결 — 선행: 없음
+  - `main.py` lifespan: `load_k8s_request_timeout`, `build_k8s_api_client`, 종료 때 `close`
+  - `core/dependencies.py`: `build_tenant_repository`, `get_k8s_api_client`, `get_k8s_request_timeout`, `get_tenant_repository`
+  - `core/k8s.py`: `retries = 0`, docstring 정리. 닿지 않는 주소로 요청 시간 실측
+  - 테스트: `tests/conftest.py`(autouse 가짜 클라이언트), `tests/test_main.py`(설정 실패 시 기동 실패, 뒤 단계 실패 시 클라이언트 닫힘), `tests/test_k8s.py`(재시도 0), `tests/test_dependencies.py`(새 의존성 조립)
+- [x] T9 [api-auth] 가입에서 `Tenant` 만들기 — 선행: T8
+  - `services/signup_service.py`: `SignupService`, `_ensure_tenant`(실패는 경고 로그). `auth_service.py`에서 `signup`을 옮긴다
+  - `core/dependencies.py`: `get_signup_service`, `routers/auth_router.py`의 가입 연결
+  - 테스트: `tests/fakes.py`(`FakeTenantRepository`), `tests/test_signup_service.py`, `tests/test_auth_service.py`(가입 테스트 이동), `tests/test_auth_router.py`, `tests/test_dependencies.py`, `tests/integration/conftest.py`(가짜 저장소 override와 해제)
+  - 동작 확인: k3d에서 API를 띄워 가입 → `kubectl get tenant`, 클러스터를 못 찾는 설정으로 가입 → 201과 경고 로그
+- [x] T10 [api-auth] 문서 갱신 — 선행: T9
+  - `backend/CLAUDE.md` 고유 모듈(`core/k8s.py`, `core/dependencies.py`, `signup_service.py`, `auth_service.py`), README 환경 변수(기동 때 쿠버네티스 설정 필요, `K8S_REQUEST_TIMEOUT_S`는 요청 하나의 전체 시간이고 재시도 없음)
+  - `docs/roadmap.md`: `domain-workspace-crd`·`api-auth`(수정) 체크
+  - `docs/design-notes.md`: 가입과 `Tenant` 생성의 비원자성(보정 방식) 항목, 이력서 요약

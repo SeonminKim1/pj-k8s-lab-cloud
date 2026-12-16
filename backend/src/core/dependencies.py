@@ -6,6 +6,7 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from kubernetes.client import ApiClient, CustomObjectsApi
 from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -13,9 +14,11 @@ from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.models.user_models import User
 from src.repository.job_repository import JobRepository
+from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.signup_service import SignupService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
@@ -31,6 +34,13 @@ def build_job_repository(db: AsyncDatabase) -> JobRepository:
 def build_user_repository(engine: AsyncEngine) -> UserRepository:
     """user 저장소(PostgreSQL)를 만든다."""
     return UserRepository(engine)
+
+
+def build_tenant_repository(
+    api_client: ApiClient, request_timeout_s: float
+) -> TenantRepository:
+    """Tenant CR 저장소를 만든다. `CustomObjectsApi`는 클라이언트를 감싸기만 해 가볍다."""
+    return TenantRepository(CustomObjectsApi(api_client), request_timeout_s)
 
 
 def build_hash_executor() -> ThreadPoolExecutor:
@@ -86,6 +96,24 @@ def get_user_service(
     )
 
 
+def get_k8s_api_client(request: Request) -> ApiClient:
+    """lifespan이 `app.state`에 둔 쿠버네티스 클라이언트."""
+    return request.app.state.k8s_api_client
+
+
+def get_k8s_request_timeout(request: Request) -> float:
+    """lifespan이 `app.state`에 둔 쿠버네티스 요청 타임아웃(초)."""
+    return request.app.state.k8s_request_timeout_s
+
+
+def get_tenant_repository(
+    api_client: Annotated[ApiClient, Depends(get_k8s_api_client)],
+    request_timeout_s: Annotated[float, Depends(get_k8s_request_timeout)],
+) -> TenantRepository:
+    """요청마다 쓰는 Tenant CR 저장소."""
+    return build_tenant_repository(api_client, request_timeout_s)
+
+
 def get_auth_settings(request: Request) -> AuthSettings:
     """lifespan이 `app.state`에 둔 JWT 설정."""
     return request.app.state.auth_settings
@@ -104,6 +132,14 @@ def get_auth_service(
 ) -> AuthService:
     """auth 서비스."""
     return AuthService(user_service=user_service, token_service=token_service)
+
+
+def get_signup_service(
+    user_service: Annotated[UserService, Depends(get_user_service)],
+    tenant_repository: Annotated[TenantRepository, Depends(get_tenant_repository)],
+) -> SignupService:
+    """가입 서비스. 가입만 쿠버네티스 클라이언트에 의존한다."""
+    return SignupService(user_service=user_service, tenant_repository=tenant_repository)
 
 
 # auto_error=False: 헤더 없음·Bearer 아님·빈 토큰이면 None을 받고 서비스가 401로 바꾼다.

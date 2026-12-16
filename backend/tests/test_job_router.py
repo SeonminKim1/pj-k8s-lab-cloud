@@ -7,7 +7,12 @@ from typing import Any, cast
 import pytest
 from fastapi.testclient import TestClient
 
-from src.core.dependencies import get_job_service, get_token_service, get_user_service
+from src.core.dependencies import (
+    get_job_service,
+    get_tenant_repository,
+    get_token_service,
+    get_user_service,
+)
 from src.main import app
 from src.models.job_models import MAX_JOBS_PER_USER, JobStatus, JobType
 from src.repository.job_repository import JobRepository
@@ -28,6 +33,7 @@ from src.services.user_service import UserService
 from tests.fakes import (
     FakeClock,
     FakeJobRepository,
+    FakeTenantRepository,
     FakeUserRepository,
     make_token_service,
 )
@@ -98,6 +104,9 @@ def api() -> Iterator[_App]:
     app.dependency_overrides[get_user_service] = lambda: user_service
     app.dependency_overrides[get_token_service] = lambda: token_service
     app.dependency_overrides[get_job_service] = lambda: job_service
+    # 유저를 가입 API로 만들므로 Tenant 저장소도 가짜로 둔다(클러스터에 붙지 않는다).
+    tenants = FakeTenantRepository()
+    app.dependency_overrides[get_tenant_repository] = lambda: tenants
     try:
         yield _App(client=TestClient(app), jobs=jobs, clock=clock)
     finally:

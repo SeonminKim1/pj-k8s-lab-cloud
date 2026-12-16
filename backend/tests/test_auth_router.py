@@ -10,7 +10,11 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.core.auth_settings import AuthSettings
-from src.core.dependencies import get_token_service, get_user_service
+from src.core.dependencies import (
+    get_tenant_repository,
+    get_token_service,
+    get_user_service,
+)
 from src.main import app
 from src.repository.user_repository import UserRepository
 from src.schemas.auth_request import LOGIN_EXAMPLES, SIGNUP_EXAMPLES
@@ -25,7 +29,8 @@ from src.schemas.error_response import (
 from src.schemas.user_response import USER_RESPONSE_EXAMPLE, UserResponse
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
-from tests.fakes import FakeClock, FakeUserRepository
+from tests.fakes import FakeClock, FakeTenantRepository, FakeUserRepository
+from tests.k8s_fakes import api_error
 
 _KEY = "router-test-secret-key-0123456789abcdef"
 _NOW = datetime(2026, 12, 10, 1, 2, 3, 456000, tzinfo=UTC)
@@ -43,8 +48,13 @@ def clock() -> FakeClock:
 
 
 @pytest.fixture
-def client(clock: FakeClock) -> Iterator[TestClient]:
-    """가짜 저장소·고정 시계로 서비스를 바꾼 앱. lifespan(DB)은 돌리지 않는다."""
+def tenants() -> FakeTenantRepository:
+    return FakeTenantRepository()
+
+
+@pytest.fixture
+def client(clock: FakeClock, tenants: FakeTenantRepository) -> Iterator[TestClient]:
+    """가짜 저장소·고정 시계로 서비스를 바꾼 앱. lifespan(DB·쿠버네티스)은 돌리지 않는다."""
     repository = FakeUserRepository()
     pool = ThreadPoolExecutor(max_workers=1)
     user_service = UserService(
@@ -55,6 +65,7 @@ def client(clock: FakeClock) -> Iterator[TestClient]:
     )
     app.dependency_overrides[get_user_service] = lambda: user_service
     app.dependency_overrides[get_token_service] = lambda: token_service
+    app.dependency_overrides[get_tenant_repository] = lambda: tenants
     try:
         yield TestClient(app)
     finally:
@@ -112,6 +123,20 @@ def test_signup_login_me(client: TestClient) -> None:
     for response in (login, me):
         assert "password" not in response.text
         assert _PASSWORD not in response.text
+
+
+# Tenant 생성이 실패해도 가입은 201이고 본문이 성공할 때와 같다.
+def test_signup_when_tenant_fails(
+    client: TestClient, tenants: FakeTenantRepository
+) -> None:
+    tenants.error = api_error(500, "internal error")
+    user = _signup(client)
+    assert user == {
+        "id": user["id"],
+        "email": _EMAIL,
+        "created_at": "2026-12-10T01:02:03.456Z",
+    }
+    assert tenants.ensured == [user["id"]]
 
 
 # 가입 에러 표: 형식 오류는 필드별 400, 중복은 대소문자만 달라도 400.

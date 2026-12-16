@@ -9,6 +9,7 @@ from src import main
 from src.models.job_models import MAX_JOBS_PER_USER, Job
 from src.repository.job_repository import COLLECTION_NAME as JOBS_COLLECTION
 from src.repository.job_repository import JobRepository, JobSlotConflictError
+from tests.fakes import FakeTenantRepository
 
 from .conftest import MONGODB_TEST_URL, TEST_DB_NAME
 
@@ -20,7 +21,7 @@ _LETTER_ID = "6758a1f2c3d4e5f6a7b8c9d0"
 
 
 @pytest.fixture
-def client(app_databases: None) -> Iterator[TestClient]:
+def client(app_databases: FakeTenantRepository) -> Iterator[TestClient]:
     """실제 lifespan(JWT 설정·해시 풀·테스트 DB)으로 띄운 앱. job은 MongoDB, 가입은 PostgreSQL에 쓴다."""
     with TestClient(main.app) as test_client:
         yield test_client

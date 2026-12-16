@@ -1,7 +1,10 @@
-"""가입·로그인·현재 유저 확인. 유저 규칙은 `UserService`, 토큰은 `TokenService`에 맡긴다."""
+"""로그인·현재 유저 확인. 유저 규칙은 `UserService`, 토큰은 `TokenService`에 맡긴다.
+
+가입은 `Tenant` 생성이 함께 있어 `SignupService`에 있다.
+"""
 
 from src.core.exception.my_exception import ErrorEnum, MyApiError
-from src.models.user_models import Email, LoginEmail, LoginPassword, Password, User
+from src.models.user_models import LoginEmail, LoginPassword, User
 from src.schemas.auth_response import TokenResponse
 from src.schemas.user_response import UserResponse
 from src.services.token_service import TokenService
@@ -16,11 +19,6 @@ class AuthService:
     ) -> None:
         self._user_service = user_service
         self._token_service = token_service
-
-    async def signup(self, *, email: Email, password: Password) -> UserResponse:
-        """유저를 만든다. 토큰은 주지 않는다(발급 경로는 로그인 하나)."""
-        user = await self._user_service.register(email=email, password=password)
-        return UserResponse.from_user(user)
 
     async def login(
         self, *, email: LoginEmail, password: LoginPassword

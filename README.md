@@ -58,11 +58,11 @@ cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 | `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
 | `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
-| `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 타임아웃(초, 연결·읽기 각각). 0보다 커야 한다. 클러스터 밖에서는 kubeconfig의 현재 컨텍스트로 붙는다 |
+| `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |
 
 | Method | Path | 설명 |
 |---|---|---|
-| POST | `/api/v1/auth/signup` | 가입. 유저 정보만 돌려주고 토큰은 주지 않는다 |
+| POST | `/api/v1/auth/signup` | 가입. 그 유저의 `Tenant`도 만든다(실패해도 가입은 성공). 유저 정보만 돌려주고 토큰은 주지 않는다 |
 | POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급 |
 | GET | `/api/v1/users/me` | 내 정보 조회(Bearer 토큰 필요) |
 | POST | `/api/v1/jobs` | job 생성(Bearer 토큰 필요). DB에만 기록하고 `pending`으로 바로 응답 |

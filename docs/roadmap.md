@@ -31,8 +31,8 @@
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [x] | `domain-user` (수정) | 유저 저장소를 PostgreSQL(SQLAlchemy, Alembic)로 옮긴다. 이메일 유니크·ID 충돌 재시도 규칙은 그대로 | 통합 테스트도 PostgreSQL로. job이 남아 있어 MongoDB는 아직 유지 |
-| [ ] | `domain-workspace-crd` | `Tenant`·`Workspace` CRD와 k3d 설치 스크립트, API용 서비스 계정 RBAC, CR 모델과 쿠버네티스 래퍼, 템플릿 렌더러의 입력을 Workspace spec으로 | 개수 제한용 `count/workspaces.<group>` 동작을 k3d에서 확인 |
-| [ ] | `api-auth` (수정) | 가입한 유저의 `Tenant` CR을 만든다 | 가입 시 생성, 실패해도 가입은 성공, workspace 생성 때 보정(`CLAUDE.md`) |
+| [x] | `domain-workspace-crd` | `Tenant`·`Workspace` CRD와 k3d 설치 스크립트, API용 서비스 계정 RBAC, CR 모델과 쿠버네티스 래퍼, 템플릿 렌더러의 입력을 Workspace spec으로 | 개수 제한용 `count/workspaces.<group>` 동작을 k3d에서 확인 |
+| [x] | `api-auth` (수정) | 가입한 유저의 `Tenant` CR을 만든다 | 가입 시 생성, 실패해도 가입은 성공, workspace 생성 때 보정(`CLAUDE.md`) |
 | [ ] | `component-operator-tenant` | kopf operator. `Tenant`를 보고 네임스페이스·ResourceQuota(CPU·메모리·스토리지·workspace 개수)·LimitRange·NetworkPolicy(Traefik과 operator에서 오는 트래픽만)를 멱등 생성하고, 모두 만든 뒤 `Ready` | operator 엔트리포인트·패키지 구조를 여기서 정한다. `archive/mongodb-operator-design`의 008 문서에서 실측한 NetworkPolicy 동작을 재사용 |
 | [ ] | `api-workspace` | job API(생성·목록·상세·삭제)를 `Workspace` CR 조작으로 옮기고 경로를 `/api/v1/workspaces`로. Quota 개수 초과·이름 중복·정리 중을 400으로. MongoDB 제거 | 선행: `component-operator-tenant`. 기존 `api-job-*` 테스트 시나리오를 옮긴다. Quota 개수 제한·정리 중 이름은 가짜 객체로 확인할 수 없어 k3d + tenant operator 통합 테스트로 |
 | [ ] | `component-operator-workspace` | `Workspace` reconcile: 렌더러로 만든 PVC·Deployment·Service를 server-side apply(ownerReferences), Ready를 보고 status 계산(상태 전이 규칙), desiredState=Stopped면 replicas 0, 객체별 타이머로 재확인, finalizer로 삭제 | 실측 자료는 `archive/mongodb-operator-design`의 `docs/008-component-operator-reconcile/spec.md`(Quota 초과 신호, 실패 사유 코드). replicas 전 Quota 사전 확인은 하지 않는다(`docs/design-notes.md` 1.4) |
