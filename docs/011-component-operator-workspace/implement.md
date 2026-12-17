@@ -4,6 +4,7 @@
 - ✔ T1 사유 코드·설정·PSA 라벨: `WorkspaceReason`, `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S`, 403 문구 상수를 `k8s_common.py`로, 네임스페이스 PSA `restricted`. 사유 코드 길이를 CRD `maxLength`에서 읽어 비교하는 테스트를 더함(리뷰, `TenantReason` 포함)
 - ✔ T2 래퍼 확장·`patch_status`·`build_k8s_service`: PVC·Deployment·Service apply·조회·소유 확인 삭제, Pod·ReplicaSet 관찰, `is_transient_error`, `quota_exceeded`. k3d 실측: uid precondition 불일치는 409이고 리소스가 남음, 맞는 uid면 지워짐, apply의 모르는 필드는 fieldValidation과 상관없이 500
 - ✔ T3 상태 계산 `compute_status`: 상태 표 6행·실패 신호 6행과 우선순위, 시간 경계. 리뷰로 "replicas 0이 종료 전 Ready Pod보다 먼저" 테스트를 바로잡음
+- ✔ T4 반영 서비스 `WorkspaceReconcileService`(`reconcile`·`cleanup`)와 `build_workspace_reconcile_service`. Tenant가 Ready가 아닐 때 다음 반영은 계산한 phase로 정한다(spec대로). Tenant 회복 뒤 밀린 spec 반영은 최대 한 주기 늦는 대가를 받아들임
 
 ## spec과 달라진 점
 - **apply의 Strict 필드 검증을 뺐다(T2 실측)**: server-side apply는 `fieldValidation`이 없음·Ignore·Warn·Strict 어느 값이든 스키마에 없는 필드를 500(`failed to create typed patch object`)으로 거절했다. Strict가 효과가 없어 붙이지 않는다. 이 500은 일시적 오류로 분류되므로 렌더러 단위 테스트가 지킨다. spec "상태 변경"을 고쳤다

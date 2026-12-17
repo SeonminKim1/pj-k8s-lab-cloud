@@ -29,6 +29,7 @@ from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
+from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
 
 # 동시에 도는 비밀번호 해시·검증 수의 상한. argon2 한 번이 메모리 64MiB를 쓰므로 묶어 둔다.
@@ -72,6 +73,19 @@ def build_tenant_service(
     return TenantService(
         k8s=build_k8s_service(api_client, settings),
         tenants=build_tenant_repository(api_client, settings.request_timeout_s),
+        settings=settings,
+    )
+
+
+def build_workspace_reconcile_service(
+    api_client: ApiClient, settings: OperatorSettings
+) -> WorkspaceReconcileService:
+    """operator의 Workspace 반영 서비스를 만든다. operator startup이 한 번 부른다."""
+    return WorkspaceReconcileService(
+        k8s=build_k8s_service(api_client, settings),
+        workspaces=build_workspace_repository(api_client, settings.request_timeout_s),
+        tenants=build_tenant_repository(api_client, settings.request_timeout_s),
+        clock=SystemClock(),
         settings=settings,
     )
 

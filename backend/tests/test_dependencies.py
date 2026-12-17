@@ -13,6 +13,7 @@ from src.core.clock import SystemClock
 from src.core.dependencies import (
     build_hash_executor,
     build_tenant_service,
+    build_workspace_reconcile_service,
     get_auth_service,
     get_auth_settings,
     get_engine,
@@ -37,6 +38,7 @@ from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
+from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
 
 
@@ -169,3 +171,29 @@ def test_build_tenant_service() -> None:
     assert k8s._rbac.api_client is api_client
     assert service._tenants._api.api_client is api_client
     assert service._tenants._timeout == 2.5
+
+
+# Workspace 반영 서비스: 같은 클라이언트·타임아웃으로 래퍼·두 저장소를 조립하고 실제 시계를 넣는다.
+def test_build_workspace_reconcile_service() -> None:
+    api_client = ApiClient()
+    settings = OperatorSettings(
+        quota_cpu="2",
+        quota_memory="4Gi",
+        quota_storage="100Gi",
+        quota_pvc=10,
+        ingress_namespace="kube-system",
+        ingress_pod_label=("app.kubernetes.io/name", "traefik"),
+        reconcile_interval_s=60.0,
+        retry_s=2.0,
+        request_timeout_s=2.5,
+        unschedulable_timeout_s=300.0,
+    )
+    service = build_workspace_reconcile_service(api_client, settings)
+    assert isinstance(service, WorkspaceReconcileService)
+    assert service._settings is settings
+    assert isinstance(service._clock, SystemClock)
+    assert service._k8s._apps.api_client is api_client
+    assert service._k8s._timeout == 2.5
+    assert service._workspaces._api.api_client is api_client
+    assert service._workspaces._timeout == 2.5
+    assert service._tenants._api.api_client is api_client
