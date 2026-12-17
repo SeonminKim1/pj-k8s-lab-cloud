@@ -14,17 +14,19 @@
 - ■ 4단계 완료 — 다음: 5단계 T6 (클러스터 테스트)
 - ✔ T6 클러스터 테스트: API 서비스 계정 권한의 실제 저장소 + tenant operator로 한 바퀴, 정리 중 이름, 한도(정리 중 포함 10개), `Tenant` 재생성 확인. 이름이 겹친 생성(409)이 Quota를 약 5분(302초) 쓰는 것을 실측해 생성 전 이름 조회를 더함(유저 결정, spec 반영). 선조회를 빼면 한도 테스트가 실패하는 것 확인. 단위 570·클러스터 66 통과
 - ■ 5단계 완료 — 다음: 6단계 T7 (문서 갱신)
+- ✔ T7 문서 갱신: README API 표·MongoDB 안내 삭제, `backend/CLAUDE.md` 고유 모듈, overview·roadmap, design-notes 9장(이름이 겹친 생성의 Quota 사용, 정리 중 목록 표시)과 이력서 요약
+- ■ 6단계 완료 — 구현 끝. 완료 체크리스트 확인
 
 ## spec과 달라진 점
 - T6: 이름이 겹친 생성(409)이 Quota를 약 5분 쓰는 것을 실측해(SPEC은 "잠깐"으로 봤다), 생성 전에 이름을 조회하도록 바꿨다. 에러 우선순위가 `Tenant` → 한도 → 이름에서 `Tenant` → 이름 → 한도로 바뀌었다. 유저 확인 후 SPEC "실패한 생성과 Quota"에 반영
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
-- [ ] 레이어 규칙·`ErrorEnum` 에러 표현 준수
-- [ ] spec의 정상·에러 케이스를 `/docs`에서 직접 호출해 확인
-- [ ] `uv run pytest`, `-m integration`, `-m k8s` 통과(spec 에러 케이스마다 테스트)
-- [ ] `/redoc`에서 요청·응답 example이 실제 값으로 보임
-- [ ] README API 표와 관련 문서 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·`ErrorEnum` 에러 표현 준수(작업별 독립 리뷰)
+- [x] spec의 정상·에러 케이스를 직접 호출해 확인(T5, k3d + 로컬 operator, curl. 생성 201·중복 400·형식 400·목록·상세·404·삭제 204·401)
+- [x] `uv run pytest`(570), `-m integration`(13), `-m k8s`(66) 통과
+- [x] 요청·응답 example: OpenAPI 테스트가 example이 응답 모델과 같고 실제 요청으로 201·200이 나는지 확인(`/redoc` 화면은 직접 열지 않음)
+- [x] README API 표와 관련 문서 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
