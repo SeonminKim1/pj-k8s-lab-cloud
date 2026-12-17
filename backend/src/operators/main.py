@@ -2,14 +2,17 @@
 
 실행: `uv run python -m kopf run --standalone --all-namespaces -m src.operators.main`
 설정이 틀리면 import 때 `RuntimeError`로 프로세스가 바로 끝난다. kopf 설정의 기준은
-`docs/009-component-operator-tenant/spec.md` "kopf 설정"이다.
+`docs/009-component-operator-tenant/spec.md` "kopf 설정"이다. handler는 `Tenant`·`Workspace`를 다룬다.
 """
 
 from typing import Any
 
 import kopf
 
-from src.core.dependencies import build_tenant_service
+from src.core.dependencies import (
+    build_tenant_service,
+    build_workspace_reconcile_service,
+)
 from src.core.k8s import build_k8s_api_client
 from src.core.operator_settings import load_operator_settings
 from src.models.workspace_models import CRD_GROUP
@@ -17,6 +20,10 @@ from src.operators.tenant_handlers import (
     MEMO_SETTINGS,
     MEMO_TENANT_SERVICE,
     register_tenant_handlers,
+)
+from src.operators.workspace_handlers import (
+    MEMO_WORKSPACE_SERVICE,
+    register_workspace_handlers,
 )
 
 MEMO_API_CLIENT = "api_client"
@@ -47,6 +54,9 @@ async def configure(settings: kopf.OperatorSettings, memo: kopf.Memo, **_: Any) 
     memo[MEMO_API_CLIENT] = api_client
     memo[MEMO_SETTINGS] = SETTINGS
     memo[MEMO_TENANT_SERVICE] = build_tenant_service(api_client, SETTINGS)
+    memo[MEMO_WORKSPACE_SERVICE] = build_workspace_reconcile_service(
+        api_client, SETTINGS
+    )
 
 
 @kopf.on.cleanup()
@@ -58,3 +68,4 @@ async def close(memo: kopf.Memo, **_: Any) -> None:
 
 
 register_tenant_handlers(SETTINGS)
+register_workspace_handlers(SETTINGS)

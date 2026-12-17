@@ -13,7 +13,7 @@ import kopf
 from src.core.operator_settings import OperatorSettings
 from src.models.tenant_models import TENANT_PLURAL, Tenant
 from src.models.workspace_models import CRD_GROUP, CRD_VERSION
-from src.services.k8s_service import K8sTransientError
+from src.services.k8s_service import is_transient_error
 from src.services.tenant_service import ReconcileOutcome, TenantService
 
 # memo에 두는 값의 이름. main.py의 startup handler가 채운다.
@@ -39,13 +39,13 @@ async def reconcile_once(
     """반영 한 번. 다음 반영까지 기다릴 초를 돌려준다. 예외는 모두 여기서 로그로 바꾼다(취소는 제외)."""
     try:
         outcome = await service.reconcile(Tenant.from_k8s(dict(body)))
-    except K8sTransientError as error:
-        # 연결 끊김·5xx 등. status는 그대로 두고 곧 다시 본다.
-        logger.warning("일시적 오류, %s초 뒤 재시도: %s", settings.retry_s, error)
-        return settings.retry_s
-    except Exception:
-        # status 쓰기 실패·응답 역직렬화 실패 등. 설정 오류나 버그일 수 있어 에러로 남긴다.
-        logger.exception("예상 밖 오류, %s초 뒤 재시도", settings.retry_s)
+    except Exception as error:
+        # 일시적 오류(래퍼의 K8sTransientError, 저장소가 그대로 올린 연결 실패·5xx)는 경고 한 줄,
+        # 그 밖(거절, status 쓰기 실패 등)은 설정 오류나 버그일 수 있어 스택을 담은 에러다.
+        if is_transient_error(error):
+            logger.warning("일시적 오류, %s초 뒤 재시도: %s", settings.retry_s, error)
+        else:
+            logger.exception("예상 밖 오류, %s초 뒤 재시도", settings.retry_s)
         return settings.retry_s
     if outcome is ReconcileOutcome.PENDING:
         return settings.retry_s

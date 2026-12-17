@@ -5,6 +5,8 @@ import logging
 from typing import Any, cast
 
 import pytest
+from kubernetes.client.exceptions import ApiException
+from urllib3.exceptions import ProtocolError
 
 from src.core.operator_settings import OperatorSettings
 from src.models.tenant_models import Tenant
@@ -89,6 +91,20 @@ async def test_transient_error_warns(caplog: pytest.LogCaptureFixture) -> None:
     assert delay == 2.0
     assert [r.levelno for r in caplog.records] == [logging.WARNING]
     assert "connection refused" in caplog.records[0].getMessage()
+
+
+# 저장소가 그대로 올린 원시 예외도 일시적이면 경고다(status 쓰기의 5xx·연결 실패).
+@pytest.mark.parametrize(
+    "error",
+    [ApiException(status=503, reason="Service Unavailable"), ProtocolError("reset")],
+)
+async def test_raw_transient_error_warns(
+    caplog: pytest.LogCaptureFixture, error: Exception
+) -> None:
+    with caplog.at_level(logging.WARNING, logger=_LOGGER.name):
+        delay = await _once(FakeService(error))
+    assert delay == 2.0
+    assert [r.levelno for r in caplog.records] == [logging.WARNING]
 
 
 # 예상 밖 예외(status 쓰기 실패 등): 스택을 담은 에러 로그, 곧 다시.
