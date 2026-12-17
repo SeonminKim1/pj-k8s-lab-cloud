@@ -31,6 +31,10 @@ JOB_NAME_RULE = (
 
 NAMESPACE_PREFIX = "user-"
 
+# operator가 만드는 모든 리소스에 붙이는 라벨. 값은 field manager·서비스 계정 이름과 같다.
+MANAGED_BY_LABEL = "app.kubernetes.io/managed-by"
+OPERATOR_NAME = "k8slab-operator"
+
 # 네임스페이스 이름: DNS-1123 label(소문자·숫자·`-`, 영숫자로 시작·끝, 63자 이하).
 _NAMESPACE_NAME_RE = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")
 NAMESPACE_NAME_MAX_LENGTH = 63

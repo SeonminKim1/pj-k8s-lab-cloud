@@ -6,7 +6,7 @@ operator가 그대로 apply할 완성된 매니페스트(ownerReferences 포함)
 
 from typing import Any, Protocol
 
-from src.models.k8s_names import validate_image_ref
+from src.models.k8s_names import MANAGED_BY_LABEL, OPERATOR_NAME, validate_image_ref
 from src.models.workspace_models import (
     CRD_API_VERSION,
     SIZE_PRESETS,
@@ -26,8 +26,6 @@ NOTEBOOK_WORK_DIR = "/home/jovyan/work"
 NOTEBOOK_UID = 1000
 NOTEBOOK_FS_GROUP = 100
 
-MANAGED_BY_LABEL = "app.kubernetes.io/managed-by"
-MANAGED_BY_VALUE = "k8s-lab-operator"
 # 소유 workspace 이름. 네임스페이스 안에서 유일하고, 옛 CR이 사라지기 전엔 같은 이름을
 # 다시 쓸 수 없어 이전 리소스와 섞이지 않는다.
 WORKSPACE_LABEL = "k8slab.io/workspace"
@@ -39,7 +37,7 @@ WORKSPACE_LABEL = "k8slab.io/workspace"
 
 def _labels(workspace: Workspace) -> dict[str, str]:
     """operator가 붙이는 공통 라벨."""
-    return {MANAGED_BY_LABEL: MANAGED_BY_VALUE, WORKSPACE_LABEL: workspace.name}
+    return {MANAGED_BY_LABEL: OPERATOR_NAME, WORKSPACE_LABEL: workspace.name}
 
 
 def _owner_references(workspace: Workspace) -> list[dict[str, Any]]:

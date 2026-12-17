@@ -21,7 +21,7 @@
   - `core/operator_settings.py`: `OperatorSettings`, `load_operator_settings`
   - 테스트: `test_tenant_models.py`, `test_tenant_repository.py`(가짜 본문에 uid만), `test_k8s_names.py`, `test_operator_settings.py`
   - `uid` 필수화로 `Tenant`를 만드는 다른 테스트가 깨지지 않는지 전체 단위 테스트와 `-m k8s`의 저장소 테스트를 돌린다
-- [ ] T2 [component-operator-tenant] 유저 네임스페이스 리소스 매니페스트 — 선행: T1
+- [x] T2 [component-operator-tenant] 유저 네임스페이스 리소스 매니페스트 — 선행: T1
   - `services/tenant_manifests.py`: `build_tenant_manifests`(Namespace, ResourceQuota, LimitRange, NetworkPolicy, RoleBinding)
   - 테스트: `test_tenant_manifests.py`
 - [ ] T3 [component-operator-tenant] 하위 리소스 래퍼와 status 쓰기 — 선행: T1

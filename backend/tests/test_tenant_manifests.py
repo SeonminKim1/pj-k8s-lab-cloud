@@ -1,0 +1,191 @@
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+
+from src.core.operator_settings import OperatorSettings
+from src.models.tenant_models import Tenant
+from src.services.tenant_manifests import TenantManifests, build_tenant_manifests
+
+_SETTINGS = OperatorSettings(
+    quota_cpu="2",
+    quota_memory="4Gi",
+    quota_storage="100Gi",
+    quota_pvc=10,
+    ingress_namespace="kube-system",
+    ingress_pod_label=("app.kubernetes.io/name", "traefik"),
+    reconcile_interval_s=60.0,
+    retry_s=2.0,
+    request_timeout_s=5.0,
+)
+
+_TENANT = Tenant(
+    name="u0123456789ab",
+    uid="uid-1",
+    created_at=datetime(2026, 12, 17, tzinfo=UTC),
+)
+_NS = "user-u0123456789ab"
+
+
+@pytest.fixture
+def manifests() -> TenantManifests:
+    return build_tenant_manifests(_TENANT, _SETTINGS)
+
+
+def _by_kind(manifests: TenantManifests) -> dict[str, dict[str, Any]]:
+    return {m["kind"]: m for m in manifests.namespaced}
+
+
+# 네임스페이스는 이름·라벨·ownerReferences만 갖는다.
+def test_namespace(manifests: TenantManifests) -> None:
+    assert manifests.namespace == {
+        "apiVersion": "v1",
+        "kind": "Namespace",
+        "metadata": {
+            "name": _NS,
+            "labels": {
+                "app.kubernetes.io/managed-by": "k8slab-operator",
+                "k8slab.io/tenant": "u0123456789ab",
+            },
+            "ownerReferences": [
+                {
+                    "apiVersion": "k8slab.io/v1alpha1",
+                    "kind": "Tenant",
+                    "name": "u0123456789ab",
+                    "uid": "uid-1",
+                    "controller": True,
+                }
+            ],
+        },
+    }
+
+
+# 네임스페이스 안 리소스 넷은 이 순서·이름이고, 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
+def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
+    assert [(m["kind"], m["metadata"]["name"]) for m in manifests.namespaced] == [
+        ("ResourceQuota", "user-quota"),
+        ("LimitRange", "user-limits"),
+        ("NetworkPolicy", "allow-ingress-and-operator"),
+        ("RoleBinding", "k8slab-api-secret-reader"),
+    ]
+    for manifest in manifests.namespaced:
+        metadata = manifest["metadata"]
+        assert metadata["namespace"] == _NS
+        assert metadata["labels"] == manifests.namespace["metadata"]["labels"]
+        assert (
+            metadata["ownerReferences"]
+            == (manifests.namespace["metadata"]["ownerReferences"])
+        )
+        assert "blockOwnerDeletion" not in metadata["ownerReferences"][0]
+
+
+# Quota 값은 설정에서, workspace 개수는 고정 10이다.
+def test_resource_quota(manifests: TenantManifests) -> None:
+    assert _by_kind(manifests)["ResourceQuota"]["spec"] == {
+        "hard": {
+            "requests.cpu": "2",
+            "limits.cpu": "2",
+            "requests.memory": "4Gi",
+            "limits.memory": "4Gi",
+            "requests.storage": "100Gi",
+            "persistentvolumeclaims": "10",
+            "count/workspaces.k8slab.io": "10",
+        }
+    }
+
+
+# 설정을 바꾸면 Quota 값과 NetworkPolicy의 Ingress 출처가 따라 바뀐다.
+def test_settings_flow_into_manifests() -> None:
+    settings = OperatorSettings(
+        quota_cpu="1500m",
+        quota_memory="3G",
+        quota_storage="50Gi",
+        quota_pvc=3,
+        ingress_namespace="ingress-nginx",
+        ingress_pod_label=("app", "ingress"),
+        reconcile_interval_s=60.0,
+        retry_s=2.0,
+        request_timeout_s=5.0,
+    )
+    kinds = _by_kind(build_tenant_manifests(_TENANT, settings))
+    hard = kinds["ResourceQuota"]["spec"]["hard"]
+    assert hard["requests.cpu"] == hard["limits.cpu"] == "1500m"
+    assert hard["requests.memory"] == hard["limits.memory"] == "3G"
+    assert hard["requests.storage"] == "50Gi"
+    assert hard["persistentvolumeclaims"] == "3"
+    ingress_source = kinds["NetworkPolicy"]["spec"]["ingress"][0]["from"][0]
+    assert ingress_source == {
+        "namespaceSelector": {
+            "matchLabels": {"kubernetes.io/metadata.name": "ingress-nginx"}
+        },
+        "podSelector": {"matchLabels": {"app": "ingress"}},
+    }
+
+
+# LimitRange는 프리셋에서 만든다: 기본은 small, 최대는 large.
+def test_limit_range(manifests: TenantManifests) -> None:
+    assert _by_kind(manifests)["LimitRange"]["spec"] == {
+        "limits": [
+            {
+                "type": "Container",
+                "default": {"cpu": "500m", "memory": "1Gi"},
+                "defaultRequest": {"cpu": "500m", "memory": "1Gi"},
+                "max": {"cpu": "2", "memory": "4Gi"},
+            },
+            {"type": "PersistentVolumeClaim", "max": {"storage": "20Gi"}},
+        ]
+    }
+
+
+# NetworkPolicy: 모든 Pod에 Ingress만 정하고, 출처 둘은 각각 네임스페이스와 Pod 라벨을 한 항목에 묶는다(AND).
+def test_network_policy(manifests: TenantManifests) -> None:
+    assert _by_kind(manifests)["NetworkPolicy"]["spec"] == {
+        "podSelector": {},
+        "policyTypes": ["Ingress"],
+        "ingress": [
+            {
+                "from": [
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {
+                                "kubernetes.io/metadata.name": "kube-system"
+                            }
+                        },
+                        "podSelector": {
+                            "matchLabels": {"app.kubernetes.io/name": "traefik"}
+                        },
+                    },
+                    {
+                        "namespaceSelector": {
+                            "matchLabels": {
+                                "kubernetes.io/metadata.name": "k8slab-system"
+                            }
+                        },
+                        "podSelector": {
+                            "matchLabels": {"app.kubernetes.io/name": "k8slab-operator"}
+                        },
+                    },
+                ]
+            }
+        ],
+    }
+
+
+# RoleBinding: API 서비스 계정에 Secret `get` ClusterRole을 이 네임스페이스에서만 묶는다.
+def test_api_secret_reader(manifests: TenantManifests) -> None:
+    binding = _by_kind(manifests)["RoleBinding"]
+    assert binding["roleRef"] == {
+        "apiGroup": "rbac.authorization.k8s.io",
+        "kind": "ClusterRole",
+        "name": "k8slab-api-secret-reader",
+    }
+    assert binding["subjects"] == [
+        {"kind": "ServiceAccount", "name": "k8slab-api", "namespace": "k8slab-system"}
+    ]
+
+
+# 매니페스트 안에서 dict를 공유하지 않는다(한 곳을 고쳐도 다른 곳이 바뀌지 않음).
+def test_no_shared_dicts(manifests: TenantManifests) -> None:
+    labels = manifests.namespace["metadata"]["labels"]
+    labels["extra"] = "x"
+    assert all("extra" not in m["metadata"]["labels"] for m in manifests.namespaced)
