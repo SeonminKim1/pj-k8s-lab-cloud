@@ -84,6 +84,13 @@ class TenantService:
             # 옛 네임스페이스가 옛 uid를 단 채 지워지는 중일 수 있다.
             if existing.terminating:
                 return _pending(namespace)
+            # 같은 이름의 옛 Tenant(다른 uid)가 주인이면, 그 Tenant는 이미 없으므로
+            # GC가 곧 지운다. 지워지기 시작하기 전의 짧은 틈이라 Pending으로 기다린다.
+            if (
+                tenant.uid not in existing.owner_uids
+                and tenant.name in existing.tenant_owner_names
+            ):
+                return _pending(namespace)
             if tenant.uid not in existing.owner_uids:
                 logger.error(
                     "Tenant %s: 네임스페이스 %s가 이 Tenant의 것이 아니다(바꾸지 않음)",

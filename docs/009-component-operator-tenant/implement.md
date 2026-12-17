@@ -18,13 +18,14 @@
 - **annotations**: daemon만 있어 kopf가 진행 상태 annotations를 쓰지 않는다. spec "상태 변경"·"확인한 동작"을 실측대로 고쳤다
 - **경합 하나를 받아들임**: 1단계 조회 직후 누가 같은 이름의 네임스페이스를 만들면 apply가 ownerReferences를 덧붙인다. spec "처리 흐름"에 기록
 - **OR 설명 정정**: `namespaceSelector` 없는 `podSelector`는 정책의 네임스페이스만 본다. spec "유저 네임스페이스 리소스" 문장을 고쳤다
+- **같은 이름의 옛 `Tenant` 소유 네임스페이스**: `namespace_conflict`가 아니라 `Pending`(코드 리뷰). spec "처리 흐름" 1단계와 상태 표를 고쳤다
 - **넘기는 규칙 추가**: 배포 때 operator Deployment selector에 라벨을 하나 더 넣는다(테스트 Pod와 겹치지 않게)
 
 ## 완료 체크리스트
 - [x] `uv run ruff check .`, `uv run ruff format .` 통과
 - [x] 레이어 규칙: 판단은 kopf와 무관한 `services/`, kopf는 `src/operators/`(`backend/CLAUDE.md`에 새 층으로 기록), 조립은 `dependencies.py`
 - [x] spec의 정상·에러 케이스를 실제로 확인: 로컬 operator 실행(관리자), 클러스터 테스트(operator 서비스 계정), 권한을 뺀 실행
-- [x] `uv run pytest` 562 passed, `uv run pytest -m k8s` 61 passed
+- [x] `uv run pytest` 564 passed, `uv run pytest -m k8s` 61 passed
 - [x] 스택의 추가 완료 항목(`/redoc` example): HTTP API 변경 없음, 해당 없음
 - [x] README: operator 실행 명령·환경 변수·클러스터 테스트 범위. `backend/CLAUDE.md`, 루트 `CLAUDE.md`, `docs/roadmap.md`, `docs/design-notes.md` 갱신
 - [x] task.md 체크리스트 모두 완료

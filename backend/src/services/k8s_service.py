@@ -14,6 +14,8 @@ from kubernetes.client.exceptions import ApiException
 from urllib3.exceptions import HTTPError
 
 from src.models.k8s_names import OPERATOR_NAME
+from src.models.tenant_models import TENANT_KIND
+from src.models.workspace_models import CRD_GROUP
 from src.repository.k8s_common import call_k8s, error_message
 
 APPLY_CONTENT_TYPE = "application/apply-patch+yaml"
@@ -43,6 +45,8 @@ class NamespaceState:
     name: str
     # ownerReferences의 uid들. 이 Tenant의 것인지 가른다.
     owner_uids: tuple[str, ...]
+    # ownerReferences 중 `Tenant`의 이름들. 같은 이름의 옛 `Tenant`가 남긴 것인지 가른다.
+    tenant_owner_names: tuple[str, ...]
     # 지워지는 중(`deletionTimestamp` 또는 phase `Terminating`)이면 True.
     terminating: bool
 
@@ -106,6 +110,12 @@ class K8sService:
         return NamespaceState(
             name=name,
             owner_uids=tuple(ref.uid for ref in metadata.owner_references or []),
+            tenant_owner_names=tuple(
+                ref.name
+                for ref in metadata.owner_references or []
+                if ref.kind == TENANT_KIND
+                and ref.api_version.split("/")[0] == CRD_GROUP
+            ),
             terminating=metadata.deletion_timestamp is not None
             or (
                 namespace.status is not None and namespace.status.phase == "Terminating"

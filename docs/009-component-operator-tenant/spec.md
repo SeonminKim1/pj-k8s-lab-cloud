@@ -38,7 +38,8 @@
 ## 처리 흐름 (`Tenant` 하나)
 1. 네임스페이스 `user-{Tenant 이름}`을 조회한다.
    - 있고 `Terminating`이면 `Pending`으로 쓰고 끝낸다. 지워진 뒤 다음 반영에서 다시 만든다. 소유 확인보다 먼저 본다: `Tenant`를 지우고 같은 이름으로 다시 만들면 옛 네임스페이스가 옛 uid를 단 채 지워지는 중일 수 있다.
-   - 있는데 ownerReferences에 이 `Tenant`의 uid가 없으면 `Failed`(`namespace_conflict`)로 쓰고 끝낸다. 그 네임스페이스는 바꾸지 않는다.
+   - 있는데 ownerReferences에 이 `Tenant`의 uid가 없고, 같은 이름의 `Tenant`(그룹 `k8slab.io`)가 소유자이면 `Pending`으로 쓰고 끝낸다. 옛 `Tenant`는 이미 없으므로 GC가 곧 지운다. `Tenant`가 지워진 뒤 GC가 네임스페이스를 지우기 시작하기 전의 틈이다(코드 리뷰에서 찾음).
+   - 그 밖에 ownerReferences에 이 `Tenant`의 uid가 없으면 `Failed`(`namespace_conflict`)로 쓰고 끝낸다. 그 네임스페이스는 바꾸지 않는다.
 2. 네임스페이스를 server-side apply로 만든다(이미 있으면 라벨·ownerReferences만 맞춘다).
    - 1단계에서 없다고 본 직후 누가 같은 이름을 만들면, apply가 그 네임스페이스에 이 `Tenant`의 ownerReferences를 덧붙인다. `user-*` 네임스페이스는 operator만 만들므로 이 짧은 경합은 받아들인다.
 3. 네임스페이스 안의 ResourceQuota, LimitRange, NetworkPolicy, RoleBinding을 server-side apply로 만든다.
@@ -49,7 +50,7 @@
 |---|---|---|---|
 | 네임스페이스가 남의 것 | `Failed` | `namespace_conflict` | 그 이름 |
 | 리소스 apply가 거절됨(아래 "에러/재시도") | `Failed` | `apply_rejected` | 그 이름 |
-| 네임스페이스가 지워지는 중 | `Pending` | 없음 | 그 이름 |
+| 네임스페이스가 지워지는 중, 또는 같은 이름의 옛 `Tenant`가 소유자 | `Pending` | 없음 | 그 이름 |
 | 다 만들었지만 Quota가 아직 workspace 개수를 세지 않음 | `Pending` | 없음 | 그 이름 |
 | 다 만들었고 Quota가 workspace 개수를 셈 | `Ready` | 없음 | 그 이름 |
 

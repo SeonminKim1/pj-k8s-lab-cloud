@@ -42,7 +42,12 @@ def _tenant(status: TenantStatus | None = None, *, deleting: bool = False) -> Te
 
 
 def _owned(*, terminating: bool = False) -> NamespaceState:
-    return NamespaceState(name=_NS, owner_uids=(_UID,), terminating=terminating)
+    return NamespaceState(
+        name=_NS,
+        owner_uids=(_UID,),
+        tenant_owner_names=("u1",),
+        terminating=terminating,
+    )
 
 
 def _rejected(status: int, kind: str = "ResourceQuota") -> K8sRejectedError:
@@ -165,19 +170,56 @@ async def test_quota_not_counting_pending(k8s: FakeK8s, tenants: FakeTenants) ->
 async def test_terminating_namespace_pending(
     k8s: FakeK8s, tenants: FakeTenants, owner_uids: tuple[str, ...]
 ) -> None:
-    k8s.namespaces = [NamespaceState(name=_NS, owner_uids=owner_uids, terminating=True)]
+    k8s.namespaces = [
+        NamespaceState(
+            name=_NS,
+            owner_uids=owner_uids,
+            tenant_owner_names=("u1",),
+            terminating=True,
+        )
+    ]
+    assert await _service(k8s, tenants).reconcile(_tenant()) is ReconcileOutcome.PENDING
+    assert k8s.applied == []
+    assert tenants.written == [_PENDING]
+
+
+# 상태 표: 같은 이름의 옛 Tenant(다른 uid)가 주인이고 아직 지워지기 시작하지 않았다
+# → Pending. 옛 Tenant는 이미 없으므로 GC가 곧 지운다. 아무것도 apply하지 않는다.
+async def test_previous_tenant_namespace_pending(
+    k8s: FakeK8s, tenants: FakeTenants
+) -> None:
+    k8s.namespaces = [
+        NamespaceState(
+            name=_NS,
+            owner_uids=("old-uid",),
+            tenant_owner_names=("u1",),
+            terminating=False,
+        )
+    ]
     assert await _service(k8s, tenants).reconcile(_tenant()) is ReconcileOutcome.PENDING
     assert k8s.applied == []
     assert tenants.written == [_PENDING]
 
 
 # 상태 표: 남의 네임스페이스 → Failed(namespace_conflict), 그 네임스페이스는 바꾸지 않는다.
-@pytest.mark.parametrize("owner_uids", [(), ("other-uid",)])
+# 소유자 없음, Tenant가 아닌 소유자, 다른 이름의 Tenant가 소유자.
+@pytest.mark.parametrize(
+    ("owner_uids", "tenant_owner_names"),
+    [((), ()), (("other-uid",), ()), (("other-uid",), ("u2",))],
+)
 async def test_foreign_namespace_conflict(
-    k8s: FakeK8s, tenants: FakeTenants, owner_uids: tuple[str, ...]
+    k8s: FakeK8s,
+    tenants: FakeTenants,
+    owner_uids: tuple[str, ...],
+    tenant_owner_names: tuple[str, ...],
 ) -> None:
     k8s.namespaces = [
-        NamespaceState(name=_NS, owner_uids=owner_uids, terminating=False)
+        NamespaceState(
+            name=_NS,
+            owner_uids=owner_uids,
+            tenant_owner_names=tenant_owner_names,
+            terminating=False,
+        )
     ]
     assert await _service(k8s, tenants).reconcile(_tenant()) is ReconcileOutcome.FAILED
     assert k8s.applied == []

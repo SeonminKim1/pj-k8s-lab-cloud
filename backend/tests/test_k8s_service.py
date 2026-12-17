@@ -180,7 +180,14 @@ async def test_get_namespace(core: FakeTypedApi, service: K8sService) -> None:
                         kind="Tenant",
                         name="u1",
                         uid="uid-1",
-                    )
+                    ),
+                    # 다른 그룹의 같은 kind 이름, Tenant가 아닌 소유자는 이름 목록에 넣지 않는다.
+                    V1OwnerReference(
+                        api_version="other.io/v1", kind="Tenant", name="x", uid="uid-2"
+                    ),
+                    V1OwnerReference(
+                        api_version="v1", kind="ConfigMap", name="y", uid="uid-3"
+                    ),
                 ],
             ),
             status=V1NamespaceStatus(phase="Active"),
@@ -190,7 +197,10 @@ async def test_get_namespace(core: FakeTypedApi, service: K8sService) -> None:
     state = await service.get_namespace("user-u1")
 
     assert state == NamespaceState(
-        name="user-u1", owner_uids=("uid-1",), terminating=False
+        name="user-u1",
+        owner_uids=("uid-1", "uid-2", "uid-3"),
+        tenant_owner_names=("u1",),
+        terminating=False,
     )
     assert core.calls[0] == (
         "read_namespace",
@@ -227,6 +237,7 @@ async def test_get_namespace_terminating(
     state = await service.get_namespace("user-u1")
     assert state is not None
     assert state.owner_uids == ()
+    assert state.tenant_owner_names == ()
     assert state.terminating is terminating
 
 
