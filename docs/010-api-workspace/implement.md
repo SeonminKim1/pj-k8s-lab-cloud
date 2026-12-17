@@ -1,0 +1,20 @@
+# IMPLEMENT: api-workspace
+
+## 진행 기록
+- ▶ 1단계 (순차) T1 시작 — job·MongoDB를 지우고 이름 검증 코드·404 example을 workspace로 바꾼다
+- ✔ T1 job·MongoDB 제거: 소스 7개·테스트 8개 삭제, lifespan에서 MongoDB 제거, `pymongo` 제거. `name` 검증 코드 `workspace_invalid_name`, `ERROR_404` example `workspace_not_found`. 단위 442·통합 13 통과. 리뷰 반영: lifespan 실패 테스트가 엔진 → 해시 풀 정리 순서도 확인
+- ■ 1단계 완료 — 다음: 2단계 T2, T3 (스키마·상태 계산, 저장소 예외·에러 항목)
+
+## spec과 달라진 점
+- 없음
+
+## 완료 체크리스트
+- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
+- [ ] 레이어 규칙·`ErrorEnum` 에러 표현 준수
+- [ ] spec의 정상·에러 케이스를 `/docs`에서 직접 호출해 확인
+- [ ] `uv run pytest`, `-m integration`, `-m k8s` 통과(spec 에러 케이스마다 테스트)
+- [ ] `/redoc`에서 요청·응답 example이 실제 값으로 보임
+- [ ] README API 표와 관련 문서 갱신
+- [ ] task.md 체크리스트 모두 완료
+
+## 메모

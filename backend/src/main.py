@@ -7,18 +7,17 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from src.core.auth_settings import load_auth_settings
-from src.core.db.mongodb import create_mongo_client, get_database
 from src.core.db.postgres import check_connection, create_db_engine
-from src.core.dependencies import build_hash_executor, build_job_repository
+from src.core.dependencies import build_hash_executor
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.core.exception.validation import error_for_validation
 from src.core.k8s import build_k8s_api_client, load_k8s_request_timeout
 from src.core.openapi import build_openapi
-from src.routers import auth_router, job_router, user_router
+from src.routers import auth_router, user_router
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
-# 시작: JWT 설정, 쿠버네티스 클라이언트, 해시 풀, MongoDB(job 인덱스), PostgreSQL(연결 확인).
+# 시작: JWT 설정, 쿠버네티스 클라이언트, 해시 풀, PostgreSQL(연결 확인).
 # 종료: 만든 반대 순서로 정리. 스키마는 만들지 않는다(마이그레이션은 `alembic upgrade head`로 따로 실행).
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -36,28 +35,22 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         k8s_api_client.close()
 
 
-# 해시 풀, MongoDB, PostgreSQL을 열고 닫는다. 쿠버네티스 클라이언트와 들여쓰기를 나누려고 뗐다.
+# 해시 풀, PostgreSQL을 열고 닫는다. 쿠버네티스 클라이언트와 들여쓰기를 나누려고 뗐다.
 @asynccontextmanager
 async def _open_stores(app: FastAPI) -> AsyncIterator[None]:
     # 풀을 먼저 만든다: 풀 설정이 잘못돼 실패하면 아직 아무것도 열리지 않았다.
-    # 이후 어디서 실패해도 바깥 finally들이 그때까지 만든 것(엔진·클라이언트·풀)을 닫는다.
+    # 이후 어디서 실패해도 바깥 finally들이 그때까지 만든 것(엔진·풀)을 닫는다.
     hash_executor = build_hash_executor()
     try:
-        client = create_mongo_client()
+        app.state.hash_executor = hash_executor
+        engine = create_db_engine()
         try:
-            app.state.db = get_database(client)
-            app.state.hash_executor = hash_executor
-            await build_job_repository(app.state.db).ensure_indexes()
-            engine = create_db_engine()
-            try:
-                # DB에 닿지 않으면 여기서 기동이 실패한다(스키마 버전은 보지 않는다).
-                await check_connection(engine)
-                app.state.engine = engine
-                yield
-            finally:
-                await engine.dispose()
+            # DB에 닿지 않으면 여기서 기동이 실패한다(스키마 버전은 보지 않는다).
+            await check_connection(engine)
+            app.state.engine = engine
+            yield
         finally:
-            await client.close()
+            await engine.dispose()
     finally:
         # 대기 중인 해시가 끝날 때까지 기다린다. 막히는 호출이라 이벤트 루프 밖에서 기다린다.
         await asyncio.to_thread(hash_executor.shutdown, wait=True)
@@ -66,7 +59,6 @@ async def _open_stores(app: FastAPI) -> AsyncIterator[None]:
 app = FastAPI(lifespan=lifespan)
 app.include_router(auth_router.router, prefix="/api/v1")
 app.include_router(user_router.router, prefix="/api/v1")
-app.include_router(job_router.router, prefix="/api/v1")
 # 422를 400으로 바꿔 응답하므로 문서에서도 422를 지운다.
 app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
 

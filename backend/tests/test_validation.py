@@ -12,8 +12,8 @@ from src.core.exception.validation import error_for_validation
         (("body", "email"), "missing", ErrorEnum.USER_INVALID_EMAIL),
         (("body", "password"), "string_too_short", ErrorEnum.USER_INVALID_PASSWORD),
         (("body", "password"), "missing", ErrorEnum.USER_INVALID_PASSWORD),
-        (("body", "name"), "value_error", ErrorEnum.JOB_INVALID_NAME),
-        (("body", "name"), "missing", ErrorEnum.JOB_INVALID_NAME),
+        (("body", "name"), "value_error", ErrorEnum.WORKSPACE_INVALID_NAME),
+        (("body", "name"), "missing", ErrorEnum.WORKSPACE_INVALID_NAME),
     ],
 )
 def test_field_errors(

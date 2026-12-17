@@ -16,16 +16,9 @@ _USER_ID_RE = re.compile(USER_ID_PATTERN)
 WORKSPACE_NAME_MAX_LENGTH = 30
 WORKSPACE_NAME_PATTERN = r"[a-z]([-a-z0-9]*[a-z0-9])?"
 _WORKSPACE_NAME_RE = re.compile(WORKSPACE_NAME_PATTERN)
+# 유저에게 보이는 이름 규칙 설명. 검증 에러·API 에러 메시지·`/docs`가 함께 쓴다.
 WORKSPACE_NAME_RULE = (
     f"workspace 이름은 1~{WORKSPACE_NAME_MAX_LENGTH}자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며,"
-    " 영소문자·숫자·'-'만 쓸 수 있습니다."
-)
-
-# job 이름은 workspace 이름과 같은 규칙이다(`api-workspace`에서 job을 없앤다).
-JOB_NAME_MAX_LENGTH = WORKSPACE_NAME_MAX_LENGTH
-# 유저에게 보이는 job 이름 규칙 설명. 검증 에러·API 에러 메시지·`/docs`가 함께 쓴다.
-JOB_NAME_RULE = (
-    f"job 이름은 1~{JOB_NAME_MAX_LENGTH}자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며,"
     " 영소문자·숫자·'-'만 쓸 수 있습니다."
 )
 
@@ -64,11 +57,6 @@ def is_workspace_name(value: str) -> bool:
         len(value) <= WORKSPACE_NAME_MAX_LENGTH
         and _WORKSPACE_NAME_RE.fullmatch(value) is not None
     )
-
-
-def is_job_name(value: str) -> bool:
-    """job 이름 형식이면 True. workspace 이름 규칙과 같다."""
-    return is_workspace_name(value)
 
 
 def is_image_ref(value: str) -> bool:
@@ -136,13 +124,6 @@ def validate_workspace_name(value: str) -> str:
     return value
 
 
-def validate_job_name(value: str) -> str:
-    """job 이름 형식이 아니면 ValueError. Pydantic 검증기로도 쓴다."""
-    if not is_job_name(value):
-        raise ValueError(JOB_NAME_RULE)
-    return value
-
-
 def validate_image_ref(value: str) -> str:
     """이미지 참조에 고정 태그가 없거나 `latest`면 ValueError."""
     if not is_image_ref(value):
@@ -159,5 +140,4 @@ def namespace_for(owner_id: str) -> str:
 
 # 모델·요청 스키마가 함께 쓰는 검증 타입.
 UserId = Annotated[str, AfterValidator(validate_user_id)]
-JobName = Annotated[str, AfterValidator(validate_job_name)]
 WorkspaceName = Annotated[str, AfterValidator(validate_workspace_name)]

@@ -1,6 +1,6 @@
 from enum import Enum
 
-from src.models.k8s_names import JOB_NAME_RULE
+from src.models.k8s_names import WORKSPACE_NAME_RULE
 
 
 class ErrorEnum(Enum):
@@ -8,25 +8,19 @@ class ErrorEnum(Enum):
 
     INVALID_PARAMETER = ("invalid_parameter", 400, "요청 값이 유효하지 않습니다.")
 
-    # job
-    JOB_LIMIT_EXCEEDED = (
-        "job_limit_exceeded",
-        400,
-        "job 개수 한도를 넘었습니다.",
-    )
-    JOB_NAME_DUPLICATED = (
-        "job_name_duplicated",
-        400,
-        "같은 이름의 job이 이미 있습니다.",
-    )
+    # workspace
     # 요청 검증 에러의 `name` 필드 코드. 검증 표는 필드 이름 기준이라 다른 리소스의 `name`도 받는다.
-    JOB_INVALID_NAME = (
-        "job_invalid_name",
+    WORKSPACE_INVALID_NAME = (
+        "workspace_invalid_name",
         400,
-        JOB_NAME_RULE,
+        WORKSPACE_NAME_RULE,
     )
-    # 없음·남의 것·삭제됨·잘못된 ID를 구분하지 않는다(존재 여부를 숨김).
-    JOB_NOT_FOUND = ("job_not_found", 404, "job을 찾을 수 없습니다.")
+    # 없음·남의 것·정리 중·잘못된 이름을 구분하지 않는다(존재 여부를 숨김).
+    WORKSPACE_NOT_FOUND = (
+        "workspace_not_found",
+        404,
+        "workspace를 찾을 수 없습니다.",
+    )
 
     # user
     USER_EMAIL_DUPLICATED = (

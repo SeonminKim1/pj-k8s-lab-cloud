@@ -11,7 +11,6 @@ dependencies = [
     "kubernetes>=37.0.3",
     "psycopg[binary]>=3.3.10",
     "pyjwt>=2.15.1",
-    "pymongo>=4.20.2",
     "sqlalchemy[asyncio]>=2.1.10",
     "uvicorn>=0.56.0",
 ]
@@ -33,11 +32,11 @@ pythonpath = ["."]
 testpaths = ["tests"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-# 통합 테스트(실제 DB: MongoDB·PostgreSQL)는 기본 실행에서 빼고 `uv run pytest -m integration`으로 따로 돌린다.
+# 통합 테스트(실제 DB: PostgreSQL)는 기본 실행에서 빼고 `uv run pytest -m integration`으로 따로 돌린다.
 # 클러스터 테스트(로컬 k3d)도 빼고 `uv run pytest -m k8s`로 따로 돌린다(`tests/k8s/`).
 # importlib 모드: tests/와 tests/integration/에 같은 파일 이름이 있어도 충돌하지 않게.
 addopts = "-m 'not integration and not k8s' --import-mode=importlib"
 markers = [
-    "integration: 실제 DB(MongoDB·PostgreSQL)에 붙는 통합 테스트",
+    "integration: 실제 DB(PostgreSQL)에 붙는 통합 테스트",
     "k8s: 로컬 k3d 클러스터(컨텍스트 k3d-k8s-lab)에 붙는 테스트. 먼저 deploy/k3d/install.sh",
 ]

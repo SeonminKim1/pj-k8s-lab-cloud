@@ -13,18 +13,15 @@ from kubernetes.client import (
     NetworkingV1Api,
     RbacAuthorizationV1Api,
 )
-from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
 from src.models.user_models import User
-from src.repository.job_repository import JobRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.services.auth_service import AuthService
-from src.services.job_service import JobService
 from src.services.k8s_service import K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
@@ -33,11 +30,6 @@ from src.services.user_service import UserService
 
 # 동시에 도는 비밀번호 해시·검증 수의 상한. argon2 한 번이 메모리 64MiB를 쓰므로 묶어 둔다.
 PASSWORD_HASH_CONCURRENCY = int(os.getenv("PASSWORD_HASH_CONCURRENCY", "4"))
-
-
-def build_job_repository(db: AsyncDatabase) -> JobRepository:
-    """job 저장소를 만든다. lifespan(인덱스 생성)과 `get_job_repository`가 함께 쓴다."""
-    return JobRepository(db)
 
 
 def build_user_repository(engine: AsyncEngine) -> UserRepository:
@@ -75,28 +67,9 @@ def build_hash_executor() -> ThreadPoolExecutor:
     )
 
 
-def get_db(request: Request) -> AsyncDatabase:
-    """lifespan이 `app.state`에 둔 MongoDB DB(job이 쓴다)."""
-    return request.app.state.db
-
-
 def get_engine(request: Request) -> AsyncEngine:
     """lifespan이 `app.state`에 둔 PostgreSQL 엔진(유저가 쓴다)."""
     return request.app.state.engine
-
-
-def get_job_repository(
-    db: Annotated[AsyncDatabase, Depends(get_db)],
-) -> JobRepository:
-    """요청마다 쓰는 job 저장소."""
-    return build_job_repository(db)
-
-
-def get_job_service(
-    repository: Annotated[JobRepository, Depends(get_job_repository)],
-) -> JobService:
-    """job 서비스(실제 시계 조립)."""
-    return JobService(repository, SystemClock())
 
 
 def get_hash_executor(request: Request) -> Executor:

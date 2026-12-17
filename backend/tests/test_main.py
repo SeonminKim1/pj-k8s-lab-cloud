@@ -27,8 +27,8 @@ def test_openapi_docs() -> None:
     assert response.status_code == 200
 
 
-# Mongo 클라이언트 생성이 실패해도 먼저 만든 해시 풀은 닫힌다(DB에는 붙지 않는다).
-async def test_lifespan_closes_pool_when_client_fails(
+# PostgreSQL 엔진 생성이 실패해도 먼저 만든 해시 풀은 닫힌다(DB에는 붙지 않는다).
+async def test_lifespan_closes_pool_when_engine_fails(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     created: list[ThreadPoolExecutor] = []
@@ -42,7 +42,7 @@ async def test_lifespan_closes_pool_when_client_fails(
         raise RuntimeError("bad url")
 
     monkeypatch.setattr(main, "build_hash_executor", build_pool)
-    monkeypatch.setattr(main, "create_mongo_client", fail)
+    monkeypatch.setattr(main, "create_db_engine", fail)
     with pytest.raises(RuntimeError, match="bad url"):
         async with main.lifespan(FastAPI()):
             pass
@@ -50,7 +50,7 @@ async def test_lifespan_closes_pool_when_client_fails(
         created[0].submit(lambda: 1)
 
 
-# JWT 키가 없으면 lifespan이 해시 풀·Mongo 클라이언트·PostgreSQL 엔진을 만들기 전에 실패한다.
+# JWT 키가 없으면 lifespan이 해시 풀·PostgreSQL 엔진을 만들기 전에 실패한다.
 async def test_lifespan_fails_without_jwt_key(monkeypatch: pytest.MonkeyPatch) -> None:
     opened: list[str] = []
 
@@ -58,15 +58,11 @@ async def test_lifespan_fails_without_jwt_key(monkeypatch: pytest.MonkeyPatch) -
         opened.append("pool")
         return ThreadPoolExecutor(max_workers=1)
 
-    def build_client() -> None:
-        opened.append("client")
-
     def build_engine() -> None:
         opened.append("engine")
 
     monkeypatch.delenv("JWT_SECRET_KEY")
     monkeypatch.setattr(main, "build_hash_executor", build_pool)
-    monkeypatch.setattr(main, "create_mongo_client", build_client)
     monkeypatch.setattr(main, "create_db_engine", build_engine)
     with pytest.raises(RuntimeError, match="JWT_SECRET_KEY"):
         async with main.lifespan(FastAPI()):
@@ -99,16 +95,6 @@ async def test_lifespan_fails_on_bad_k8s_config(
     assert opened == []
 
 
-class _FakeMongoClient:
-    """닫혔는지만 기록하는 Mongo 클라이언트."""
-
-    def __init__(self, closed: list[str]) -> None:
-        self._closed = closed
-
-    async def close(self) -> None:
-        self._closed.append("client")
-
-
 class _FakeEngine:
     """닫혔는지만 기록하는 PostgreSQL 엔진."""
 
@@ -119,34 +105,32 @@ class _FakeEngine:
         self._closed.append("engine")
 
 
-class _FakeJobRepository:
-    """인덱스 생성만 흉내 낸다(DB에 붙지 않는다)."""
-
-    async def ensure_indexes(self) -> None:
-        return None
-
-
-# PostgreSQL 연결 확인이 실패하면 기동이 실패하고, 만든 엔진·Mongo 클라이언트·해시 풀·쿠버네티스 클라이언트가 모두 닫힌다.
+# PostgreSQL 연결 확인이 실패하면 기동이 실패하고, 만든 엔진·해시 풀·쿠버네티스 클라이언트가 모두 닫힌다.
 async def test_lifespan_closes_all_when_db_check_fails(
     monkeypatch: pytest.MonkeyPatch, fake_k8s_api_client: FakeK8sApiClient
 ) -> None:
     closed: list[str] = []
     pool = ThreadPoolExecutor(max_workers=1)
+    # 풀 종료도 기록해 엔진과의 정리 순서를 함께 확인한다.
+    shutdown = pool.shutdown
+
+    def record_shutdown(wait: bool = True, *, cancel_futures: bool = False) -> None:
+        closed.append("pool")
+        shutdown(wait=wait, cancel_futures=cancel_futures)
+
+    monkeypatch.setattr(pool, "shutdown", record_shutdown)
 
     async def fail_check(engine: object) -> None:
         raise RuntimeError("db down")
 
     monkeypatch.setattr(main, "build_hash_executor", lambda: pool)
-    monkeypatch.setattr(main, "create_mongo_client", lambda: _FakeMongoClient(closed))
-    monkeypatch.setattr(main, "get_database", lambda client: object())
-    monkeypatch.setattr(main, "build_job_repository", lambda db: _FakeJobRepository())
     monkeypatch.setattr(main, "create_db_engine", lambda: _FakeEngine(closed))
     monkeypatch.setattr(main, "check_connection", fail_check)
     with pytest.raises(RuntimeError, match="db down"):
         async with main.lifespan(FastAPI()):
             pass
-    # 만든 반대 순서로 닫힌다: 엔진 → Mongo 클라이언트 → 해시 풀.
-    assert closed == ["engine", "client"]
+    # 만든 반대 순서로 닫힌다: 엔진 → 해시 풀.
+    assert closed == ["engine", "pool"]
     with pytest.raises(RuntimeError):
         pool.submit(lambda: 1)
     # 가장 먼저 만든 쿠버네티스 클라이언트는 마지막에 닫힌다.

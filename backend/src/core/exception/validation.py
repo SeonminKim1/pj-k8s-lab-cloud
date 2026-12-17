@@ -14,7 +14,7 @@ from src.core.exception.my_exception import ErrorEnum
 VALIDATION_FIELD_ERRORS: Mapping[str, ErrorEnum] = {
     "email": ErrorEnum.USER_INVALID_EMAIL,
     "password": ErrorEnum.USER_INVALID_PASSWORD,
-    "name": ErrorEnum.JOB_INVALID_NAME,
+    "name": ErrorEnum.WORKSPACE_INVALID_NAME,
 }
 
 
