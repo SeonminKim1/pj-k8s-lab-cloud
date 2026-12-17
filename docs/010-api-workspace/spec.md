@@ -66,17 +66,18 @@ job API와 같다(`docs/004-api-job-create/spec.md` "검사 순서").
   1. `TenantRepository.get(유저 ID)`로 `Tenant`를 읽는다.
      - 없으면 `ensure`로 만들고, 결과와 상관없이 `TENANT_NOT_READY`다(동시 요청이 먼저 만들어 이미 `Ready`일 수도 있지만 한 번 기다리게 해도 문제없다).
      - `Ready`가 아니거나(`Pending`, `Failed`, 아직 status 없음) 지워지는 중이면 `TENANT_NOT_READY`.
-  2. `WorkspaceRepository.create(owner_id, name, spec={type, size, desiredState=Running})`.
-  3. 저장소 예외를 바꾼다.
+  2. `WorkspaceRepository.get(유저 ID, name)`으로 같은 이름을 먼저 본다. 있으면 정리 중이면 `WORKSPACE_NAME_DELETING`, 아니면 `WORKSPACE_NAME_DUPLICATED`이고 생성을 부르지 않는다(아래 "실패한 생성과 Quota").
+  3. `WorkspaceRepository.create(owner_id, name, spec={type, size, desiredState=Running})`.
+  4. 저장소 예외를 바꾼다.
 
      | 저장소 예외 | 결과 |
      |---|---|
      | `WorkspaceQuotaExceeded` | `WORKSPACE_LIMIT_EXCEEDED` |
-     | `WorkspaceAlreadyExists` | 같은 이름을 `get`해서 정리 중이거나 이미 사라졌으면 `WORKSPACE_NAME_DELETING`, 아니면 `WORKSPACE_NAME_DUPLICATED` |
+     | `WorkspaceAlreadyExists`(2단계 뒤 같은 이름이 생긴 경합) | 같은 이름을 다시 `get`해서 정리 중이거나 이미 사라졌으면 `WORKSPACE_NAME_DELETING`, 아니면 `WORKSPACE_NAME_DUPLICATED` |
      | `NamespaceNotFound`, `NamespaceTerminating`(새로 추가), `WorkspaceQuotaNotReady` | `TENANT_NOT_READY`(낡은 `Ready`, `component-operator-tenant` 넘김 규칙) |
 
-  4. 만든 CR을 `WorkspaceResponse`로 돌려준다.
-- **에러 우선순위**: 쿠버네티스는 Quota admission(403)을 이름 중복 검사(409)보다 먼저 한다. 그래서 정리 중인 것을 포함해 이미 10개면, 같은 이름이 있거나 정리 중이어도 `WORKSPACE_LIMIT_EXCEEDED`다. 순서는 `Tenant` 준비 → 한도 → 이름이다.
+  5. 만든 CR을 `WorkspaceResponse`로 돌려준다.
+- **에러 우선순위**: `Tenant` 준비 → 이름 → 한도다. 이름을 먼저 조회하므로, 이미 10개여도 같은 이름이 있거나 정리 중이면 이름 코드다. 경합으로 2단계를 지나친 경우에만 쿠버네티스 순서(Quota 403이 이름 409보다 먼저)를 따른다.
 - **에러 케이스**
 
   | 상황 | 에러 식별자 | 결과 |
@@ -98,7 +99,7 @@ job API와 같다(`docs/004-api-job-create/spec.md` "검사 순서").
 | 상황 | 결과 |
 |---|---|
 | 같은 유저가 한도보다 많이 동시에 생성 | Quota가 원자적으로 막아 10개까지만 201, 나머지 `WORKSPACE_LIMIT_EXCEEDED` |
-| 같은 이름으로 동시에 생성 | 하나만 201(API 서버 이름 유일성), 나머지 `WORKSPACE_NAME_DUPLICATED`. 마지막 한 자리를 두고 겹치면 `WORKSPACE_LIMIT_EXCEEDED`일 수 있다 |
+| 같은 이름으로 동시에 생성 | 하나만 201(API 서버 이름 유일성), 나머지 `WORKSPACE_NAME_DUPLICATED`. 마지막 한 자리를 두고 겹치면 `WORKSPACE_LIMIT_EXCEEDED`일 수 있다. 이름 조회를 함께 지나친 진 요청은 Quota를 약 5분 쓴다("실패한 생성과 Quota") |
 | 다른 유저가 같은 이름 | 둘 다 201(네임스페이스가 다르다) |
 | 응답을 못 받은 클라이언트의 재시도 | 첫 요청이 만들었으면 `WORKSPACE_NAME_DUPLICATED`. 멱등 키는 범위 밖 |
 | `Tenant`가 없는 유저가 동시에 생성 | `ensure`가 멱등이라 `Tenant` 하나, 모두 `TENANT_NOT_READY` |
@@ -106,8 +107,12 @@ job API와 같다(`docs/004-api-job-create/spec.md` "검사 순서").
 ### 삭제 직후의 한도
 - 쿠버네티스 Quota 사용량은 CR이 사라진 뒤 조금 늦게 줄어든다(`domain-workspace-crd` 실측). 10개에서 하나를 지우고 곧바로 만들면 잠깐 `WORKSPACE_LIMIT_EXCEEDED`가 날 수 있다.
 - **받아들인다.** 앱이 개수를 따로 세면 Quota에 맡긴 원자성을 잃는다. 대신 메시지에 "방금 지웠다면 잠시 후 다시"를 넣는다.
-- 실패한 생성 요청(이름 중복 등)도 Quota 사용량을 잠깐 올렸다가 Quota 컨트롤러가 다시 셀 때 되돌린다(쿠버네티스 일반 동작, 이 클러스터에서는 실측하지 않음). 그래서 중복 요청을 되풀이하면 한도 아래에서도 잠깐 `WORKSPACE_LIMIT_EXCEEDED`가 날 수 있다. 같은 이유로 받아들인다.
-- 클러스터 테스트는 지운 직후나 실패한 생성 직후에 같은 한도에서 다시 만드는 순서로 짜지 않는다. 이름 중복·정리 중 이름 테스트는 한도에 여유가 있을 때 돌린다.
+- 클러스터 테스트는 지운 직후에 같은 한도에서 다시 만드는 순서로 짜지 않는다.
+
+### 실패한 생성과 Quota
+- 이름이 겹쳐 거절된 생성(409)도 Quota 사용량을 1 올린다. Quota admission이 저장보다 먼저 사용량을 올리기 때문이다. 이 값은 Quota 컨트롤러가 다시 셀 때(k3d 실측 약 5분, 기본 동기 주기) 돌아온다. 그래서 9개를 가진 유저가 중복 이름을 한 번 보내면 10번째를 최대 5분 동안 만들 수 없다.
+- **생성 전에 이름을 조회해 막는다**(2단계). 요청마다 GET이 하나 늘지만, 흔한 경우(같은 이름 재시도, 정리 중 이름)는 Quota를 건드리지 않는다. 남는 것은 같은 이름의 동시 생성 경합뿐이고, 이는 받아들인다.
+- 클러스터 테스트가 확인한다: 9개일 때 중복·정리 중 이름을 보낸 뒤에도 10번째가 바로 만들어진다.
 
 ## API: workspace 목록
 - **Method & Path**: `GET /api/v1/workspaces`
@@ -185,7 +190,7 @@ job API와 같다(`docs/004-api-job-create/spec.md` "검사 순서").
 | 확인할 것 | 어디서 |
 |---|---|
 | 입력 검증, 401, 상태 계산, 정렬, 404 규칙, 저장소 예외 → 에러 코드 변환 | 단위(가짜 저장소, `TestClient`) |
-| API 서비스 계정 권한으로 한 바퀴, 한도 11번째, 정리 중 이름, 목록의 `deleting`, `Tenant` 준비 전 400과 `ensure` 뒤 성공 | 클러스터, 서비스 수준(`tests/k8s/`, k3d + 테스트 안에서 tenant operator 실행) |
+| API 서비스 계정 권한으로 한 바퀴, 한도 11번째, 정리 중 이름, 목록의 `deleting`, 9개일 때 중복·정리 중 이름 뒤 10번째 성공(Quota 미사용), `Tenant` 준비 전 400과 `ensure` 뒤 성공 | 클러스터, 서비스 수준(`tests/k8s/`, k3d + 테스트 안에서 tenant operator 실행) |
 | 네임스페이스 종료 중 생성 → `NamespaceTerminating` | 클러스터, 저장소 수준(operator 없음). 서비스에서는 `Tenant` 확인이 먼저 걸러 변환까지 가지 않을 수 있다 |
 | 같은 이름 중복(409) | 저장소 변환은 기존 클러스터 테스트, 서비스 분기는 단위 |
 

@@ -186,8 +186,8 @@ async def test_create_limit_exceeded(
     )
 
 
-# 한도가 이름보다 먼저다: 꽉 찼으면 같은 이름이어도 한도 초과다.
-async def test_create_limit_before_name(
+# 이름이 한도보다 먼저다: 꽉 찼어도 같은 이름이면 중복이고, 생성(Quota)을 부르지 않는다.
+async def test_create_name_before_limit(
     service: WorkspaceService, workspaces: FakeWorkspaceRepository
 ) -> None:
     for i in range(workspaces.limit - 1):
@@ -195,12 +195,13 @@ async def test_create_limit_before_name(
     workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC)
 
     await _expect(
-        ErrorEnum.WORKSPACE_LIMIT_EXCEEDED,
+        ErrorEnum.WORKSPACE_NAME_DUPLICATED,
         service.create(owner=_OWNER, request=_request()),
     )
+    assert "create" not in workspaces.calls
 
 
-# 같은 이름이 있으면 중복, 정리 중이면 정리 중이다(조회로 가른다).
+# 같은 이름이 있으면 중복, 정리 중이면 정리 중이다. 먼저 조회해 생성(Quota)을 부르지 않는다.
 @pytest.mark.parametrize(
     ("deleting", "expected"),
     [
@@ -219,19 +220,34 @@ async def test_create_name_conflict(
     )
 
     await _expect(expected, service.create(owner=_OWNER, request=_request()))
+    assert workspaces.calls == ["get"]
 
 
-# 409 뒤 조회 사이에 사라졌으면(정리가 끝남) 정리 중으로 다시 시도를 안내한다.
-async def test_create_name_conflict_then_gone(
-    service: WorkspaceService, workspaces: FakeWorkspaceRepository
+# 경합: 먼저 조회할 때는 없었는데 생성이 409면, 다시 조회해 가른다.
+# 그 조회에서도 사라졌으면(정리가 끝남) 정리 중으로 다시 시도를 안내한다.
+@pytest.mark.parametrize(
+    ("deleting", "next_get", "expected"),
+    [
+        (False, [None], ErrorEnum.WORKSPACE_NAME_DUPLICATED),
+        (True, [None], ErrorEnum.WORKSPACE_NAME_DELETING),
+        (True, [None, None], ErrorEnum.WORKSPACE_NAME_DELETING),
+    ],
+    ids=["appeared", "appeared-deleting", "then-gone"],
+)
+async def test_create_name_race(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    deleting: bool,
+    next_get: list[None],
+    expected: ErrorEnum,
 ) -> None:
-    workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC, deleting=True)
-    workspaces.next_get = [None]
-
-    await _expect(
-        ErrorEnum.WORKSPACE_NAME_DELETING,
-        service.create(owner=_OWNER, request=_request()),
+    workspaces.put(
+        owner_id=_OWNER.id, name="ml-practice", spec=_SPEC, deleting=deleting
     )
+    workspaces.next_get = list(next_get)
+
+    await _expect(expected, service.create(owner=_OWNER, request=_request()))
+    assert workspaces.calls == ["get", "create", "get"]
 
 
 # 다른 유저의 같은 이름은 상관없다(네임스페이스가 다르다).

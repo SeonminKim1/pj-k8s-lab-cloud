@@ -1,7 +1,8 @@
 """workspace 생성·목록·상세·삭제 규칙. 원하는 상태는 `Workspace` CR에 두고 저장소로 다룬다.
 
 개수 한도와 이름 중복은 쿠버네티스(Quota, 이름 유일성)가 원자적으로 지킨다. 이 서비스는
-`Tenant` 준비 여부를 먼저 보고, 저장소 예외를 에러 코드로 바꾼다(spec "workspace 생성" 예외 변환표).
+`Tenant` 준비 여부를 먼저 보고, 같은 이름을 미리 조회해 실패할 생성으로 Quota를 쓰지 않게 하며,
+저장소 예외를 에러 코드로 바꾼다(spec "workspace 생성" 예외 변환표, "실패한 생성과 Quota").
 """
 
 from src.core.exception.my_exception import ErrorEnum, MyApiError
@@ -42,9 +43,17 @@ class WorkspaceService:
     ) -> WorkspaceResponse:
         """`Tenant`가 `Ready`일 때만 CR을 만든다. 하위 리소스는 operator가 만든다.
 
-        에러 우선순위는 준비 중 → 한도 → 이름이다. 한도는 쿠버네티스가 이름보다 먼저 본다.
+        에러 우선순위는 준비 중 → 이름 → 한도다. 이름을 먼저 조회하는 이유: 이름이 겹쳐 거절된
+        생성(409)도 Quota 사용량을 올리고, Quota 컨트롤러가 다시 셀 때(약 5분, 실측)까지 남는다.
         """
         await self._require_ready_tenant(owner.id)
+        existing = await self._workspaces.get(owner.id, request.name)
+        if existing is not None:
+            raise MyApiError(
+                ErrorEnum.WORKSPACE_NAME_DELETING
+                if existing.deleting
+                else ErrorEnum.WORKSPACE_NAME_DUPLICATED
+            )
         # 생성 시 desiredState는 항상 Running이다(모델 기본값). 요청에는 이 필드가 없다.
         spec = WorkspaceSpec(type=request.type, size=request.size)
         try:
@@ -54,6 +63,7 @@ class WorkspaceService:
         except WorkspaceQuotaExceeded:
             raise MyApiError(ErrorEnum.WORKSPACE_LIMIT_EXCEEDED) from None
         except WorkspaceAlreadyExists:
+            # 조회와 생성 사이에 같은 이름이 생긴 경합(동시 요청). 이때만 Quota가 잠깐 더 쓰인다.
             raise MyApiError(
                 await self._name_conflict(owner.id, request.name)
             ) from None

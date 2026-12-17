@@ -15,8 +15,8 @@ class ErrorEnum(Enum):
         400,
         WORKSPACE_NAME_RULE,
     )
-    # 정리 중인 것도 개수에 들어간다. 삭제 직후·실패한 생성 직후에는 Quota 사용량이 늦게 줄어
-    # 한도 아래에서도 잠깐 날 수 있다(spec "삭제 직후의 한도").
+    # 정리 중인 것도 개수에 들어간다. 삭제 직후나 같은 이름 동시 생성 경합 뒤에는 Quota 사용량이
+    # 늦게 줄어 한도 아래에서도 날 수 있다(spec "삭제 직후의 한도", "실패한 생성과 Quota").
     WORKSPACE_LIMIT_EXCEEDED = (
         "workspace_limit_exceeded",
         400,

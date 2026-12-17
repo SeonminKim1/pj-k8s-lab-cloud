@@ -4,7 +4,6 @@
 operator는 짧은 주기(`OPERATOR_TEST_ENV`)로 돈다.
 """
 
-from collections.abc import Iterator
 from typing import Any
 
 import pytest
@@ -44,31 +43,6 @@ def _namespace_exists(core_api: client.CoreV1Api, name: str) -> bool:
             return False
         raise
     return True
-
-
-@pytest.fixture
-def tenant_name(custom_api: client.CustomObjectsApi) -> Iterator[str]:
-    """테스트마다 새 Tenant. 끝나면 지운다(operator가 돌고 있어 finalizer가 바로 떨어진다)."""
-    name = new_test_name()
-    custom_api.create_cluster_custom_object(
-        "k8slab.io",
-        "v1alpha1",
-        "tenants",
-        {
-            "apiVersion": "k8slab.io/v1alpha1",
-            "kind": "Tenant",
-            "metadata": {"name": name},
-            "spec": {},
-        },
-    )
-    yield name
-    try:
-        custom_api.delete_cluster_custom_object(
-            "k8slab.io", "v1alpha1", "tenants", name
-        )
-    except client.ApiException as error:
-        if error.status != 404:
-            raise
 
 
 def _wait_ready(custom_api: client.CustomObjectsApi, name: str) -> None:

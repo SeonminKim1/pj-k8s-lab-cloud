@@ -66,7 +66,7 @@
 - `Tenant`를 `Ready`로 만드는 데는 기존 `operator_process` fixture(tenant operator)를 쓴다.
 - 유저 네임스페이스는 `namespace` fixture로 만들지 않고, `Tenant`를 만들어 operator가 만들게 한다(직접 만든 네임스페이스는 남의 것으로 보여 `Ready`가 되지 않는다). `test_operator_tenant.py`의 Tenant fixture를 `tests/k8s/conftest.py`로 올려 함께 쓴다.
 - 정리 중 상태는 관리자 클라이언트(`custom_api`)로 CR에 테스트 finalizer를 달고 지워 만든다. 테스트 끝에 finalizer를 뗀다.
-- 저장소 수준에서 이미 확인한 것(정리 중 `deleting`, Quota 동시 생성)은 다시 하지 않는다. 서비스 클러스터 테스트는 다음만 본다: API 서비스 계정 권한으로 생성·목록·상세·삭제 한 바퀴, 11번째 생성 `WORKSPACE_LIMIT_EXCEEDED`, 정리 중 이름 `WORKSPACE_NAME_DELETING`, 목록의 `deleting`, `Tenant`가 없으면 `TENANT_NOT_READY`였다가 `Ready`가 된 뒤 생성 성공.
+- 저장소 수준에서 이미 확인한 것(정리 중 `deleting`, Quota 동시 생성)은 다시 하지 않는다. 서비스 클러스터 테스트는 다음만 본다: API 서비스 계정 권한으로 생성·목록·상세·삭제 한 바퀴, 11번째 생성 `WORKSPACE_LIMIT_EXCEEDED`, 정리 중 이름 `WORKSPACE_NAME_DELETING`, 목록의 `deleting`, 9개일 때 중복·정리 중 이름 뒤 10번째 성공(T6에서 추가, 이름 선조회 확인), `Tenant`가 없으면 `TENANT_NOT_READY`였다가 `Ready`가 된 뒤 생성 성공.
 - 네임스페이스 종료 중 변환은 서비스 수준에서 재현하지 않는다. `Tenant` 조회가 먼저 걸러 변환까지 가지 않을 수 있고, 종료 중 네임스페이스에 operator가 apply하면 403 로그가 `operator_process`의 권한 거절 검사에 걸린다. 저장소 클러스터 테스트로 확인한다.
 
 ### 문서
