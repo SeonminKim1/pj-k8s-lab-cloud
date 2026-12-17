@@ -8,6 +8,8 @@
 - ✔ T2 요청·응답 스키마: `WorkspaceStatusValue`·`DesiredStateValue`를 CR 값 목록에서 함수형 `StrEnum`으로 만들고, 소문자 변환은 `_to_response_value` 한 곳. 상태 계산 `response_status`, `reason`은 `failed`일 때만. 단위 474 통과
 - ✔ T3 `NamespaceTerminating`·에러 항목: 403 `being terminated` 변환(이전 500), `WORKSPACE_LIMIT_EXCEEDED`·`NAME_DUPLICATED`·`NAME_DELETING`·`TENANT_NOT_READY`. 종료 중 네임스페이스는 finalizer로 붙잡아 클러스터에서 재현. `docs/008-domain-workspace-crd/spec.md` 에러 표 한 줄 갱신
 - ■ 2단계 완료 — 다음: 3단계 T4 (workspace 서비스)
+- ✔ T4 workspace 서비스: `Tenant` 확인 → 생성 → 예외 변환, 409 뒤 조회로 중복·정리 중 구분, 상세·삭제는 형식이 틀리면 쿠버네티스를 부르지 않고 404. 가짜 저장소는 admission 순서(한도 → 이름)를 흉내. 리뷰 반영: 정렬 테스트가 정렬 없이도 통과하던 것을 고치고 변이 3종으로 확인. 단위 517 통과
+- ■ 3단계 완료 — 다음: 4단계 T5 (라우터 연결과 HTTP 테스트)
 
 ## spec과 달라진 점
 - 없음

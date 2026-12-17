@@ -1,10 +1,33 @@
 """여러 테스트가 함께 쓰는 가짜 객체."""
 
-from datetime import datetime
+from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
+from enum import Enum
 
 from src.core.auth_settings import AuthSettings
+from src.models.k8s_names import namespace_for
+from src.models.tenant_models import (
+    MAX_WORKSPACES_PER_USER,
+    Tenant,
+    TenantPhase,
+    TenantStatus,
+)
 from src.models.user_models import User
+from src.models.workspace_models import (
+    Workspace,
+    WorkspacePhase,
+    WorkspaceSpec,
+    WorkspaceStatus,
+)
 from src.repository.user_repository import UserEmailConflictError, UserIdConflictError
+from src.repository.workspace_repository import (
+    NamespaceNotFound,
+    NamespaceTerminating,
+    WorkspaceAlreadyExists,
+    WorkspaceNotFound,
+    WorkspaceQuotaExceeded,
+    WorkspaceQuotaNotReady,
+)
 from src.services.token_service import TokenService
 
 # 라우터 테스트가 쓰는 고정 JWT 키(32바이트 이상).
@@ -58,15 +81,158 @@ class FakeUserRepository:
         return next((u for u in self.users if u.id == user_id), None)
 
 
+def make_tenant(
+    user_id: str,
+    *,
+    phase: TenantPhase | None = TenantPhase.READY,
+    deleting: bool = False,
+) -> Tenant:
+    """테스트용 Tenant. 기본은 Ready."""
+    return Tenant(
+        name=user_id,
+        uid=f"tenant-uid-{user_id}",
+        deleting=deleting,
+        created_at=datetime(2026, 12, 1, tzinfo=UTC),
+        status=TenantStatus(phase=phase, namespace=namespace_for(user_id)),
+    )
+
+
 class FakeTenantRepository:
-    """`ensure`를 부른 유저 ID를 기록한다. `error`를 정해 두면 그 예외를 던진다."""
+    """메모리 Tenant 저장소. `ensure`를 부른 유저 ID를 기록한다.
+
+    `error`를 정해 두면 `ensure`가 그 예외를 던진다(`get`은 `get_error`).
+    `ensure`로 만든 Tenant는 status가 없다(operator가 아직 반영하지 않음).
+    """
 
     def __init__(self, error: BaseException | None = None) -> None:
         self.ensured: list[str] = []
         self.error = error
+        self.get_error: BaseException | None = None
+        self.tenants: dict[str, Tenant] = {}
 
-    async def ensure(self, user_id: str) -> object:
+    async def ensure(self, user_id: str) -> Tenant:
         self.ensured.append(user_id)
         if self.error is not None:
             raise self.error
-        return object()
+        return self.tenants.setdefault(user_id, make_tenant(user_id, phase=None))
+
+    async def get(self, user_id: str) -> Tenant | None:
+        if self.get_error is not None:
+            raise self.get_error
+        return self.tenants.get(user_id)
+
+
+class NamespaceState(Enum):
+    """가짜 유저 네임스페이스의 상태. 생성 거절 원인을 흉내 낸다."""
+
+    READY = "ready"
+    MISSING = "missing"
+    TERMINATING = "terminating"
+    QUOTA_NOT_READY = "quota_not_ready"
+
+
+@dataclass
+class _FakeNamespace:
+    state: NamespaceState = NamespaceState.READY
+    workspaces: dict[str, Workspace] = field(default_factory=dict)
+
+
+class FakeWorkspaceRepository:
+    """메모리 Workspace 저장소. 쿠버네티스가 지키는 규칙을 흉내 낸다.
+
+    - 정리 중인 것을 포함해 `limit`개면 Quota 거절(이름 검사보다 먼저, 실제 admission 순서).
+    - 같은 이름이면(정리 중 포함) 이미 있음.
+    - 네임스페이스 상태(`namespace_state`)에 따라 없음·종료 중·Quota 미준비.
+    - `delete`는 `hold_on_delete`면 정리 중으로 남기고, 아니면 바로 지운다.
+    생성 시각은 1초씩 늘린다(쿠버네티스처럼 초 단위).
+    """
+
+    def __init__(self, limit: int = MAX_WORKSPACES_PER_USER) -> None:
+        self.limit = limit
+        self.hold_on_delete = False
+        self.namespaces: dict[str, _FakeNamespace] = {}
+        self.calls: list[str] = []
+        # `get`이 돌려줄 값을 한 번 바꾼다(조회 사이에 상태가 바뀐 경합을 흉내).
+        self.next_get: list[Workspace | None] = []
+        self.delete_error: BaseException | None = None
+        self._clock = datetime(2026, 12, 17, 9, 0, 0, tzinfo=UTC)
+
+    def namespace_state(self, owner_id: str, state: NamespaceState) -> None:
+        self._namespace(owner_id).state = state
+
+    def put(
+        self,
+        *,
+        owner_id: str,
+        name: str,
+        spec: WorkspaceSpec,
+        phase: WorkspacePhase | None = None,
+        reason: str | None = None,
+        deleting: bool = False,
+        created_at: datetime | None = None,
+    ) -> Workspace:
+        """테스트가 CR을 직접 넣는다(operator가 쓴 status·정리 중 상태 포함)."""
+        workspace = Workspace(
+            name=name,
+            namespace=namespace_for(owner_id),
+            uid=f"uid-{owner_id}-{name}",
+            generation=1,
+            created_at=created_at or self._tick(),
+            deleting=deleting,
+            spec=spec,
+            status=WorkspaceStatus(phase=phase, reason=reason),
+        )
+        self._namespace(owner_id).workspaces[name] = workspace
+        return workspace
+
+    async def create(
+        self, *, owner_id: str, name: str, spec: WorkspaceSpec
+    ) -> Workspace:
+        self.calls.append("create")
+        namespace = self.namespaces.get(owner_id)
+        state = namespace.state if namespace else NamespaceState.MISSING
+        if state is NamespaceState.MISSING:
+            raise NamespaceNotFound
+        if state is NamespaceState.TERMINATING:
+            raise NamespaceTerminating
+        if state is NamespaceState.QUOTA_NOT_READY:
+            raise WorkspaceQuotaNotReady
+        assert namespace is not None
+        if len(namespace.workspaces) >= self.limit:
+            raise WorkspaceQuotaExceeded
+        if name in namespace.workspaces:
+            raise WorkspaceAlreadyExists
+        return self.put(owner_id=owner_id, name=name, spec=spec)
+
+    async def get(self, owner_id: str, name: str) -> Workspace | None:
+        self.calls.append("get")
+        if self.next_get:
+            return self.next_get.pop(0)
+        namespace = self.namespaces.get(owner_id)
+        return namespace.workspaces.get(name) if namespace else None
+
+    async def delete(self, owner_id: str, name: str) -> None:
+        self.calls.append("delete")
+        if self.delete_error is not None:
+            raise self.delete_error
+        namespace = self.namespaces.get(owner_id)
+        if namespace is None or name not in namespace.workspaces:
+            raise WorkspaceNotFound
+        if self.hold_on_delete:
+            current = namespace.workspaces[name]
+            namespace.workspaces[name] = current.model_copy(update={"deleting": True})
+        else:
+            del namespace.workspaces[name]
+
+    async def list(self, owner_id: str) -> list[Workspace]:
+        self.calls.append("list")
+        namespace = self.namespaces.get(owner_id)
+        # 쿠버네티스는 정렬을 보장하지 않으므로 역순으로 돌려 서비스의 정렬을 확인한다.
+        return list(reversed(namespace.workspaces.values())) if namespace else []
+
+    def _namespace(self, owner_id: str) -> _FakeNamespace:
+        return self.namespaces.setdefault(owner_id, _FakeNamespace())
+
+    def _tick(self) -> datetime:
+        self._clock += timedelta(seconds=1)
+        return self._clock
