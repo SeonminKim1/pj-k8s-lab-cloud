@@ -1,0 +1,205 @@
+from datetime import UTC, datetime
+from typing import Any
+
+import pytest
+from pydantic import ValidationError
+
+from src.core.exception.my_exception import ErrorEnum
+from src.core.exception.validation import error_for_validation
+from src.models.workspace_models import (
+    Workspace,
+    WorkspaceDesiredState,
+    WorkspacePhase,
+    WorkspaceSize,
+    WorkspaceSpec,
+    WorkspaceStatus,
+    WorkspaceType,
+)
+from src.schemas.workspace_request import (
+    CREATE_WORKSPACE_EXAMPLES,
+    CreateWorkspaceRequest,
+)
+from src.schemas.workspace_response import (
+    WORKSPACE_LIST_RESPONSE_EXAMPLE,
+    WORKSPACE_RESPONSE_EXAMPLE,
+    DesiredStateValue,
+    WorkspaceListResponse,
+    WorkspaceResponse,
+    WorkspaceStatusValue,
+    response_status,
+)
+
+_CREATED = datetime(2026, 12, 17, 9, 30, 0, tzinfo=UTC)
+
+
+def _workspace(
+    *,
+    phase: WorkspacePhase | None = None,
+    reason: str | None = None,
+    deleting: bool = False,
+    desired_state: WorkspaceDesiredState = WorkspaceDesiredState.RUNNING,
+) -> Workspace:
+    return Workspace(
+        name="ml-practice",
+        namespace="user-u3f9c2a1b7d0e",
+        uid="0b8e3f1a-0000-4000-8000-000000000001",
+        generation=1,
+        created_at=_CREATED,
+        deleting=deleting,
+        spec=WorkspaceSpec(
+            type=WorkspaceType.NOTEBOOK,
+            size=WorkspaceSize.MEDIUM,
+            desired_state=desired_state,
+        ),
+        status=WorkspaceStatus(phase=phase, reason=reason),
+    )
+
+
+def _first_error(body: Any) -> ErrorEnum:
+    """요청 모델 검증 에러를 FastAPI가 붙이는 것처럼 ("body", ...) loc로 바꿔 코드를 고른다."""
+    with pytest.raises(ValidationError) as exc_info:
+        CreateWorkspaceRequest.model_validate(body)
+    errors = [{"loc": ("body", *e["loc"])} for e in exc_info.value.errors()]
+    return error_for_validation(errors)
+
+
+# 응답 상태 값은 CR phase를 소문자로 바꾼 것에 `deleting`을 더한 것이다(값을 따로 적지 않는다).
+def test_status_values_come_from_phase() -> None:
+    expected = [phase.value.lower() for phase in WorkspacePhase] + ["deleting"]
+    assert [member.value for member in WorkspaceStatusValue] == expected
+
+
+# 응답 desired_state 값은 CR desiredState를 소문자로 바꾼 것이다.
+def test_desired_state_values_come_from_spec() -> None:
+    expected = [state.value.lower() for state in WorkspaceDesiredState]
+    assert [member.value for member in DesiredStateValue] == expected
+
+
+# spec "상태 계산" 표의 줄마다.
+@pytest.mark.parametrize(
+    ("phase", "deleting", "expected"),
+    [
+        (None, False, "pending"),  # operator가 아직 안 씀
+        (WorkspacePhase.PENDING, False, "pending"),
+        (WorkspacePhase.RUNNING, False, "running"),
+        (WorkspacePhase.STOPPED, False, "stopped"),
+        (WorkspacePhase.FAILED, False, "failed"),
+        (None, True, "deleting"),  # 정리 중이면 phase와 상관없이
+        (WorkspacePhase.RUNNING, True, "deleting"),
+        (WorkspacePhase.FAILED, True, "deleting"),
+    ],
+)
+def test_response_status(
+    phase: WorkspacePhase | None, deleting: bool, expected: str
+) -> None:
+    assert response_status(_workspace(phase=phase, deleting=deleting)) == expected
+
+
+# CR에서 공개 필드만 옮기고, 상태·원하는 상태는 소문자다. 내부 값은 담지 않는다.
+def test_from_workspace() -> None:
+    response = WorkspaceResponse.from_workspace(
+        _workspace(desired_state=WorkspaceDesiredState.STOPPED)
+    )
+    assert response.model_dump(mode="json") == {
+        "name": "ml-practice",
+        "type": "notebook",
+        "size": "medium",
+        "desired_state": "stopped",
+        "status": "pending",
+        "reason": None,
+        "created_at": "2026-12-17T09:30:00.000Z",
+    }
+
+
+# reason은 응답 상태가 failed일 때만 나간다. 정리 중이면 phase가 Failed여도 null이다.
+@pytest.mark.parametrize(
+    ("phase", "deleting", "expected"),
+    [
+        (WorkspacePhase.FAILED, False, "quota_exceeded"),
+        (WorkspacePhase.FAILED, True, None),
+        (
+            WorkspacePhase.RUNNING,
+            False,
+            None,
+        ),  # 낡은 reason이 남아 있어도 내보내지 않는다
+    ],
+)
+def test_reason_only_when_failed(
+    phase: WorkspacePhase, deleting: bool, expected: str | None
+) -> None:
+    workspace = _workspace(phase=phase, reason="quota_exceeded", deleting=deleting)
+    assert WorkspaceResponse.from_workspace(workspace).reason == expected
+
+
+# 크기를 생략하면 small이고, type은 WorkspaceType 값으로 받는다. 정의되지 않은 필드는 버린다.
+def test_default_size_and_extra_ignored() -> None:
+    request = CreateWorkspaceRequest.model_validate(
+        {
+            "name": "ml-practice",
+            "type": "notebook",
+            "owner_id": "intruder",
+            "desired_state": "stopped",
+        }
+    )
+    assert request.size is WorkspaceSize.SMALL
+    assert request.type is WorkspaceType.NOTEBOOK
+    assert set(request.model_dump()) == {"name", "type", "size"}
+
+
+# 각 필드 하나만 틀리면 그 필드의 코드다.
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        ({"type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "Ab", "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "a" * 31, "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "", "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "1a", "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "a-", "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "a b", "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": 1, "type": "notebook"}, ErrorEnum.WORKSPACE_INVALID_NAME),
+        ({"name": "ok"}, ErrorEnum.INVALID_PARAMETER),
+        ({"name": "ok", "type": "web"}, ErrorEnum.INVALID_PARAMETER),
+        (
+            {"name": "ok", "type": "notebook", "size": "huge"},
+            ErrorEnum.INVALID_PARAMETER,
+        ),
+    ],
+)
+def test_field_error_codes(body: Any, expected: ErrorEnum) -> None:
+    assert _first_error(body) is expected
+
+
+# 여러 필드가 함께 틀리면 선언 순서(name → type → size)상 첫 필드의 코드다.
+@pytest.mark.parametrize(
+    ("body", "expected"),
+    [
+        (
+            {"name": "Bad", "type": "web", "size": "huge"},
+            ErrorEnum.WORKSPACE_INVALID_NAME,
+        ),
+        ({"name": "ok", "type": "web", "size": "huge"}, ErrorEnum.INVALID_PARAMETER),
+    ],
+)
+def test_first_field_wins(body: Any, expected: ErrorEnum) -> None:
+    assert _first_error(body) is expected
+
+
+# 요청 example은 요청 모델로 통과한다.
+@pytest.mark.parametrize("name", list(CREATE_WORKSPACE_EXAMPLES))
+def test_request_examples_are_valid(name: str) -> None:
+    CreateWorkspaceRequest.model_validate(CREATE_WORKSPACE_EXAMPLES[name]["value"])
+
+
+# 응답 example은 응답 모델로 검증되고, 직렬화해도 같은 값이다.
+def test_response_examples_are_valid() -> None:
+    response = WorkspaceResponse.model_validate(WORKSPACE_RESPONSE_EXAMPLE)
+    assert response.model_dump(mode="json") == WORKSPACE_RESPONSE_EXAMPLE
+    listing = WorkspaceListResponse.model_validate(WORKSPACE_LIST_RESPONSE_EXAMPLE)
+    assert listing.model_dump(mode="json") == WORKSPACE_LIST_RESPONSE_EXAMPLE
+
+
+# Failed인데 operator가 reason을 아직 쓰지 않았으면 null이다.
+def test_failed_without_reason() -> None:
+    workspace = _workspace(phase=WorkspacePhase.FAILED)
+    assert WorkspaceResponse.from_workspace(workspace).reason is None
