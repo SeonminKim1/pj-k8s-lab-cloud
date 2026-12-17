@@ -7,6 +7,9 @@ from src.models.k8s_names import (
     WorkspaceName,
     is_image_ref,
     is_job_name,
+    is_label_key,
+    is_label_value,
+    is_namespace_name,
     is_user_id,
     is_workspace_name,
     namespace_for,
@@ -106,3 +109,61 @@ def test_is_workspace_name(value: str, expected: bool) -> None:
     if not expected:
         with pytest.raises(ValidationError):
             TypeAdapter(WorkspaceName).validate_python(value)
+
+
+# 네임스페이스 이름: DNS-1123 label, 63자 이하.
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("kube-system", True),
+        ("0ns", True),
+        ("a" * 63, True),
+        ("a" * 64, False),
+        ("", False),
+        ("Kube", False),
+        ("-a", False),
+        ("a.b", False),
+    ],
+)
+def test_is_namespace_name(value: str, expected: bool) -> None:
+    assert is_namespace_name(value) is expected
+
+
+# 라벨 키: `[접두사/]이름`. 이름은 63자·영숫자 시작·끝, 접두사는 DNS subdomain.
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("app", True),
+        ("app.kubernetes.io/name", True),
+        ("k8slab.io/tenant", True),
+        ("My_Key.v1", True),
+        ("a" * 63, True),
+        ("a" * 64, False),
+        ("", False),
+        ("app/", False),
+        ("/name", False),
+        ("App.io/name", False),
+        ("a/b/c", False),
+        ("-app", False),
+        ("app name", False),
+    ],
+)
+def test_is_label_key(value: str, expected: bool) -> None:
+    assert is_label_key(value) is expected
+
+
+# 라벨 값: 빈 문자열도 되고, 그 밖은 라벨 이름과 같은 문법이다.
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("traefik", True),
+        ("", True),
+        ("v1.2_x-y", True),
+        ("a" * 64, False),
+        ("-x", False),
+        ("a/b", False),
+        ("a b", False),
+    ],
+)
+def test_is_label_value(value: str, expected: bool) -> None:
+    assert is_label_value(value) is expected

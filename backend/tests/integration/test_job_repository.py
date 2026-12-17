@@ -74,7 +74,7 @@ async def test_insert_stores_document(db: AsyncDatabase) -> None:
     assert document["is_deleted"] is False
     assert "id" not in document
     labels = document["resources"][0]["metadata"]["labels"]
-    assert labels["app.kubernetes.io/managed-by"] == "k8s-lab-operator"
+    assert labels["app.kubernetes.io/managed-by"] == "k8slab-operator"
 
 
 # 앱을 띄울 때마다 인덱스를 만들어도 에러가 없다.

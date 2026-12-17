@@ -6,19 +6,28 @@ from typing import Annotated
 
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from kubernetes.client import ApiClient, CustomObjectsApi
+from kubernetes.client import (
+    ApiClient,
+    CoreV1Api,
+    CustomObjectsApi,
+    NetworkingV1Api,
+    RbacAuthorizationV1Api,
+)
 from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
+from src.core.operator_settings import OperatorSettings
 from src.models.user_models import User
 from src.repository.job_repository import JobRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.k8s_service import K8sService
 from src.services.signup_service import SignupService
+from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
@@ -41,6 +50,22 @@ def build_tenant_repository(
 ) -> TenantRepository:
     """Tenant CR 저장소를 만든다. `CustomObjectsApi`는 클라이언트를 감싸기만 해 가볍다."""
     return TenantRepository(CustomObjectsApi(api_client), request_timeout_s)
+
+
+def build_tenant_service(
+    api_client: ApiClient, settings: OperatorSettings
+) -> TenantService:
+    """operator의 Tenant 반영 서비스를 만든다. operator startup이 한 번 부른다."""
+    return TenantService(
+        k8s=K8sService(
+            core=CoreV1Api(api_client),
+            networking=NetworkingV1Api(api_client),
+            rbac=RbacAuthorizationV1Api(api_client),
+            request_timeout_s=settings.request_timeout_s,
+        ),
+        tenants=build_tenant_repository(api_client, settings.request_timeout_s),
+        settings=settings,
+    )
 
 
 def build_hash_executor() -> ThreadPoolExecutor:

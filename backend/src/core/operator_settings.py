@@ -1,0 +1,112 @@
+"""operator 설정(환경 변수). 시작 때 한 번 읽고, 틀리면 RuntimeError로 operator가 시작하지 않는다.
+
+값의 의미와 기본값은 `docs/009-component-operator-tenant/spec.md` "설정"이 기준이다.
+"""
+
+import math
+import os
+import re
+from dataclasses import dataclass
+
+from kubernetes.utils import parse_quantity
+
+from src.core.k8s import load_k8s_request_timeout
+from src.models.k8s_names import is_label_key, is_label_value, is_namespace_name
+
+DEFAULT_QUOTA_CPU = "2"
+DEFAULT_QUOTA_MEMORY = "4Gi"
+DEFAULT_QUOTA_STORAGE = "100Gi"
+DEFAULT_QUOTA_PVC = "10"
+DEFAULT_INGRESS_NAMESPACE = "kube-system"
+DEFAULT_INGRESS_POD_LABEL = "app.kubernetes.io/name=traefik"
+DEFAULT_RECONCILE_INTERVAL_S = "60"
+DEFAULT_RETRY_S = "2"
+
+# 쿠버네티스 수량 문법(부호, ASCII 숫자, 접미사 하나). `parse_quantity`는 공백·`_`·`inf`·유니코드 숫자도
+# 받아, 그대로 매니페스트에 넣으면 API 서버가 거절하므로 문법을 먼저 맞춘다. 값의 크기는 검증하지 않는다.
+_QUANTITY_RE = re.compile(
+    r"[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+|Ki|Mi|Gi|Ti|Pi|Ei|n|u|m|k|M|G|T|P|E)?",
+    re.ASCII,
+)
+
+
+@dataclass(frozen=True)
+class OperatorSettings:
+    """operator가 쓰는 설정. 수량은 쿠버네티스 표기 문자열 그대로 매니페스트에 넣는다."""
+
+    quota_cpu: str
+    quota_memory: str
+    quota_storage: str
+    quota_pvc: int
+    ingress_namespace: str
+    ingress_pod_label: tuple[str, str]  # (키, 값)
+    reconcile_interval_s: float
+    retry_s: float
+    request_timeout_s: float
+
+
+def _quantity(name: str, default: str) -> str:
+    """0보다 큰 쿠버네티스 수량(`2`, `500m`, `4Gi` 등). 원래 문자열을 돌려준다."""
+    raw = os.getenv(name, default)
+    if _QUANTITY_RE.fullmatch(raw) is None:
+        raise RuntimeError(f"{name}는 쿠버네티스 수량(예: 2, 4Gi)이어야 합니다.")
+    value = parse_quantity(raw)
+    if value <= 0:
+        raise RuntimeError(f"{name}는 0보다 커야 합니다.")
+    return raw
+
+
+def _positive_int(name: str, default: str) -> int:
+    """1 이상의 정수(ASCII 숫자만)."""
+    raw = os.getenv(name, default)
+    # int()는 공백·`_`·`+`·유니코드 숫자도 받으므로 ASCII 숫자만 허용한다.
+    if not (raw.isascii() and raw.isdigit()) or int(raw) < 1:
+        raise RuntimeError(f"{name}는 1 이상의 정수여야 합니다.")
+    return int(raw)
+
+
+def _positive_seconds(name: str, default: str) -> float:
+    """0보다 큰 유한한 숫자(초)."""
+    raw = os.getenv(name, default)
+    try:
+        value = float(raw)
+    except ValueError:
+        raise RuntimeError(f"{name}는 0보다 큰 숫자(초)여야 합니다.") from None
+    # float()는 "nan"·"inf"도 받으므로 유한한 양수만 허용한다.
+    if not math.isfinite(value) or value <= 0:
+        raise RuntimeError(f"{name}는 0보다 큰 숫자(초)여야 합니다.")
+    return value
+
+
+def _namespace(name: str, default: str) -> str:
+    """네임스페이스 이름 형식."""
+    raw = os.getenv(name, default)
+    if not is_namespace_name(raw):
+        raise RuntimeError(f"{name}는 네임스페이스 이름 형식이어야 합니다.")
+    return raw
+
+
+def _label(name: str, default: str) -> tuple[str, str]:
+    """`키=값` 하나. 키·값이 라벨 문법에 맞아야 한다(틀리면 모든 apply가 거절되므로 시작 때 막는다)."""
+    raw = os.getenv(name, default)
+    key, sep, value = raw.partition("=")
+    if not sep or not is_label_key(key) or not is_label_value(value):
+        raise RuntimeError(f"{name}는 라벨 문법에 맞는 `키=값` 하나여야 합니다.")
+    return key, value
+
+
+def load_operator_settings() -> OperatorSettings:
+    """환경 변수를 읽어 설정을 만든다. 하나라도 틀리면 RuntimeError."""
+    return OperatorSettings(
+        quota_cpu=_quantity("TENANT_QUOTA_CPU", DEFAULT_QUOTA_CPU),
+        quota_memory=_quantity("TENANT_QUOTA_MEMORY", DEFAULT_QUOTA_MEMORY),
+        quota_storage=_quantity("TENANT_QUOTA_STORAGE", DEFAULT_QUOTA_STORAGE),
+        quota_pvc=_positive_int("TENANT_QUOTA_PVC", DEFAULT_QUOTA_PVC),
+        ingress_namespace=_namespace("INGRESS_NAMESPACE", DEFAULT_INGRESS_NAMESPACE),
+        ingress_pod_label=_label("INGRESS_POD_LABEL", DEFAULT_INGRESS_POD_LABEL),
+        reconcile_interval_s=_positive_seconds(
+            "OPERATOR_RECONCILE_INTERVAL_S", DEFAULT_RECONCILE_INTERVAL_S
+        ),
+        retry_s=_positive_seconds("OPERATOR_RETRY_S", DEFAULT_RETRY_S),
+        request_timeout_s=load_k8s_request_timeout(),
+    )

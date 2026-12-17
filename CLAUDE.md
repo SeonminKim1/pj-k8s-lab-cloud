@@ -13,7 +13,7 @@
 |---|---|---|
 | `backend/` | API + operator (Python, uv) | `backend/CLAUDE.md` → `.claude/stacks/fastapi.md` |
 | `console/` | 웹 콘솔 (React, npm) | `console/CLAUDE.md` → `.claude/stacks/react.md` |
-| `deploy/` | 클러스터 설정: CRD(`crds/`), 권한(`rbac/`), 로컬 k3d 설치 스크립트(`k3d/install.sh`) | 코드와 값 목록이 같아야 한다(`backend/tests/test_crd_schema.py`) |
+| `deploy/` | 클러스터 설정: CRD(`crds/`), API·operator 권한(`rbac/api.yaml`·`rbac/operator.yaml`), 로컬 k3d 설치 스크립트(`k3d/install.sh`) | 코드와 값 목록이 같아야 한다(`backend/tests/test_crd_schema.py`) |
 | `docs/` | 공통 설계·로드맵과 **모든** 기능 문서(`docs/NNN-<feature-name>/`) | |
 
 - **기능을 시작하기 전에 해당 폴더의 `CLAUDE.md`와 스택 파일을 먼저 읽는다**: `ui-*` 기능은 `console/CLAUDE.md`, 그 밖의 기능(`api-`·`component-`·`domain-`)은 `backend/CLAUDE.md`.
@@ -43,6 +43,8 @@
 - **로그인**은 이메일과 비밀번호로 한다. 이메일은 대소문자를 무시하고 유일하다.
 - **비밀번호**는 8~128자다. 해시로만 저장하고, 원문과 해시는 로그·에러 메시지·응답에 남기지 않는다.
 - **`Tenant`는 쿼터와 네임스페이스를 가진 계정 단위**다(클러스터 스코프, 이름은 유저 ID). 지금은 유저 하나에 하나다.
+- **`Tenant` 상태**(`Pending`/`Ready`/`Failed`)는 operator가 이전 값과 상관없이 매번 관찰 결과로 다시 계산한다. `Failed`도 종단 상태가 아니고, 일시적 오류(연결 끊김, 5xx)는 상태를 바꾸지 않는다.
+- **`Tenant`를 지우면** ownerReferences에 따라 유저 네임스페이스와 그 안의 모든 것이 함께 지워진다. 탈퇴 기능이 없어 운영자가 손으로 지울 때만 일어난다.
 - **`Tenant`는 가입할 때 만든다**: 유저를 저장(커밋)한 뒤 CR을 만들고, CR 생성이 실패해도 가입은 성공으로 둔다. workspace를 만들 때 `Tenant`가 없으면 멱등으로 다시 만든다(이때는 `Ready`가 아니므로 400 준비 중).
 - **노트북 접속 토큰**은 operator가 만들어 Secret에만 둔다. CR·목록 응답·로그에 남기지 않고, workspace 상세에서 소유자에게만 보여 준다.
 
@@ -53,6 +55,7 @@
 - **유저당 workspace 개수 제한**: 10개까지. ResourceQuota의 `count/workspaces.k8slab.io`로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 정리 중인 workspace도 지워질 때까지 개수에 들어간다(목록에서 어떻게 보일지는 `api-workspace` PRD에서 정한다).
 - **이름**: workspace 이름은 DNS-1035 label이고 CR 이름이다. 자기 workspace끼리 중복 불가. 같은 이름이 정리 중이면 400(중복과 다른 코드).
 - **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`만 갖는다(`list`·`watch`·쓰기 없음). Secret 권한은 클러스터 전체가 아니라 operator가 유저 네임스페이스마다 만드는 RoleBinding으로만 준다. CR의 `status` 서브리소스는 쓰지 못한다. 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
+- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다.
 
 ### API 경로
 - 모든 HTTP API는 `/api/v1` 아래에 둔다. 요청·응답 본문은 JSON이다.
@@ -84,7 +87,7 @@
 - API는 CR의 생성·`spec` 변경·삭제만 하고 바로 응답한다. 생성 성공을 보장하지 않으며, 유저는 `status`로 진행을 본다.
 - 하위 리소스에 쓰는 것은 operator뿐이다(server-side apply, scale, delete). operator는 kopf로 만들고, API와 **별도 프로세스**이며 하나만 실행한다.
 - operator가 만드는 리소스에는 `app.kubernetes.io/managed-by` 라벨과 소유 CR의 ownerReferences를 붙인다.
-- Watch 재연결은 kopf에 맡긴다. 이벤트를 놓칠 수 있으므로 객체별 타이머로 주기적으로 다시 맞춘다.
+- Watch 재연결은 kopf에 맡긴다. 이벤트를 놓칠 수 있으므로 객체별 반복 작업(kopf daemon)으로 주기적으로 다시 맞춘다.
 
 ### 과금
 - **사용 구간**: workspace가 Ready가 된 시각에 구간을 열고, 중지·삭제·실패·유휴 중지 시각에 닫는다. 요청 시각이 아니라 실제로 쓸 수 있었던 시간이 기준이다.

@@ -1,21 +1,54 @@
 """클러스터 테스트 공통 준비. 로컬 k3d(컨텍스트 `k3d-k8s-lab`)에만 붙는다.
 
-테스트는 `user-t<16진수>` 네임스페이스와 `t`로 시작하는 Tenant만 만들고 끝나면 지운다.
+테스트는 `user-t<16진수>`·`t<16진수>-client` 네임스페이스, `t`로 시작하는 Tenant,
+`kube-system`·`k8slab-system`의 `t`로 시작하는 Pod(NetworkPolicy 출처)만 만들고 끝나면 지운다.
 CRD·권한은 `deploy/k3d/install.sh`로 미리 설치해 둔다.
+
+operator를 쓰는 테스트(`operator_process`)는 operator를 하위 프로세스로 직접 띄운다.
+로컬에서 operator를 따로 켜 둔 채 돌리지 않는다(operator가 둘이 된다). 이 operator는 클러스터의 모든
+Tenant를 반영하므로, 로컬 API로 가입해 생긴 `u*` Tenant에도 kopf finalizer가 남는다(테스트 뒤 정리는 `t*`만).
 """
 
+import os
+import re
 import secrets
-from collections.abc import Iterator
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+from collections.abc import Callable, Iterator
 from pathlib import Path
 
 import pytest
+import yaml
 from kubernetes import client, config
 
 from src.core.k8s import build_k8s_api_client
 
 EXPECTED_CONTEXT = "k3d-k8s-lab"
 API_SERVICE_ACCOUNT = "system:serviceaccount:k8slab-system:k8slab-api"
+OPERATOR_NAMESPACE = "k8slab-system"
+OPERATOR_SERVICE_ACCOUNT_NAME = "k8slab-operator"
+# 테스트용 짧은 주기. 되돌림·회복 테스트가 이 주기 안에 끝난다.
+OPERATOR_TEST_ENV = {"OPERATOR_RECONCILE_INTERVAL_S": "2", "OPERATOR_RETRY_S": "0.5"}
+KOPF_FINALIZER = "kopf.zalando.org/KopfFinalizerMarker"
+# 하위 프로세스에 넘기지 않는 operator 설정(테스트가 기본값을 기대한다).
+_OPERATOR_ENV_NAMES = frozenset(
+    {
+        "TENANT_QUOTA_CPU",
+        "TENANT_QUOTA_MEMORY",
+        "TENANT_QUOTA_STORAGE",
+        "TENANT_QUOTA_PVC",
+        "INGRESS_NAMESPACE",
+        "INGRESS_POD_LABEL",
+        "K8S_REQUEST_TIMEOUT_S",
+    }
+)
+_DENIED = re.compile(r"forbidden|\b403\b", re.IGNORECASE)
 REPO_ROOT = Path(__file__).resolve().parents[3]
+BACKEND_ROOT = REPO_ROOT / "backend"
 INSTALL_SCRIPT = REPO_ROOT / "deploy" / "k3d" / "install.sh"
 
 
@@ -30,6 +63,18 @@ def pytest_collection_modifyitems(items: list[pytest.Item]) -> None:
 def new_test_name() -> str:
     """테스트용 리소스 이름 조각: `t` + 16진수 12자(유저 ID·workspace 이름 형식을 모두 만족)."""
     return "t" + secrets.token_hex(6)
+
+
+def wait_until(
+    check: Callable[[], bool], *, timeout_s: float, interval_s: float = 0.2
+) -> bool:
+    """check가 True가 될 때까지 기다린다. 시간 안에 되면 True."""
+    deadline = time.monotonic() + timeout_s
+    while time.monotonic() < deadline:
+        if check():
+            return True
+        time.sleep(interval_s)
+    return check()
 
 
 @pytest.fixture(scope="session")
@@ -61,6 +106,17 @@ def api_sa_client() -> client.ApiClient:
     return api_client
 
 
+@pytest.fixture(scope="session")
+def operator_sa_client() -> client.ApiClient:
+    """operator 서비스 계정으로 가장한 클라이언트. 권한 거절 확인용이다(실행은 `operator_process`)."""
+    api_client = build_k8s_api_client()
+    api_client.set_default_header(
+        "Impersonate-User",
+        f"system:serviceaccount:{OPERATOR_NAMESPACE}:{OPERATOR_SERVICE_ACCOUNT_NAME}",
+    )
+    return api_client
+
+
 @pytest.fixture
 def user_id() -> str:
     """테스트 유저 ID. 네임스페이스는 `user-{user_id}`."""
@@ -74,3 +130,149 @@ def namespace(core_api: client.CoreV1Api, user_id: str) -> Iterator[str]:
     core_api.create_namespace({"metadata": {"name": name}})
     yield name
     core_api.delete_namespace(name, propagation_policy="Background")
+
+
+def _operator_kubeconfig(api_client: client.ApiClient, path: Path) -> None:
+    """operator 서비스 계정 토큰(TokenRequest, 1시간)으로 접속하는 kubeconfig를 path에 쓴다."""
+    token = (
+        client.CoreV1Api(api_client)
+        .create_namespaced_service_account_token(
+            OPERATOR_SERVICE_ACCOUNT_NAME,
+            OPERATOR_NAMESPACE,
+            client.AuthenticationV1TokenRequest(
+                spec=client.V1TokenRequestSpec(audiences=[], expiration_seconds=3600)
+            ),
+        )
+        .status.token
+    )
+    configuration = api_client.configuration
+    cluster: dict[str, object] = {"server": configuration.host}
+    if configuration.ssl_ca_cert:
+        cluster["certificate-authority"] = configuration.ssl_ca_cert
+    if not configuration.verify_ssl:
+        cluster["insecure-skip-tls-verify"] = True
+    path.write_text(
+        yaml.safe_dump(
+            {
+                "apiVersion": "v1",
+                "kind": "Config",
+                "clusters": [{"name": "k3d", "cluster": cluster}],
+                "users": [{"name": "operator", "user": {"token": token}}],
+                "contexts": [
+                    {
+                        "name": "operator",
+                        "context": {"cluster": "k3d", "user": "operator"},
+                    }
+                ],
+                "current-context": "operator",
+            }
+        )
+    )
+
+
+def _free_port() -> int:
+    """비어 있는 로컬 포트 하나(operator liveness 엔드포인트용)."""
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def _is_live(url: str) -> bool:
+    """operator liveness 엔드포인트가 200이면 True."""
+    try:
+        with urllib.request.urlopen(url, timeout=1) as response:
+            return response.status == 200
+    except OSError:
+        return False
+
+
+def remove_leftover_test_tenants(custom_api: client.CustomObjectsApi) -> None:
+    """operator 없이 남은 테스트 Tenant(`t*`)의 kopf finalizer를 떼고 지운다(삭제가 멈춰 있지 않게)."""
+    tenants = custom_api.list_cluster_custom_object("k8slab.io", "v1alpha1", "tenants")
+    for item in tenants["items"]:
+        name = item["metadata"]["name"]
+        if not name.startswith("t"):
+            continue
+        if KOPF_FINALIZER in (item["metadata"].get("finalizers") or []):
+            custom_api.patch_cluster_custom_object(
+                "k8slab.io",
+                "v1alpha1",
+                "tenants",
+                name,
+                {"metadata": {"finalizers": None}},
+            )
+        try:
+            custom_api.delete_cluster_custom_object(
+                "k8slab.io", "v1alpha1", "tenants", name
+            )
+        except client.ApiException as error:
+            if error.status != 404:
+                raise
+
+
+@pytest.fixture(scope="module")
+def operator_process(
+    api_client: client.ApiClient, custom_api: client.CustomObjectsApi
+) -> Iterator[None]:
+    """operator를 operator 서비스 계정 권한으로 하위 프로세스로 띄운다. 준비(liveness)될 때까지 기다린다.
+
+    실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다. 출력은 임시 파일로 받아
+    (파이프가 차서 멈추지 않게) 끝날 때 마지막 부분을 출력한다(테스트가 실패하면 보인다).
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        kubeconfig = Path(tmp) / "kubeconfig"
+        _operator_kubeconfig(api_client, kubeconfig)
+        log_path = Path(tmp) / "operator.log"
+        liveness = f"http://127.0.0.1:{_free_port()}/healthz"
+        # 개발자 셸의 operator 설정·in-cluster 표시는 빼서 기본값과 SA kubeconfig로만 돈다.
+        env = {
+            key: value
+            for key, value in os.environ.items()
+            if key not in _OPERATOR_ENV_NAMES and key != "KUBERNETES_SERVICE_HOST"
+        }
+        env |= {"KUBECONFIG": str(kubeconfig), **OPERATOR_TEST_ENV}
+        with log_path.open("w") as log:
+            process = subprocess.Popen(
+                [
+                    sys.executable,
+                    "-m",
+                    "kopf",
+                    "run",
+                    "--standalone",
+                    "--all-namespaces",
+                    f"--liveness={liveness}",
+                    "-m",
+                    "src.operators.main",
+                ],
+                cwd=BACKEND_ROOT,
+                env=env,
+                stdout=log,
+                stderr=subprocess.STDOUT,
+            )
+        try:
+            if (
+                not wait_until(
+                    lambda: process.poll() is not None or _is_live(liveness),
+                    timeout_s=30,
+                )
+                or process.poll() is not None
+            ):
+                pytest.fail(
+                    f"operator가 시작하지 않았다:\n{log_path.read_text()[-4000:]}"
+                )
+            yield
+        finally:
+            process.terminate()
+            try:
+                process.wait(timeout=20)
+            except subprocess.TimeoutExpired:
+                process.kill()
+                process.wait()
+            output = log_path.read_text()
+            print(f"--- operator 로그(끝부분) ---\n{output[-4000:]}")
+            remove_leftover_test_tenants(custom_api)
+        # kopf는 일부 권한 거절(watch·list 등)을 경고로만 남기고 계속 돈다. 권한 누락을 놓치지 않게 막는다.
+        denied = [line for line in output.splitlines() if _DENIED.search(line)]
+        assert not denied, (
+            f"operator 로그에 권한 거절이 있다:\n{chr(10).join(denied[:10])}"
+        )

@@ -68,7 +68,7 @@ def test_common_metadata() -> None:
         assert metadata["name"] == "my-notebook"
         assert metadata["namespace"] == "user-alice"
         assert metadata["labels"] == {
-            MANAGED_BY_LABEL: "k8s-lab-operator",
+            MANAGED_BY_LABEL: "k8slab-operator",
             WORKSPACE_LABEL: "my-notebook",
         }
 

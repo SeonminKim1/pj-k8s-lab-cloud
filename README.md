@@ -36,16 +36,28 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 - 테스트 전용 DB `k8s_lab_test`(MongoDB·PostgreSQL)를 쓰고 테스트마다 비운다. PostgreSQL 테스트 DB는 없으면 만들고, 세션마다 스키마를 지운 뒤 마이그레이션을 적용한다. 개발 DB(`k8s_lab`)는 건드리지 않는다(이름이 같으면 테스트가 실패한다).
 - 다른 서버를 쓰려면 `MONGODB_TEST_URL`, `DATABASE_TEST_URL`을 지정한다.
 
-**로컬 클러스터(k3d)**: CRD(`Tenant`·`Workspace`)와 API 서비스 계정 권한을 설치한다. k3d·kubectl·Docker가 필요하다.
+**로컬 클러스터(k3d)**: CRD(`Tenant`·`Workspace`)와 API·operator 서비스 계정 권한을 설치한다. k3d·kubectl·Docker가 필요하다.
 
 ```sh
 deploy/k3d/install.sh                      # 클러스터 k8s-lab이 없으면 만들고 설치. 여러 번 실행해도 된다
 kubectl get k8slab -A                      # Tenant·Workspace 함께 보기
-cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한)
+cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한, operator, NetworkPolicy)
 ```
 
 - CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 이미 설치돼 있으면 몇 초면 끝난다.
-- 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다. 클러스터 테스트는 `user-t*` 네임스페이스만 만들고 지운다.
+- 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다.
+- 클러스터 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다. NetworkPolicy 테스트는 처음 한 번 `busybox` 이미지를 받는다.
+- operator 테스트는 operator를 직접 띄운다. 로컬 operator를 켜 둔 채 돌리지 않는다(operator가 둘이 된다).
+
+**operator**: `Tenant`를 보고 유저 네임스페이스와 그 안의 Quota·LimitRange·NetworkPolicy·RoleBinding을 맞춘다. API와 별도 프로세스이고 하나만 실행한다. 지금은 로컬에서 kubeconfig의 현재 컨텍스트로 돈다.
+
+```sh
+cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.operators.main
+```
+
+- `kopf` 명령 대신 `python -m kopf`로 띄운다(`src`를 찾으려면 현재 폴더가 경로에 있어야 한다).
+- kopf가 `Tenant`에 finalizer를 붙인다. operator가 꺼져 있으면 `Tenant` 삭제가 operator가 돌아올 때까지 멈춘다.
+- 설정 값이 틀리면 시작하자마자 끝난다.
 
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
@@ -58,7 +70,15 @@ cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 | `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
 | `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
-| `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |
+| `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API·operator는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |
+| `TENANT_QUOTA_CPU` | `2` | operator. 유저당 동시 실행 CPU 한도(Quota `requests.cpu`·`limits.cpu`, 쿠버네티스 수량) |
+| `TENANT_QUOTA_MEMORY` | `4Gi` | operator. 유저당 메모리 한도(Quota `requests.memory`·`limits.memory`) |
+| `TENANT_QUOTA_STORAGE` | `100Gi` | operator. 유저당 PVC 용량 합계 한도(Quota `requests.storage`) |
+| `TENANT_QUOTA_PVC` | `10` | operator. 유저당 PVC 개수 한도 |
+| `INGRESS_NAMESPACE` | `kube-system` | operator. 유저 Pod로 들어오는 트래픽을 허용할 Ingress 컨트롤러의 네임스페이스 |
+| `INGRESS_POD_LABEL` | `app.kubernetes.io/name=traefik` | operator. Ingress 컨트롤러 Pod 라벨(`키=값` 하나) |
+| `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`를 다시 맞추는 주기(초) |
+| `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초) |
 
 | Method | Path | 설명 |
 |---|---|---|
