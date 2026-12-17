@@ -15,11 +15,38 @@ class ErrorEnum(Enum):
         400,
         WORKSPACE_NAME_RULE,
     )
+    # 정리 중인 것도 개수에 들어간다. 삭제 직후·실패한 생성 직후에는 Quota 사용량이 늦게 줄어
+    # 한도 아래에서도 잠깐 날 수 있다(spec "삭제 직후의 한도").
+    WORKSPACE_LIMIT_EXCEEDED = (
+        "workspace_limit_exceeded",
+        400,
+        "workspace 개수 한도를 넘었습니다. 방금 지운 workspace가 있다면 잠시 후 다시 시도해 주세요.",
+    )
+    WORKSPACE_NAME_DUPLICATED = (
+        "workspace_name_duplicated",
+        400,
+        "같은 이름의 workspace가 이미 있습니다.",
+    )
+    # 같은 이름이 정리 중이라 사라질 때까지 쓸 수 없다. 중복과 코드를 나눠 "잠시 후"를 안내한다.
+    WORKSPACE_NAME_DELETING = (
+        "workspace_name_deleting",
+        400,
+        "같은 이름의 workspace를 정리하고 있습니다. 잠시 후 다시 시도해 주세요.",
+    )
     # 없음·남의 것·정리 중·잘못된 이름을 구분하지 않는다(존재 여부를 숨김).
     WORKSPACE_NOT_FOUND = (
         "workspace_not_found",
         404,
         "workspace를 찾을 수 없습니다.",
+    )
+
+    # tenant
+    # Tenant가 없음(다시 만듦)·Ready 아님·Failed, 낡은 Ready(네임스페이스 없음·지워지는 중·Quota 미준비)를
+    # 구분하지 않는다. 유저가 할 수 있는 일은 기다리기뿐이다.
+    TENANT_NOT_READY = (
+        "tenant_not_ready",
+        400,
+        "계정을 준비하고 있습니다. 잠시 후 다시 시도해 주세요.",
     )
 
     # user

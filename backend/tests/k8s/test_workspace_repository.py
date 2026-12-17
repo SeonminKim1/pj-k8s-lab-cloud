@@ -16,6 +16,7 @@ from src.models.workspace_models import (
 )
 from src.repository.workspace_repository import (
     NamespaceNotFound,
+    NamespaceTerminating,
     WorkspaceAlreadyExists,
     WorkspaceNotFound,
     WorkspaceQuotaExceeded,
@@ -93,6 +94,31 @@ async def test_missing_namespace(repository: WorkspaceRepository) -> None:
     with pytest.raises(NamespaceNotFound):
         await repository.create(owner_id=user_id, name="nb", spec=_SPEC)
     assert await repository.list(user_id) == []
+
+
+# 지워지는 중인 네임스페이스에 만들면 NamespaceTerminating(403 `being terminated`).
+# finalizer로 네임스페이스를 종료 중에 붙잡아 둔다. operator 없이 API 서버만으로 재현된다.
+async def test_terminating_namespace(
+    repository: WorkspaceRepository, core_api: client.CoreV1Api
+) -> None:
+    user_id = new_test_name()
+    name = f"user-{user_id}"
+    core_api.create_namespace(
+        {"metadata": {"name": name, "finalizers": [_HOLD_FINALIZER]}}
+    )
+    try:
+        core_api.delete_namespace(name)
+        with pytest.raises(NamespaceTerminating):
+            await repository.create(owner_id=user_id, name="nb", spec=_SPEC)
+    finally:
+        core_api.patch_namespace(name, {"metadata": {"finalizers": None}})
+        # 지워지는 중이 아니었다면(테스트가 앞에서 실패) 여기서 지운다.
+        # 이미 사라졌거나(404) 종료 중이라 거절되면(409) 넘어간다.
+        try:
+            core_api.delete_namespace(name)
+        except client.exceptions.ApiException as error:
+            if error.status not in (404, 409):
+                raise
 
 
 # 없는 Workspace: 조회는 None, 변경·삭제는 WorkspaceNotFound.

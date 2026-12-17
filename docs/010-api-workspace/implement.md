@@ -6,6 +6,8 @@
 - ■ 1단계 완료 — 다음: 2단계 T2, T3 (스키마·상태 계산, 저장소 예외·에러 항목)
 - ▶ 2단계 (병렬) T2, T3 시작 — 응답 상태 계산과 저장소 예외를 먼저 만든다
 - ✔ T2 요청·응답 스키마: `WorkspaceStatusValue`·`DesiredStateValue`를 CR 값 목록에서 함수형 `StrEnum`으로 만들고, 소문자 변환은 `_to_response_value` 한 곳. 상태 계산 `response_status`, `reason`은 `failed`일 때만. 단위 474 통과
+- ✔ T3 `NamespaceTerminating`·에러 항목: 403 `being terminated` 변환(이전 500), `WORKSPACE_LIMIT_EXCEEDED`·`NAME_DUPLICATED`·`NAME_DELETING`·`TENANT_NOT_READY`. 종료 중 네임스페이스는 finalizer로 붙잡아 클러스터에서 재현. `docs/008-domain-workspace-crd/spec.md` 에러 표 한 줄 갱신
+- ■ 2단계 완료 — 다음: 3단계 T4 (workspace 서비스)
 
 ## spec과 달라진 점
 - 없음

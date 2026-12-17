@@ -12,6 +12,7 @@ from src.models.workspace_models import (
 )
 from src.repository.workspace_repository import (
     NamespaceNotFound,
+    NamespaceTerminating,
     WorkspaceAlreadyExists,
     WorkspaceNotFound,
     WorkspaceQuotaExceeded,
@@ -98,6 +99,14 @@ async def test_create_call(
             api_error(404, 'namespaces "user-alice" not found', kind="namespaces"),
             NamespaceNotFound,
         ),
+        (
+            api_error(
+                403,
+                'workspaces.k8slab.io "nb" is forbidden: unable to create new content '
+                "in namespace user-alice because it is being terminated",
+            ),
+            NamespaceTerminating,
+        ),
     ],
 )
 async def test_create_translates_errors(
@@ -117,10 +126,6 @@ async def test_create_translates_errors(
     [
         api_error(
             403, 'workspaces.k8slab.io is forbidden: User "x" cannot create resource'
-        ),
-        api_error(
-            403,
-            "unable to create new content in namespace user-alice because it is being terminated",
         ),
         api_error(
             404, "the server could not find the requested resource", kind="workspaces"
