@@ -68,7 +68,7 @@
 ### Tier 1 — 핵심
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
-| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | 완료(MongoDB 기준). 유저는 2단계에서 PostgreSQL로 옮김, job은 `api-workspace`에서 |
+| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | 완료(MongoDB 기준). 유저는 2단계에서 PostgreSQL로, job은 `api-workspace`에서 workspace CR로 옮기고 MongoDB를 없앰 |
 | 2 | 전환 | 유저 저장소를 PostgreSQL로, CRD 정의, job API를 workspace CR 조작으로 | 규칙과 응답 모양은 유지하고 저장소만 바꿈 |
 | 3 | operator | tenant(NS·Quota·LimitRange·NetworkPolicy), workspace reconcile(server-side apply, ownerReferences, Ready → `Running`, finalizer) | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
 | 4 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |

@@ -132,7 +132,7 @@
 | Quota가 아직 준비되지 않음 | 403, 메시지 `status unknown for quota` | `WorkspaceQuotaNotReady` | 400(준비 중) |
 | 네임스페이스 없음(생성) | 404, `details.kind: namespaces` | `NamespaceNotFound` | 400(준비 중) |
 | 변경·삭제 대상 없음 | 404 | `WorkspaceNotFound` | 404 |
-| 네임스페이스가 종료 중(생성) | 403, 메시지 `being terminated` | 바꾸지 않는다 | 500. 유저 삭제 기능이 없어 지금은 생기지 않는다 |
+| 네임스페이스가 종료 중(생성) | 403, 메시지 `being terminated` | `NamespaceTerminating`(`api-workspace`에서 추가) | 400(준비 중). 손으로 네임스페이스를 지울 때만 생긴다 |
 | `Tenant.ensure`에서 409 뒤 조회가 없음 | — | 바꾸지 않는다(`Tenant`는 지우지 않으므로 생기지 않는다) | 500 |
 | 그 밖의 403(권한 없음), 422(스키마 위반), 5xx, 연결 실패·타임아웃(`Tenant`·`Workspace` 공통) | — | 바꾸지 않는다 | 500. 스키마 위반은 API가 먼저 검증하므로 코드 버그다. 가입 중 `Tenant` 생성 실패는 `CLAUDE.md`대로 가입을 성공으로 둔다(`api-auth` 수정) |
 

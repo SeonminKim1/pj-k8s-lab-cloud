@@ -5,7 +5,6 @@ from typing import cast
 import pytest
 from fastapi import Request
 from kubernetes.client import ApiClient, CustomObjectsApi
-from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core import dependencies
@@ -16,11 +15,8 @@ from src.core.dependencies import (
     build_tenant_service,
     get_auth_service,
     get_auth_settings,
-    get_db,
     get_engine,
     get_hash_executor,
-    get_job_repository,
-    get_job_service,
     get_k8s_api_client,
     get_k8s_request_timeout,
     get_signup_service,
@@ -28,34 +24,20 @@ from src.core.dependencies import (
     get_token_service,
     get_user_repository,
     get_user_service,
+    get_workspace_repository,
+    get_workspace_service,
 )
 from src.core.operator_settings import OperatorSettings
-from src.repository.job_repository import JobRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
+from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
-from src.services.job_service import JobService
 from src.services.k8s_service import K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
-
-
-# app.state.db → 저장소 → 서비스(실제 시계) 순서로 조립된다. DB에는 붙지 않는다.
-def test_dependency_chain() -> None:
-    fake_db = cast(AsyncDatabase, {"jobs": object()})
-    request = cast(
-        Request, SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace(db=fake_db)))
-    )
-    db = get_db(request)
-    assert db is fake_db
-    repository = get_job_repository(db)
-    assert isinstance(repository, JobRepository)
-    service = get_job_service(repository)
-    assert isinstance(service, JobService)
-    # 실제 시계를 조립하는지가 이 함수의 핵심이라 내부 필드를 직접 확인한다.
-    assert isinstance(service._clock, SystemClock)
+from src.services.workspace_service import WorkspaceService
 
 
 # app.state의 PostgreSQL 엔진·해시 풀 → user 저장소 → 서비스(실제 시계, 앱 공용 풀) 순서로 조립된다.
@@ -69,7 +51,7 @@ def test_user_dependency_chain() -> None:
         assert engine is fake_engine
         repository = get_user_repository(engine)
         assert isinstance(repository, UserRepository)
-        # 저장소가 Mongo DB가 아니라 엔진을 받는지가 핵심이라 내부 필드를 직접 확인한다.
+        # 저장소가 앱의 엔진을 받는지가 핵심이라 내부 필드를 직접 확인한다.
         assert repository._engine is fake_engine
         executor = get_hash_executor(request)
         assert executor is pool
@@ -133,6 +115,22 @@ def test_tenant_dependency_chain() -> None:
     assert isinstance(repository._api, CustomObjectsApi)
     assert repository._api.api_client is api_client
     assert repository._timeout == 2.5
+
+
+# 앱의 쿠버네티스 클라이언트·타임아웃 → Workspace 저장소 → 서비스(Tenant 저장소와 함께) 순서로 조립된다.
+def test_workspace_dependency_chain() -> None:
+    api_client = ApiClient()
+    repository = get_workspace_repository(api_client, 2.5)
+    assert isinstance(repository, WorkspaceRepository)
+    # 앱의 클라이언트와 타임아웃을 그대로 쓰는지가 핵심이라 내부 필드를 직접 확인한다.
+    assert isinstance(repository._api, CustomObjectsApi)
+    assert repository._api.api_client is api_client
+    assert repository._timeout == 2.5
+    tenants = get_tenant_repository(api_client, 2.5)
+    service = get_workspace_service(repository, tenants)
+    assert isinstance(service, WorkspaceService)
+    assert service._workspaces is repository
+    assert service._tenants is tenants
 
 
 # 가입 서비스는 유저 서비스와 Tenant 저장소로 조립된다.

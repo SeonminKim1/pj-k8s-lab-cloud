@@ -2,11 +2,9 @@ import pytest
 from pydantic import TypeAdapter, ValidationError
 
 from src.models.k8s_names import (
-    JobName,
     UserId,
     WorkspaceName,
     is_image_ref,
-    is_job_name,
     is_label_key,
     is_label_value,
     is_namespace_name,
@@ -37,7 +35,7 @@ def test_is_user_id(value: str, expected: bool) -> None:
     assert is_user_id(value) is expected
 
 
-# job 이름: DNS-1035 label, 소문자로 시작, 1~30자.
+# workspace 이름: DNS-1035 label, 소문자로 시작, 1~30자. 타입으로도 같은 규칙으로 검증된다.
 @pytest.mark.parametrize(
     ("value", "expected"),
     [
@@ -52,8 +50,11 @@ def test_is_user_id(value: str, expected: bool) -> None:
         ("note.book", False),
     ],
 )
-def test_is_job_name(value: str, expected: bool) -> None:
-    assert is_job_name(value) is expected
+def test_is_workspace_name(value: str, expected: bool) -> None:
+    assert is_workspace_name(value) is expected
+    if not expected:
+        with pytest.raises(ValidationError):
+            TypeAdapter(WorkspaceName).validate_python(value)
 
 
 # 이미지 참조: 고정 태그 필수, latest 금지. 레지스트리 포트를 태그로 오인하지 않는다.
@@ -91,24 +92,11 @@ def test_namespace_for() -> None:
 # Pydantic 타입은 같은 규칙으로 검증한다.
 def test_pydantic_types_use_same_rules() -> None:
     assert TypeAdapter(UserId).validate_python("alice") == "alice"
-    assert TypeAdapter(JobName).validate_python("my-notebook") == "my-notebook"
+    assert TypeAdapter(WorkspaceName).validate_python("my-notebook") == "my-notebook"
     with pytest.raises(ValidationError):
         TypeAdapter(UserId).validate_python("Alice")
     with pytest.raises(ValidationError):
-        TypeAdapter(JobName).validate_python("a" * 31)
-
-
-# workspace 이름은 job 이름과 같은 규칙이고, 타입으로도 검증된다.
-@pytest.mark.parametrize(
-    ("value", "expected"),
-    [("my-notebook-1", True), ("a" * 30, True), ("a" * 31, False), ("1nb", False)],
-)
-def test_is_workspace_name(value: str, expected: bool) -> None:
-    assert is_workspace_name(value) is expected
-    assert is_job_name(value) is expected
-    if not expected:
-        with pytest.raises(ValidationError):
-            TypeAdapter(WorkspaceName).validate_python(value)
+        TypeAdapter(WorkspaceName).validate_python("a" * 31)
 
 
 # 네임스페이스 이름: DNS-1123 label, 63자 이하.

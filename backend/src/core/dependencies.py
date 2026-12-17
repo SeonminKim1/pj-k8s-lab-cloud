@@ -13,31 +13,25 @@ from kubernetes.client import (
     NetworkingV1Api,
     RbacAuthorizationV1Api,
 )
-from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
 from src.models.user_models import User
-from src.repository.job_repository import JobRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
+from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
-from src.services.job_service import JobService
 from src.services.k8s_service import K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
+from src.services.workspace_service import WorkspaceService
 
 # 동시에 도는 비밀번호 해시·검증 수의 상한. argon2 한 번이 메모리 64MiB를 쓰므로 묶어 둔다.
 PASSWORD_HASH_CONCURRENCY = int(os.getenv("PASSWORD_HASH_CONCURRENCY", "4"))
-
-
-def build_job_repository(db: AsyncDatabase) -> JobRepository:
-    """job 저장소를 만든다. lifespan(인덱스 생성)과 `get_job_repository`가 함께 쓴다."""
-    return JobRepository(db)
 
 
 def build_user_repository(engine: AsyncEngine) -> UserRepository:
@@ -50,6 +44,13 @@ def build_tenant_repository(
 ) -> TenantRepository:
     """Tenant CR 저장소를 만든다. `CustomObjectsApi`는 클라이언트를 감싸기만 해 가볍다."""
     return TenantRepository(CustomObjectsApi(api_client), request_timeout_s)
+
+
+def build_workspace_repository(
+    api_client: ApiClient, request_timeout_s: float
+) -> WorkspaceRepository:
+    """Workspace CR 저장소를 만든다."""
+    return WorkspaceRepository(CustomObjectsApi(api_client), request_timeout_s)
 
 
 def build_tenant_service(
@@ -75,28 +76,9 @@ def build_hash_executor() -> ThreadPoolExecutor:
     )
 
 
-def get_db(request: Request) -> AsyncDatabase:
-    """lifespan이 `app.state`에 둔 MongoDB DB(job이 쓴다)."""
-    return request.app.state.db
-
-
 def get_engine(request: Request) -> AsyncEngine:
     """lifespan이 `app.state`에 둔 PostgreSQL 엔진(유저가 쓴다)."""
     return request.app.state.engine
-
-
-def get_job_repository(
-    db: Annotated[AsyncDatabase, Depends(get_db)],
-) -> JobRepository:
-    """요청마다 쓰는 job 저장소."""
-    return build_job_repository(db)
-
-
-def get_job_service(
-    repository: Annotated[JobRepository, Depends(get_job_repository)],
-) -> JobService:
-    """job 서비스(실제 시계 조립)."""
-    return JobService(repository, SystemClock())
 
 
 def get_hash_executor(request: Request) -> Executor:
@@ -137,6 +119,22 @@ def get_tenant_repository(
 ) -> TenantRepository:
     """요청마다 쓰는 Tenant CR 저장소."""
     return build_tenant_repository(api_client, request_timeout_s)
+
+
+def get_workspace_repository(
+    api_client: Annotated[ApiClient, Depends(get_k8s_api_client)],
+    request_timeout_s: Annotated[float, Depends(get_k8s_request_timeout)],
+) -> WorkspaceRepository:
+    """요청마다 쓰는 Workspace CR 저장소."""
+    return build_workspace_repository(api_client, request_timeout_s)
+
+
+def get_workspace_service(
+    workspaces: Annotated[WorkspaceRepository, Depends(get_workspace_repository)],
+    tenants: Annotated[TenantRepository, Depends(get_tenant_repository)],
+) -> WorkspaceService:
+    """workspace 서비스. 현재 유저 의존성과 따로 쿠버네티스 클라이언트에 의존한다."""
+    return WorkspaceService(workspaces=workspaces, tenants=tenants)
 
 
 def get_auth_settings(request: Request) -> AuthSettings:

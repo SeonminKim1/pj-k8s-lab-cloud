@@ -276,3 +276,33 @@ def operator_process(
         assert not denied, (
             f"operator 로그에 권한 거절이 있다:\n{chr(10).join(denied[:10])}"
         )
+
+
+def delete_tenant(custom_api: client.CustomObjectsApi, name: str) -> None:
+    """Tenant를 지운다. 이미 없으면 넘어간다(operator가 돌고 있으면 finalizer가 바로 떨어진다)."""
+    try:
+        custom_api.delete_cluster_custom_object(
+            "k8slab.io", "v1alpha1", "tenants", name
+        )
+    except client.ApiException as error:
+        if error.status != 404:
+            raise
+
+
+@pytest.fixture
+def tenant_name(custom_api: client.CustomObjectsApi) -> Iterator[str]:
+    """테스트마다 새 Tenant(이름 = 유저 ID). 끝나면 지운다(네임스페이스째 지워진다)."""
+    name = new_test_name()
+    custom_api.create_cluster_custom_object(
+        "k8slab.io",
+        "v1alpha1",
+        "tenants",
+        {
+            "apiVersion": "k8slab.io/v1alpha1",
+            "kind": "Tenant",
+            "metadata": {"name": name},
+            "spec": {},
+        },
+    )
+    yield name
+    delete_tenant(custom_api, name)

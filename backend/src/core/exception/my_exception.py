@@ -1,6 +1,6 @@
 from enum import Enum
 
-from src.models.k8s_names import JOB_NAME_RULE
+from src.models.k8s_names import WORKSPACE_NAME_RULE
 
 
 class ErrorEnum(Enum):
@@ -8,25 +8,46 @@ class ErrorEnum(Enum):
 
     INVALID_PARAMETER = ("invalid_parameter", 400, "요청 값이 유효하지 않습니다.")
 
-    # job
-    JOB_LIMIT_EXCEEDED = (
-        "job_limit_exceeded",
-        400,
-        "job 개수 한도를 넘었습니다.",
-    )
-    JOB_NAME_DUPLICATED = (
-        "job_name_duplicated",
-        400,
-        "같은 이름의 job이 이미 있습니다.",
-    )
+    # workspace
     # 요청 검증 에러의 `name` 필드 코드. 검증 표는 필드 이름 기준이라 다른 리소스의 `name`도 받는다.
-    JOB_INVALID_NAME = (
-        "job_invalid_name",
+    WORKSPACE_INVALID_NAME = (
+        "workspace_invalid_name",
         400,
-        JOB_NAME_RULE,
+        WORKSPACE_NAME_RULE,
     )
-    # 없음·남의 것·삭제됨·잘못된 ID를 구분하지 않는다(존재 여부를 숨김).
-    JOB_NOT_FOUND = ("job_not_found", 404, "job을 찾을 수 없습니다.")
+    # 정리 중인 것도 개수에 들어간다. 삭제 직후나 같은 이름 동시 생성 경합 뒤에는 Quota 사용량이
+    # 늦게 줄어 한도 아래에서도 날 수 있다(spec "삭제 직후의 한도", "실패한 생성과 Quota").
+    WORKSPACE_LIMIT_EXCEEDED = (
+        "workspace_limit_exceeded",
+        400,
+        "workspace 개수 한도를 넘었습니다. 방금 지운 workspace가 있다면 잠시 후 다시 시도해 주세요.",
+    )
+    WORKSPACE_NAME_DUPLICATED = (
+        "workspace_name_duplicated",
+        400,
+        "같은 이름의 workspace가 이미 있습니다.",
+    )
+    # 같은 이름이 정리 중이라 사라질 때까지 쓸 수 없다. 중복과 코드를 나눠 "잠시 후"를 안내한다.
+    WORKSPACE_NAME_DELETING = (
+        "workspace_name_deleting",
+        400,
+        "같은 이름의 workspace를 정리하고 있습니다. 잠시 후 다시 시도해 주세요.",
+    )
+    # 없음·남의 것·정리 중·잘못된 이름을 구분하지 않는다(존재 여부를 숨김).
+    WORKSPACE_NOT_FOUND = (
+        "workspace_not_found",
+        404,
+        "workspace를 찾을 수 없습니다.",
+    )
+
+    # tenant
+    # Tenant가 없음(다시 만듦)·Ready 아님·Failed, 낡은 Ready(네임스페이스 없음·지워지는 중·Quota 미준비)를
+    # 구분하지 않는다. 유저가 할 수 있는 일은 기다리기뿐이다.
+    TENANT_NOT_READY = (
+        "tenant_not_ready",
+        400,
+        "계정을 준비하고 있습니다. 잠시 후 다시 시도해 주세요.",
+    )
 
     # user
     USER_EMAIL_DUPLICATED = (

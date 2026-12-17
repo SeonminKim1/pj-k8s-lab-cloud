@@ -5,38 +5,14 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from pymongo import AsyncMongoClient
-from pymongo.asynchronous.database import AsyncDatabase
 from sqlalchemy import create_engine, make_url, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src import main
 from src.core.db import postgres
 from src.core.dependencies import get_tenant_repository
-from src.repository.job_repository import COLLECTION_NAME as JOBS_COLLECTION
-from src.repository.job_repository import JobRepository
 from tests.fakes import FakeTenantRepository
 
-# 개발 DB와 섞이지 않게 테스트 전용 DB를 쓴다.
-MONGODB_TEST_URL = os.getenv("MONGODB_TEST_URL", "mongodb://localhost:27017")
-TEST_DB_NAME = "k8s_lab_test"
-
-
-# 테스트마다 새 클라이언트(이벤트 루프가 테스트마다 바뀜), 빈 컬렉션, 인덱스를 준비한다.
-# MongoDB가 꺼져 있으면 기본 30초 대신 2초 만에 실패하게 한다.
-@pytest.fixture
-async def db() -> AsyncIterator[AsyncDatabase]:
-    client: AsyncMongoClient = AsyncMongoClient(
-        MONGODB_TEST_URL, tz_aware=True, serverSelectionTimeoutMS=2000
-    )
-    database = client[TEST_DB_NAME]
-    await database[JOBS_COLLECTION].drop()
-    await JobRepository(database).ensure_indexes()
-    yield database
-    await client.close()
-
-
-# --- PostgreSQL ---
 # 테스트 전용 DB. 세션 시작 때 스키마를 지우므로 개발 DB(`DATABASE_URL`)와 같으면 실패한다.
 DATABASE_TEST_URL = os.getenv(
     "DATABASE_TEST_URL",
@@ -100,22 +76,14 @@ async def engine(pg_schema: None) -> AsyncIterator[AsyncEngine]:
 
 
 # --- 앱을 띄우는 테스트 ---
-# 앱을 띄우는 테스트는 이 fixture를 요청한다. lifespan이 개발 DB 대신 테스트 DB(MongoDB·PostgreSQL)에 붙고,
-# `db`·`engine` fixture가 Mongo 컬렉션 비우기와 PostgreSQL 스키마 준비·테이블 비우기를 함께 한다.
+# 앱을 띄우는 테스트는 이 fixture를 요청한다. lifespan이 개발 DB 대신 테스트 DB에 붙고,
+# `engine` fixture가 스키마 준비·테이블 비우기를 한다.
 # `create_db_engine`의 기본 URL은 정의 시점에 정해지므로 환경 변수가 아니라 `main`의 함수를 바꿔치운다.
 # 가입이 개발 클러스터에 Tenant를 남기지 않게 Tenant 저장소는 가짜로 덮고, 끝나면 전역 `app`에서 지운다.
 @pytest.fixture
 def app_databases(
-    db: AsyncDatabase, engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
+    engine: AsyncEngine, monkeypatch: pytest.MonkeyPatch
 ) -> Iterator[FakeTenantRepository]:
-    monkeypatch.setattr(
-        main,
-        "create_mongo_client",
-        lambda: AsyncMongoClient(
-            MONGODB_TEST_URL, tz_aware=True, serverSelectionTimeoutMS=2000
-        ),
-    )
-    monkeypatch.setattr(main, "get_database", lambda client: client[TEST_DB_NAME])
     monkeypatch.setattr(
         main, "create_db_engine", lambda: postgres.create_db_engine(DATABASE_TEST_URL)
     )

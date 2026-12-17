@@ -24,6 +24,9 @@ from src.repository.k8s_common import call_k8s, error_kind, error_message
 # 수동 실측(`docs/008-domain-workspace-crd/spec.md`)으로만 확인했다.
 _QUOTA_EXCEEDED_MESSAGE = "exceeded quota"
 _QUOTA_NOT_READY_MESSAGE = "status unknown for quota"
+# 지워지는 중인 네임스페이스 안 생성 거절(`unable to create new content in namespace ... because it
+# is being terminated`). `tests/k8s/`가 실제 클러스터로 확인한다.
+_NAMESPACE_TERMINATING_MESSAGE = "being terminated"
 
 
 class WorkspaceAlreadyExists(Exception):
@@ -40,6 +43,10 @@ class WorkspaceQuotaNotReady(Exception):
 
 class NamespaceNotFound(Exception):
     """유저 네임스페이스가 아직 없다(Tenant가 준비되지 않음)."""
+
+
+class NamespaceTerminating(Exception):
+    """유저 네임스페이스가 지워지는 중이다(Tenant가 다시 준비될 때까지 만들 수 없음)."""
 
 
 class WorkspaceNotFound(Exception):
@@ -79,6 +86,8 @@ class WorkspaceRepository:
                     raise WorkspaceQuotaExceeded from error
                 if _QUOTA_NOT_READY_MESSAGE in message:
                     raise WorkspaceQuotaNotReady from error
+                if _NAMESPACE_TERMINATING_MESSAGE in message:
+                    raise NamespaceTerminating from error
             if error.status == 404 and error_kind(error) == "namespaces":
                 raise NamespaceNotFound from error
             raise
