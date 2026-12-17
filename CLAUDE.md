@@ -87,7 +87,7 @@
 - API는 CR의 생성·`spec` 변경·삭제만 하고 바로 응답한다. 생성 성공을 보장하지 않으며, 유저는 `status`로 진행을 본다.
 - 하위 리소스에 쓰는 것은 operator뿐이다(server-side apply, scale, delete). operator는 kopf로 만들고, API와 **별도 프로세스**이며 하나만 실행한다.
 - operator가 만드는 리소스에는 `app.kubernetes.io/managed-by` 라벨과 소유 CR의 ownerReferences를 붙인다.
-- Watch 재연결은 kopf에 맡긴다. 이벤트를 놓칠 수 있으므로 객체별 타이머로 주기적으로 다시 맞춘다.
+- Watch 재연결은 kopf에 맡긴다. 이벤트를 놓칠 수 있으므로 객체별 반복 작업(kopf daemon)으로 주기적으로 다시 맞춘다.
 
 ### 과금
 - **사용 구간**: workspace가 Ready가 된 시각에 구간을 열고, 중지·삭제·실패·유휴 중지 시각에 닫는다. 요청 시각이 아니라 실제로 쓸 수 있었던 시간이 기준이다.

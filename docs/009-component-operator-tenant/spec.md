@@ -14,22 +14,26 @@
 | peering | 쓰지 않음(standalone) | operator는 하나만 돈다. peering은 별도 CRD와 권한이 필요하다 |
 | 이벤트 기록(posting) | 끔 | 클러스터 스코프 객체의 이벤트는 `default` 네임스페이스에 쌓이고 권한이 더 필요하다. 처리 결과는 operator 로그와 `status`로 본다 |
 | CRD 스캔(scanning) | 끔 | kopf는 클러스터 전체 모드에서 CRD를 watch해 새 리소스를 찾는다. 다루는 리소스가 정해져 있어 필요 없고, 끄지 않으면 CRD 읽기 권한이 없다는 경고가 계속 남는다 |
-| 진행 상태·마지막 처리 spec | annotations, 접두사 `k8slab.io` | `docs/overview.md` "구현 방침". CRD `status`는 스키마에 정의한 필드만 쓴다 |
+| 진행 상태·마지막 처리 spec | annotations, 접두사 `k8slab.io` | `docs/overview.md` "구현 방침". CRD `status`는 스키마에 정의한 필드만 쓴다. `Tenant`는 daemon만 있어 지금은 쓰이지 않고, 이후 `Workspace` handler를 위한 공통 설정이다 |
 | handler 반환값 | 쓰지 않는다 | 반환값은 kopf가 `status`에 쓰려 한다 |
 
 ## 트리거 조건
-`Tenant`마다 객체별 타이머 하나로만 반영한다. 생성·시작(resume) handler는 두지 않는다.
+`Tenant`마다 kopf daemon(객체별 반복 작업) 하나로만 반영한다. 생성·시작(resume)·타이머 handler는 두지 않는다.
 | 시점 | 동작 |
 |---|---|
-| kopf가 `Tenant`를 처음 볼 때(생성, operator 시작) | 타이머가 곧바로 한 번 돈다(kopf 타이머는 `initial_delay`가 없으면 바로 실행된다) |
-| 결과가 `Pending`이거나 일시적 오류 | `OPERATOR_RETRY_S`초 뒤 다시 돈다(handler가 kopf `TemporaryError`를 던진다. 재시도 상한 없음) |
-| 결과가 `Ready`나 `Failed` | `OPERATOR_RECONCILE_INTERVAL_S`초 뒤 다시 돈다. 누가 바꾸거나 지운 리소스를 되돌리고, 놓친 이벤트를 메운다(`CLAUDE.md` "operator 패턴") |
+| kopf가 `Tenant`를 처음 볼 때(생성, operator 시작) | daemon이 시작되어 곧바로 한 번 반영한다 |
+| 결과가 `Pending`이거나 일시적 오류 | `OPERATOR_RETRY_S`초 기다린 뒤 다시 반영한다(재시도 상한 없음). 일시적 오류는 경고 로그 |
+| 예상 밖 예외 | 에러 로그(스택 포함)를 남기고 `OPERATOR_RETRY_S`초 뒤 다시 반영한다 |
+| 결과가 `Ready`나 `Failed` | `OPERATOR_RECONCILE_INTERVAL_S`초 기다린 뒤 다시 반영한다. 누가 바꾸거나 지운 리소스를 되돌리고, 놓친 이벤트를 메운다(`CLAUDE.md` "operator 패턴") |
+| `Tenant`가 지워지기 시작함 | kopf가 daemon에 멈추라고 알린다. 기다리던 중이면 바로 끝나고, 반영 중이면 그 반영을 끝까지 하고 끝난다(취소하지 않는다). kopf가 daemon이 끝나기를 기다리는 시간(`instant_exit_timeout`)을 요청 타임아웃 × 10초로 둔다. 기본값은 거의 기다리지 않아, 반영 중이던 daemon은 60초 뒤 다시 확인될 때까지 finalizer가 남는다(kopf 1.45 소스) |
 
-- 타이머 하나로 통일한 이유: kopf는 타이머를 생성·시작 handler와 따로(동시에) 돌린다. 둘을 함께 두면 같은 반영이 겹쳐 늦게 끝난 쪽이 앞선 상태를 덮어쓸 수 있다. 타이머 하나면 객체 하나의 반영은 한 번에 하나다.
+- 반영 하나로 통일한 이유: kopf는 타이머·daemon을 생성·시작 handler와 따로(동시에) 돌린다. 함께 두면 같은 반영이 겹쳐 늦게 끝난 쪽이 앞선 상태를 덮어쓸 수 있다. daemon 하나면 객체 하나의 반영은 한 번에 하나다.
+- 타이머 대신 daemon인 이유: 타이머에서 다음 실행을 당기려면 kopf `TemporaryError`를 던져야 하는데, kopf는 이것을 항상 에러 로그("failed temporarily")로 남긴다(kopf 1.45 소스 확인). 정상적인 `Pending`까지 에러로 찍혀 진짜 설정 오류가 묻힌다. daemon은 기다리는 시간과 로그 수준을 직접 정한다.
+- daemon은 매번 그 객체의 최신 상태(kopf가 이벤트마다 갱신하는 body)를 읽는다.
 - `Failed`는 운영자가 고쳐야 풀리는 문제라 짧게 재시도하지 않는다.
 
 - 지워지는 중인 `Tenant`(`deletionTimestamp`가 있음)는 반영하지 않는다.
-- `Tenant`에는 삭제 handler가 없다. 그래도 kopf는 타이머가 있는 객체에 자기 finalizer(`kopf.zalando.org/KopfFinalizerMarker`)를 붙인다(실측, kopf 1.45). operator가 돌고 있으면 삭제 때 바로 떼어 삭제가 바로 끝난다(실측). operator가 꺼져 있으면 돌아올 때까지 삭제가 멈춘다.
+- `Tenant`에는 삭제 handler가 없다. 그래도 kopf는 daemon·타이머가 있는 객체에 자기 finalizer(`kopf.zalando.org/KopfFinalizerMarker`)를 붙인다(실측, kopf 1.45, daemon). operator가 돌고 있으면 삭제 때 daemon을 멈추고 떼어 삭제가 끝난다. operator가 꺼져 있으면 돌아올 때까지 삭제가 멈춘다.
 
 ## 처리 흐름 (`Tenant` 하나)
 1. 네임스페이스 `user-{Tenant 이름}`을 조회한다.
@@ -80,7 +84,7 @@ NetworkPolicy의 허용 출처(`ingress.from`). 각 항목은 `namespaceSelector
 ## 상태 변경(Side effect)
 - **쿠버네티스**: 위 다섯 리소스를 server-side apply(field manager `k8slab-operator`, `force=True`)로 쓴다. 손으로 바꾼 값은 다음 반영에서 operator 값으로 돌아간다. 손으로 더한 필드는 그대로 남는다.
 - **`Tenant.status`**: `phase`, `namespace`, `reason`을 status 서브리소스로 쓴다(값이 바뀔 때만).
-- **`Tenant.metadata`**: kopf가 annotations(진행 상태)와 finalizer를 쓴다.
+- **`Tenant.metadata`**: kopf가 finalizer를 쓴다. daemon만 있어 변경 감지용 annotations는 쓰지 않는다(실측).
 - DB에는 쓰지 않는다.
 
 ## 에러/재시도 처리
@@ -92,20 +96,20 @@ NetworkPolicy의 허용 출처(`ingress.from`). 각 항목은 `namespaceSelector
 | 위가 아닌 4xx(400, 403, 404, 422)로 조회·apply가 거절됨(네임스페이스 자체의 조회·apply 포함) | `Failed`(`apply_rejected`), 에러 로그에 리소스 종류·이름·쿠버네티스 메시지. 권한 설정 오류나 코드 버그라 운영자가 고쳐야 한다. 다음 주기에 다시 시도해 원인이 사라지면 회복한다 |
 | `status` 쓰기 실패 | 상태를 쓰지 못했으므로 `OPERATOR_RETRY_S`초 뒤 재시도한다. 원인과 상관없이 에러 로그(스택 포함)를 남겨 권한 누락·스키마 위반 같은 설정 오류가 경고에 묻히지 않게 한다 |
 | `Tenant`가 반영 중 지워짐(404) | 아무것도 하지 않는다 |
-| Watch 끊김 | kopf가 다시 연결한다. 놓친 변경은 타이머가 메운다 |
+| Watch 끊김 | kopf가 다시 연결한다. 놓친 변경은 daemon의 주기 반영이 메운다 |
 | 설정 환경 변수가 틀림 | operator 시작 실패(아래 "설정") |
 
 - 재시도에 상한은 두지 않는다. 원인이 사라지면 회복해야 하기 때문이다.
-- 쿠버네티스 클라이언트는 자동 재시도를 하지 않는다(`api-auth` spec "쿠버네티스 클라이언트"). 재시도는 kopf 재시도와 타이머가 맡는다.
+- 쿠버네티스 클라이언트는 자동 재시도를 하지 않는다(`api-auth` spec "쿠버네티스 클라이언트"). 재시도는 daemon이 맡는다.
 
 ## 동시성·반복
 | 상황 | 결과 |
 |---|---|
-| 같은 `Tenant`의 반영이 겹침 | 객체마다 타이머 하나라 겹치지 않는다(위 "트리거 조건"). 같은 apply를 두 번 해도 결과가 같다 |
+| 같은 `Tenant`의 반영이 겹침 | 객체마다 daemon 하나라 겹치지 않는다(위 "트리거 조건"). 같은 apply를 두 번 해도 결과가 같다 |
 | `Tenant` 여러 개가 동시에 생김 | 객체마다 따로 처리된다. 공유하는 쓰기 대상이 없다 |
-| operator가 재시작됨 | kopf가 모든 `Tenant`를 다시 보고 타이머가 곧바로 반영한다 |
+| operator가 재시작됨 | kopf가 모든 `Tenant`를 다시 보고 daemon이 곧바로 반영한다 |
 | operator 둘이 동시에 돎 | 같은 field manager로 같은 값을 apply하므로 결과는 같지만 로그와 재시도가 겹친다. 하나만 실행하는 것은 운영자가 지킨다(PRD 범위 제외) |
-| 누가 Quota 값이나 리소스를 바꾸거나 지움 | 다음 타이머(최대 `OPERATOR_RECONCILE_INTERVAL_S`초)에 되돌린다. 네임스페이스를 지우면 그동안 `Pending`, 지워진 뒤 다시 만들고 `Ready` |
+| 누가 Quota 값이나 리소스를 바꾸거나 지움 | 다음 반영(최대 `OPERATOR_RECONCILE_INTERVAL_S`초)에 되돌린다. 네임스페이스를 지우면 그동안 `Pending`, 지워진 뒤 다시 만들고 `Ready` |
 
 ## 권한 (`deploy/rbac/operator.yaml`)
 서비스 계정 `k8slab-system/k8slab-operator`, ClusterRole·ClusterRoleBinding `k8slab-operator`. 권한은 기능마다 그 기능이 쓰는 것만 더한다(`CLAUDE.md` "권한 분리").
@@ -157,8 +161,9 @@ operator 시작 때 읽고, 틀리면 시작하지 않는다.
 | 배포 | operator Pod에 라벨 `app.kubernetes.io/name=k8slab-operator`를 붙이고 `k8slab-system`에 둔다. VM 디스크에 맞춰 `TENANT_QUOTA_STORAGE`를 정한다. local-path 프로비저너는 PVC 용량을 강제하지 않는다 |
 
 ## 확인한 쿠버네티스·kopf 동작 (k3d, k3s v1.35.5, kopf 1.45.2)
-- 객체별 타이머가 있으면 kopf가 `kopf.zalando.org/KopfFinalizerMarker` finalizer를 붙인다(삭제 handler가 없어도). operator가 돌고 있을 때 `kubectl delete tenant`는 0.2초 안에 끝났다.
-- progress·diffbase 저장소를 annotations로 바꾸면 `k8slab.io/kopf-managed`, `k8slab.io/last-handled` annotations가 생긴다.
+- 객체별 daemon(타이머도 같다)이 있으면 kopf가 `kopf.zalando.org/KopfFinalizerMarker` finalizer를 붙인다(삭제 handler가 없어도). operator가 돌고 daemon이 기다리던 중일 때 `kubectl delete tenant`는 0.14초에 끝났다.
+- daemon만 있으면 kopf는 진행 상태·마지막 처리 spec annotations를 쓰지 않는다. 타이머·변경 handler가 있으면 annotations 저장소 설정대로 `k8slab.io/kopf-managed`, `k8slab.io/last-handled`가 생긴다(타이머로 실측).
+- operator 동작(관리자 권한, 로컬): 생성 0.23초 뒤 `Ready`, 네임스페이스를 지우면 `Pending` 뒤 다시 `Ready`(네임스페이스 정리 포함 15초), 손으로 바꾼 Quota 값은 다음 반영에 되돌아옴.
 - 새 네임스페이스에 Quota를 만들면 0.1초 안에 `status.used`에 `count/workspaces.k8slab.io`가 생긴다(Quota 컨트롤러가 준비된 클러스터).
 - `Terminating` 네임스페이스 안에 만들기는 403 `unable to create new content in namespace ... because it is being terminated`다. 네임스페이스 자체에 대한 server-side apply는 지워지는 중에도 성공한다.
 

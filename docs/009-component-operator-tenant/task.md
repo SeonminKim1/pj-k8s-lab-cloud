@@ -33,11 +33,11 @@
   - `services/tenant_service.py`: `TenantService.reconcile`, `ReconcileOutcome`
   - `core/dependencies.py`: `build_tenant_service`
   - 테스트: `test_tenant_service.py`(SPEC 상태 표·에러 표의 줄마다), `test_dependencies.py`
-- [ ] T5 [component-operator-tenant] operator 엔트리포인트·handler와 권한 — 선행: T4
-  - `operators/main.py`(kopf 설정, startup·cleanup), `operators/tenant_handlers.py`(타이머 handler, 등록 함수)
+- [x] T5 [component-operator-tenant] operator 엔트리포인트·handler와 권한 — 선행: T4
+  - `operators/main.py`(kopf 설정, startup·cleanup), `operators/tenant_handlers.py`(daemon, 등록 함수)
   - `deploy/rbac/operator.yaml`, `deploy/k3d/install.sh` 다시 실행
-  - 테스트: `test_tenant_handlers.py`(타이머를 `interval`·`backoff=retry_s`로 등록하는지 포함)
-  - 동작 확인: 로컬에서 실행 명령으로 operator를 띄워 `t*` Tenant가 `Ready`가 되는지, 타이머 첫 실행과 `TemporaryError` delay(네임스페이스를 지워 `Pending`을 만든다)를 실측. `backoff`는 관리자 권한 실행으로는 예외를 낼 방법이 없어, 등록 인자 단위 테스트와 kopf 소스 확인으로 갈음한다
+  - 테스트: `test_tenant_handlers.py`
+  - 동작 확인: 로컬에서 실행 명령으로 operator를 띄워 `t*` Tenant가 바로 `Ready`가 되는지, 네임스페이스를 지우면 `Pending`(경고 로그) → `Ready`인지, `Tenant` 삭제가 바로 끝나는지 실측
 - [ ] T6 [component-operator-tenant] operator 클러스터 테스트 — 선행: T5
   - `tests/k8s/conftest.py`: `operator_process`(서비스 계정 토큰 kubeconfig, liveness 대기, 출력 파일), 정리 규칙과 finalizer 정리 헬퍼
   - `tests/k8s/test_operator_tenant.py`: 10초 안 `Ready`와 리소스 값, kopf 설정 결과, 되돌리기, 네임스페이스 삭제 → `Pending` → `Ready`, `namespace_conflict`, 삭제

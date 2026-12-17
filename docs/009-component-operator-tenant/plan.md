@@ -38,16 +38,16 @@
 ### `src/operators/` (새 패키지: operator 엔트리포인트)
 stdlib `operator`와 이름이 겹치지 않게 복수형으로 둔다. API의 `routers/`처럼 얇은 층이고, 판단은 `services/`에 둔다.
 - **`main.py`**: kopf가 불러오는 모듈.
-  - import 때 `load_operator_settings()`를 부른다. 틀리면 import가 실패해 operator가 시작하지 않는다. 타이머 주기는 데코레이터에 넣어야 해 시작 handler보다 먼저 알아야 한다.
+  - import 때 `load_operator_settings()`를 부른다. 틀리면 import가 실패해 operator가 바로 끝난다(kopf는 시작 handler의 예외를 재시도한다).
   - `@kopf.on.startup`: kopf 설정(SPEC "kopf 설정"). 쿠버네티스 클라이언트를 만들고 `build_tenant_service`로 조립해 `memo`에 둔다.
   - `@kopf.on.cleanup`: 클라이언트를 닫는다.
   - `register_tenant_handlers(settings)`를 부른다.
 - **`tenant_handlers.py`**
-  - handler `reconcile_tenant(body, memo, logger)`는 모듈 수준 함수다. 서비스와 `retry_s`는 `memo`에서 받는다. kopf 없이 단위 테스트에서 부를 수 있다.
-  - handler는 `Tenant.from_k8s(body)`로 바꿔 `TenantService.reconcile`을 부른다. 지워지는 중인지는 서비스가 보고 `GONE`을 돌려준다.
-  - `PENDING`이나 `K8sTransientError`면 경고 로그 후 `kopf.TemporaryError(delay=retry_s)`를 던진다. `READY`·`FAILED`·`GONE`이면 정상 반환한다(값은 반환하지 않는다).
-  - 그 밖의 예외(`patch_status`의 `ApiException` 등)는 그대로 올린다. 타이머를 `backoff=retry_s`로 등록해, kopf가 에러 로그를 남기고 같은 간격으로 재시도한다(kopf 기본 backoff는 60초).
-  - `register_tenant_handlers(settings)`는 `kopf.timer(..., interval=reconcile_interval_s, backoff=retry_s)(reconcile_tenant)`로 등록만 한다. 단위 테스트는 `src.operators.main`을 import하지 않는다(import하면 설정을 읽고 handler가 중복 등록된다).
+  - `reconcile_once(service, body, settings, logger) → float`: 반영 한 번을 하고 다음까지 기다릴 초를 돌려준다. `Tenant.from_k8s(body)`로 바꿔 `TenantService.reconcile`을 부른다.
+    - `READY`·`FAILED`·`GONE` → `reconcile_interval_s`, `PENDING` → `retry_s`.
+    - `K8sTransientError` → 경고 로그, `retry_s`. 그 밖의 `Exception`(`patch_status`의 `ApiException` 등) → 에러 로그(스택 포함), `retry_s`. 취소(`CancelledError`)는 잡지 않는다.
+  - daemon `run_tenant(stopped, body, memo, logger)`: `while not stopped`로 `reconcile_once`를 부르고 `await stopped.wait(delay)`로 기다린다. `Tenant` 삭제로 kopf가 멈추라고 하면 기다리던 중에도 바로 끝난다. 서비스와 설정은 `memo`에서 받는다. 반환값은 없다.
+  - `register_tenant_handlers(settings)`는 `kopf.daemon(..., backoff=retry_s)(run_tenant)`로 등록만 한다(예외를 모두 잡으므로 backoff는 안전망). 단위 테스트는 `src.operators.main`을 import하지 않는다(import하면 설정을 읽고 handler가 중복 등록된다).
 - 실행 명령: `uv run python -m kopf run --standalone --all-namespaces -m src.operators.main`. `pyproject.toml`이 `package = false`라 `kopf` 콘솔 스크립트로 띄우면 `src`를 찾지 못한다(리뷰어 실측). `python -m`은 현재 폴더를 경로에 넣는다.
 
 ### `src/core/`
@@ -64,7 +64,7 @@ stdlib `operator`와 이름이 겹치지 않게 복수형으로 둔다. API의 `
 - `test_k8s_service.py`: 가짜 typed API로 kind별 apply 호출(field manager, force, content type), 에러 변환 표, 네임스페이스 상태 읽기.
 - `test_tenant_service.py`: 가짜 `K8sService`·저장소로 SPEC 상태 표의 줄마다 하나씩, 에러 표의 줄마다 하나씩, 상태가 같으면 쓰지 않음, 지워지는 중이 소유 확인보다 먼저, 403·404 재확인이 네임스페이스 안 리소스에만 적용됨(네임스페이스 자체 403은 `FAILED`), Quota 조회 404 재확인.
 - `test_tenant_models.py`, `test_tenant_repository.py`, `test_k8s_names.py`: 더한 필드·함수.
-- `test_tenant_handlers.py`: handler가 결과별로 `TemporaryError`를 던지거나 정상 반환함, 그 밖의 예외는 그대로 올림(가짜 서비스, kopf 실행 없이 함수만).
+- `test_tenant_handlers.py`: `reconcile_once`가 결과·예외별 기다릴 시간과 로그 수준을 정함, `run_tenant`가 멈춤 신호에 끝남(가짜 서비스·가짜 `stopped`, kopf 실행 없이 함수만).
 
 클러스터 테스트(`tests/k8s/`, `uv run pytest -m k8s`):
 - `conftest.py`
@@ -77,7 +77,7 @@ stdlib `operator`와 이름이 겹치지 않게 복수형으로 둔다. API의 `
   - 정리 규칙 확장: 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다.
   - kopf finalizer: operator 하위 프로세스는 클러스터의 모든 `Tenant`에 finalizer를 붙인다. 테스트가 만든 `Tenant`는 operator를 멈추기 전에 지운다. operator 없이 남은 `t*` Tenant는 finalizer를 지운 뒤 삭제하는 정리 헬퍼를 둔다.
   - 로컬 operator를 켜 둔 채 돌리지 않는다고 주석에 적는다.
-- `test_operator_tenant.py`: 생성 → 10초 안에 `Ready`와 다섯 리소스 값, kopf 설정 결과(annotations 키가 `k8slab.io/` 접두사, `status` 키가 `phase`·`namespace`·`reason`뿐, `default` 네임스페이스에 이 `Tenant`의 이벤트가 없음), Quota 값을 바꾸고 리소스를 지우면 되돌아옴, 네임스페이스 삭제 → `Pending` → `Ready`, 남의 네임스페이스 → `Failed`(`namespace_conflict`)이고 그 네임스페이스가 그대로, operator 실행 중 `Tenant` 삭제가 끝나고 네임스페이스도 지워짐.
+- `test_operator_tenant.py`: 생성 → 10초 안에 `Ready`와 다섯 리소스 값, kopf 설정 결과(kopf 기본 접두사 `kopf.zalando.org/` annotations가 없음, `status` 키가 `phase`·`namespace`·`reason`뿐, `default` 네임스페이스에 이 `Tenant`의 이벤트가 없음), Quota 값을 바꾸고 리소스를 지우면 되돌아옴, 네임스페이스 삭제 → `Pending` → `Ready`, 남의 네임스페이스 → `Failed`(`namespace_conflict`)이고 그 네임스페이스가 그대로, operator 실행 중 `Tenant` 삭제가 끝나고 네임스페이스도 지워짐.
 - `test_network_policy.py`: `busybox`로 유저 네임스페이스에 HTTP 서버 Pod를 띄우고, 출처 Pod 넷(다른 네임스페이스, `kube-system`의 Traefik 라벨, 다른 네임스페이스의 Traefik 라벨, `k8slab-system`의 operator 라벨)에서 `wget`을 시도한다. 정책 반영 지연 때문에 막힘·통과를 몇 초 동안 다시 확인한다. NetworkPolicy는 관리자 권한으로 `build_tenant_manifests`의 것을 apply한다(operator와 무관하게 정책만 본다).
   - Traefik 라벨 테스트 Pod에는 `app.kubernetes.io/name=traefik`만 붙인다. 실제 Traefik Service의 selector가 `name`·`instance` 두 라벨이라, 둘 다 붙이면 테스트 Pod가 Traefik 엔드포인트에 들어간다(리뷰어 실측).
 - `test_rbac.py`(기존)
@@ -106,10 +106,11 @@ stdlib `operator`와 이름이 겹치지 않게 복수형으로 둔다. API의 `
 | 하위 리소스 apply는 `K8sService`의 typed API + apply content type | 동적 클라이언트는 만들 때마다 discovery 요청이 나가고, kopf 내장 클라이언트는 operator 밖(테스트·이후 API)에서 쓸 수 없다 |
 | 판단은 kopf와 무관한 `TenantService`에, kopf는 `src/operators/`의 얇은 층에 | handler 안에 로직을 두면 kopf를 띄워야만 테스트할 수 있다 |
 | 클러스터 테스트는 `kopf run` 하위 프로세스 | `kopf.testing.KopfRunner`(같은 프로세스)는 kubeconfig 기본 경로가 import 때 정해져 서비스 계정 토큰으로 바꾸기 어렵고, 실제 실행 명령도 확인하지 못한다 |
-| 설정을 import 때 읽음 | 타이머 주기를 데코레이터에 넣어야 한다. 시작 handler에서 읽으면 주기를 바꿀 수 없다 |
+| 설정을 import 때 읽음 | 틀린 설정이면 프로세스가 바로 끝난다. 시작 handler에서 예외가 나면 kopf가 재시도해 계속 떠 있다 |
+| 반영은 kopf daemon, 기다림·로그 수준은 직접 | 타이머 + `TemporaryError`는 kopf가 정상 `Pending`까지 에러 로그로 남긴다(kopf 1.45 소스) |
 
 ## 리스크 / 확인할 것
-- kopf 타이머가 `TemporaryError(delay=...)`의 delay와 `backoff`를 지키는지, 첫 실행이 바로 일어나는지 handler 작업에서 실측한다(리뷰어가 소스로 확인).
+- daemon이 바로 시작하는지, `Tenant` 삭제 때 기다리던 daemon이 바로 끝나 finalizer가 떨어지는지 handler 작업에서 실측한다.
 - typed API의 `patch_*`에 apply content type을 넘기는 방식은 클라이언트 37에서 동작한다(리뷰어 실측: dict 본문만 됨, 문자열 본문은 검증 에러).
 - server-side apply로 새 객체를 만들 때 RBAC `create`가 필요한지는 operator 서비스 계정 클러스터 테스트가 확인한다.
 - NetworkPolicy 테스트는 Pod를 여러 개 띄워 느리다(1분 안쪽 목표). 너무 느리면 파일을 나눠 따로 돌릴 수 있게 한다.

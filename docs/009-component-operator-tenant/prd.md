@@ -44,7 +44,7 @@
 - **스토리지 기본값**: 합계 100Gi다. 스토리지는 과금하지 않고 중지된 workspace도 차지하므로 총량을 묶는다. large(20Gi)만 쓰면 개수 한도 10보다 먼저 5개에서 막힌다. VM 디스크에 맞춘 조정은 배포에서 한다.
 - **다른 주인이 있는 네임스페이스는 건드리지 않는다**: `user-{유저 ID}`가 이미 있는데 이 `Tenant`(uid)의 ownerReferences가 없으면 덮어쓰지 않고 `Failed`(사유 `namespace_conflict`)로 둔다.
 - **operator 권한**은 `CLAUDE.md` "권한 분리"대로 클러스터 전체다.
-- **`Tenant` 삭제**는 `CLAUDE.md`대로 네임스페이스째 지워진다. 객체별 타이머를 쓰면 kopf가 `Tenant`에 자기 finalizer를 붙인다(실측). 그래서 operator가 꺼져 있는 동안의 `Tenant` 삭제는 operator가 돌아올 때까지 멈춘다. 손으로 지울 때만 일어나는 일이라 받아들인다.
+- **`Tenant` 삭제**는 `CLAUDE.md`대로 네임스페이스째 지워진다. 객체별 반복 작업(daemon·타이머)을 쓰면 kopf가 `Tenant`에 자기 finalizer를 붙인다(실측). 그래서 operator가 꺼져 있는 동안의 `Tenant` 삭제는 operator가 돌아올 때까지 멈춘다. 손으로 지울 때만 일어나는 일이라 받아들인다.
 
 ## 완료 기준
 **클러스터 테스트**(k3d, operator를 테스트 안에서 실행)로 다음을 확인한다.
