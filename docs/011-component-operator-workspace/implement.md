@@ -11,6 +11,7 @@
   - `kubectl delete`(Background) → CR 사라짐 1.5초, 하위 리소스 0개
   - operator 로그에 권한 거절·에러 없음. `workspaces/finalizers` 권한은 필요 없었다
   - 첫 받기 여유가 23초뿐이라 `deploy/k3d/install.sh`가 노트북 이미지를 모든 노드에 미리 받는다(6단계, 이미지 이름은 `NOTEBOOK_IMAGE`에서 읽음). 사용자 결정
+- ✔ T6 `tests/k8s/test_operator_workspace.py`(시나리오 1~7, 8개)와 conftest 확장(모듈별 `OPERATOR_ENV_OVERRIDES`, 남은 Workspace의 kopf finalizer 정리). 8개 130초, tenant 테스트와 함께 14개 169초. 가장 긴 것: Quota 회복 32초, 주기 복원 32초. `workspaces/finalizers` 권한 없이 통과
 
 ## spec과 달라진 점
 - **apply의 Strict 필드 검증을 뺐다(T2 실측)**: server-side apply는 `fieldValidation`이 없음·Ignore·Warn·Strict 어느 값이든 스키마에 없는 필드를 500(`failed to create typed patch object`)으로 거절했다. Strict가 효과가 없어 붙이지 않는다. 이 500은 일시적 오류로 분류되므로 렌더러 단위 테스트가 지킨다. spec "상태 변경"을 고쳤다
