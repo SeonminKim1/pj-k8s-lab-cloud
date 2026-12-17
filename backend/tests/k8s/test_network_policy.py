@@ -64,6 +64,8 @@ def _pod(
             "runAsUser": 65534,
             "allowPrivilegeEscalation": False,
             "capabilities": {"drop": ["ALL"]},
+            # PSA restricted 조건(operator가 만든 유저 네임스페이스로 옮겨도 깨지지 않게).
+            "seccompProfile": {"type": "RuntimeDefault"},
         },
     }
     if probe:
