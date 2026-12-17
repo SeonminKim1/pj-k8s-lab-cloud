@@ -54,6 +54,9 @@ class FakeCustomObjectsApi:
     def get_cluster_custom_object(self, **kwargs: Any) -> Any:
         return self._call("get_cluster_custom_object", kwargs)
 
+    def patch_cluster_custom_object_status(self, **kwargs: Any) -> Any:
+        return self._call("patch_cluster_custom_object_status", kwargs)
+
 
 class FakeK8sApiClient:
     """lifespan 테스트용 쿠버네티스 클라이언트. 닫혔는지만 기록하고 클러스터에 붙지 않는다."""

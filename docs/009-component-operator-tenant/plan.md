@@ -19,10 +19,10 @@
 
 ### `src/services/`
 - **`tenant_manifests.py`** (새 파일, 순수 함수): `build_tenant_manifests(tenant, settings) → TenantManifests`. 네임스페이스와 네임스페이스 안 리소스 넷(ResourceQuota, LimitRange, NetworkPolicy, RoleBinding)의 dict를 만든다. 라벨, ownerReferences(`controller: true`, `blockOwnerDeletion` 없음), 이름은 SPEC "유저 네임스페이스 리소스"대로다. LimitRange 값은 `SIZE_PRESETS`에서 만든다.
-- **`k8s_service.py`** (지금은 빈 클래스): `K8sService(api_client, request_timeout_s)`. 하위 리소스 조작의 유일한 곳이다(`backend/CLAUDE.md`).
+- **`k8s_service.py`** (지금은 빈 클래스): `K8sService(core, networking, rbac, request_timeout_s)`(typed API를 주입받는다). 하위 리소스 조작의 유일한 곳이다(`backend/CLAUDE.md`).
   - `get_namespace(name) → NamespaceState | None`: 이름, 소유자 uid 목록, `Terminating` 여부. 없으면 None.
   - `apply(manifest) → None`: server-side apply(field manager `k8slab-operator`, `force=True`). kind별 typed API(`CoreV1Api`, `NetworkingV1Api`, `RbacAuthorizationV1Api`)의 `patch_*`를 `_content_type="application/apply-patch+yaml"`로 부른다. 처리하는 kind를 표 하나로 둔다. 동적 클라이언트는 만들 때마다 discovery 요청이 나가 쓰지 않는다.
-  - `quota_counts_workspaces(namespace, name) → bool`: ResourceQuota `status.used`에 `count/workspaces.k8slab.io`가 있는지.
+  - `quota_counts(namespace, name, key) → bool`: ResourceQuota `status.used`에 key(`count/workspaces.k8slab.io`)가 있는지.
   - 에러 변환(이 파일에서만):
     - `K8sTransientError`: 연결 실패·타임아웃(urllib3 예외), 401, 409, 429, 5xx.
     - `K8sRejectedError(status, kind, name, message)`: 그 밖의 4xx.

@@ -24,8 +24,8 @@
 - [x] T2 [component-operator-tenant] 유저 네임스페이스 리소스 매니페스트 — 선행: T1
   - `services/tenant_manifests.py`: `build_tenant_manifests`(Namespace, ResourceQuota, LimitRange, NetworkPolicy, RoleBinding)
   - 테스트: `test_tenant_manifests.py`
-- [ ] T3 [component-operator-tenant] 하위 리소스 래퍼와 status 쓰기 — 선행: T1
-  - `services/k8s_service.py`: `get_namespace`, `apply`(typed API + apply content type), `quota_counts_workspaces`, `K8sTransientError`·`K8sRejectedError` 변환
+- [x] T3 [component-operator-tenant] 하위 리소스 래퍼와 status 쓰기 — 선행: T1
+  - `services/k8s_service.py`: `get_namespace`, `apply`(typed API + apply content type), `quota_counts`, `K8sTransientError`·`K8sRejectedError` 변환
   - `repository/tenant_repository.py`: `patch_status`
   - 테스트: `test_k8s_service.py`, `test_tenant_repository.py`(`patch_status`)
   - 동작 확인: k3d에 관리자 권한으로 네임스페이스 하나를 apply·조회·삭제해 본다(테스트 이름 규칙 `user-t*`)

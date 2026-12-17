@@ -3,13 +3,18 @@
 from kubernetes.client import CustomObjectsApi
 from kubernetes.client.exceptions import ApiException
 
-from src.models.tenant_models import TENANT_PLURAL, Tenant, build_tenant_body
+from src.models.tenant_models import (
+    TENANT_PLURAL,
+    Tenant,
+    TenantStatus,
+    build_tenant_body,
+)
 from src.models.workspace_models import CRD_GROUP, CRD_VERSION
 from src.repository.k8s_common import call_k8s
 
 
 class TenantRepository:
-    """Tenant CR의 멱등 생성과 조회. 그 밖의 에러는 바꾸지 않고 올린다(500)."""
+    """Tenant CR의 멱등 생성·조회와 status 쓰기(operator). 그 밖의 에러는 바꾸지 않고 올린다."""
 
     def __init__(self, api: CustomObjectsApi, request_timeout_s: float) -> None:
         self._api = api
@@ -53,3 +58,26 @@ class TenantRepository:
                 return None
             raise
         return Tenant.from_k8s(obj)
+
+    async def patch_status(self, user_id: str, status: TenantStatus) -> bool:
+        """status 서브리소스에 `phase`·`namespace`·`reason`을 쓴다. operator만 부른다.
+
+        merge patch라 None은 null로 보내 그 필드를 지운다(`Failed`가 아니면 reason이 사라진다).
+        Tenant가 없으면(404, 반영 중 지워짐) False.
+        """
+        try:
+            await call_k8s(
+                self._api.patch_cluster_custom_object_status,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                plural=TENANT_PLURAL,
+                name=user_id,
+                body={"status": status.model_dump(mode="json")},
+                _content_type="application/merge-patch+json",
+            )
+        except ApiException as error:
+            if error.status == 404:
+                return False
+            raise
+        return True
