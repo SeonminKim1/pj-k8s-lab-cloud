@@ -31,6 +31,20 @@ JOB_NAME_RULE = (
 
 NAMESPACE_PREFIX = "user-"
 
+# 네임스페이스 이름: DNS-1123 label(소문자·숫자·`-`, 영숫자로 시작·끝, 63자 이하).
+_NAMESPACE_NAME_RE = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")
+NAMESPACE_NAME_MAX_LENGTH = 63
+
+# 라벨 키 `[접두사/]이름`과 값의 문법(쿠버네티스 라벨 규칙).
+# 이름·값: 63자 이하, 영숫자로 시작·끝, 가운데는 영숫자·`-`·`_`·`.`. 값은 빈 문자열도 된다.
+# 접두사: DNS-1123 subdomain(소문자 label을 `.`으로 이음, 253자 이하).
+_LABEL_NAME_RE = re.compile(r"[A-Za-z0-9]([-A-Za-z0-9_.]*[A-Za-z0-9])?")
+_LABEL_PREFIX_RE = re.compile(
+    r"[a-z0-9]([-a-z0-9]*[a-z0-9])?(\.[a-z0-9]([-a-z0-9]*[a-z0-9])?)*"
+)
+LABEL_NAME_MAX_LENGTH = 63
+LABEL_PREFIX_MAX_LENGTH = 253
+
 # 이미지 태그: Docker 태그 문법(영숫자·`_`로 시작, 영숫자·`_.-`, 최대 128자).
 _IMAGE_TAG_PATTERN = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}")
 
@@ -68,6 +82,38 @@ def is_image_ref(value: str) -> bool:
         and _IMAGE_TAG_PATTERN.fullmatch(tag) is not None
         and tag.lower() != "latest"
     )
+
+
+def is_namespace_name(value: str) -> bool:
+    """네임스페이스 이름 형식(DNS-1123 label, 1~63자)이면 True."""
+    return (
+        len(value) <= NAMESPACE_NAME_MAX_LENGTH
+        and _NAMESPACE_NAME_RE.fullmatch(value) is not None
+    )
+
+
+def _is_label_name(value: str) -> bool:
+    """라벨 키의 이름 부분 또는 비어 있지 않은 라벨 값의 문법이면 True."""
+    return (
+        len(value) <= LABEL_NAME_MAX_LENGTH
+        and _LABEL_NAME_RE.fullmatch(value) is not None
+    )
+
+
+def is_label_key(value: str) -> bool:
+    """라벨 키(`[접두사/]이름`) 문법이면 True."""
+    prefix, slash, name = value.rpartition("/")
+    if slash and not (
+        len(prefix) <= LABEL_PREFIX_MAX_LENGTH
+        and _LABEL_PREFIX_RE.fullmatch(prefix) is not None
+    ):
+        return False
+    return _is_label_name(name)
+
+
+def is_label_value(value: str) -> bool:
+    """라벨 값 문법이면 True. 빈 문자열도 된다."""
+    return value == "" or _is_label_name(value)
 
 
 def validate_user_id(value: str) -> str:

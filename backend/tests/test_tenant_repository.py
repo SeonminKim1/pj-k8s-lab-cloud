@@ -9,7 +9,13 @@ from tests.k8s_fakes import FakeCustomObjectsApi, api_error
 
 
 def _obj(name: str = "u1") -> dict[str, Any]:
-    return {"metadata": {"name": name, "creationTimestamp": "2026-12-17T00:00:00Z"}}
+    return {
+        "metadata": {
+            "name": name,
+            "uid": "uid-1",
+            "creationTimestamp": "2026-12-17T00:00:00Z",
+        }
+    }
 
 
 @pytest.fixture

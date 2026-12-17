@@ -14,7 +14,7 @@
 병렬 단계도 작업 확인을 받으며 하나씩 진행한다.
 
 ## 작업
-- [ ] T1 [component-operator-tenant] 모델·설정과 kopf 의존성 — 선행: 없음
+- [x] T1 [component-operator-tenant] 모델·설정과 kopf 의존성 — 선행: 없음
   - `uv add kopf`
   - `models/tenant_models.py`: `Tenant.uid`·`deleting`, `TenantReason`, `MAX_WORKSPACES_PER_USER`. 기존 가짜 본문에 uid 추가
   - `models/k8s_names.py`: `is_label_key`, `is_label_value`

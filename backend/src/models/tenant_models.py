@@ -10,6 +10,9 @@ from src.models.workspace_models import CRD_API_VERSION
 TENANT_KIND = "Tenant"
 TENANT_PLURAL = "tenants"
 
+# 유저당 workspace 개수 한도. Quota `count/workspaces.k8slab.io` 값이다(`CLAUDE.md` 고정 규칙, 환경 변수로 두지 않는다).
+MAX_WORKSPACES_PER_USER = 10
+
 
 class TenantPhase(StrEnum):
     """operator가 관찰해 쓰는 상태. 하위 리소스를 모두 만든 뒤에만 Ready다."""
@@ -17,6 +20,15 @@ class TenantPhase(StrEnum):
     PENDING = "Pending"
     READY = "Ready"
     FAILED = "Failed"
+
+
+class TenantReason(StrEnum):
+    """`Failed`일 때 `status.reason`에 쓰는 고정 코드. 코드 목록의 유일한 정의다."""
+
+    # 네임스페이스 `user-{유저 ID}`가 이미 있는데 이 Tenant의 것이 아니다.
+    NAMESPACE_CONFLICT = "namespace_conflict"
+    # 리소스 조회·apply가 4xx로 거절됐다(권한 설정 오류나 코드 버그).
+    APPLY_REJECTED = "apply_rejected"
 
 
 class TenantStatus(BaseModel):
@@ -35,6 +47,12 @@ class Tenant(BaseModel):
     model_config = ConfigDict(frozen=True)
 
     name: str = Field(description="CR 이름 = 유저 ID. CRD가 형식을 검증한다")
+    uid: str = Field(
+        description="쿠버네티스가 정한 객체 uid. 하위 리소스의 ownerReferences에 쓴다"
+    )
+    deleting: bool = Field(
+        default=False, description="지워지는 중(`deletionTimestamp`가 있음)이면 True"
+    )
     created_at: AwareDatetime = Field(description="생성 시각(UTC, 초 단위)")
     status: TenantStatus = Field(default_factory=TenantStatus)
 
@@ -44,6 +62,8 @@ class Tenant(BaseModel):
         metadata = obj["metadata"]
         return cls(
             name=metadata["name"],
+            uid=metadata["uid"],
+            deleting=metadata.get("deletionTimestamp") is not None,
             created_at=metadata["creationTimestamp"],
             status=TenantStatus.model_validate(obj.get("status") or {}),
         )
