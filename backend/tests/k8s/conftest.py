@@ -105,6 +105,17 @@ def api_sa_client() -> client.ApiClient:
     return api_client
 
 
+@pytest.fixture(scope="session")
+def operator_sa_client() -> client.ApiClient:
+    """operator 서비스 계정으로 가장한 클라이언트. 권한 거절 확인용이다(실행은 `operator_process`)."""
+    api_client = build_k8s_api_client()
+    api_client.set_default_header(
+        "Impersonate-User",
+        f"system:serviceaccount:{OPERATOR_NAMESPACE}:{OPERATOR_SERVICE_ACCOUNT_NAME}",
+    )
+    return api_client
+
+
 @pytest.fixture
 def user_id() -> str:
     """테스트 유저 ID. 네임스페이스는 `user-{user_id}`."""

@@ -1,10 +1,16 @@
-"""API 서비스 계정(`k8slab-api`) 권한. 가장(impersonation)한 클라이언트로 확인한다."""
+"""API·operator 서비스 계정 권한. 가장(impersonation)한 클라이언트로 확인한다."""
+
+import copy
+from datetime import UTC, datetime
 
 import pytest
 from kubernetes import client
 from kubernetes.client.exceptions import ApiException
 
-from tests.k8s.conftest import new_test_name
+from src.core.operator_settings import load_operator_settings
+from src.models.tenant_models import Tenant
+from src.services.tenant_manifests import build_tenant_manifests
+from tests.k8s.conftest import new_test_name, wait_until
 
 GROUP, VERSION = "k8slab.io", "v1alpha1"
 _SPEC = {"type": "notebook", "size": "small"}
@@ -92,7 +98,7 @@ def test_status_denied(
     assert exc_info.value.status == 403
 
 
-# 하위 리소스와 Secret은 다루지 못한다. Secret RoleBinding이 아직 없는 이 기능 시점 기준이다.
+# 하위 리소스는 다루지 못한다. operator가 RoleBinding을 만들지 않은 네임스페이스에서는 Secret도 읽지 못한다.
 def test_pod_and_secret_denied(api_sa_client: client.ApiClient, namespace: str) -> None:
     core = client.CoreV1Api(api_sa_client)
     pod = {
@@ -144,3 +150,186 @@ def test_access_review_denied(
         }
     )
     assert review.status.allowed is False
+
+
+def _api_secret_reader(user_id: str) -> dict:
+    """operator가 만드는 RoleBinding(`build_tenant_manifests`). 소유 Tenant가 없어 ownerReferences는 뺀다
+    (남겨 두면 가비지 컬렉터가 없는 소유자를 보고 지운다)."""
+    tenant = Tenant(name=user_id, uid="unused", created_at=datetime.now(UTC))
+    manifests = build_tenant_manifests(tenant, load_operator_settings())
+    [binding] = [m for m in manifests.namespaced if m["kind"] == "RoleBinding"]
+    binding = copy.deepcopy(binding)
+    del binding["metadata"]["ownerReferences"]
+    return binding
+
+
+# operator가 만든 RoleBinding이 있는 네임스페이스에서만 API 계정이 Secret을 `get`한다(`list`는 안 된다).
+def test_secret_get_with_rolebinding(
+    api_client: client.ApiClient,
+    api_sa_client: client.ApiClient,
+    core_api: client.CoreV1Api,
+    user_id: str,
+    namespace: str,
+) -> None:
+    binding = _api_secret_reader(user_id)
+    client.RbacAuthorizationV1Api(api_client).create_namespaced_role_binding(
+        namespace, binding
+    )
+    core_api.create_namespaced_secret(
+        namespace, {"metadata": {"name": "token"}, "stringData": {"token": "x"}}
+    )
+    sa_core = client.CoreV1Api(api_sa_client)
+
+    def can_get() -> bool:
+        try:
+            sa_core.read_namespaced_secret("token", namespace)
+        except ApiException as error:
+            if error.status == 403:
+                return False
+            raise
+        return True
+
+    # RBAC 반영은 보통 즉시지만 캐시 지연을 짧게 허용한다.
+    assert wait_until(can_get, timeout_s=5)
+    with pytest.raises(ApiException) as exc_info:
+        sa_core.list_namespaced_secret(namespace)
+    assert exc_info.value.status == 403
+    # RoleBinding이 없는 다른 네임스페이스는 그대로 거절된다.
+    with pytest.raises(ApiException) as exc_info:
+        sa_core.read_namespaced_secret("token", "kube-system")
+    assert exc_info.value.status == 403
+
+
+# operator 계정은 이 기능에서 쓰는 것만 갖는다: Pod·Secret·Workspace는 다루지 못한다.
+def test_operator_pod_secret_workspace_denied(
+    operator_sa_client: client.ApiClient, namespace: str
+) -> None:
+    core = client.CoreV1Api(operator_sa_client)
+    custom = client.CustomObjectsApi(operator_sa_client)
+    pod = {
+        "metadata": {"name": "p"},
+        "spec": {"containers": [{"name": "c", "image": "busybox:1.36"}]},
+    }
+    workspace = {
+        "apiVersion": f"{GROUP}/{VERSION}",
+        "kind": "Workspace",
+        "metadata": {"name": "nb"},
+        "spec": _SPEC,
+    }
+    for call in (
+        lambda: core.create_namespaced_pod(namespace, pod),
+        lambda: core.read_namespaced_secret("any", namespace),
+        lambda: custom.create_namespaced_custom_object(
+            GROUP, VERSION, namespace, "workspaces", workspace
+        ),
+    ):
+        with pytest.raises(ApiException) as exc_info:
+            call()
+        assert exc_info.value.status == 403
+
+
+# operator 계정: 지우기·다른 ClusterRole bind·Tenant 만들기는 허용되지 않는다(권한 표에 없음).
+@pytest.mark.parametrize(
+    ("verb", "group", "resource", "name"),
+    [
+        ("delete", "", "namespaces", ""),
+        ("delete", GROUP, "tenants", ""),
+        ("create", GROUP, "tenants", ""),
+        ("update", GROUP, "tenants", ""),
+        ("bind", "rbac.authorization.k8s.io", "clusterroles", "cluster-admin"),
+        ("create", "rbac.authorization.k8s.io", "clusterrolebindings", ""),
+        ("create", "apps", "deployments", ""),
+        ("list", "", "secrets", ""),
+    ],
+)
+def test_operator_access_review_denied(
+    operator_sa_client: client.ApiClient,
+    namespace: str,
+    verb: str,
+    group: str,
+    resource: str,
+    name: str,
+) -> None:
+    review = client.AuthorizationV1Api(
+        operator_sa_client
+    ).create_self_subject_access_review(
+        {
+            "spec": {
+                "resourceAttributes": {
+                    "namespace": namespace,
+                    "verb": verb,
+                    "group": group,
+                    "resource": resource,
+                    "name": name,
+                }
+            }
+        }
+    )
+    assert review.status.allowed is False
+
+
+def _allowed(
+    api_client: client.ApiClient,
+    *,
+    namespace: str,
+    verb: str,
+    group: str,
+    resource: str,
+    name: str = "",
+) -> bool:
+    """가장한 계정에게 이 동작이 허용되는지(SelfSubjectAccessReview)."""
+    review = client.AuthorizationV1Api(api_client).create_self_subject_access_review(
+        {
+            "spec": {
+                "resourceAttributes": {
+                    "namespace": namespace,
+                    "verb": verb,
+                    "group": group,
+                    "resource": resource,
+                    "name": name,
+                }
+            }
+        }
+    )
+    return review.status.allowed
+
+
+# RoleBinding이 있어도 API 계정은 Secret `get`만 갖는다(누가 ClusterRole에 동사를 더하면 잡는다).
+def test_api_secret_only_get(
+    api_client: client.ApiClient,
+    api_sa_client: client.ApiClient,
+    user_id: str,
+    namespace: str,
+) -> None:
+    client.RbacAuthorizationV1Api(api_client).create_namespaced_role_binding(
+        namespace, _api_secret_reader(user_id)
+    )
+    assert wait_until(
+        lambda: _allowed(
+            api_sa_client,
+            namespace=namespace,
+            verb="get",
+            group="",
+            resource="secrets",
+        ),
+        timeout_s=5,
+    )
+    for verb in ("list", "watch", "create", "update", "patch", "delete"):
+        assert not _allowed(
+            api_sa_client, namespace=namespace, verb=verb, group="", resource="secrets"
+        ), verb
+
+
+# 대조군: operator 계정은 API용 ClusterRole만 bind할 수 있다(cluster-admin bind 거절과 짝).
+# 가장이나 ClusterRoleBinding이 잘못되면 거절 테스트만으로는 드러나지 않아 허용 쪽도 본다.
+def test_operator_can_bind_only_secret_reader(
+    operator_sa_client: client.ApiClient, namespace: str
+) -> None:
+    assert _allowed(
+        operator_sa_client,
+        namespace=namespace,
+        verb="bind",
+        group="rbac.authorization.k8s.io",
+        resource="clusterroles",
+        name="k8slab-api-secret-reader",
+    )
