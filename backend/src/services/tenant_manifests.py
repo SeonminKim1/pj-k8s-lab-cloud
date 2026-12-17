@@ -8,7 +8,13 @@ from dataclasses import dataclass
 from typing import Any
 
 from src.core.operator_settings import OperatorSettings
-from src.models.k8s_names import MANAGED_BY_LABEL, OPERATOR_NAME, namespace_for
+from src.models.k8s_names import (
+    MANAGED_BY_LABEL,
+    OPERATOR_NAME,
+    POD_SECURITY_ENFORCE_LABEL,
+    POD_SECURITY_LEVEL,
+    namespace_for,
+)
 from src.models.tenant_models import MAX_WORKSPACES_PER_USER, TENANT_KIND, Tenant
 from src.models.workspace_models import (
     CRD_API_VERSION,
@@ -76,12 +82,11 @@ def _metadata(tenant: Tenant, *, name: str, namespace: str | None) -> dict[str, 
 
 
 def _namespace(tenant: Tenant) -> dict[str, Any]:
-    """유저 전용 네임스페이스. 라벨과 ownerReferences만 둔다."""
-    return {
-        "apiVersion": "v1",
-        "kind": "Namespace",
-        "metadata": _metadata(tenant, name=namespace_for(tenant.name), namespace=None),
-    }
+    """유저 전용 네임스페이스. 라벨(PSA `restricted` 포함)과 ownerReferences만 둔다."""
+    metadata = _metadata(tenant, name=namespace_for(tenant.name), namespace=None)
+    # 템플릿이 보안 기본값을 잃어도 API 서버가 Pod 생성을 막는다(생성 때만 검사, 도는 Pod는 그대로).
+    metadata["labels"][POD_SECURITY_ENFORCE_LABEL] = POD_SECURITY_LEVEL
+    return {"apiVersion": "v1", "kind": "Namespace", "metadata": metadata}
 
 
 def _resource_quota(tenant: Tenant, settings: OperatorSettings) -> dict[str, Any]:

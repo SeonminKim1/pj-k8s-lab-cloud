@@ -3,6 +3,7 @@
 CRD는 손으로 쓰므로, 코드의 enum이나 이름 규칙을 바꾸고 CRD를 빠뜨리면 여기서 잡힌다.
 """
 
+from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +16,12 @@ from src.models.k8s_names import (
     WORKSPACE_NAME_MAX_LENGTH,
     WORKSPACE_NAME_PATTERN,
 )
-from src.models.tenant_models import TENANT_KIND, TENANT_PLURAL, TenantPhase
+from src.models.tenant_models import (
+    TENANT_KIND,
+    TENANT_PLURAL,
+    TenantPhase,
+    TenantReason,
+)
 from src.models.workspace_models import (
     CRD_GROUP,
     CRD_VERSION,
@@ -23,6 +29,7 @@ from src.models.workspace_models import (
     WORKSPACE_PLURAL,
     WorkspaceDesiredState,
     WorkspacePhase,
+    WorkspaceReason,
     WorkspaceSize,
     WorkspaceType,
 )
@@ -129,3 +136,14 @@ def test_status_subresource(
     for crd in (workspace_crd, tenant_crd):
         (version,) = crd["spec"]["versions"]
         assert version["subresources"] == {"status": {}}
+
+
+# 사유 코드는 CRD에 enum이 없고 길이만 제한한다. 코드 값이 CRD의 maxLength 안에 들어야 status 쓰기가 거절되지 않는다.
+@pytest.mark.parametrize(
+    ("file_name", "reasons"),
+    [("workspaces.yaml", WorkspaceReason), ("tenants.yaml", TenantReason)],
+)
+def test_reason_codes_fit_crd(file_name: str, reasons: type[StrEnum]) -> None:
+    reason = _schema(_load(file_name))["properties"]["status"]["properties"]["reason"]
+    assert "enum" not in reason
+    assert all(len(r.value) <= reason["maxLength"] for r in reasons)

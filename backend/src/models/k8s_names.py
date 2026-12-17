@@ -27,6 +27,10 @@ NAMESPACE_PREFIX = "user-"
 # operator가 만드는 모든 리소스에 붙이는 라벨. 값은 field manager·서비스 계정 이름과 같다.
 MANAGED_BY_LABEL = "app.kubernetes.io/managed-by"
 OPERATOR_NAME = "k8slab-operator"
+# Pod Security Admission: 유저 네임스페이스에 `restricted`를 강제한다(component-operator-workspace).
+# 템플릿이 보안 기본값을 잃어도 API 서버가 Pod 생성을 막는다. 버전 라벨은 달지 않는다(클러스터 기준).
+POD_SECURITY_ENFORCE_LABEL = "pod-security.kubernetes.io/enforce"
+POD_SECURITY_LEVEL = "restricted"
 
 # 네임스페이스 이름: DNS-1123 label(소문자·숫자·`-`, 영숫자로 시작·끝, 63자 이하).
 _NAMESPACE_NAME_RE = re.compile(r"[a-z0-9]([-a-z0-9]*[a-z0-9])?")

@@ -155,6 +155,7 @@ def test_build_tenant_service() -> None:
         reconcile_interval_s=60.0,
         retry_s=2.0,
         request_timeout_s=2.5,
+        unschedulable_timeout_s=300.0,
     )
     service = build_tenant_service(api_client, settings)
     assert isinstance(service, TenantService)

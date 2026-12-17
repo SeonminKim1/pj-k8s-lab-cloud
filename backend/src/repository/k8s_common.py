@@ -6,6 +6,13 @@ from typing import Any, Protocol
 
 from kubernetes.client.exceptions import ApiException
 
+# Quota 거절(403)은 메시지로만 원인을 가를 수 있다(k3s v1.35 실측). CR 저장소와 하위 리소스 래퍼
+# (`services/k8s_service.py`)가 같은 문구를 쓴다. `exceeded quota`는 `tests/k8s/`가 확인한다.
+# `status unknown for quota`는 재현이 비결정적이라 수동 실측(`docs/008-domain-workspace-crd/spec.md`)으로만
+# 확인했다.
+QUOTA_EXCEEDED_MESSAGE = "exceeded quota"
+QUOTA_NOT_READY_MESSAGE = "status unknown for quota"
+
 
 class _K8sCall(Protocol):
     """공식 클라이언트의 메서드 모양(키워드 인자를 받고 응답을 돌려준다)."""

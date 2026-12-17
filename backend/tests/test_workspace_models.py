@@ -10,6 +10,7 @@ from src.models.workspace_models import (
     Workspace,
     WorkspaceDesiredState,
     WorkspacePhase,
+    WorkspaceReason,
     WorkspaceSize,
     WorkspaceSpec,
     WorkspaceType,
@@ -143,3 +144,15 @@ def test_owner_id_invalid_namespace(namespace: str) -> None:
 # 모든 크기에 프리셋이 있다.
 def test_size_presets_cover_all_sizes() -> None:
     assert set(SIZE_PRESETS) == set(WorkspaceSize)
+
+
+# 실패 사유 코드는 SPEC "실패 사유 코드" 표의 여섯 값이다(CRD 길이 제한은 `test_crd_schema.py`).
+def test_workspace_reasons() -> None:
+    assert [r.value for r in WorkspaceReason] == [
+        "quota_exceeded",
+        "image_pull_failed",
+        "crash_loop",
+        "unschedulable",
+        "invalid_manifest",
+        "tenant_not_found",
+    ]

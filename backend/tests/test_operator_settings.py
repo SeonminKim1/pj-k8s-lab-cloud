@@ -12,6 +12,7 @@ _ENV_NAMES = [
     "OPERATOR_RECONCILE_INTERVAL_S",
     "OPERATOR_RETRY_S",
     "K8S_REQUEST_TIMEOUT_S",
+    "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
 ]
 
 
@@ -34,6 +35,7 @@ def test_defaults() -> None:
         reconcile_interval_s=60.0,
         retry_s=2.0,
         request_timeout_s=5.0,
+        unschedulable_timeout_s=300.0,
     )
 
 
@@ -48,6 +50,7 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPERATOR_RECONCILE_INTERVAL_S", "2")
     monkeypatch.setenv("OPERATOR_RETRY_S", "0.5")
     monkeypatch.setenv("K8S_REQUEST_TIMEOUT_S", "1.5")
+    monkeypatch.setenv("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "30")
     settings = load_operator_settings()
     assert settings.quota_cpu == "1500m"
     assert settings.quota_memory == "3G"
@@ -58,6 +61,7 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.reconcile_interval_s == 2.0
     assert settings.retry_s == 0.5
     assert settings.request_timeout_s == 1.5
+    assert settings.unschedulable_timeout_s == 30.0
 
 
 # 라벨 값은 빈 문자열도 된다(쿠버네티스 라벨 규칙).
@@ -98,6 +102,8 @@ def test_label_with_empty_value(monkeypatch: pytest.MonkeyPatch) -> None:
         ("OPERATOR_RETRY_S", "inf"),
         ("OPERATOR_RETRY_S", "soon"),
         ("K8S_REQUEST_TIMEOUT_S", "0"),
+        ("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "0"),
+        ("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "inf"),
     ],
 )
 def test_invalid_values(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:

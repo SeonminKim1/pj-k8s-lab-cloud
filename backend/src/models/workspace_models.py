@@ -49,6 +49,27 @@ class WorkspacePhase(StrEnum):
     FAILED = "Failed"
 
 
+class WorkspaceReason(StrEnum):
+    """`Failed`일 때 `status.reason`에 쓰는 고정 코드. 코드 목록의 유일한 정의다.
+
+    CRD는 길이만 제한한다(`TenantReason`과 같은 방식). 기준: `docs/011-component-operator-workspace/spec.md`
+    "실패 사유 코드".
+    """
+
+    # 유저당 한도(ResourceQuota)를 넘었다.
+    QUOTA_EXCEEDED = "quota_exceeded"
+    # 이미지를 받지 못했다.
+    IMAGE_PULL_FAILED = "image_pull_failed"
+    # 컨테이너가 반복해서 죽는다.
+    CRASH_LOOP = "crash_loop"
+    # 배치될 노드가 없는 채로 오래 지났다.
+    UNSCHEDULABLE = "unschedulable"
+    # 클러스터가 매니페스트·Pod를 거절했다(LimitRange·PSA 위반 포함).
+    INVALID_MANIFEST = "invalid_manifest"
+    # 네임스페이스의 소유 Tenant가 없다(유저 네임스페이스가 아닌 곳 포함).
+    TENANT_NOT_FOUND = "tenant_not_found"
+
+
 class SizePreset(BaseModel):
     """크기 프리셋 하나의 리소스 값. CPU·메모리는 requests와 limits에 같은 값으로 쓴다."""
 

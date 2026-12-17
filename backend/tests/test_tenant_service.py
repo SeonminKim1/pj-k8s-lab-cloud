@@ -28,6 +28,7 @@ _SETTINGS = OperatorSettings(
     reconcile_interval_s=60.0,
     retry_s=2.0,
     request_timeout_s=5.0,
+    unschedulable_timeout_s=300.0,
 )
 
 

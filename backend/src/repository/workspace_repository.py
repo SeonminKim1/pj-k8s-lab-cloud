@@ -17,13 +17,14 @@ from src.models.workspace_models import (
     WorkspaceSpec,
     build_workspace_body,
 )
-from src.repository.k8s_common import call_k8s, error_kind, error_message
+from src.repository.k8s_common import (
+    QUOTA_EXCEEDED_MESSAGE,
+    QUOTA_NOT_READY_MESSAGE,
+    call_k8s,
+    error_kind,
+    error_message,
+)
 
-# Quota 거절(403)은 메시지로만 원인을 가를 수 있다(k3s v1.35 실측).
-# `exceeded quota`는 `tests/k8s/`가 확인한다. `status unknown for quota`는 재현이 비결정적이라
-# 수동 실측(`docs/008-domain-workspace-crd/spec.md`)으로만 확인했다.
-_QUOTA_EXCEEDED_MESSAGE = "exceeded quota"
-_QUOTA_NOT_READY_MESSAGE = "status unknown for quota"
 # 지워지는 중인 네임스페이스 안 생성 거절(`unable to create new content in namespace ... because it
 # is being terminated`). `tests/k8s/`가 실제 클러스터로 확인한다.
 _NAMESPACE_TERMINATING_MESSAGE = "being terminated"
@@ -82,9 +83,9 @@ class WorkspaceRepository:
                 raise WorkspaceAlreadyExists from error
             if error.status == 403:
                 message = error_message(error)
-                if _QUOTA_EXCEEDED_MESSAGE in message:
+                if QUOTA_EXCEEDED_MESSAGE in message:
                     raise WorkspaceQuotaExceeded from error
-                if _QUOTA_NOT_READY_MESSAGE in message:
+                if QUOTA_NOT_READY_MESSAGE in message:
                     raise WorkspaceQuotaNotReady from error
                 if _NAMESPACE_TERMINATING_MESSAGE in message:
                     raise NamespaceTerminating from error
