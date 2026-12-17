@@ -44,7 +44,7 @@
 - [x] T7 [component-operator-tenant] 권한 클러스터 테스트 — 선행: T5
   - `tests/k8s/conftest.py`: `operator_sa_client`(operator 서비스 계정 가장)
   - `tests/k8s/test_rbac.py`: API 계정 Secret `get`(관리자 권한으로 RoleBinding을 apply한 네임스페이스만), operator 계정 거절
-- [ ] T8 [component-operator-tenant] NetworkPolicy 클러스터 테스트 — 선행: T6(정리 규칙을 `tests/k8s/conftest.py`에서 넓힌다)
+- [x] T8 [component-operator-tenant] NetworkPolicy 클러스터 테스트 — 선행: T6(정리 규칙을 `tests/k8s/conftest.py`에서 넓힌다)
   - `tests/k8s/test_network_policy.py`: busybox 서버·출처 Pod 넷, 막힘·통과 재확인
   - 실행 시간을 재고 1분을 넘으면 따로 돌릴 수 있게 나눈다
 - [ ] T9 [component-operator-tenant] 문서 갱신 — 선행: T8

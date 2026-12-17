@@ -70,7 +70,7 @@
 | NetworkPolicy | `allow-ingress-and-operator` | 네임스페이스의 모든 Pod에 들어오는 트래픽은 아래 둘만 허용. 나가는 트래픽은 정하지 않는다(막지 않음) |
 | RoleBinding | `k8slab-api-secret-reader` | ClusterRole `k8slab-api-secret-reader`(Secret `get`)를 서비스 계정 `k8slab-system/k8slab-api`에 묶는다 |
 
-NetworkPolicy의 허용 출처(`ingress.from`). 각 항목은 `namespaceSelector`(라벨 `kubernetes.io/metadata.name`)와 `podSelector`를 **한 항목 안에** 함께 넣어 AND로 묶는다. 둘로 나누면 OR가 되어 그 네임스페이스의 모든 Pod, 또는 어느 네임스페이스든 그 라벨의 Pod가 허용된다.
+NetworkPolicy의 허용 출처(`ingress.from`). 각 항목은 `namespaceSelector`(라벨 `kubernetes.io/metadata.name`)와 `podSelector`를 **한 항목 안에** 함께 넣어 AND로 묶는다. 둘로 나누면 OR가 되어 그 네임스페이스의 모든 Pod, 또는 유저 네임스페이스 안의 그 라벨 Pod가 허용된다(`namespaceSelector` 없는 `podSelector`는 정책의 네임스페이스만 본다. 클러스터 테스트로 확인).
 | 출처 | 네임스페이스 | Pod 라벨 |
 |---|---|---|
 | Ingress 컨트롤러 | `INGRESS_NAMESPACE` | `INGRESS_POD_LABEL` |

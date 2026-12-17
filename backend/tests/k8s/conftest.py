@@ -1,6 +1,7 @@
 """클러스터 테스트 공통 준비. 로컬 k3d(컨텍스트 `k3d-k8s-lab`)에만 붙는다.
 
-테스트는 `user-t<16진수>` 네임스페이스와 `t`로 시작하는 Tenant만 만들고 끝나면 지운다.
+테스트는 `user-t<16진수>`·`t<16진수>-client` 네임스페이스, `t`로 시작하는 Tenant,
+`kube-system`·`k8slab-system`의 `t`로 시작하는 Pod(NetworkPolicy 출처)만 만들고 끝나면 지운다.
 CRD·권한은 `deploy/k3d/install.sh`로 미리 설치해 둔다.
 
 operator를 쓰는 테스트(`operator_process`)는 operator를 하위 프로세스로 직접 띄운다.
