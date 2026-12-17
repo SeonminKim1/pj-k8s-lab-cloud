@@ -158,7 +158,7 @@ operator 시작 때 읽고, 틀리면 시작하지 않는다.
 | `component-operator-workspace` | 네임스페이스에 Pod Security Admission(`restricted`) 라벨을 달지는 그 기능에서 정한다. `restricted`는 템플릿에 아직 없는 조건(seccompProfile 등)을 요구한다 |
 | `component-operator-workspace` | NetworkPolicy가 같은 네임스페이스 Pod끼리도 막는다. 노트북에 붙는 사이드카나 Pod 간 통신이 필요해지면 정책을 고친다 |
 | `domain-workspace-notebook` | Ingress로 들어오는 트래픽이 `INGRESS_NAMESPACE`·`INGRESS_POD_LABEL`과 맞는지 확인한다(k3s 기본 Traefik은 `kube-system`, `app.kubernetes.io/name=traefik`, 실측) |
-| 배포 | operator Pod에 라벨 `app.kubernetes.io/name=k8slab-operator`를 붙이고 `k8slab-system`에 둔다. VM 디스크에 맞춰 `TENANT_QUOTA_STORAGE`를 정한다. local-path 프로비저너는 PVC 용량을 강제하지 않는다 |
+| 배포 | operator Pod에 라벨 `app.kubernetes.io/name=k8slab-operator`를 붙이고 `k8slab-system`에 둔다. NetworkPolicy 클러스터 테스트도 이 라벨로 `k8slab-system`에 Pod를 만들므로, Deployment selector에는 라벨을 하나 더 넣어 남은 테스트 Pod를 ReplicaSet이 가져가지 않게 한다. VM 디스크에 맞춰 `TENANT_QUOTA_STORAGE`를 정한다. local-path 프로비저너는 PVC 용량을 강제하지 않는다 |
 
 ## 확인한 쿠버네티스·kopf 동작 (k3d, k3s v1.35.5, kopf 1.45.2)
 - 객체별 daemon(타이머도 같다)이 있으면 kopf가 `kopf.zalando.org/KopfFinalizerMarker` finalizer를 붙인다(삭제 handler가 없어도). operator가 돌고 daemon이 기다리던 중일 때 `kubectl delete tenant`는 0.14초에 끝났다.

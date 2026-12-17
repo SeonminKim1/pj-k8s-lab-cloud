@@ -47,6 +47,6 @@
 - [x] T8 [component-operator-tenant] NetworkPolicy 클러스터 테스트 — 선행: T6(정리 규칙을 `tests/k8s/conftest.py`에서 넓힌다)
   - `tests/k8s/test_network_policy.py`: busybox 서버·출처 Pod 넷, 막힘·통과 재확인
   - 실행 시간을 재고 1분을 넘으면 따로 돌릴 수 있게 나눈다
-- [ ] T9 [component-operator-tenant] 문서 갱신 — 선행: T8
+- [x] T9 [component-operator-tenant] 문서 갱신 — 선행: T8
   - `README.md`(실행 명령, 환경 변수, operator 둘 주의), `backend/CLAUDE.md` 고유 모듈, 루트 `CLAUDE.md` `deploy/` 줄
   - `docs/roadmap.md` 체크, `docs/design-notes.md` 설계 기록·이력서 요약

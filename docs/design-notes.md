@@ -22,6 +22,9 @@
 - 원하는 상태를 CRD로 옮기며 유저당 개수 제한을 **ResourceQuota `count/workspaces`에 맡기고**, k3d에서 동시 8건 중 한도 3건만 성공함을 확인했다. 문서에 없는 동작(CRD 첫 설치 후 최대 5분간 생성 전면 거절, 기본 필드 검증이 모르는 필드를 조용히 버림)을 실측으로 찾아 설치 스크립트 대기와 Strict 검증으로 막았다.
 - API 서비스 계정 권한을 CR 조작만으로 좁히고 Secret 읽기 역할을 클러스터 전체에 묶지 않아(유저 네임스페이스별 RoleBinding은 operator 기능에서), **서비스 계정 가장 테스트**로 Pod·Secret·status 접근이 거절됨을 확인했다.
 - 가입(PostgreSQL)과 `Tenant` CR 생성을 한 트랜잭션으로 묶을 수 없는 문제를 **가입은 성공시키고 workspace 생성 때 멱등으로 보정**하는 방식으로 풀었다. 공식 클라이언트의 숨은 재시도(타임아웃의 4배 대기)를 실측으로 찾아 꺼서, 로컬 서버로 k3d에서 가입 시 `Tenant` 생성을, 닿지 않는 클러스터(타임아웃 1초)에서 가입이 1.07초에 201로 끝남을 확인했다.
+- kopf operator로 `Tenant`마다 유저 네임스페이스·Quota·LimitRange·NetworkPolicy·RoleBinding을 server-side apply로 맞추고 상태를 매번 다시 계산하게 했다. **operator 서비스 계정 토큰으로 실제 실행 명령을 띄우는 클러스터 테스트**로 생성 0.23초 뒤 Ready, 네임스페이스 삭제 후 회복, 손으로 바꾼 값 되돌림을 확인하고, 권한 하나를 빼면 테스트가 실패함을 확인했다.
+- kopf 소스를 읽어 타이머 재시도가 정상 `Pending`까지 에러 로그로 남기는 문제와, 반영 중 삭제 시 finalizer가 60초 남는 기본값을 찾아 **daemon과 종료 대기 시간 설정**으로 바꾸고 반영 중 삭제가 0.15초에 끝남을 실측했다.
+- 테넌트 격리 NetworkPolicy를 출처 Pod 7개로 검증하면서, 처음 테스트가 **규칙을 OR로 망가뜨린 변이를 잡지 못함**을 확인하고(`namespaceSelector` 없는 `podSelector`의 의미) 실제로 열리는 출처를 더해 변이를 잡게 했다.
 - 단계별 문서(PRD → SPEC → PLAN → TASK)와 작업마다 맥락 없는 리뷰어를 두는 SDD 프로세스를 운영해, 라이브러리의 실제 동작과 설계 가정이 어긋나는 문제를 구현 전에 잡았다.
 
 ---
@@ -51,9 +54,10 @@
 - **대가**: 1단계(MongoDB 기준)에서 만든 저장소·서비스 코드와 테스트를 옮겨야 한다. 상태가 etcd와 PostgreSQL 두 곳에 나뉘어 가입(유저 행 + `Tenant` CR)처럼 둘을 함께 쓰는 곳은 원자성이 없다. 목록·상세가 쿠버네티스 API를 거치므로 API 테스트에 쿠버네티스 가짜 객체가 필요하다.
 - **검증**: 전환 기능(`docs/roadmap.md` 2단계)에서 채운다. 개수 제한(ResourceQuota)이 동시 생성을 막는 것은 `domain-workspace-crd`에서 확인했다(6.1).
 
-### 1.3 Watch는 이벤트를 놓친다 — 설계
+### 1.3 Watch는 이벤트를 놓친다 — 구현(`Tenant`)
 - **문제**: Watch가 끊긴 사이의 이벤트는 사라진다.
-- **결정**: Watch 재연결은 kopf에 맡기고, 객체별 타이머로 주기적으로 다시 맞춘다. 모든 반영은 멱등(server-side apply)으로 만든다.
+- **결정**: Watch 재연결은 kopf에 맡기고, 객체별 daemon으로 주기적으로 다시 맞춘다(타이머를 버린 이유는 7.1). 모든 반영은 멱등(server-side apply)으로 만든다.
+- **검증**: `Tenant` operator 클러스터 테스트에서 손으로 바꾸거나 지운 리소스가 다음 반영에 되돌아온다. `Workspace`는 `component-operator-workspace`에서 같은 방식으로 한다.
 
 ### 1.4 Quota가 풀린 뒤 늦은 회복을 받아들인다 — 설계
 - **문제**: Quota 초과로 Pod 생성이 거절되면 ReplicaSet은 재시도 간격을 늘린다. k3d 실측에서 실패가 3분 쌓인 뒤 한도가 풀리면 Pod가 다시 생기기까지 129초가 걸렸다(replicas를 0→1로 바꾸면 1초).
@@ -309,18 +313,56 @@
 - **대가**: 출력 열·약칭 같은 표시용 값은 비교하지 않는다(코드와 연결되지 않는다).
 - **검증**: 기본 `pytest`가 YAML과 코드의 enum·이름 규칙·필수 필드·변경 금지를 비교한다. 클러스터 테스트가 잘못된 spec·이름·모르는 필드를 API 서버가 실제로 거절하는지 본다.
 
-### 6.5 API가 뚫려도 Pod와 남의 Secret에 닿지 않게 — 구현(RoleBinding 생성은 설계)
+### 6.5 API가 뚫려도 Pod와 남의 Secret에 닿지 않게 — 구현
 - **문제**: API는 노트북 토큰을 보여 주려고 Secret `get`이 필요하다. ClusterRole로 주면 이름만 알면 `kube-system`의 Secret까지 읽을 수 있다.
 - **선택지**: ClusterRole + ClusterRoleBinding / Secret 읽기 역할만 정의하고 operator가 유저 네임스페이스마다 RoleBinding.
 - **결정**: 후자. API의 클러스터 권한은 `tenants`(`get`·`create`)와 `workspaces`(`get`·`list`·`create`·`patch`·`delete`)뿐이고, status 서브리소스·watch·하위 리소스는 없다.
-- **대가**: operator에 RoleBinding을 만들 `bind` 권한이 필요하다(`component-operator-tenant`).
-- **검증**: API 서비스 계정을 가장한 클러스터 테스트가 허용 동작은 성공하고, status 변경·Pod 생성·Secret 조회·watch·Deployment 생성은 거절되는 것을 확인했다.
+- **대가**: operator에 RoleBinding을 만들 `bind` 권한이 필요하다. `resourceNames`로 이 ClusterRole 하나만 bind하게 묶었다(`component-operator-tenant`).
+- **검증**: API 서비스 계정을 가장한 클러스터 테스트가 허용 동작은 성공하고, status 변경·Pod 생성·Secret 조회·watch·Deployment 생성은 거절되는 것을 확인했다. operator가 만드는 RoleBinding이 있는 네임스페이스에서만 Secret `get`이 되고 `list`·`watch`·쓰기와 다른 네임스페이스는 거절되며, operator 계정은 이 ClusterRole만 bind할 수 있음(`cluster-admin`은 거절)을 확인했다.
+
+## 7. Tenant operator (`component-operator-tenant`)
+
+### 7.1 반영 트리거: 타이머 + 재시도 대신 daemon — 구현
+- **문제**: 원하는 상태를 맞추려면 처음 볼 때 바로, 준비 중이면 짧게, 끝나면 길게 다시 돌아야 한다. kopf는 생성·시작 handler와 타이머를 따로(동시에) 돌려, 함께 쓰면 같은 반영이 겹쳐 늦게 끝난 쪽이 상태를 덮어쓴다.
+- **선택지**: 생성 handler + 타이머 / 타이머 하나 + `TemporaryError(delay)`로 짧은 재시도 / 객체별 daemon 하나가 직접 기다림.
+- **결정**: daemon. SPEC은 타이머 하나로 정했지만, 구현 중 kopf 소스에서 `TemporaryError`를 항상 에러 로그("failed temporarily")로 남기는 것을 찾았다. 정상 `Pending`까지 에러로 찍히면 진짜 설정 오류가 묻힌다. daemon은 기다리는 시간과 로그 수준(일시적 오류는 경고, 예상 밖 예외는 스택 포함 에러)을 직접 정한다.
+- **대가**: kopf는 daemon이 끝나기를 기본값으로 거의 기다리지 않아, 반영 중에 `Tenant`를 지우면 finalizer가 다음 확인(60초)까지 남는다. `instant_exit_timeout`을 요청 타임아웃 × 10으로 두었다(리뷰어가 kopf 소스에서 찾음).
+- **검증**: handler 단위 테스트(결과·예외별 대기 시간과 로그 수준). 로컬 실측으로 생성 0.23초 뒤 `Ready`, 반영 중 삭제 0.14~0.15초, WARNING·ERROR 로그 없음.
+
+### 7.2 남의 네임스페이스와 지워지는 네임스페이스 — 구현
+- **문제**: `user-{id}`가 이미 있으면 그것이 이 `Tenant`의 것인지 알아야 한다. 같은 이름의 `Tenant`를 지우고 다시 만들면 옛 네임스페이스가 옛 uid를 단 채 지워지는 중일 수 있다.
+- **선택지**: 라벨로 판단 / ownerReferences의 uid로 판단.
+- **결정**: uid. 라벨은 누구나 붙일 수 있다. 지워지는 중인지를 소유 확인보다 먼저 봐서(`Pending`) 재생성 경합이 `namespace_conflict`로 잘못 끝나지 않게 했다. 남의 네임스페이스는 `Failed`(`namespace_conflict`)로 두고 건드리지 않는다.
+- **대가**: 조회 직후 누가 같은 이름을 만들면 apply가 그 네임스페이스에 ownerReferences를 덧붙인다. `user-*`는 operator만 만들어 받아들였다.
+- **검증**: 단위 테스트(옛 uid로 지워지는 중이면 `Pending`), 클러스터 테스트(남의 네임스페이스는 라벨·소유자·Quota가 그대로).
+
+### 7.3 403·404가 경합인지 설정 오류인지 — 구현
+- **문제**: 지워지는 네임스페이스 안에 만들면 403, 그사이 사라지면 404가 난다. 같은 코드가 권한 누락에서도 난다. 메시지 문구(`being terminated`)로 가르면 버전마다 깨진다.
+- **선택지**: 메시지 문구로 가르기 / 다시 조회해 가르기.
+- **결정**: 문구 대신 다시 조회한다. 네임스페이스 **안** 리소스 apply의 403·404, Quota 조회의 404만 네임스페이스를 다시 조회해 없거나 지워지는 중이면 `Pending`, 아니면 `Failed`(`apply_rejected`). 네임스페이스 자체의 거절은 다시 조회해도 "없음"이라 `Pending`에 영원히 갇히므로 바로 `Failed`(PLAN 리뷰에서 찾음).
+- **검증**: 상태 표·에러 표의 줄마다 단위 테스트. k3d에서 지워지는 네임스페이스 안 apply가 403으로 오는 것을 실측.
+
+### 7.4 Ready의 기준: Quota가 workspace 개수를 세기 시작했는가 — 구현
+- **문제**: workspace 생성은 `Tenant`가 `Ready`일 때만 받는다. 리소스를 다 만들어도 Quota 컨트롤러가 `count/workspaces`를 세기 전에는 개수 제한이 걸리지 않는다.
+- **결정**: Quota `status.used`에 그 키가 생겨야 `Ready`. 아니면 `Pending`으로 짧게 다시 본다.
+- **대가**: Quota 컨트롤러가 늦으면(CRD 첫 설치 직후 몇 분) 그동안 `Ready`도 늦어진다(6.2).
+- **검증**: 클러스터 테스트(Ready 시점에 `status.used`에 키가 있음). 새 네임스페이스는 0.1초 안에 세기 시작했다(실측).
+
+### 7.5 NetworkPolicy의 AND를 테스트가 정말 지키는가 — 구현
+- **문제**: 허용 출처는 "Ingress 네임스페이스 **이면서** Traefik 라벨"이다. `from` 항목을 둘로 나누면 OR가 되어 열리는데, 테스트가 이것을 잡는지 알 수 없었다.
+- **결정**: 정책 코드를 일부러 OR로 망가뜨려 돌려 봤다. 처음 테스트(다른 네임스페이스의 Traefik 라벨 Pod)는 통과해 버렸다. `namespaceSelector` 없는 `podSelector`는 정책이 있는 네임스페이스만 보기 때문이다. 실제로 열리는 두 출처(Ingress 네임스페이스의 라벨 없는 Pod, 유저 네임스페이스의 Traefik 라벨 Pod)를 더했다. "막힘"은 wget이 실제로 돌고 연결하지 못한 경우만 인정해, kubectl 오류로 통과하지 않게 했다.
+- **검증**: 망가뜨린 정책에서 두 테스트가 실패하고, 실제 정책에서 출처 7개가 기대대로(2개 허용, 5개 막힘). 서버 readinessProbe가 정책 아래에서 통과해 노드 → Pod probe가 막히지 않음도 함께 확인.
+
+### 7.6 operator 권한을 무엇으로 확정하나 — 구현
+- **문제**: ClusterRole 동사를 문서만 보고 정하면 빠진 권한이 운영에서야 드러난다. kopf는 일부 권한 거절을 경고로만 남기고 계속 돈다.
+- **결정**: 클러스터 테스트가 TokenRequest로 operator 서비스 계정 토큰을 받아 실제 실행 명령(`python -m kopf run`)을 하위 프로세스로 띄운다. operator 로그에 권한 거절이 있으면 테스트가 실패한다. 거절 확인은 가장(impersonation)과 SelfSubjectAccessReview로, 허용 대조군(이 ClusterRole만 bind)도 둔다.
+- **검증**: `clusterroles bind` 규칙을 잠시 빼자 Ready 테스트(`apply_rejected`)와 로그 검사가 함께 실패했다.
 
 ---
 
-## 7. 개발 프로세스
+## 8. 개발 프로세스
 
-### 7.1 SDD와 단계별 독립 리뷰 — 구현
+### 8.1 SDD와 단계별 독립 리뷰 — 구현
 - **문제**: 혼자 개발하면 작성자 시점의 점검만으로는 빈틈을 놓친다. 특히 라이브러리가 "그렇게 동작할 것"이라는 가정이 틀린 경우가 그렇다.
 - **결정**: 기능마다 PRD → SPEC → PLAN → TASK 문서를 쓰고 IMPLEMENT로 간다. 문서를 쓰거나 작업 하나를 끝낼 때마다, 대화 맥락이 없는 리뷰어(서브에이전트)가 문서·코드만 보고 테스트를 직접 돌리며 리뷰한다.
 - **대가**: 리뷰어가 매번 맥락 없이 공통 문서부터 다시 읽어 리뷰 한 번이 5만~8만 토큰이었다(`api-job-delete`). 읽을 범위를 관련 절과 바뀐 파일로 좁히고, 새 데이터 구조·에러 코드가 없는 작은 기능은 문서 리뷰를 TASK 뒤 한 번으로 합치기로 했다. 좁힌 첫 작업 리뷰는 약 4.4만 토큰이었다.
