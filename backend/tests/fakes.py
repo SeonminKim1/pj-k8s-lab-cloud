@@ -149,6 +149,8 @@ class FakeWorkspaceRepository:
 
     def __init__(self, limit: int = MAX_WORKSPACES_PER_USER) -> None:
         self.limit = limit
+        # 처음 보는 유저의 네임스페이스 상태. 라우터 테스트는 가입한 유저마다 READY로 둔다.
+        self.default_namespace_state = NamespaceState.MISSING
         self.hold_on_delete = False
         self.namespaces: dict[str, _FakeNamespace] = {}
         self.calls: list[str] = []
@@ -189,6 +191,8 @@ class FakeWorkspaceRepository:
         self, *, owner_id: str, name: str, spec: WorkspaceSpec
     ) -> Workspace:
         self.calls.append("create")
+        if owner_id not in self.namespaces:
+            self.namespace_state(owner_id, self.default_namespace_state)
         namespace = self.namespaces.get(owner_id)
         state = namespace.state if namespace else NamespaceState.MISSING
         if state is NamespaceState.MISSING:
