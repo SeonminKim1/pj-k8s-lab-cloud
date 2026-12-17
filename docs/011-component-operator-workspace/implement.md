@@ -2,9 +2,10 @@
 
 ## 진행 기록
 - ✔ T1 사유 코드·설정·PSA 라벨: `WorkspaceReason`, `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S`, 403 문구 상수를 `k8s_common.py`로, 네임스페이스 PSA `restricted`. 사유 코드 길이를 CRD `maxLength`에서 읽어 비교하는 테스트를 더함(리뷰, `TenantReason` 포함)
+- ✔ T2 래퍼 확장·`patch_status`·`build_k8s_service`: PVC·Deployment·Service apply·조회·소유 확인 삭제, Pod·ReplicaSet 관찰, `is_transient_error`, `quota_exceeded`. k3d 실측: uid precondition 불일치는 409이고 리소스가 남음, 맞는 uid면 지워짐, apply의 모르는 필드는 fieldValidation과 상관없이 500
 
 ## spec과 달라진 점
-- 없음
+- **apply의 Strict 필드 검증을 뺐다(T2 실측)**: server-side apply는 `fieldValidation`이 없음·Ignore·Warn·Strict 어느 값이든 스키마에 없는 필드를 500(`failed to create typed patch object`)으로 거절했다. Strict가 효과가 없어 붙이지 않는다. 이 500은 일시적 오류로 분류되므로 렌더러 단위 테스트가 지킨다. spec "상태 변경"을 고쳤다
 
 ## 완료 체크리스트
 - [ ] `uv run ruff check .`, `uv run ruff format .` 통과

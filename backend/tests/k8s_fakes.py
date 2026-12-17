@@ -48,6 +48,9 @@ class FakeCustomObjectsApi:
     def delete_namespaced_custom_object(self, **kwargs: Any) -> Any:
         return self._call("delete_namespaced_custom_object", kwargs)
 
+    def patch_namespaced_custom_object_status(self, **kwargs: Any) -> Any:
+        return self._call("patch_namespaced_custom_object_status", kwargs)
+
     def create_cluster_custom_object(self, **kwargs: Any) -> Any:
         return self._call("create_cluster_custom_object", kwargs)
 

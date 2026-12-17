@@ -6,8 +6,11 @@ from kubernetes.client.exceptions import ApiException
 
 from src.models.workspace_models import (
     WorkspaceDesiredState,
+    WorkspacePhase,
+    WorkspaceReason,
     WorkspaceSize,
     WorkspaceSpec,
+    WorkspaceStatus,
     WorkspaceType,
 )
 from src.repository.workspace_repository import (
@@ -209,3 +212,65 @@ async def test_delete(
 
     with pytest.raises(WorkspaceNotFound):
         await repository.delete("alice", "nb")
+
+
+# status 서브리소스에 merge patch로 phase·reason·observedGeneration(쿠버네티스 표기)을 쓴다.
+# 네임스페이스는 받은 값을 그대로 쓴다(유저 네임스페이스가 아닌 CR에도 쓴다).
+async def test_patch_status(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result("patch_namespaced_custom_object_status", {})
+
+    written = await repository.patch_status(
+        namespace="team-a",
+        name="nb",
+        status=WorkspaceStatus(
+            phase=WorkspacePhase.FAILED,
+            reason=WorkspaceReason.TENANT_NOT_FOUND,
+            observed_generation=3,
+        ),
+    )
+
+    assert written is True
+    method, kwargs = api.calls[0]
+    assert method == "patch_namespaced_custom_object_status"
+    assert kwargs["namespace"] == "team-a"
+    assert kwargs["name"] == "nb"
+    assert kwargs["plural"] == "workspaces"
+    assert kwargs["_content_type"] == "application/merge-patch+json"
+    assert kwargs["body"] == {
+        "status": {
+            "phase": "Failed",
+            "reason": "tenant_not_found",
+            "observedGeneration": 3,
+        }
+    }
+
+
+# reason이 None이면 null로 보내 지운다.
+async def test_patch_status_clears_reason(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result("patch_namespaced_custom_object_status", {})
+    await repository.patch_status(
+        namespace="user-u1",
+        name="nb",
+        status=WorkspaceStatus(phase=WorkspacePhase.RUNNING, observed_generation=1),
+    )
+    assert api.calls[0][1]["body"]["status"]["reason"] is None
+
+
+# CR이 없으면(반영 중 지워짐) False, 다른 실패는 올린다.
+async def test_patch_status_missing_and_errors(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result(
+        "patch_namespaced_custom_object_status", api_error(404), api_error(422)
+    )
+    status = WorkspaceStatus(phase=WorkspacePhase.PENDING)
+
+    assert (
+        await repository.patch_status(namespace="user-u1", name="nb", status=status)
+    ) is False
+    with pytest.raises(ApiException):
+        await repository.patch_status(namespace="user-u1", name="nb", status=status)

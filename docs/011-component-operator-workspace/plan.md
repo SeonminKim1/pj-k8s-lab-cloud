@@ -149,3 +149,7 @@
 - **operator 로그의 권한 거절 검사**: 새 handler가 list·watch 권한을 더 쓴다. 모자라면 기존 검사가 잡는다.
 - **클러스터 테스트 시간**: 노트북 Pod를 여러 번 띄워 몇 분 걸린다. 시나리오를 한 모듈에 두고 workspace를 재사용할 수 있는 곳은 재사용한다.
 - **단위 테스트로만 확인하는 사유**: `image_pull_failed`, `crash_loop`, `unschedulable`, ReplicaSet 조건으로 나오는 `invalid_manifest`(LimitRange·PSA 위반)는 클러스터에서 재현하지 않는다(이미지·템플릿이 서버 고정이라 재현하려면 테스트 전용 렌더러가 필요하다). `design-notes`에는 이 범위를 "구현(단위 테스트)"로 구분해 쓴다.
+
+## 변경: 2026-12-18 apply의 Strict 필드 검증을 뺀다
+- T2 실측: server-side apply는 `fieldValidation` 값(없음·Ignore·Warn·Strict)과 상관없이 스키마에 없는 필드를 500으로 거절한다. Strict는 효과가 없어 `k8s_service.apply`에 붙이지 않는다.
+- 위 "리스크"의 Strict 항목은 없어진다. tenant 매니페스트의 apply 방식은 바뀌지 않는다.

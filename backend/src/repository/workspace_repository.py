@@ -15,6 +15,7 @@ from src.models.workspace_models import (
     Workspace,
     WorkspaceDesiredState,
     WorkspaceSpec,
+    WorkspaceStatus,
     build_workspace_body,
 )
 from src.repository.k8s_common import (
@@ -151,6 +152,32 @@ class WorkspaceRepository:
             if error.status == 404:
                 raise WorkspaceNotFound from error
             raise
+
+    async def patch_status(
+        self, *, namespace: str, name: str, status: WorkspaceStatus
+    ) -> bool:
+        """status 서브리소스에 `phase`·`reason`·`observedGeneration`을 쓴다. operator만 부른다.
+
+        네임스페이스를 직접 받는다: `tenant_not_found`는 유저 네임스페이스가 아닌 곳의 CR에도 써야 한다.
+        merge patch라 None은 null로 보내 그 필드를 지운다. CR이 없으면(404, 반영 중 지워짐) False.
+        """
+        try:
+            await call_k8s(
+                self._api.patch_namespaced_custom_object_status,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                namespace=namespace,
+                plural=WORKSPACE_PLURAL,
+                name=name,
+                body={"status": status.model_dump(mode="json", by_alias=True)},
+                _content_type="application/merge-patch+json",
+            )
+        except ApiException as error:
+            if error.status == 404:
+                return False
+            raise
+        return True
 
     # 내장 `list`를 가리므로 맨 끝에 둔다(뒤에 오는 메서드의 `list[...]` 주석이 이 메서드를 가리키게 된다).
     async def list(self, owner_id: str) -> list[Workspace]:

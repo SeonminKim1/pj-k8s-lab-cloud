@@ -164,6 +164,7 @@ def test_build_tenant_service() -> None:
     assert isinstance(k8s, K8sService)
     assert k8s._timeout == 2.5
     assert k8s._core.api_client is api_client
+    assert k8s._apps.api_client is api_client
     assert k8s._networking.api_client is api_client
     assert k8s._rbac.api_client is api_client
     assert service._tenants._api.api_client is api_client
