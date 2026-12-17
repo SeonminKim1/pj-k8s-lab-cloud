@@ -36,6 +36,7 @@
    - 있고 `Terminating`이면 `Pending`으로 쓰고 끝낸다. 지워진 뒤 다음 반영에서 다시 만든다. 소유 확인보다 먼저 본다: `Tenant`를 지우고 같은 이름으로 다시 만들면 옛 네임스페이스가 옛 uid를 단 채 지워지는 중일 수 있다.
    - 있는데 ownerReferences에 이 `Tenant`의 uid가 없으면 `Failed`(`namespace_conflict`)로 쓰고 끝낸다. 그 네임스페이스는 바꾸지 않는다.
 2. 네임스페이스를 server-side apply로 만든다(이미 있으면 라벨·ownerReferences만 맞춘다).
+   - 1단계에서 없다고 본 직후 누가 같은 이름을 만들면, apply가 그 네임스페이스에 이 `Tenant`의 ownerReferences를 덧붙인다. `user-*` 네임스페이스는 operator만 만들므로 이 짧은 경합은 받아들인다.
 3. 네임스페이스 안의 ResourceQuota, LimitRange, NetworkPolicy, RoleBinding을 server-side apply로 만든다.
 4. ResourceQuota의 `status.used`에 `count/workspaces.k8slab.io`가 있는지 본다.
 5. 상태를 계산하고, 지금 `status`와 다를 때만 쓴다.

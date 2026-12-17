@@ -28,7 +28,7 @@
     - `K8sRejectedError(status, kind, name, message)`: 그 밖의 4xx.
     - 저장소처럼 `call_k8s`(스레드)로 부른다.
 - **`tenant_service.py`** (새 파일): `TenantService(k8s_service, tenant_repository, settings)`. SPEC "처리 흐름"을 그대로 옮긴다. 스택 파일 이름 규칙(주입하는 클래스는 `<name>_service.py`)을 따른다.
-  - `reconcile(tenant) → ReconcileOutcome`: `READY`, `PENDING`, `FAILED` 중 하나. 일시적 오류는 `K8sTransientError`를 그대로 올린다.
+  - `reconcile(tenant) → ReconcileOutcome`: `READY`, `PENDING`, `FAILED`, `GONE`(지워지는 중이거나 status를 쓸 때 이미 없음) 중 하나. 일시적 오류는 `K8sTransientError`를 그대로 올린다.
   - 상태 계산 결과가 `tenant.status`와 다를 때만 `patch_status`를 부른다.
   - `K8sRejectedError` 처리:
     - 네임스페이스 **안** 리소스 apply의 403·404, Quota 조회의 404: `get_namespace`로 다시 확인해 없거나 `Terminating`이면 `PENDING`(SPEC "에러/재시도"). 있으면 `FAILED`(`apply_rejected`).
@@ -44,8 +44,8 @@ stdlib `operator`와 이름이 겹치지 않게 복수형으로 둔다. API의 `
   - `register_tenant_handlers(settings)`를 부른다.
 - **`tenant_handlers.py`**
   - handler `reconcile_tenant(body, memo, logger)`는 모듈 수준 함수다. 서비스와 `retry_s`는 `memo`에서 받는다. kopf 없이 단위 테스트에서 부를 수 있다.
-  - handler는 `Tenant.from_k8s(body)`로 바꿔 `TenantService.reconcile`을 부른다. 지워지는 중이면 바로 반환한다.
-  - `PENDING`이나 `K8sTransientError`면 경고 로그 후 `kopf.TemporaryError(delay=retry_s)`를 던진다. `READY`·`FAILED`면 정상 반환한다(값은 반환하지 않는다).
+  - handler는 `Tenant.from_k8s(body)`로 바꿔 `TenantService.reconcile`을 부른다. 지워지는 중인지는 서비스가 보고 `GONE`을 돌려준다.
+  - `PENDING`이나 `K8sTransientError`면 경고 로그 후 `kopf.TemporaryError(delay=retry_s)`를 던진다. `READY`·`FAILED`·`GONE`이면 정상 반환한다(값은 반환하지 않는다).
   - 그 밖의 예외(`patch_status`의 `ApiException` 등)는 그대로 올린다. 타이머를 `backoff=retry_s`로 등록해, kopf가 에러 로그를 남기고 같은 간격으로 재시도한다(kopf 기본 backoff는 60초).
   - `register_tenant_handlers(settings)`는 `kopf.timer(..., interval=reconcile_interval_s, backoff=retry_s)(reconcile_tenant)`로 등록만 한다. 단위 테스트는 `src.operators.main`을 import하지 않는다(import하면 설정을 읽고 handler가 중복 등록된다).
 - 실행 명령: `uv run python -m kopf run --standalone --all-namespaces -m src.operators.main`. `pyproject.toml`이 `package = false`라 `kopf` 콘솔 스크립트로 띄우면 `src`를 찾지 못한다(리뷰어 실측). `python -m`은 현재 폴더를 경로에 넣는다.

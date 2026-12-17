@@ -29,7 +29,7 @@
   - `repository/tenant_repository.py`: `patch_status`
   - 테스트: `test_k8s_service.py`, `test_tenant_repository.py`(`patch_status`)
   - 동작 확인: k3d에 관리자 권한으로 네임스페이스 하나를 apply·조회·삭제해 본다(테스트 이름 규칙 `user-t*`)
-- [ ] T4 [component-operator-tenant] Tenant 반영 판단 — 선행: T2, T3
+- [x] T4 [component-operator-tenant] Tenant 반영 판단 — 선행: T2, T3
   - `services/tenant_service.py`: `TenantService.reconcile`, `ReconcileOutcome`
   - `core/dependencies.py`: `build_tenant_service`
   - 테스트: `test_tenant_service.py`(SPEC 상태 표·에러 표의 줄마다), `test_dependencies.py`

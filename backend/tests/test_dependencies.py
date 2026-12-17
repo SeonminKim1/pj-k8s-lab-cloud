@@ -13,6 +13,7 @@ from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.dependencies import (
     build_hash_executor,
+    build_tenant_service,
     get_auth_service,
     get_auth_settings,
     get_db,
@@ -28,12 +29,15 @@ from src.core.dependencies import (
     get_user_repository,
     get_user_service,
 )
+from src.core.operator_settings import OperatorSettings
 from src.repository.job_repository import JobRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.services.auth_service import AuthService
 from src.services.job_service import JobService
+from src.services.k8s_service import K8sService
 from src.services.signup_service import SignupService
+from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
@@ -138,3 +142,30 @@ def test_signup_service_chain() -> None:
     service = get_signup_service(user_service, tenant_repository)
     assert isinstance(service, SignupService)
     assert service._tenant_repository is tenant_repository
+
+
+# operator의 Tenant 반영 서비스: 같은 클라이언트로 typed API·저장소를 만들고 설정의 타임아웃을 쓴다.
+def test_build_tenant_service() -> None:
+    api_client = ApiClient()
+    settings = OperatorSettings(
+        quota_cpu="2",
+        quota_memory="4Gi",
+        quota_storage="100Gi",
+        quota_pvc=10,
+        ingress_namespace="kube-system",
+        ingress_pod_label=("app.kubernetes.io/name", "traefik"),
+        reconcile_interval_s=60.0,
+        retry_s=2.0,
+        request_timeout_s=2.5,
+    )
+    service = build_tenant_service(api_client, settings)
+    assert isinstance(service, TenantService)
+    assert service._settings is settings
+    k8s = service._k8s
+    assert isinstance(k8s, K8sService)
+    assert k8s._timeout == 2.5
+    assert k8s._core.api_client is api_client
+    assert k8s._networking.api_client is api_client
+    assert k8s._rbac.api_client is api_client
+    assert service._tenants._api.api_client is api_client
+    assert service._tenants._timeout == 2.5
