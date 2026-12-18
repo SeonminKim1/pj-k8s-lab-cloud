@@ -26,6 +26,8 @@
 - kopf 소스를 읽어 타이머 재시도가 정상 `Pending`까지 에러 로그로 남기는 문제와, 반영 중 삭제 시 finalizer가 60초 남는 기본값을 찾아 **daemon과 종료 대기 시간 설정**으로 바꾸고 반영 중 삭제가 0.15초에 끝남을 실측했다.
 - 테넌트 격리 NetworkPolicy를 출처 Pod 7개로 검증하면서, 처음 테스트가 **규칙을 OR로 망가뜨린 변이를 잡지 못함**을 확인하고(`namespaceSelector` 없는 `podSelector`의 의미) 실제로 열리는 출처를 더해 변이를 잡게 했다.
 - job API를 workspace CR 조작으로 옮기던 중, **이름이 겹쳐 거절된 생성(409)도 ResourceQuota 사용량을 올려 약 5분(302초 실측) 남는다**는 것을 클러스터 테스트 실패에서 찾았다. 생성 전 이름 조회로 흔한 경우를 막고, 조회를 빼면 클러스터 테스트가 실패함을 확인했다.
+- kopf operator로 workspace(PVC·Deployment·Service)를 맞추며, `kubectl delete`(Background)에서 GC와 finalizer가 **서로를 기다려 멈추는 문제**를 operator가 소유 uid와 precondition으로 직접 지우는 방식으로 풀었다. 클러스터 테스트로 두 삭제 방식 모두 하위 리소스가 지워진 뒤 CR이 사라지고, 같은 이름의 남의 리소스는 남음을 확인했다.
+- 객체별 daemon에 **event handler 깨우기 신호**를 더해 반영이 겹치지 않으면서 중지 요청이 주기(기본 60초)를 기다리지 않게 했다(실측 0.2초). 상태는 우선순위 표 하나의 순수 함수로 매번 다시 계산해 `Failed`도 회복하게 하고(Quota 초과 → 여유가 생기면 32초 안에 `Running`), 신호를 지우는 시점을 바꾸는 변이가 테스트에 걸림을 확인했다.
 - 단계별 문서(PRD → SPEC → PLAN → TASK)와 작업마다 맥락 없는 리뷰어를 두는 SDD 프로세스를 운영해, 라이브러리의 실제 동작과 설계 가정이 어긋나는 문제를 구현 전에 잡았다.
 
 ---
@@ -386,3 +388,33 @@
 - **결정**: 목록에는 `deleting`으로 보이고, 상세·삭제는 404로 둔다. 숨기면 화면에는 9개인데 한도 초과가 나서 유저가 이유를 알 수 없다. 같은 이름 생성은 중복과 다른 코드(`workspace_name_deleting`)로 "잠시 후 다시"를 안내한다.
 - **대가**: 응답 상태 enum이 CR phase와 일대일이 아니다(`deleting`은 `deletionTimestamp`에서 나온다). 상세와 목록의 규칙이 다르다.
 - **검증**: 테스트 CR에 자기 finalizer를 달아 정리 중 상태를 만든 클러스터 테스트로 확인했다. 목록에는 `deleting`, 상세·삭제는 404, 같은 이름 생성은 정리 중 코드다.
+
+## 10. Workspace operator (`component-operator-workspace`)
+
+### 10.1 삭제를 GC에 맡기면 `kubectl delete`가 멈춘다 — 구현
+- **문제**: 하위 리소스가 모두 지워진 뒤에 CR이 사라져야 한다(부분 삭제와 이름 충돌을 남기지 않는다). API는 Foreground로 지우지만 `kubectl delete`는 Background다. Background에서 GC는 소유 CR이 사라진 뒤에야 하위 리소스를 지운다. operator finalizer가 "하위 리소스가 없을 때까지" 기다리면 서로를 기다리며 멈춘다.
+- **선택지**: GC에 맡기고 finalizer는 바로 뗀다 / finalizer가 하위 리소스를 직접 지우고 사라질 때까지 기다린다.
+- **결정**: operator가 직접 지운다. 렌더러 목록에서 대상을 정하고, ownerReferences에 이 CR의 uid가 있는 것만 Foreground로 지운다. 조회와 삭제 사이에 같은 이름의 다른 리소스로 바뀌지 않게 리소스 uid를 precondition으로 건다. 이 CR의 것이 하나도 남지 않으면 finalizer를 뗀다. 소유 확인이 없으면 `default`에 손으로 만든 CR의 finalizer가 그 네임스페이스에 원래 있던 같은 이름의 Service를 지운다(PRD 리뷰에서 찾음).
+- **대가**: 렌더러가 옛 CR을 렌더링하지 못하면 삭제가 멈춘다. 렌더러를 바꿀 때 옛 CR 호환을 지켜야 한다. operator가 꺼져 있는 동안의 삭제는 기다린다.
+- **검증**: 클러스터 테스트에서 Foreground(API 저장소)와 Background 모두, CR이 사라진 순간 하위 리소스와 Pod가 0개다(Background 삭제 실측 1.5초). 남의 네임스페이스의 같은 이름 Service는 남는다. k3d에서 어긋난 uid precondition 삭제가 409로 거절되고 리소스가 남음을 실측했다.
+
+### 10.2 중지 요청이 주기를 기다리지 않게 — 구현
+- **문제**: 반영은 객체별 daemon 하나가 해야 겹치지 않는다(7.1). 하지만 daemon이 주기(60초)만큼 자고 있으면 중지·시작 요청이 최대 1분 늦다. 주기를 줄이면 모든 workspace의 API 호출이 늘어난다.
+- **선택지**: 주기를 짧게 / kopf update handler에서 반영(daemon과 겹침) / event handler는 깨우기만 하고 반영은 daemon이.
+- **결정**: event handler가 `generation ≠ observedGeneration`일 때 객체별 memo의 `asyncio.Event`를 켜고, daemon은 멈춤·깨우기·시간 중 먼저 오는 것까지 기다린다. 신호는 반영 **전에** 지운다. 반영 중에 들어온 변경도 남아 바로 다시 반영한다. kopf 소스로 같은 객체의 handler가 같은 memo를 받음을 확인했다.
+- **대가**: `Tenant`가 Ready가 아니라 `observedGeneration`을 올리지 못하는 동안은 자기 status 쓰기에도 깨어난다(값이 같으면 쓰지 않아 반복되지 않는다). Pod가 Ready를 잃은 것은 Pod를 watch하지 않아 주기만큼 늦게 안다.
+- **검증**: 클러스터 테스트에서 주기를 20초로 두고 중지가 10초 안에 반영됨을 확인했다(실측 0.2초). 단위 테스트는 반영 도중에 event handler를 끝까지 돌린다. 신호를 반영 뒤에 지우게 바꾸면 이 테스트가 실패한다(변이 확인. 리뷰 전 테스트는 이 변이를 잡지 못했다).
+
+### 10.3 상태를 무엇으로 계산하나 — 구현
+- **문제**: 상태는 이전 값과 상관없이 매번 다시 계산해야 한다(`Failed`도 회복한다). 신호가 여럿 겹친다. replicas 0을 apply한 직후에도 종료 전 Ready Pod가 남고, Ready Pod 옆에 이미지 받기 실패 Pod가 있을 수 있다.
+- **선택지**: 이전 phase에서 전이 규칙으로 다음 상태를 정한다 / 이전 값은 보지 않고 관찰만으로 매번 계산한다.
+- **결정**: 관찰만으로 계산한다. 전이 규칙은 operator 재시작이나 놓친 이벤트 뒤에 틀린 이전 값에서 출발한다. 위에서부터 처음 맞는 행을 고르는 표 하나로 정하고, kopf 없는 순수 함수로 둔다. `tenant_not_found` → apply 거절 → 실효 replicas 0(`Stopped`) → Ready Pod(`Running`) → 실패 신호 → `Pending` 순서다. 유저가 쓸 수 있으면 실패 신호보다 `Running`이 먼저다. 실패 신호는 다 모은 뒤 표 순서로 하나만 고른다. Quota 초과는 apply가 아니라 ReplicaSet의 `ReplicaFailure`로 나타나므로 그 메시지에서 읽는다. "Quota 준비 전"은 곧 풀려 신호에서 뺀다. `Tenant`가 Ready가 아니면 apply를 건너뛰고 관찰만 하며 `observedGeneration`을 올리지 않는다(반영하지 못한 spec을 반영했다고 알리지 않는다).
+- **대가**: 이미지 받기 실패·반복 종료·배치 실패는 이미지와 템플릿이 서버 고정이라 클러스터에서 재현하지 않았다. 단위 테스트로만 확인했다. `Tenant` 회복 뒤 밀린 spec은 최대 한 주기 늦게 반영된다.
+- **검증**: 상태 표 6행·실패 신호 6행(대기 사유 9가지)·우선순위 5쌍·시간 경계 단위 테스트. 리뷰에서 "replicas 0이 Ready Pod보다 먼저"를 확인하는 테스트가 종료 중 Pod를 써서 실제로는 그 순서를 가리지 못함을 찾아 고쳤다. 클러스터에서는 small 둘 중 둘째가 `quota_exceeded`가 되고, 첫째를 지우면 32초 안에 `Running`으로 회복한다.
+
+### 10.4 server-side apply에는 Strict가 효과가 없다 — 구현
+- **문제**: CR 생성은 Strict 필드 검증으로 모르는 필드를 막았다(6.4). 하위 리소스 apply에도 같은 보호를 걸려 했다.
+- **선택지**: CR 생성처럼 apply에도 Strict를 붙인다 / 붙이지 않는다.
+- **결정**: 붙이지 않는다. k3d에서 `fieldValidation` 없음·Ignore·Warn·Strict를 모두 실측했다. server-side apply는 값과 상관없이 스키마에 없는 필드를 500(`failed to create typed patch object`)으로 거절했다. 효과 없는 인자는 붙이지 않고 SPEC을 고쳤다.
+- **대가**: 이 500은 일시적 오류로 분류되어, 렌더러 버그도 `Failed`가 아니라 경고 로그와 재시도가 된다. 매니페스트는 렌더러 단위 테스트와 클러스터 테스트(PSA `restricted` 네임스페이스에서 Pod가 뜸)로 지킨다.
+- **검증**: 실측 스크립트 결과를 `implement.md`에 남겼다.
