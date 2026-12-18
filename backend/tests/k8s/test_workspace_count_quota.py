@@ -24,6 +24,7 @@ from src.models.workspace_models import (
     WORKSPACE_PLURAL,
 )
 from src.services.tenant_manifests import (
+    QUOTA_NAME,
     WORKSPACE_COUNT_KEY,
     WORKSPACE_COUNT_QUOTA_NAME,
     build_tenant_manifests,
@@ -77,6 +78,14 @@ def _count_used(core_api: client.CoreV1Api, namespace: str) -> int | None:
     return int(used[WORKSPACE_COUNT_KEY]) if WORKSPACE_COUNT_KEY in used else None
 
 
+def _pvc_counted(core_api: client.CoreV1Api, namespace: str) -> bool:
+    """실행 Quota(`QUOTA_NAME`)가 PVC 개수를 세기 시작했으면 True."""
+    quota = core_api.read_namespaced_resource_quota(QUOTA_NAME, namespace)
+    return "persistentvolumeclaims" in (
+        (quota.status.used or {}) if quota.status else {}
+    )
+
+
 # workspace를 만드는 동안 다른 스레드가 PVC를 만들고 지워도, 만든 직후 읽은 개수 사용량이
 # 지금까지 만든 수보다 작아지지 않는다.
 def test_pvc_churn_does_not_lower_workspace_count(
@@ -87,7 +96,10 @@ def test_pvc_churn_does_not_lower_workspace_count(
 ) -> None:
     for quota in _quotas(user_id):
         core_api.create_namespaced_resource_quota(namespace, quota)
+    # 두 Quota가 모두 세기 시작해야 한다. 실행 Quota가 아직이면 PVC 생성이 403
+    # `status unknown for quota`로 거절돼, 개수와 상관없이 churn 스레드가 실패한다.
     assert wait_until(lambda: _count_used(core_api, namespace) == 0, timeout_s=10)
+    assert wait_until(lambda: _pvc_counted(core_api, namespace), timeout_s=10)
 
     stop = threading.Event()
     churn_errors: list[BaseException] = []
