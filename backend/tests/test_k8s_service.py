@@ -1,3 +1,4 @@
+import base64
 from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any, cast
@@ -116,6 +117,8 @@ def _manifest(kind: str, name: str, namespace: str | None = None) -> dict[str, A
         ),
         ("Deployment", "apps", "patch_namespaced_deployment", "user-u1"),
         ("Service", "core", "patch_namespaced_service", "user-u1"),
+        ("Secret", "core", "patch_namespaced_secret", "user-u1"),
+        ("Ingress", "networking", "patch_namespaced_ingress", "user-u1"),
     ],
 )
 async def test_apply_uses_typed_api(
@@ -149,7 +152,7 @@ async def test_apply_uses_typed_api(
 # 모르는 kind는 코드 버그라 KeyError로 바로 드러난다.
 async def test_apply_unknown_kind(service: K8sService) -> None:
     with pytest.raises(KeyError):
-        await service.apply(_manifest("Secret", "s", "user-u1"))
+        await service.apply(_manifest("ConfigMap", "c", "user-u1"))
 
 
 # Quota 컨트롤러가 세기 전의 403(`status unknown for quota`)은 곧 풀리므로 일시적이다.
@@ -395,6 +398,8 @@ def _meta(
         ("PersistentVolumeClaim", "core", "read_namespaced_persistent_volume_claim"),
         ("Deployment", "apps", "read_namespaced_deployment"),
         ("Service", "core", "read_namespaced_service"),
+        ("Secret", "core", "read_namespaced_secret"),
+        ("Ingress", "networking", "read_namespaced_ingress"),
     ],
 )
 async def test_get_owner_uids(
@@ -434,6 +439,8 @@ async def test_get_owner_uids_rejected(core: FakeTypedApi, service: K8sService) 
         ("PersistentVolumeClaim", "core", "delete_namespaced_persistent_volume_claim"),
         ("Deployment", "apps", "delete_namespaced_deployment"),
         ("Service", "core", "delete_namespaced_service"),
+        ("Secret", "core", "delete_namespaced_secret"),
+        ("Ingress", "networking", "delete_namespaced_ingress"),
     ],
 )
 async def test_delete(
@@ -600,3 +607,116 @@ async def test_list_replica_sets(apps: FakeTypedApi, service: K8sService) -> Non
         ReplicaSetState(replicas=0, failure_message=None),
         ReplicaSetState(replicas=0, failure_message=None),
     ]
+
+
+# --- 토큰 Secret (domain-workspace-notebook) ---
+
+_TOKEN = "A" * 42 + "_"
+_LEAK = "LEAKED-SECRET-BODY"
+
+
+def _secret(
+    token: str | None = _TOKEN, owners: list[str] | None = None, raw: Any = None
+) -> SimpleNamespace:
+    """read_namespaced_secret 결과. raw를 주면 data 값을 그대로 쓴다."""
+    data: dict[str, Any] | None
+    if raw is not None:
+        data = {"token": raw}
+    elif token is None:
+        data = None
+    else:
+        data = {"token": base64.b64encode(token.encode()).decode()}
+    return SimpleNamespace(metadata=_meta("s-1", owners or ["ws-1"]), data=data)
+
+
+# 이 CR이 소유하고 형식에 맞는 토큰이면 그 값을 돌려준다.
+async def test_get_secret_token(core: FakeTypedApi, service: K8sService) -> None:
+    core.set_result("read_namespaced_secret", _secret())
+    token = await service.get_secret_token(
+        namespace="user-u1", name="nb", owner_uid="ws-1"
+    )
+    assert token == _TOKEN
+    assert core.calls[0] == (
+        "read_namespaced_secret",
+        {"name": "nb", "namespace": "user-u1", "_request_timeout": 3.0},
+    )
+
+
+# 새 토큰을 만들어야 하는 경우: 없음(404)·남의 것·값 없음·형식 틀림·base64가 아님.
+@pytest.mark.parametrize(
+    "result",
+    [
+        api_error(404),
+        _secret(owners=["other"]),
+        _secret(token=None),
+        _secret(token="short"),
+        _secret(token="A" * 43 + "\n"),
+        _secret(raw="!!not-base64!!"),
+        _secret(raw=base64.b64encode(b"\xff" * 32).decode()),
+    ],
+)
+async def test_get_secret_token_none(
+    core: FakeTypedApi, service: K8sService, result: Any
+) -> None:
+    core.set_result("read_namespaced_secret", result)
+    assert (
+        await service.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
+        is None
+    )
+
+
+# 403·일시적 오류는 올린다(None으로 바꾸면 토큰이 바뀐다).
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [(api_error(403, "denied"), K8sRejectedError), (api_error(503), K8sTransientError)],
+)
+async def test_get_secret_token_errors(
+    core: FakeTypedApi,
+    service: K8sService,
+    error: Exception,
+    expected: type[Exception],
+) -> None:
+    core.set_result("read_namespaced_secret", error)
+    with pytest.raises(expected):
+        await service.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
+
+
+# Secret 요청의 에러는 쿠버네티스 메시지를 싣지 않고 원래 예외(응답 본문)를 잇지 않는다.
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (api_error(422, _LEAK), K8sRejectedError),
+        (api_error(500, _LEAK), K8sTransientError),
+    ],
+)
+async def test_secret_errors_hide_message(
+    core: FakeTypedApi,
+    service: K8sService,
+    error: Exception,
+    expected: type[Exception],
+) -> None:
+    core.set_result("patch_namespaced_secret", error)
+    with pytest.raises(expected) as info:
+        await service.apply(_manifest("Secret", "nb", "user-u1"))
+    assert _LEAK not in str(info.value)
+    # 원래 예외(응답 본문)가 cause에도 context에도 없다.
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+
+
+# 감춰도 Quota 판정은 같다: 초과는 quota_exceeded, 준비 전은 일시적.
+async def test_secret_quota_classification(
+    core: FakeTypedApi, service: K8sService
+) -> None:
+    core.set_result(
+        "patch_namespaced_secret",
+        api_error(403, f'secrets "nb" is forbidden: exceeded quota: q, {_LEAK}'),
+        api_error(403, f"status unknown for quota: q {_LEAK}"),
+    )
+    with pytest.raises(K8sRejectedError) as info:
+        await service.apply(_manifest("Secret", "nb", "user-u1"))
+    assert info.value.quota_exceeded is True
+    assert _LEAK not in info.value.message
+    with pytest.raises(K8sTransientError) as transient:
+        await service.apply(_manifest("Secret", "nb", "user-u1"))
+    assert _LEAK not in str(transient.value)
