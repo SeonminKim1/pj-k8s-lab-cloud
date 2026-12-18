@@ -22,9 +22,11 @@ from src.services.workspace_service import WorkspaceService
 
 # 에러 code 목록의 기준은 기능 문서의 에러 표다.
 _ERRORS_DOC = "에러 code: `docs/010-api-workspace/spec.md`"
+# 중지·시작의 에러 code 목록은 그 기능 문서에 있다.
+_LIFECYCLE_ERRORS_DOC = "에러 code: `docs/012-api-workspace-lifecycle/spec.md`"
 
 # workspace API는 모두 인증이 필요하고 클러스터에 붙으므로 401·500을 라우터 수준에 둔다.
-# 400은 입력을 검증하는 엔드포인트(생성·목록)에만, 404는 이름으로 찾는 상세·삭제에만 붙인다.
+# 400은 입력을 검증하는 엔드포인트(생성·목록)에만, 404는 이름으로 찾는 상세·삭제·중지·시작에만 붙인다.
 router = APIRouter(
     prefix="/workspaces",
     tags=["workspaces"],
@@ -120,3 +122,47 @@ async def delete_workspace(
     workspace_service: Annotated[WorkspaceService, Depends(get_workspace_service)],
 ) -> None:
     await workspace_service.delete_workspace(owner=user, name=name)
+
+
+@router.post(
+    "/{name}/stop",
+    summary="workspace 중지",
+    description=(
+        "`desired_state`를 `stopped`로 바꾸고 바로 응답한다. operator가 Pod를 내리면 `status`가 "
+        "`stopped`가 된다(디스크는 남는다). 이미 `stopped`를 원하는 상태면 바꾸지 않고 200이다. "
+        "없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 같은 404다. "
+        f"{_LIFECYCLE_ERRORS_DOC}"
+    ),
+    responses={
+        200: {"content": {"application/json": {"example": WORKSPACE_RESPONSE_EXAMPLE}}},
+        **ERROR_404,
+    },
+)
+async def stop_workspace(
+    user: CurrentUser,
+    name: WorkspaceNamePath,
+    workspace_service: Annotated[WorkspaceService, Depends(get_workspace_service)],
+) -> WorkspaceResponse:
+    return await workspace_service.stop_workspace(owner=user, name=name)
+
+
+@router.post(
+    "/{name}/start",
+    summary="workspace 시작",
+    description=(
+        "`desired_state`를 `running`으로 바꾸고 바로 응답한다. operator가 Pod를 띄우고 Ready가 되면 "
+        "`status`가 `running`이 된다. 이미 `running`을 원하는 상태면 바꾸지 않고 200이다. "
+        "없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 같은 404다. "
+        f"{_LIFECYCLE_ERRORS_DOC}"
+    ),
+    responses={
+        200: {"content": {"application/json": {"example": WORKSPACE_RESPONSE_EXAMPLE}}},
+        **ERROR_404,
+    },
+)
+async def start_workspace(
+    user: CurrentUser,
+    name: WorkspaceNamePath,
+    workspace_service: Annotated[WorkspaceService, Depends(get_workspace_service)],
+) -> WorkspaceResponse:
+    return await workspace_service.start_workspace(owner=user, name=name)

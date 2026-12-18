@@ -1,4 +1,4 @@
-"""WorkspaceService: spec 에러 표·예외 변환표의 줄마다, Tenant 분기, 404 규칙, 정렬·필터."""
+"""WorkspaceService: spec 에러 표·예외 변환표의 줄마다, Tenant 분기, 404 규칙, 정렬·필터, 중지·시작."""
 
 from datetime import UTC, datetime
 from typing import cast
@@ -16,7 +16,7 @@ from src.models.workspace_models import (
     WorkspaceType,
 )
 from src.repository.tenant_repository import TenantRepository
-from src.repository.workspace_repository import WorkspaceRepository
+from src.repository.workspace_repository import WorkspaceNotFound, WorkspaceRepository
 from src.schemas.workspace_request import CreateWorkspaceRequest
 from src.schemas.workspace_response import WorkspaceStatusValue
 from src.services.workspace_service import WorkspaceService
@@ -467,3 +467,166 @@ async def test_delete_passes_unexpected_errors(
 
     with pytest.raises(RuntimeError, match="cluster down"):
         await service.delete_workspace(owner=_OWNER, name="ml-practice")
+
+
+# --- 중지·시작 ---
+
+
+# 정상: desired_state만 바뀌고 status는 operator가 반영하기 전이라 그대로다.
+@pytest.mark.parametrize(
+    ("action", "before", "after", "status"),
+    [
+        ("stop", WorkspaceDesiredState.RUNNING, "stopped", "running"),
+        ("start", WorkspaceDesiredState.STOPPED, "running", "stopped"),
+    ],
+)
+async def test_stop_start(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    action: str,
+    before: WorkspaceDesiredState,
+    after: str,
+    status: str,
+) -> None:
+    workspaces.put(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        spec=_SPEC.model_copy(update={"desired_state": before}),
+        phase=WorkspacePhase.RUNNING
+        if before is WorkspaceDesiredState.RUNNING
+        else WorkspacePhase.STOPPED,
+    )
+    call = service.stop_workspace if action == "stop" else service.start_workspace
+
+    response = await call(owner=_OWNER, name="ml-practice")
+
+    assert response.desired_state == after
+    assert response.status == status
+    stored = workspaces.namespaces[_OWNER.id].workspaces["ml-practice"]
+    assert (stored.spec.desired_state.value.lower(), stored.generation) == (after, 2)
+    assert workspaces.calls == ["get", "set_desired_state"]
+
+
+# 멱등: 이미 그 desired_state여도 쓰고(같은 값이라 generation은 그대로), 지금 값을 돌려준다.
+# 관찰된 status는 보지 않는다. 조회한 값으로 건너뛰면 겹친 요청의 나중 쪽이 사라진다(아래 경합 테스트).
+@pytest.mark.parametrize(
+    ("action", "desired", "phase"),
+    [
+        ("stop", WorkspaceDesiredState.STOPPED, WorkspacePhase.RUNNING),
+        ("start", WorkspaceDesiredState.RUNNING, WorkspacePhase.FAILED),
+        ("start", WorkspaceDesiredState.RUNNING, None),
+    ],
+)
+async def test_stop_start_idempotent(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    action: str,
+    desired: WorkspaceDesiredState,
+    phase: WorkspacePhase | None,
+) -> None:
+    existing = workspaces.put(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        spec=_SPEC.model_copy(update={"desired_state": desired}),
+        phase=phase,
+    )
+    call = service.stop_workspace if action == "stop" else service.start_workspace
+
+    response = await call(owner=_OWNER, name="ml-practice")
+
+    assert response.desired_state == desired.value.lower()
+    assert workspaces.calls == ["get", "set_desired_state"]
+    assert workspaces.namespaces[_OWNER.id].workspaces["ml-practice"] == existing
+
+
+# Failed도 중지할 수 있다(종단 상태가 아니다).
+async def test_stop_failed(
+    service: WorkspaceService, workspaces: FakeWorkspaceRepository
+) -> None:
+    workspaces.put(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        spec=_SPEC,
+        phase=WorkspacePhase.FAILED,
+        reason="crash_loop",
+    )
+
+    response = await service.stop_workspace(owner=_OWNER, name="ml-practice")
+    assert (response.desired_state, response.status) == ("stopped", "failed")
+
+
+# 없음·정리 중·남의 것·잘못된 이름은 상세와 같은 404다. 쓰지 않고, 잘못된 이름은 조회도 하지 않는다.
+@pytest.mark.parametrize("action", ["stop", "start"])
+@pytest.mark.parametrize(
+    "name", ["nope", "leaving", "theirs", "Bad Name", "a" * 31, "../x", ""]
+)
+async def test_stop_start_not_found(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    action: str,
+    name: str,
+) -> None:
+    stopped = _SPEC.model_copy(update={"desired_state": WorkspaceDesiredState.STOPPED})
+    workspaces.put(owner_id=_OWNER.id, name="leaving", spec=stopped, deleting=True)
+    workspaces.put(owner_id=_OTHER, name="theirs", spec=stopped)
+    call = service.stop_workspace if action == "stop" else service.start_workspace
+
+    await _expect(ErrorEnum.WORKSPACE_NOT_FOUND, call(owner=_OWNER, name=name))
+    assert "set_desired_state" not in workspaces.calls
+    if name in ("Bad Name", "a" * 31, "../x", ""):
+        assert workspaces.calls == []
+
+
+# 조회 뒤 쓰기 전에 사라졌거나 삭제가 시작됐으면 404다.
+@pytest.mark.parametrize("race", ["vanished", "deleting"])
+async def test_stop_after_get_race(
+    service: WorkspaceService, workspaces: FakeWorkspaceRepository, race: str
+) -> None:
+    existing = workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC)
+    workspaces.next_set_result = [
+        WorkspaceNotFound()
+        if race == "vanished"
+        else existing.model_copy(update={"deleting": True})
+    ]
+
+    await _expect(
+        ErrorEnum.WORKSPACE_NOT_FOUND,
+        service.stop_workspace(owner=_OWNER, name="ml-practice"),
+    )
+    assert workspaces.calls == ["get", "set_desired_state"]
+
+
+# 쓰기의 예상 밖 실패는 그대로 올린다(전역 핸들러가 500).
+async def test_stop_passes_unexpected_errors(
+    service: WorkspaceService, workspaces: FakeWorkspaceRepository
+) -> None:
+    workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC)
+    workspaces.next_set_result = [RuntimeError("cluster down")]
+
+    with pytest.raises(RuntimeError, match="cluster down"):
+        await service.stop_workspace(owner=_OWNER, name="ml-practice")
+
+
+# 중지와 시작이 겹치면 나중에 쓴 요청이 남는다(last write wins). 중지가 Stopped를 조회한 뒤
+# 시작이 먼저 Running을 써도, 중지는 조회한 값으로 건너뛰지 않고 Stopped를 쓴다.
+async def test_stop_after_concurrent_start(
+    service: WorkspaceService, workspaces: FakeWorkspaceRepository
+) -> None:
+    stopped = workspaces.put(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        spec=_SPEC.model_copy(update={"desired_state": WorkspaceDesiredState.STOPPED}),
+    )
+    # 중지의 조회는 Stopped를 보고, 그 뒤 실제 CR은 시작 요청이 Running으로 바꿨다.
+    workspaces.next_get = [stopped]
+    await workspaces.set_desired_state(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        desired_state=WorkspaceDesiredState.RUNNING,
+    )
+
+    response = await service.stop_workspace(owner=_OWNER, name="ml-practice")
+
+    assert response.desired_state == "stopped"
+    stored = workspaces.namespaces[_OWNER.id].workspaces["ml-practice"]
+    assert stored.spec.desired_state is WorkspaceDesiredState.STOPPED
