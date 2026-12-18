@@ -66,26 +66,28 @@
 `/sdd-feat` 단위 목록과 진행 상태는 `docs/roadmap.md`.
 
 ### Tier 1 — 핵심
+단계 번호는 `docs/roadmap.md`와 같다. 진행 상태는 roadmap에서 본다.
+
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
-| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | 완료(MongoDB 기준). 유저는 2단계에서 PostgreSQL로, job은 `api-workspace`에서 workspace CR로 옮기고 MongoDB를 없앰 |
-| 2 | 전환 | 유저 저장소를 PostgreSQL로, CRD 정의, job API를 workspace CR 조작으로 | 규칙과 응답 모양은 유지하고 저장소만 바꿈 |
-| 3 | operator | tenant(NS·Quota·LimitRange·NetworkPolicy), workspace reconcile(server-side apply, ownerReferences, Ready → `Running`, finalizer) | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
-| 4 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
-| 5 | notebook | workspace별 URL(Traefik Ingress + sslip.io), operator가 만든 노트북 토큰 | 토큰은 본인에게만 |
-| 6 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재확인 때 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
-| 7 | billing | 닫힌 구간을 UTC 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
-| 8 | console | 로그인 / 환경 목록 / 만들기 / 열기·중지·시작·삭제 / 사용량 차트 | 생성 → 준비 중 → "열기" 기다림을 화면으로 |
-| 9 | 배포 | 엘리스 클라우드 C-4 + k3s | |
+| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | MongoDB로 만든 뒤 2단계에서 옮김 |
+| 2 | 전환 | 유저 저장소를 PostgreSQL로, CRD 정의, job API를 workspace CR 조작으로. operator: tenant(NS·Quota·LimitRange·NetworkPolicy), workspace reconcile(server-side apply, ownerReferences, Ready → `Running`, finalizer) | 규칙과 응답 모양은 유지하고 저장소만 바꿈. 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
+| 3 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
+| 4 | notebook | workspace별 URL(Traefik Ingress + sslip.io), operator가 만든 노트북 토큰 | 토큰은 본인에게만 |
+| 5 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재확인 때 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
+| 6 | billing | 닫힌 구간을 UTC 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
+| 7 | console | 로그인 / 환경 목록 / 만들기 / 열기·중지·시작·삭제 / 사용량 차트 | 생성 → 준비 중 → "열기" 기다림을 화면으로 |
+| 8 | 배포 | 엘리스 클라우드 C-4 + k3s | |
 
 ### Tier 2 — 확장
-| # | 기능 | 목적 |
-|---|---|---|
-| 10 | 유휴 자동 중지: operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인, N분 무활동이면 `desiredState=Stopped` | 비용 절감 |
-| 11 | 부하 측정: k3d에서 50~100개 동시 생성 → Running까지 p50/p95 | 병목 확인 |
-| 12 | GPU 모사: 확장 리소스 등록, `gpu` 프리셋, GPU Quota·단가 | GPU 과금 흐름 |
-| 13 | 테스트·CI: reconcile 시나리오 pytest, 콘솔 Vitest, GitHub Actions + k3d | 회귀 방지 |
-| 14 | 관측: operator 지표 `/metrics` | 운영 상태 확인 |
+| 기능 | 목적 |
+|---|---|
+| 유휴 자동 중지: operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인, N분 무활동이면 `desiredState=Stopped` | 비용 절감 |
+| 로그인·가입 시도 제한(IP·이메일별) | 공개할 때 해시 풀 고갈·무차별 대입 방지 |
+| 부하 측정: k3d에서 50~100개 동시 생성 → Running까지 p50/p95 | 병목 확인 |
+| GPU 모사: 확장 리소스 등록, `gpu` 프리셋, GPU Quota·단가 | GPU 과금 흐름 |
+| 테스트·CI: reconcile 시나리오 pytest, 콘솔 Vitest, GitHub Actions + k3d | 회귀 방지 |
+| 관측: operator 지표 `/metrics` | 운영 상태 확인 |
 
 ### Tier 3 — 여유 있을 때
 - Quota·limits가 노드 cgroup(`cpu.max`, `memory.max`)으로 걸리는지 확인
@@ -96,20 +98,21 @@
 실제 GPU, VM, 멀티 클러스터, 관리자 콘솔, 결제.
 
 ## 5. 아키텍처
-```mermaid
-flowchart LR
-    U["React 콘솔"] -- "REST (JWT)" --> API["FastAPI<br/>auth · workspace · usage"]
-    API -- "users · 사용량 조회" --> PG[("PostgreSQL<br/>users · usage_segments · daily_usage")]
-    API -- "Tenant·Workspace CR<br/>(원하는 상태)" --> KAPI["kube-apiserver<br/>CRD"]
-    KAPI -- "Watch" --> OP["operator (kopf)<br/>reconcile · metering · idle"]
-    OP -- "NS·Quota·LimitRange·NetPol<br/>PVC·Deployment·Service·Ingress·Secret" --> KAPI
-    OP -- "사용 구간 열기·닫기" --> PG
-    OP -- "/api/status (유휴 확인)" --> NB["JupyterLab Pod"]
-    CRON["일 과금 집계"] --> PG
-    U -. "Ingress (workspace별 URL)" .-> NB
-```
+![아키텍처](architecture/architecture.png)
 
-- API와 operator는 같은 `models/`를 쓰고 엔트리포인트만 다르다. 확정은 operator 첫 기능의 PLAN.
+실선은 구현, 점선은 예정이다. 한 장에 모두 담은 그림이라, 처음 볼 때는 아래 관점별 그림을 순서대로 본다.
+
+| 그림 | 보여 주는 것 |
+|---|---|
+| [① 전체 구성](architecture/01-overview.png) | API·operator·DB·쿠버네티스가 각각 무엇을 하나 |
+| [② 선언형 제어](architecture/02-declarative-flow.png) | workspace 생성 요청 하나가 흘러가는 순서(1~8) |
+| [③ 테넌트 격리](architecture/03-tenant-isolation.png) | 가입하면 생기는 유저 네임스페이스와 NetworkPolicy |
+| [④ workspace](architecture/04-workspace-resources.png) | 하위 리소스와 브라우저 접속 경로 |
+| [⑤ 과금 (예정)](architecture/05-billing.png) | 사용 구간 → 일 집계 → 사용량 조회 |
+
+그림 원본은 `docs/architecture.py`(전체)와 `docs/architecture_parts.py`(관점별)이고, 구성이 바뀌면 다시 그린다.
+
+- API와 operator는 같은 코드(`backend/src/`)를 쓰고 엔트리포인트만 다르다(`src/main.py`, `src/operators/main.py`).
 - operator가 죽어 있어도 API는 CR을 받아 두고, operator가 돌아오면 밀린 것을 맞춘다.
 
 ### CRD (`k8slab.io/v1alpha1`, 상세는 `docs/008-domain-workspace-crd/spec.md`)

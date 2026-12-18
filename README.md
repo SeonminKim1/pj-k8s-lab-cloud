@@ -1,7 +1,9 @@
 # pj-k8s-lab-cloud
 JupyterLab 실습 환경을 만들어 브라우저로 바로 접속하고, 쓴 만큼 초 단위로 과금되며, 안 쓰면 자동으로 멈추는 멀티테넌트 플랫폼.
 
-- 설계: `docs/overview.md` / 진행: `docs/roadmap.md`
+![아키텍처](docs/architecture/architecture.png)
+
+- 설계: `docs/overview.md` / 진행: `docs/roadmap.md` / 설계 고민: `docs/design-notes.md`
 - 개발 프로세스(SDD): `.claude/skills/sdd-feat/process.md` — 기능은 `/sdd-feat <기능 설명>`으로 진행
 
 ```sh
@@ -12,7 +14,7 @@ git submodule update --init   # .claude (ai-shared-dev-toolkit)
 API + operator. Python 3.11+, uv, PostgreSQL(유저), Kubernetes(k3s, CRD `k8slab.io/v1alpha1`).
 
 ```sh
-# 처음 한 번: 로컬 DB 컨테이너 (예전에 만든 k8s-lab-mongo 컨테이너는 더 쓰지 않으므로 지워도 된다)
+# 처음 한 번: 로컬 DB 컨테이너
 docker run -d --name k8s-lab-postgres -e POSTGRES_USER=k8s_lab -e POSTGRES_PASSWORD=k8s_lab \
   -e POSTGRES_DB=k8s_lab -p 127.0.0.1:5432:5432 postgres:17
 
