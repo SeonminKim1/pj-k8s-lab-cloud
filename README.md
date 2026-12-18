@@ -1,7 +1,7 @@
 # pj-k8s-lab-cloud
 JupyterLab 실습 환경을 만들어 브라우저로 바로 접속하고, 쓴 만큼 초 단위로 과금되며, 안 쓰면 자동으로 멈추는 멀티테넌트 플랫폼.
 
-![아키텍처](docs/architecture.png)
+![아키텍처](docs/architecture/architecture.png)
 
 - 설계: `docs/overview.md` / 진행: `docs/roadmap.md` / 설계 고민: `docs/design-notes.md`
 - 개발 프로세스(SDD): `.claude/skills/sdd-feat/process.md` — 기능은 `/sdd-feat <기능 설명>`으로 진행

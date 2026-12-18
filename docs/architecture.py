@@ -1,7 +1,7 @@
-"""아키텍처 그림(docs/architecture.png)을 만든다.
+"""아키텍처 그림(docs/architecture/architecture.png)을 만든다.
 
 준비: graphviz(`brew install graphviz`), `pip install diagrams`, Jupyter 로고 PNG 한 장.
-실행: python docs/architecture.py docs/architecture <jupyter-logo.png>
+실행: python docs/architecture.py docs/architecture/architecture <jupyter-logo.png>
 """
 import sys
 

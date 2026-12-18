@@ -84,7 +84,7 @@
 ### 8 배포 (기능 아님)
 - [ ] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리
 - [ ] API·operator 배포 매니페스트. operator는 `replicas: 1`과 `strategy: Recreate`로 둘이 겹쳐 돌지 않게 한다(`docs/design-notes.md` 11.3)
-- [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(`docs/architecture.png`)은 반영됨. 구성이 바뀌면 `docs/architecture.py`로 다시 그린다
+- [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(`docs/architecture/architecture.png`)은 반영됨. 구성이 바뀌면 `docs/architecture.py`로 다시 그린다
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)
 
 ## Tier 2
