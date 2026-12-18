@@ -88,6 +88,15 @@ def is_namespace_name(value: str) -> bool:
     )
 
 
+def is_dns_name(value: str, *, max_length: int) -> bool:
+    """DNS 이름(소문자 label을 `.`으로 이음, 각 label 63자 이하)이고 max_length 이하이면 True."""
+    return (
+        len(value) <= max_length
+        and _LABEL_PREFIX_RE.fullmatch(value) is not None
+        and all(len(label) <= LABEL_NAME_MAX_LENGTH for label in value.split("."))
+    )
+
+
 def _is_label_name(value: str) -> bool:
     """라벨 키의 이름 부분 또는 비어 있지 않은 라벨 값의 문법이면 True."""
     return (

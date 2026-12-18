@@ -158,6 +158,9 @@ def test_build_tenant_service() -> None:
         retry_s=2.0,
         request_timeout_s=2.5,
         unschedulable_timeout_s=300.0,
+        workspace_host_domain="127.0.0.1.sslip.io",
+        workspace_url_scheme="http",
+        workspace_url_port=8080,
     )
     service = build_tenant_service(api_client, settings)
     assert isinstance(service, TenantService)
@@ -187,6 +190,9 @@ def test_build_workspace_reconcile_service() -> None:
         retry_s=2.0,
         request_timeout_s=2.5,
         unschedulable_timeout_s=300.0,
+        workspace_host_domain="127.0.0.1.sslip.io",
+        workspace_url_scheme="http",
+        workspace_url_port=8080,
     )
     service = build_workspace_reconcile_service(api_client, settings)
     assert isinstance(service, WorkspaceReconcileService)

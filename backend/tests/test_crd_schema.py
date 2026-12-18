@@ -27,6 +27,7 @@ from src.models.workspace_models import (
     CRD_VERSION,
     WORKSPACE_KIND,
     WORKSPACE_PLURAL,
+    WORKSPACE_URL_MAX_LENGTH,
     WorkspaceDesiredState,
     WorkspacePhase,
     WorkspaceReason,
@@ -147,3 +148,9 @@ def test_reason_codes_fit_crd(file_name: str, reasons: type[StrEnum]) -> None:
     reason = _schema(_load(file_name))["properties"]["status"]["properties"]["reason"]
     assert "enum" not in reason
     assert all(len(r.value) <= reason["maxLength"] for r in reasons)
+
+
+# 접속 URL 길이 한도가 코드와 같다. 다르면 operator의 status 쓰기가 거절되거나 모델 검증이 깨진다.
+def test_status_url_max_length(workspace_crd: dict[str, Any]) -> None:
+    url = _schema(workspace_crd)["properties"]["status"]["properties"]["url"]
+    assert url == {"type": "string", "maxLength": WORKSPACE_URL_MAX_LENGTH}

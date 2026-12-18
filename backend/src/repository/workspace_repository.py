@@ -156,7 +156,7 @@ class WorkspaceRepository:
     async def patch_status(
         self, *, namespace: str, name: str, status: WorkspaceStatus
     ) -> bool:
-        """status 서브리소스에 `phase`·`reason`·`observedGeneration`을 쓴다. operator만 부른다.
+        """status 서브리소스에 `phase`·`reason`·`observedGeneration`·`url`을 쓴다. operator만 부른다.
 
         네임스페이스를 직접 받는다: `tenant_not_found`는 유저 네임스페이스가 아닌 곳의 CR에도 써야 한다.
         merge patch라 None은 null로 보내 그 필드를 지운다. CR이 없으면(404, 반영 중 지워짐) False.

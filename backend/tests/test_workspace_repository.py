@@ -243,6 +243,7 @@ async def test_patch_status(
             "phase": "Failed",
             "reason": "tenant_not_found",
             "observedGeneration": 3,
+            "url": None,
         }
     }
 

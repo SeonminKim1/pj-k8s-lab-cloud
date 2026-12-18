@@ -13,6 +13,9 @@ _ENV_NAMES = [
     "OPERATOR_RETRY_S",
     "K8S_REQUEST_TIMEOUT_S",
     "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
+    "WORKSPACE_HOST_DOMAIN",
+    "WORKSPACE_URL_SCHEME",
+    "WORKSPACE_URL_PORT",
 ]
 
 
@@ -36,6 +39,9 @@ def test_defaults() -> None:
         retry_s=2.0,
         request_timeout_s=5.0,
         unschedulable_timeout_s=300.0,
+        workspace_host_domain="127.0.0.1.sslip.io",
+        workspace_url_scheme="http",
+        workspace_url_port=8080,
     )
 
 
@@ -51,6 +57,9 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("OPERATOR_RETRY_S", "0.5")
     monkeypatch.setenv("K8S_REQUEST_TIMEOUT_S", "1.5")
     monkeypatch.setenv("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "30")
+    monkeypatch.setenv("WORKSPACE_HOST_DOMAIN", "lab.example.com")
+    monkeypatch.setenv("WORKSPACE_URL_SCHEME", "https")
+    monkeypatch.setenv("WORKSPACE_URL_PORT", "443")
     settings = load_operator_settings()
     assert settings.quota_cpu == "1500m"
     assert settings.quota_memory == "3G"
@@ -62,6 +71,22 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.retry_s == 0.5
     assert settings.request_timeout_s == 1.5
     assert settings.unschedulable_timeout_s == 30.0
+    assert settings.workspace_host_domain == "lab.example.com"
+    assert settings.workspace_url_scheme == "https"
+    assert settings.workspace_url_port == 443
+
+
+# 포트를 비우면 scheme의 기본 포트(URL에 포트를 넣지 않는다)다.
+def test_empty_url_port(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("WORKSPACE_URL_PORT", "")
+    assert load_operator_settings().workspace_url_port is None
+
+
+# 도메인은 200자까지 받는다(호스트 전체가 DNS 한도 253자 안).
+def test_host_domain_max_length(monkeypatch: pytest.MonkeyPatch) -> None:
+    domain = ".".join(["a" * 49] * 4)  # 49*4 + 3 = 199자
+    monkeypatch.setenv("WORKSPACE_HOST_DOMAIN", domain + "b")
+    assert load_operator_settings().workspace_host_domain == domain + "b"
 
 
 # 라벨 값은 빈 문자열도 된다(쿠버네티스 라벨 규칙).
@@ -104,6 +129,23 @@ def test_label_with_empty_value(monkeypatch: pytest.MonkeyPatch) -> None:
         ("K8S_REQUEST_TIMEOUT_S", "0"),
         ("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "0"),
         ("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "inf"),
+        ("WORKSPACE_HOST_DOMAIN", ""),
+        ("WORKSPACE_HOST_DOMAIN", "Lab.example.com"),
+        ("WORKSPACE_HOST_DOMAIN", "lab..example.com"),
+        ("WORKSPACE_HOST_DOMAIN", ".example.com"),
+        ("WORKSPACE_HOST_DOMAIN", "-lab.example.com"),
+        ("WORKSPACE_HOST_DOMAIN", "lab.example.com:8080"),
+        ("WORKSPACE_HOST_DOMAIN", "lab_x.example.com"),
+        ("WORKSPACE_HOST_DOMAIN", "a" * 64 + ".com"),
+        ("WORKSPACE_HOST_DOMAIN", ".".join(["a" * 50] * 4) + "a"),
+        ("WORKSPACE_URL_SCHEME", "HTTP"),
+        ("WORKSPACE_URL_SCHEME", "ftp"),
+        ("WORKSPACE_URL_SCHEME", ""),
+        ("WORKSPACE_URL_PORT", "0"),
+        ("WORKSPACE_URL_PORT", "65536"),
+        ("WORKSPACE_URL_PORT", " 80"),
+        ("WORKSPACE_URL_PORT", "٨٠"),
+        ("WORKSPACE_URL_PORT", "80.0"),
     ],
 )
 def test_invalid_values(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:

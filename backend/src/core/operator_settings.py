@@ -1,7 +1,7 @@
 """operator 설정(환경 변수). 시작 때 한 번 읽고, 틀리면 RuntimeError로 operator가 시작하지 않는다.
 
-값의 의미와 기본값은 `docs/009-component-operator-tenant/spec.md`, `docs/011-component-operator-workspace/spec.md`의
-"설정"이 기준이다.
+값의 의미와 기본값은 `docs/009-component-operator-tenant/spec.md`, `docs/011-component-operator-workspace/spec.md`,
+`docs/013-domain-workspace-notebook/spec.md`의 "설정"이 기준이다.
 """
 
 import math
@@ -12,7 +12,12 @@ from dataclasses import dataclass
 from kubernetes.utils import parse_quantity
 
 from src.core.k8s import load_k8s_request_timeout
-from src.models.k8s_names import is_label_key, is_label_value, is_namespace_name
+from src.models.k8s_names import (
+    is_dns_name,
+    is_label_key,
+    is_label_value,
+    is_namespace_name,
+)
 
 DEFAULT_QUOTA_CPU = "2"
 DEFAULT_QUOTA_MEMORY = "4Gi"
@@ -23,6 +28,14 @@ DEFAULT_INGRESS_POD_LABEL = "app.kubernetes.io/name=traefik"
 DEFAULT_RECONCILE_INTERVAL_S = "60"
 DEFAULT_RETRY_S = "2"
 DEFAULT_UNSCHEDULABLE_TIMEOUT_S = "300"
+# 접속 URL 기본값은 로컬 k3d(로드밸런서 8080 → Traefik 80)다.
+DEFAULT_WORKSPACE_HOST_DOMAIN = "127.0.0.1.sslip.io"
+DEFAULT_WORKSPACE_URL_SCHEME = "http"
+DEFAULT_WORKSPACE_URL_PORT = "8080"
+# 호스트 = `w` + 16자 + `.` + 도메인. 도메인 200자면 호스트 218자로 DNS 한도(253자) 안이다.
+WORKSPACE_HOST_DOMAIN_MAX_LENGTH = 200
+_URL_SCHEMES = ("http", "https")
+_PORT_MAX = 65535
 
 # 쿠버네티스 수량 문법(부호, ASCII 숫자, 접미사 하나). `parse_quantity`는 공백·`_`·`inf`·유니코드 숫자도
 # 받아, 그대로 매니페스트에 넣으면 API 서버가 거절하므로 문법을 먼저 맞춘다. 값의 크기는 검증하지 않는다.
@@ -47,6 +60,10 @@ class OperatorSettings:
     request_timeout_s: float
     # 배치 실패(`PodScheduled=False`)를 `unschedulable`로 보기까지의 시간(component-operator-workspace).
     unschedulable_timeout_s: float
+    # 접속 호스트의 뒤 부분과 URL의 scheme·포트(domain-workspace-notebook). 포트 None은 scheme의 기본 포트.
+    workspace_host_domain: str
+    workspace_url_scheme: str
+    workspace_url_port: int | None
 
 
 def _quantity(name: str, default: str) -> str:
@@ -99,6 +116,34 @@ def _label(name: str, default: str) -> tuple[str, str]:
     return key, value
 
 
+def _dns_name(name: str, default: str, max_length: int) -> str:
+    """DNS 이름(소문자 label들). Ingress 호스트에 그대로 들어가므로 시작 때 막는다."""
+    raw = os.getenv(name, default)
+    if not is_dns_name(raw, max_length=max_length):
+        raise RuntimeError(
+            f"{name}는 소문자 DNS 이름(예: 127.0.0.1.sslip.io, {max_length}자 이하)이어야 합니다."
+        )
+    return raw
+
+
+def _choice(name: str, default: str, choices: tuple[str, ...]) -> str:
+    """정해진 값 중 하나."""
+    raw = os.getenv(name, default)
+    if raw not in choices:
+        raise RuntimeError(f"{name}는 {', '.join(choices)} 중 하나여야 합니다.")
+    return raw
+
+
+def _optional_port(name: str, default: str) -> int | None:
+    """빈 값(None)이거나 1~65535의 정수(ASCII 숫자만)."""
+    raw = os.getenv(name, default)
+    if raw == "":
+        return None
+    if not (raw.isascii() and raw.isdigit()) or not 1 <= int(raw) <= _PORT_MAX:
+        raise RuntimeError(f"{name}는 빈 값이거나 1~{_PORT_MAX}의 정수여야 합니다.")
+    return int(raw)
+
+
 def load_operator_settings() -> OperatorSettings:
     """환경 변수를 읽어 설정을 만든다. 하나라도 틀리면 RuntimeError."""
     return OperatorSettings(
@@ -115,5 +160,16 @@ def load_operator_settings() -> OperatorSettings:
         request_timeout_s=load_k8s_request_timeout(),
         unschedulable_timeout_s=_positive_seconds(
             "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", DEFAULT_UNSCHEDULABLE_TIMEOUT_S
+        ),
+        workspace_host_domain=_dns_name(
+            "WORKSPACE_HOST_DOMAIN",
+            DEFAULT_WORKSPACE_HOST_DOMAIN,
+            WORKSPACE_HOST_DOMAIN_MAX_LENGTH,
+        ),
+        workspace_url_scheme=_choice(
+            "WORKSPACE_URL_SCHEME", DEFAULT_WORKSPACE_URL_SCHEME, _URL_SCHEMES
+        ),
+        workspace_url_port=_optional_port(
+            "WORKSPACE_URL_PORT", DEFAULT_WORKSPACE_URL_PORT
         ),
     )

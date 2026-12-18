@@ -13,6 +13,7 @@ from src.models.workspace_models import (
     WorkspaceReason,
     WorkspaceSize,
     WorkspaceSpec,
+    WorkspaceStatus,
     WorkspaceType,
     build_workspace_body,
 )
@@ -39,6 +40,7 @@ def _k8s_object(**metadata_overrides: Any) -> dict[str, Any]:
             "phase": "Failed",
             "reason": "QuotaExceeded",
             "observedGeneration": 2,
+            "url": "http://w0123456789abcdef.127.0.0.1.sslip.io:8080/",
             "extra": "ignored",
         },
     }
@@ -62,6 +64,19 @@ def test_from_k8s() -> None:
     assert workspace.status.phase is WorkspacePhase.FAILED
     assert workspace.status.reason == "QuotaExceeded"
     assert workspace.status.observed_generation == 2
+    assert workspace.status.url == "http://w0123456789abcdef.127.0.0.1.sslip.io:8080/"
+
+
+# status를 쓸 때 url도 쿠버네티스 표기로 나가고, None이면 null(merge patch로 지움)이다.
+def test_status_dump_includes_url() -> None:
+    status = WorkspaceStatus(phase=WorkspacePhase.RUNNING, url="http://h/")
+    assert status.model_dump(mode="json", by_alias=True) == {
+        "phase": "Running",
+        "reason": None,
+        "observedGeneration": None,
+        "url": "http://h/",
+    }
+    assert WorkspaceStatus().model_dump(mode="json", by_alias=True)["url"] is None
 
 
 # deletionTimestamp가 있으면 정리 중이다.
@@ -84,6 +99,7 @@ def test_from_k8s_without_status(status: str | None) -> None:
     assert workspace.status.phase is None
     assert workspace.status.reason is None
     assert workspace.status.observed_generation is None
+    assert workspace.status.url is None
 
 
 # spec에 desiredState가 없으면 Running이다(CRD 기본값과 같다).
