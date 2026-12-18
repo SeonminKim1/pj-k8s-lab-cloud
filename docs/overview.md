@@ -68,7 +68,7 @@
 ### Tier 1 — 핵심
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
-| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | 완료(MongoDB 기준). 유저는 2단계에서 PostgreSQL로, job은 `api-workspace`에서 workspace CR로 옮기고 MongoDB를 없앰 |
+| 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | MongoDB로 만든 뒤 2단계에서 옮김 |
 | 2 | 전환 | 유저 저장소를 PostgreSQL로, CRD 정의, job API를 workspace CR 조작으로 | 규칙과 응답 모양은 유지하고 저장소만 바꿈 |
 | 3 | operator | tenant(NS·Quota·LimitRange·NetworkPolicy), workspace reconcile(server-side apply, ownerReferences, Ready → `Running`, finalizer) | 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
 | 4 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
@@ -96,20 +96,11 @@
 실제 GPU, VM, 멀티 클러스터, 관리자 콘솔, 결제.
 
 ## 5. 아키텍처
-```mermaid
-flowchart LR
-    U["React 콘솔"] -- "REST (JWT)" --> API["FastAPI<br/>auth · workspace · usage"]
-    API -- "users · 사용량 조회" --> PG[("PostgreSQL<br/>users · usage_segments · daily_usage")]
-    API -- "Tenant·Workspace CR<br/>(원하는 상태)" --> KAPI["kube-apiserver<br/>CRD"]
-    KAPI -- "Watch" --> OP["operator (kopf)<br/>reconcile · metering · idle"]
-    OP -- "NS·Quota·LimitRange·NetPol<br/>PVC·Deployment·Service·Ingress·Secret" --> KAPI
-    OP -- "사용 구간 열기·닫기" --> PG
-    OP -- "/api/status (유휴 확인)" --> NB["JupyterLab Pod"]
-    CRON["일 과금 집계"] --> PG
-    U -. "Ingress (workspace별 URL)" .-> NB
-```
+![아키텍처](architecture.png)
 
-- API와 operator는 같은 `models/`를 쓰고 엔트리포인트만 다르다. 확정은 operator 첫 기능의 PLAN.
+실선은 구현, 점선은 예정이다. 그림 원본은 `docs/architecture.py`(Python `diagrams`)이고, 구성이 바뀌면 다시 그린다.
+
+- API와 operator는 같은 코드(`backend/src/`)를 쓰고 엔트리포인트만 다르다(`src/main.py`, `src/operators/main.py`).
 - operator가 죽어 있어도 API는 CR을 받아 두고, operator가 돌아오면 밀린 것을 맞춘다.
 
 ### CRD (`k8slab.io/v1alpha1`, 상세는 `docs/008-domain-workspace-crd/spec.md`)

@@ -14,28 +14,28 @@
 
 ## Tier 1
 
-### 1 기반
-| ✔ | feature-name | 시작 문장 | 비고 |
-|---|---|---|---|
-| [x] | `domain-job` | job 도메인 모델·저장소·의존성 주입 구조. notebook 템플릿 → 매니페스트(Deployment + Service) 생성, 개수 제한·이름 중복을 동시 요청에서도 지킴, soft delete | 접속 URL·토큰은 4단계. 토큰이 없으면 Ready(과금 시작)여도 유저가 노트북에 들어갈 수 없으므로, 실제 유저에게 열기 전에 `domain-job-notebook`을 끝낸다 |
-| [x] | `domain-user` | 유저 모델·저장소. 이메일·비밀번호 해시·네임스페이스 규칙에 맞는 user_id | user_id는 서버가 랜덤 생성, 로그인은 이메일(PRD에서 결정, `CLAUDE.md` 반영) |
-| [x] | `api-auth` | 가입·로그인 API와 JWT 발급, 보호된 API가 쓰는 현재 유저 의존성. 인증 실패는 401 | JWT 비밀 키·만료는 환경 변수 |
-| [x] | `api-job-create` | 유저가 템플릿 입력으로 job을 만든다. DB에만 기록하고 pending으로 바로 응답 | |
-| [x] | `api-job-list` | 자기 job 목록. 페이지 없이 전체를 최신순, status 필터 | 한도가 10개라 cursor 페이지네이션은 뺐다(PRD). 응답은 객체로 감싼다 |
-| [x] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 | 노트북 토큰·URL 노출은 4단계에서 수정 |
-| [x] | `api-job-delete` | 자기 job soft delete. 개수 한도에서 바로 빠지고 정리는 operator가 함 | |
+### 1 기반 — 완료 (MongoDB)
+| ✔ | feature-name | 한 것 |
+|---|---|---|
+| [x] | `domain-job` | job 모델·저장소, notebook 템플릿 → 매니페스트, 동시 요청에서도 개수 제한·이름 중복, soft delete |
+| [x] | `domain-user` | 유저 모델·저장소. 이메일 로그인, 서버가 만드는 랜덤 유저 ID |
+| [x] | `api-auth` | 가입·로그인, JWT 발급, 현재 유저 의존성 |
+| [x] | `api-job-create` | 템플릿 입력으로 job 생성, pending으로 바로 응답 |
+| [x] | `api-job-list` | 자기 job 전체를 최신순으로, status 필터. 페이지네이션 없음 |
+| [x] | `api-job-get` | 자기 job 상세. 남의 것·없음·삭제됨은 같은 404 |
+| [x] | `api-job-delete` | 자기 job soft delete |
 
-### 2 전환 (MongoDB → PostgreSQL·CRD)
-1단계는 MongoDB 기준으로 끝났다. 규칙과 응답 모양은 유지하고 저장소만 옮긴다. 옛 설계는 브랜치 `archive/mongodb-operator-design`에 있다.
+### 2 전환 (MongoDB → PostgreSQL·CRD) — 완료
+규칙과 응답 모양은 그대로 두고 저장소만 옮겼다. 옛 설계는 브랜치 `archive/mongodb-operator-design`, 근거는 `docs/design-notes.md` 1.2.
 
-| ✔ | feature-name | 시작 문장 | 비고 |
-|---|---|---|---|
-| [x] | `domain-user` (수정) | 유저 저장소를 PostgreSQL(SQLAlchemy, Alembic)로 옮긴다. 이메일 유니크·ID 충돌 재시도 규칙은 그대로 | 통합 테스트도 PostgreSQL로. job이 남아 있어 MongoDB는 아직 유지 |
-| [x] | `domain-workspace-crd` | `Tenant`·`Workspace` CRD와 k3d 설치 스크립트, API용 서비스 계정 RBAC, CR 모델과 쿠버네티스 래퍼, 템플릿 렌더러의 입력을 Workspace spec으로 | 개수 제한용 `count/workspaces.<group>` 동작을 k3d에서 확인 |
-| [x] | `api-auth` (수정) | 가입한 유저의 `Tenant` CR을 만든다 | 가입 시 생성, 실패해도 가입은 성공, workspace 생성 때 보정(`CLAUDE.md`) |
-| [x] | `component-operator-tenant` | kopf operator. `Tenant`를 보고 네임스페이스·ResourceQuota(CPU·메모리·스토리지·workspace 개수)·LimitRange·NetworkPolicy(Traefik과 operator에서 오는 트래픽만)를 멱등 생성하고, 모두 만든 뒤 `Ready` | operator 엔트리포인트·패키지 구조를 여기서 정한다. `archive/mongodb-operator-design`의 008 문서에서 실측한 NetworkPolicy 동작을 재사용 |
-| [x] | `api-workspace` | job API(생성·목록·상세·삭제)를 `Workspace` CR 조작으로 옮기고 경로를 `/api/v1/workspaces`로. Quota 개수 초과·이름 중복·정리 중을 400으로. MongoDB 제거 | 선행: `component-operator-tenant`. 기존 `api-job-*` 테스트 시나리오를 옮긴다. Quota 개수 제한·정리 중 이름은 가짜 객체로 확인할 수 없어 k3d + tenant operator 통합 테스트로 |
-| [x] | `component-operator-workspace` | `Workspace` reconcile: 렌더러로 만든 PVC·Deployment·Service를 server-side apply(ownerReferences), Ready를 보고 status 계산(상태 전이 규칙), desiredState=Stopped면 replicas 0, 객체별 daemon으로 재확인(`component-operator-tenant` 방식), finalizer로 삭제 | 실측 자료는 `archive/mongodb-operator-design`의 `docs/008-component-operator-reconcile/spec.md`(Quota 초과 신호, 실패 사유 코드). replicas 전 Quota 사전 확인은 하지 않는다(`docs/design-notes.md` 1.4) |
+| ✔ | feature-name | 한 것 |
+|---|---|---|
+| [x] | `domain-user` (수정) | 유저 저장소를 PostgreSQL(SQLAlchemy, Alembic)로 |
+| [x] | `domain-workspace-crd` | `Tenant`·`Workspace` CRD, k3d 설치 스크립트, API RBAC, CR 모델과 쿠버네티스 래퍼 |
+| [x] | `api-auth` (수정) | 가입 때 `Tenant` CR 생성. 실패해도 가입은 성공, workspace 생성 때 보정 |
+| [x] | `component-operator-tenant` | kopf operator. 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy를 멱등 생성한 뒤 `Ready` |
+| [x] | `api-workspace` | job API를 `Workspace` CR 조작(`/api/v1/workspaces`)으로 옮기고 MongoDB 제거 |
+| [x] | `component-operator-workspace` | PVC·Deployment·Service server-side apply, 상태 계산, 중지(replicas 0), finalizer 삭제 |
 
 ### 3 lifecycle
 | ✔ | feature-name | 시작 문장 | 비고 |
@@ -45,12 +45,12 @@
 ### 4 notebook
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-workspace-notebook` | notebook workspace에 접속 URL(Traefik Ingress + sslip.io)과 operator가 만든 노트북 토큰(Secret) 추가 | 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-workspace` 수정으로 |
+| [ ] | `domain-workspace-notebook` | notebook workspace에 접속 URL(Traefik Ingress + sslip.io)과 operator가 만든 노트북 토큰(Secret) 추가 | 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-workspace` 수정으로. 토큰이 없으면 Ready(과금 시작)여도 노트북에 들어갈 수 없으므로 실제 유저에게 열기 전에 끝낸다 |
 
 ### 5~6 metering·billing
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-metering` | operator가 Ready 시각에 사용 구간을 열고 중지·삭제(finalizer)·실패 시각에 닫는다. 단가는 구간 시작 시 스냅샷. 재시작 후 주기적 재확인에서 열린 구간을 실제 상태와 대조 | 구간은 CR `uid`로 잇는다 |
+| [ ] | `component-metering` | operator가 Ready 시각에 사용 구간을 열고 중지·삭제(finalizer)·실패 시각에 닫는다. 단가는 구간 시작 시 스냅샷. 재시작 후 주기적 재확인에서 열린 구간을 실제 상태와 대조 | 구간은 CR `uid`로 잇는다. 시작·끝 시각 기준과 operator 중복 실행은 `docs/design-notes.md` 11.3·11.4 |
 | [ ] | `component-billing-daily` | 닫힌 구간을 UTC 날짜 경계로 잘라 daily_usage에 (유저, workspace, 날짜) 유니크 upsert. 재실행해도 결과가 같음 | 구동 방식(operator 안 주기 작업 / 별도 크론)은 PRD에서 결정 |
 | [ ] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | |
 
@@ -58,7 +58,7 @@
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [ ] | `ui-login` | 가입·로그인 화면 | 콘솔 뼈대는 생성됨(`console/`) |
-| [ ] | `ui-workspace-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | |
+| [ ] | `ui-workspace-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | 폴링 주기가 곧 apiserver 부하다(`docs/design-notes.md` 11.2) |
 | [ ] | `ui-workspace-create` | 노트북 만들기(크기 선택) → 준비 중 → "열기" 활성화 | |
 | [ ] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | |
 
