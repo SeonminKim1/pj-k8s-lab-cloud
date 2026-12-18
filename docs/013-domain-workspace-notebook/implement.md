@@ -5,7 +5,7 @@
 - [x] T2 하위 리소스 래퍼
 - [x] T3 권한
 - [x] T4 렌더러 + operator 반영
-- [ ] T5 클러스터 테스트
+- [x] T5 클러스터 테스트
 - [ ] T6 문서
 
 ## 확인
@@ -16,6 +16,8 @@
 - T3: 클러스터 테스트 `test_rbac`·`test_operator_tenant` 40개 통과. 독립 리뷰 반영: "뚫린 operator도 시스템 Secret을 못 읽는다"는 틀린 주장을 고침(rolebindings create·bind가 네임스페이스를 가리지 않는다). ValidatingAdmissionPolicy는 spec "확인 필요"로
 - T4 중 클러스터 테스트에서 찾은 버그: operator의 Secret 권한이 없는 네임스페이스(유저 네임스페이스가 아님, Tenant 충돌, 정리 중)에서 (1) 삭제 흐름의 Secret 소유 확인이 403으로 막혀 CR이 지워지지 않고 (2) Tenant 미준비 중지가 토큰 조회 403으로 막혔다. (1)은 Secret 403이면 기다리지 않고(GC가 지운다), (2)는 중지에 토큰을 쓰지 않게 고쳤다(spec "operator 동작" 수정)
 - T4: 단위 테스트 797개, 기존 클러스터 테스트 `test_operator_workspace`·`test_workspace_api` 13개 통과(`status.url`·Secret·Ingress를 기대값에 더함). 독립 리뷰 반영: 중지 예외는 늘 토큰 없는 Deployment를 쓴다(앞 리소스 거절 + Stopped에서 반영마다 annotation이 바뀌던 낭비 제거), 삭제 흐름 Secret 403 예외를 `CLAUDE.md` "삭제"와 011 spec "삭제 흐름"에 적음. 리뷰어 변이 4개 중 3개를 테스트가 잡았고, 못 잡은 1개(중지 경로 skeleton 고정)는 테스트를 더함
+- T5: 새 클러스터 테스트 `test_workspace_notebook.py` 3개(42초), 전체 `-m k8s` 90개 통과(272초). 토큰 200·403, Traefik 경유 websocket `kernel_info_reply`, 토큰 원문이 CR·Deployment·Pod·operator 로그·노트북 로그에 없음, 중지·시작 뒤 같은 토큰(새 Pod), Secret 삭제 뒤 새 토큰과 옛 토큰 거절을 operator가 만든 리소스로 확인. 삭제 뒤 Ingress·Secret 없음은 기존 삭제 테스트(`_children`에 두 kind)가 본다. 독립 리뷰 반영: 옛 토큰 403을 기다려 확인(엔드포인트 반영 지연의 502), 8080 매핑이 없는 옛 클러스터는 원인을 알리고 멈춤·README 안내, websocket 대기에 전체 마감
+- 운영 메모: `install.sh`는 클러스터가 없을 때만 8080 포트를 단다. 이미 있는 클러스터는 다시 만들어야 한다
 
 ## 변경: 2026-12-18 클러스터 테스트 시간 단축(사용자 요청)
 - 전체 `-m k8s` 87개가 270초 → 202초. `--durations`로 원인을 재고 셋을 고쳤다

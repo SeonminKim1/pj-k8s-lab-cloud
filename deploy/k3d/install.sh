@@ -26,7 +26,8 @@ TEMPLATES_PY="${DEPLOY_DIR}/../backend/src/services/workspace_templates.py"
 # 1. 클러스터
 if ! k3d cluster get "${CLUSTER}" >/dev/null 2>&1; then
   echo "k3d 클러스터 ${CLUSTER}를 만듭니다."
-  k3d cluster create "${CLUSTER}"
+  # 노트북 접속(Ingress)을 호스트 8080으로 연다. 기본 operator 설정(WORKSPACE_URL_PORT=8080)과 같다.
+  k3d cluster create "${CLUSTER}" -p "8080:80@loadbalancer"
 fi
 
 # 2. 컨텍스트

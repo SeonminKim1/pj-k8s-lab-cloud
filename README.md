@@ -46,6 +46,7 @@ cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 
 ```
 
 - CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 노트북 이미지(약 580MB)도 모든 노드에 미리 받는다(처음 약 3분). 이미 설치돼 있으면 몇 초면 끝난다.
+- 노트북 접속은 호스트 8080 포트(k3d 로드밸런서 → Traefik)로 연다. 스크립트는 클러스터가 없을 때만 포트를 달므로, 8080 매핑이 없는 옛 클러스터는 `k3d cluster delete k8s-lab` 후 다시 만든다.
 - 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다.
 - 클러스터 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다. NetworkPolicy 테스트는 처음 한 번 `busybox` 이미지를 받는다.
 - operator 테스트는 operator를 직접 띄운다. 로컬 operator를 켜 둔 채 돌리지 않는다(operator가 둘이 된다).
