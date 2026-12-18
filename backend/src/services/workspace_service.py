@@ -1,4 +1,4 @@
-"""workspace 생성·목록·상세·삭제 규칙. 원하는 상태는 `Workspace` CR에 두고 저장소로 다룬다.
+"""workspace 생성·목록·상세·삭제·중지·시작 규칙. 원하는 상태는 `Workspace` CR에 두고 저장소로 다룬다.
 
 개수 한도와 이름 중복은 쿠버네티스(Quota, 이름 유일성)가 원자적으로 지킨다. 이 서비스는
 `Tenant` 준비 여부를 먼저 보고, 같은 이름을 미리 조회해 실패할 생성으로 Quota를 쓰지 않게 하며,
@@ -9,7 +9,11 @@ from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.models.k8s_names import is_workspace_name
 from src.models.tenant_models import TenantPhase
 from src.models.user_models import User
-from src.models.workspace_models import Workspace, WorkspaceSpec
+from src.models.workspace_models import (
+    Workspace,
+    WorkspaceDesiredState,
+    WorkspaceSpec,
+)
 from src.repository.tenant_repository import TenantRepository
 from src.repository.workspace_repository import (
     NamespaceNotFound,
@@ -106,6 +110,41 @@ class WorkspaceService:
         except WorkspaceNotFound:
             # 조회한 뒤에 사라졌다.
             raise MyApiError(ErrorEnum.WORKSPACE_NOT_FOUND) from None
+
+    async def stop_workspace(self, *, owner: User, name: str) -> WorkspaceResponse:
+        """중지: `desiredState=Stopped`. 반영(replicas 0)은 operator가 한다."""
+        return await self._set_desired_state(
+            owner=owner, name=name, desired_state=WorkspaceDesiredState.STOPPED
+        )
+
+    async def start_workspace(self, *, owner: User, name: str) -> WorkspaceResponse:
+        """시작: `desiredState=Running`. 반영(replicas 1)은 operator가 한다."""
+        return await self._set_desired_state(
+            owner=owner, name=name, desired_state=WorkspaceDesiredState.RUNNING
+        )
+
+    async def _set_desired_state(
+        self, *, owner: User, name: str, desired_state: WorkspaceDesiredState
+    ) -> WorkspaceResponse:
+        """중지·시작 공통(docs/012-api-workspace-lifecycle/spec.md "비즈니스 로직 단계").
+
+        멱등 기준은 관찰된 status가 아니라 `desired_state`다. 같은 값이면 쓰지 않는다.
+        없음·정리 중·잘못된 이름, 조회 뒤 사라지거나 삭제가 시작된 것은 모두 `WORKSPACE_NOT_FOUND`.
+        """
+        workspace = await self._find_active(owner.id, name)
+        if workspace.spec.desired_state is desired_state:
+            return WorkspaceResponse.from_workspace(workspace)
+        try:
+            updated = await self._workspaces.set_desired_state(
+                owner_id=owner.id, name=name, desired_state=desired_state
+            )
+        except WorkspaceNotFound:
+            # 조회한 뒤에 사라졌다.
+            raise MyApiError(ErrorEnum.WORKSPACE_NOT_FOUND) from None
+        if updated.deleting:
+            # 조회한 뒤에 삭제가 시작됐다. operator는 정리만 하므로 쓴 값은 의미가 없다.
+            raise MyApiError(ErrorEnum.WORKSPACE_NOT_FOUND)
+        return WorkspaceResponse.from_workspace(updated)
 
     async def _require_ready_tenant(self, user_id: str) -> None:
         """`Tenant`가 `Ready`가 아니면 `TENANT_NOT_READY`. 없으면 다시 만들고 같은 에러다.

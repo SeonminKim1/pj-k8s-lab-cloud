@@ -15,6 +15,7 @@ from src.models.tenant_models import (
 from src.models.user_models import User
 from src.models.workspace_models import (
     Workspace,
+    WorkspaceDesiredState,
     WorkspacePhase,
     WorkspaceSpec,
     WorkspaceStatus,
@@ -144,6 +145,7 @@ class FakeWorkspaceRepository:
     - 같은 이름이면(정리 중 포함) 이미 있음.
     - 네임스페이스 상태(`namespace_state`)에 따라 없음·종료 중·Quota 미준비.
     - `delete`는 `hold_on_delete`면 정리 중으로 남기고, 아니면 바로 지운다.
+    - `set_desired_state`는 값이 바뀔 때만 `generation`을 올린다(merge patch와 같다).
     생성 시각은 1초씩 늘린다(쿠버네티스처럼 초 단위).
     """
 
@@ -157,6 +159,9 @@ class FakeWorkspaceRepository:
         # `get`이 돌려줄 값을 한 번 바꾼다(조회 사이에 상태가 바뀐 경합을 흉내).
         self.next_get: list[Workspace | None] = []
         self.delete_error: BaseException | None = None
+        # `set_desired_state`의 결과를 한 번 바꾼다(조회 뒤 삭제 시작·사라짐 경합을 흉내).
+        # Workspace면 그것을 돌려주고, 예외면 던진다.
+        self.next_set_result: list[Workspace | BaseException] = []
         self._clock = datetime(2026, 12, 17, 9, 0, 0, tzinfo=UTC)
 
     def namespace_state(self, owner_id: str, state: NamespaceState) -> None:
@@ -214,6 +219,32 @@ class FakeWorkspaceRepository:
             return self.next_get.pop(0)
         namespace = self.namespaces.get(owner_id)
         return namespace.workspaces.get(name) if namespace else None
+
+    async def set_desired_state(
+        self, *, owner_id: str, name: str, desired_state: WorkspaceDesiredState
+    ) -> Workspace:
+        self.calls.append("set_desired_state")
+        if self.next_set_result:
+            result = self.next_set_result.pop(0)
+            if isinstance(result, BaseException):
+                raise result
+            return result
+        namespace = self.namespaces.get(owner_id)
+        if namespace is None or name not in namespace.workspaces:
+            raise WorkspaceNotFound
+        current = namespace.workspaces[name]
+        if current.spec.desired_state is desired_state:
+            return current
+        updated = current.model_copy(
+            update={
+                "generation": current.generation + 1,
+                "spec": current.spec.model_copy(
+                    update={"desired_state": desired_state}
+                ),
+            }
+        )
+        namespace.workspaces[name] = updated
+        return updated
 
     async def delete(self, owner_id: str, name: str) -> None:
         self.calls.append("delete")
