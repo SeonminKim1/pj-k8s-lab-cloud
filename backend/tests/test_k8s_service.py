@@ -1,8 +1,10 @@
 from datetime import UTC, datetime
+from types import SimpleNamespace
 from typing import Any, cast
 
 import pytest
 from kubernetes.client import (
+    AppsV1Api,
     CoreV1Api,
     NetworkingV1Api,
     RbacAuthorizationV1Api,
@@ -20,6 +22,10 @@ from src.services.k8s_service import (
     K8sService,
     K8sTransientError,
     NamespaceState,
+    OwnedState,
+    PodState,
+    ReplicaSetState,
+    is_transient_error,
 )
 from tests.k8s_fakes import api_error
 
@@ -51,6 +57,11 @@ def core() -> FakeTypedApi:
 
 
 @pytest.fixture
+def apps() -> FakeTypedApi:
+    return FakeTypedApi()
+
+
+@pytest.fixture
 def networking() -> FakeTypedApi:
     return FakeTypedApi()
 
@@ -62,10 +73,14 @@ def rbac() -> FakeTypedApi:
 
 @pytest.fixture
 def service(
-    core: FakeTypedApi, networking: FakeTypedApi, rbac: FakeTypedApi
+    core: FakeTypedApi,
+    apps: FakeTypedApi,
+    networking: FakeTypedApi,
+    rbac: FakeTypedApi,
 ) -> K8sService:
     return K8sService(
         core=cast(CoreV1Api, core),
+        apps=cast(AppsV1Api, apps),
         networking=cast(NetworkingV1Api, networking),
         rbac=cast(RbacAuthorizationV1Api, rbac),
         request_timeout_s=3.0,
@@ -93,6 +108,14 @@ def _manifest(kind: str, name: str, namespace: str | None = None) -> dict[str, A
             "user-u1",
         ),
         ("RoleBinding", "rbac", "patch_namespaced_role_binding", "user-u1"),
+        (
+            "PersistentVolumeClaim",
+            "core",
+            "patch_namespaced_persistent_volume_claim",
+            "user-u1",
+        ),
+        ("Deployment", "apps", "patch_namespaced_deployment", "user-u1"),
+        ("Service", "core", "patch_namespaced_service", "user-u1"),
     ],
 )
 async def test_apply_uses_typed_api(
@@ -127,6 +150,69 @@ async def test_apply_uses_typed_api(
 async def test_apply_unknown_kind(service: K8sService) -> None:
     with pytest.raises(KeyError):
         await service.apply(_manifest("Secret", "s", "user-u1"))
+
+
+# Quota 컨트롤러가 세기 전의 403(`status unknown for quota`)은 곧 풀리므로 일시적이다.
+async def test_quota_not_ready_is_transient(
+    core: FakeTypedApi, service: K8sService
+) -> None:
+    core.set_result(
+        "patch_namespaced_persistent_volume_claim",
+        api_error(
+            403,
+            'persistentvolumeclaims "nb" is forbidden: status unknown for quota: user-quota',
+        ),
+    )
+    with pytest.raises(K8sTransientError):
+        await service.apply(_manifest("PersistentVolumeClaim", "nb", "user-u1"))
+
+
+# Quota 초과 403은 거절이고 quota_exceeded로 가려진다. 다른 403은 아니다.
+@pytest.mark.parametrize(
+    ("status", "message", "expected"),
+    [
+        (
+            403,
+            'persistentvolumeclaims "nb" is forbidden: exceeded quota: user-quota',
+            True,
+        ),
+        (403, "forbidden: User cannot patch resource", False),
+        (422, "exceeded quota", False),
+    ],
+)
+async def test_quota_exceeded_flag(
+    core: FakeTypedApi,
+    service: K8sService,
+    status: int,
+    message: str,
+    expected: bool,
+) -> None:
+    core.set_result(
+        "patch_namespaced_persistent_volume_claim", api_error(status, message)
+    )
+    with pytest.raises(K8sRejectedError) as info:
+        await service.apply(_manifest("PersistentVolumeClaim", "nb", "user-u1"))
+    assert info.value.quota_exceeded is expected
+
+
+# 저장소가 올리는 원시 예외도 래퍼와 같은 기준으로 가른다(handler의 로그 수준에 쓴다).
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (K8sTransientError("x"), True),
+        (MaxRetryError(None, "/api", "refused"), True),  # type: ignore[arg-type]
+        (api_error(0), True),
+        (api_error(409), True),
+        (api_error(503), True),
+        (api_error(403, "status unknown for quota: q"), True),
+        (api_error(403, "forbidden"), False),
+        (api_error(404), False),
+        (K8sRejectedError(status=400, kind="Service", name="s", message=""), False),
+        (ValueError("bug"), False),
+    ],
+)
+def test_is_transient_error(error: BaseException, expected: bool) -> None:
+    assert is_transient_error(error) is expected
 
 
 # 에러 변환: 연결 실패·타임아웃·401·409·429·5xx는 일시적, 그 밖의 4xx는 거절.
@@ -283,3 +369,234 @@ async def test_quota_counts_missing(core: FakeTypedApi, service: K8sService) -> 
         await service.quota_counts(
             namespace="user-u1", name="user-quota", key="count/workspaces.k8slab.io"
         )
+
+
+def _meta(
+    uid: str = "uid-1", owners: list[str] | None = None, **kwargs: Any
+) -> V1ObjectMeta:
+    return V1ObjectMeta(
+        name="nb",
+        uid=uid,
+        owner_references=[
+            V1OwnerReference(
+                api_version="k8slab.io/v1alpha1", kind="Workspace", name="nb", uid=u
+            )
+            for u in owners or []
+        ]
+        or None,
+        **kwargs,
+    )
+
+
+# 하위 리소스 조회: kind별 read 메서드로 uid와 소유자 uid들을 읽는다. 없으면(404) None.
+@pytest.mark.parametrize(
+    ("kind", "api_name", "method"),
+    [
+        ("PersistentVolumeClaim", "core", "read_namespaced_persistent_volume_claim"),
+        ("Deployment", "apps", "read_namespaced_deployment"),
+        ("Service", "core", "read_namespaced_service"),
+    ],
+)
+async def test_get_owner_uids(
+    request: pytest.FixtureRequest,
+    service: K8sService,
+    kind: str,
+    api_name: str,
+    method: str,
+) -> None:
+    api: FakeTypedApi = request.getfixturevalue(api_name)
+    api.set_result(
+        method, SimpleNamespace(metadata=_meta("r-1", ["ws-1"])), api_error(404)
+    )
+
+    state = await service.get_owner_uids(kind=kind, namespace="user-u1", name="nb")
+    assert state == OwnedState(uid="r-1", owner_uids=("ws-1",))
+    assert api.calls[0] == (
+        method,
+        {"name": "nb", "namespace": "user-u1", "_request_timeout": 3.0},
+    )
+    assert (
+        await service.get_owner_uids(kind=kind, namespace="user-u1", name="nb") is None
+    )
+
+
+# 조회의 그 밖의 거절은 올린다.
+async def test_get_owner_uids_rejected(core: FakeTypedApi, service: K8sService) -> None:
+    core.set_result("read_namespaced_service", api_error(403, "denied"))
+    with pytest.raises(K8sRejectedError):
+        await service.get_owner_uids(kind="Service", namespace="user-u1", name="nb")
+
+
+# 삭제: Foreground 전파와 uid precondition. 404·409는 조용히 넘어간다.
+@pytest.mark.parametrize(
+    ("kind", "api_name", "method"),
+    [
+        ("PersistentVolumeClaim", "core", "delete_namespaced_persistent_volume_claim"),
+        ("Deployment", "apps", "delete_namespaced_deployment"),
+        ("Service", "core", "delete_namespaced_service"),
+    ],
+)
+async def test_delete(
+    request: pytest.FixtureRequest,
+    service: K8sService,
+    kind: str,
+    api_name: str,
+    method: str,
+) -> None:
+    api: FakeTypedApi = request.getfixturevalue(api_name)
+    api.set_result(method, None, api_error(404), api_error(409))
+
+    for _ in range(3):
+        await service.delete(kind=kind, namespace="user-u1", name="nb", uid="r-1")
+
+    called, kwargs = api.calls[0]
+    assert called == method
+    assert kwargs["name"] == "nb"
+    assert kwargs["namespace"] == "user-u1"
+    assert kwargs["propagation_policy"] == "Foreground"
+    assert kwargs["body"].preconditions.uid == "r-1"
+
+
+# 삭제의 그 밖의 오류는 평소처럼 바꾼다.
+async def test_delete_errors(core: FakeTypedApi, service: K8sService) -> None:
+    core.set_result(
+        "delete_namespaced_service", api_error(403, "denied"), api_error(503)
+    )
+    with pytest.raises(K8sRejectedError):
+        await service.delete(kind="Service", namespace="user-u1", name="nb", uid="r")
+    with pytest.raises(K8sTransientError):
+        await service.delete(kind="Service", namespace="user-u1", name="nb", uid="r")
+
+
+# Deployment replicas: 값, 생략(기본 1), 없음(None).
+async def test_get_deployment_replicas(apps: FakeTypedApi, service: K8sService) -> None:
+    apps.set_result(
+        "read_namespaced_deployment",
+        SimpleNamespace(spec=SimpleNamespace(replicas=0)),
+        SimpleNamespace(spec=SimpleNamespace(replicas=None)),
+        api_error(404),
+    )
+    args = {"namespace": "user-u1", "name": "nb"}
+    assert await service.get_deployment_replicas(**args) == 0
+    assert await service.get_deployment_replicas(**args) == 1
+    assert await service.get_deployment_replicas(**args) is None
+
+
+def _condition(type_: str, status: str, **kwargs: Any) -> SimpleNamespace:
+    return SimpleNamespace(
+        type=type_,
+        status=status,
+        reason=kwargs.get("reason"),
+        message=kwargs.get("message"),
+        last_transition_time=kwargs.get("since"),
+    )
+
+
+def _container(waiting: str | None) -> SimpleNamespace:
+    state = SimpleNamespace(
+        waiting=SimpleNamespace(reason=waiting) if waiting else None
+    )
+    return SimpleNamespace(state=state)
+
+
+# Pod 관찰: 라벨 selector로 조회하고 Ready·종료 중·대기 사유·배치 실패 시각을 읽는다.
+async def test_list_pods(core: FakeTypedApi, service: K8sService) -> None:
+    since = datetime(2026, 12, 18, tzinfo=UTC)
+    pods = [
+        SimpleNamespace(
+            metadata=_meta(),
+            status=SimpleNamespace(
+                conditions=[_condition("Ready", "True")],
+                init_container_statuses=None,
+                container_statuses=[_container(None)],
+            ),
+        ),
+        SimpleNamespace(
+            metadata=_meta(deletion_timestamp=since),
+            status=SimpleNamespace(
+                conditions=[
+                    _condition("Ready", "False"),
+                    _condition(
+                        "PodScheduled", "False", reason="Unschedulable", since=since
+                    ),
+                ],
+                init_container_statuses=[_container("PodInitializing")],
+                container_statuses=[_container("ImagePullBackOff"), _container(None)],
+            ),
+        ),
+        # 막 만든 Pod는 status가 비어 있을 수 있다.
+        SimpleNamespace(metadata=_meta(), status=None),
+    ]
+    core.set_result("list_namespaced_pod", SimpleNamespace(items=pods))
+
+    states = await service.list_pods(
+        namespace="user-u1", selector={"k8slab.io/workspace": "nb"}
+    )
+
+    assert core.calls[0][1]["label_selector"] == "k8slab.io/workspace=nb"
+    assert states == [
+        PodState(
+            terminating=False, ready=True, waiting_reasons=(), unschedulable_since=None
+        ),
+        PodState(
+            terminating=True,
+            ready=False,
+            waiting_reasons=("PodInitializing", "ImagePullBackOff"),
+            unschedulable_since=since,
+        ),
+        PodState(
+            terminating=False, ready=False, waiting_reasons=(), unschedulable_since=None
+        ),
+    ]
+
+
+# PodScheduled=False라도 사유가 Unschedulable이 아니면 배치 실패 시각이 없다.
+async def test_list_pods_scheduling_gated(
+    core: FakeTypedApi, service: K8sService
+) -> None:
+    pod = SimpleNamespace(
+        metadata=_meta(),
+        status=SimpleNamespace(
+            conditions=[_condition("PodScheduled", "False", reason="SchedulingGated")],
+            init_container_statuses=None,
+            container_statuses=None,
+        ),
+    )
+    core.set_result("list_namespaced_pod", SimpleNamespace(items=[pod]))
+    [state] = await service.list_pods(namespace="user-u1", selector={"a": "b"})
+    assert state.unschedulable_since is None
+
+
+# ReplicaSet 관찰: replicas와 ReplicaFailure=True 메시지.
+async def test_list_replica_sets(apps: FakeTypedApi, service: K8sService) -> None:
+    items = [
+        SimpleNamespace(
+            spec=SimpleNamespace(replicas=1),
+            status=SimpleNamespace(
+                conditions=[
+                    _condition(
+                        "ReplicaFailure", "True", message="exceeded quota: user-quota"
+                    )
+                ]
+            ),
+        ),
+        SimpleNamespace(
+            spec=SimpleNamespace(replicas=0),
+            status=SimpleNamespace(
+                conditions=[_condition("ReplicaFailure", "False", message="x")]
+            ),
+        ),
+        SimpleNamespace(spec=SimpleNamespace(replicas=None), status=None),
+    ]
+    apps.set_result("list_namespaced_replica_set", SimpleNamespace(items=items))
+
+    states = await service.list_replica_sets(
+        namespace="user-u1", selector={"k8slab.io/workspace": "nb"}
+    )
+
+    assert apps.calls[0][1]["label_selector"] == "k8slab.io/workspace=nb"
+    assert states == [
+        ReplicaSetState(replicas=1, failure_message="exceeded quota: user-quota"),
+        ReplicaSetState(replicas=0, failure_message=None),
+        ReplicaSetState(replicas=0, failure_message=None),
+    ]

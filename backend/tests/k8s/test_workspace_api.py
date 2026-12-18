@@ -5,6 +5,7 @@
 - HTTP 층(앱·PostgreSQL)은 띄우지 않는다. HTTP는 `tests/test_workspace_router.py`가 가짜 저장소로 본다.
 - 저장소 수준에서 이미 확인한 것(Quota 동시 생성, 정리 중 조회)과 네임스페이스 종료 중 변환은
   `tests/k8s/test_workspace_repository.py`가 맡는다.
+- operator가 workspace도 반영하므로 Pod가 뜬다. 삭제는 하위 리소스가 지워진 뒤 끝난다.
 - 테스트를 중간에 끊으면 test-hold finalizer가 남아 `user-t*` 네임스페이스가 Terminating에 머문다.
   `kubectl patch workspace <이름> -n user-t... --type=merge -p '{"metadata":{"finalizers":null}}'`로 뗀다.
 """
@@ -31,6 +32,8 @@ pytestmark = pytest.mark.usefixtures("operator_process")
 READY_TIMEOUT_S = 10
 # 정리 중 상태를 재현하려고 붙이는 더미 finalizer. 테스트가 끝나면 뗀다.
 _HOLD_FINALIZER = "k8slab.io/test-hold"
+# 삭제 → CR이 사라짐(component-operator-workspace SPEC "시간 상한"): Pod 종료와 PVC 정리를 기다린다.
+DELETE_TIMEOUT_S = 60
 
 
 @pytest.fixture
@@ -79,25 +82,47 @@ async def _expect(error: ErrorEnum, coro: Any) -> None:
     assert exc_info.value.error_enum is error
 
 
-def _set_finalizers(
-    custom_api: client.CustomObjectsApi,
-    user_id: str,
-    name: str,
-    finalizers: list[str] | None,
+def _set_hold(
+    custom_api: client.CustomObjectsApi, user_id: str, name: str, *, hold: bool
 ) -> None:
-    """관리자 권한으로 CR의 finalizer를 바꾼다. 이미 없으면(404) 넘어간다."""
-    try:
-        custom_api.patch_namespaced_custom_object(
-            CRD_GROUP,
-            CRD_VERSION,
-            f"user-{user_id}",
-            WORKSPACE_PLURAL,
-            name,
-            {"metadata": {"finalizers": finalizers}},
-        )
-    except client.ApiException as error:
-        if error.status != 404:
-            raise
+    """관리자 권한으로 테스트 HOLD finalizer만 더하거나 뺀다. 이미 없으면(404) 넘어간다.
+
+    목록 전체를 덮어쓰면 kopf finalizer까지 떼어 operator의 삭제 흐름을 건너뛴다. 그래서 읽고 고쳐 쓰며,
+    그사이 kopf가 finalizer를 바꿨으면(resourceVersion 충돌 409) 다시 한다.
+    """
+    namespace = f"user-{user_id}"
+    for _ in range(10):
+        try:
+            workspace = custom_api.get_namespaced_custom_object(
+                CRD_GROUP, CRD_VERSION, namespace, WORKSPACE_PLURAL, name
+            )
+            finalizers = [
+                f
+                for f in workspace["metadata"].get("finalizers") or []
+                if f != _HOLD_FINALIZER
+            ]
+            if hold:
+                finalizers.append(_HOLD_FINALIZER)
+            custom_api.patch_namespaced_custom_object(
+                CRD_GROUP,
+                CRD_VERSION,
+                namespace,
+                WORKSPACE_PLURAL,
+                name,
+                {
+                    "metadata": {
+                        "finalizers": finalizers,
+                        "resourceVersion": workspace["metadata"]["resourceVersion"],
+                    }
+                },
+            )
+            return
+        except client.ApiException as error:
+            if error.status == 404:
+                return
+            if error.status != 409:
+                raise
+    raise AssertionError(f"{name}의 finalizer를 바꾸지 못했다(충돌 반복)")
 
 
 @pytest.fixture
@@ -123,14 +148,15 @@ async def test_round_trip(
     assert await service.get_workspace(owner=owner, name="nb") == created
 
     await service.delete_workspace(owner=owner, name="nb")
-    # 하위 리소스가 없어(workspace operator 전) Foreground 삭제가 곧 끝난다.
+    # operator가 하위 리소스를 지운 뒤 CR이 사라진다.
     assert wait_until(
         lambda: (
             not custom_api.list_namespaced_custom_object(
                 CRD_GROUP, CRD_VERSION, f"user-{tenant_name}", WORKSPACE_PLURAL
             )["items"]
         ),
-        timeout_s=10,
+        timeout_s=DELETE_TIMEOUT_S,
+        interval_s=0.5,
     )
     await _expect(
         ErrorEnum.WORKSPACE_NOT_FOUND, service.get_workspace(owner=owner, name="nb")
@@ -144,7 +170,7 @@ async def test_deleting_name(
     _wait_ready(custom_api, tenant_name)
     owner = _user(tenant_name)
     await service.create(owner=owner, request=_request("leaving"))
-    _set_finalizers(custom_api, tenant_name, "leaving", [_HOLD_FINALIZER])
+    _set_hold(custom_api, tenant_name, "leaving", hold=True)
     try:
         await service.delete_workspace(owner=owner, name="leaving")
 
@@ -163,18 +189,20 @@ async def test_deleting_name(
             service.delete_workspace(owner=owner, name="leaving"),
         )
     finally:
-        _set_finalizers(custom_api, tenant_name, "leaving", None)
+        _set_hold(custom_api, tenant_name, "leaving", hold=False)
 
 
 # 정리 중인 하나를 포함해 10개까지만 받고, 11번째는 한도 초과다.
 # 9개일 때 보낸 중복 이름은 Quota를 쓰지 않아 10번째가 바로 된다(409는 Quota를 약 5분 쓴다).
+# operator가 반영하므로 기본 CPU 한도(2)에 맞는 small 몇 개는 Pod가 뜨고 나머지는 quota_exceeded가 된다.
+# 이 테스트는 개수 한도만 보므로 결과와 상관없다. Tenant를 지울 때 모두 함께 지워진다.
 async def test_limit_counts_deleting(
     service: WorkspaceService, custom_api: client.CustomObjectsApi, tenant_name: str
 ) -> None:
     _wait_ready(custom_api, tenant_name)
     owner = _user(tenant_name)
     await service.create(owner=owner, request=_request("leaving"))
-    _set_finalizers(custom_api, tenant_name, "leaving", [_HOLD_FINALIZER])
+    _set_hold(custom_api, tenant_name, "leaving", hold=True)
     try:
         await service.delete_workspace(owner=owner, name="leaving")
         for i in range(1, MAX_WORKSPACES_PER_USER - 1):
@@ -196,7 +224,7 @@ async def test_limit_counts_deleting(
         assert len(listing.items) == MAX_WORKSPACES_PER_USER
         assert [w.name for w in listing.items if w.status == "deleting"] == ["leaving"]
     finally:
-        _set_finalizers(custom_api, tenant_name, "leaving", None)
+        _set_hold(custom_api, tenant_name, "leaving", hold=False)
 
 
 # Tenant가 없으면 다시 만들고 준비 중이다. operator가 Ready로 만든 뒤에는 생성이 된다.

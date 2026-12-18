@@ -200,7 +200,7 @@ def test_secret_get_with_rolebinding(
     assert exc_info.value.status == 403
 
 
-# operator 계정은 이 기능에서 쓰는 것만 갖는다: Pod·Secret·Workspace는 다루지 못한다.
+# operator 계정은 쓰는 것만 갖는다: Pod·Workspace를 만들거나 Secret을 읽지 못한다.
 def test_operator_pod_secret_workspace_denied(
     operator_sa_client: client.ApiClient, namespace: str
 ) -> None:
@@ -228,7 +228,9 @@ def test_operator_pod_secret_workspace_denied(
         assert exc_info.value.status == 403
 
 
-# operator 계정: 지우기·다른 ClusterRole bind·Tenant 만들기는 허용되지 않는다(권한 표에 없음).
+# operator 계정: 권한 표에 없는 것은 허용되지 않는다. 네임스페이스·CR 지우기, 다른 ClusterRole bind, Tenant 만들기,
+# Pod 직접 쓰기, 하위 리소스의 update(server-side apply는 patch만 쓴다).
+# Deployment·PVC·Service의 create·patch·delete는 component-operator-workspace가 더했다.
 @pytest.mark.parametrize(
     ("verb", "group", "resource", "name"),
     [
@@ -238,7 +240,11 @@ def test_operator_pod_secret_workspace_denied(
         ("update", GROUP, "tenants", ""),
         ("bind", "rbac.authorization.k8s.io", "clusterroles", "cluster-admin"),
         ("create", "rbac.authorization.k8s.io", "clusterrolebindings", ""),
-        ("create", "apps", "deployments", ""),
+        ("delete", GROUP, "workspaces", ""),
+        ("update", GROUP, "workspaces", ""),
+        ("delete", "", "pods", ""),
+        ("update", "apps", "deployments", ""),
+        ("delete", "apps", "replicasets", ""),
         ("list", "", "secrets", ""),
     ],
 )

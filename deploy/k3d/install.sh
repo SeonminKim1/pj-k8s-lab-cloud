@@ -8,6 +8,8 @@
 # 5. Quota 컨트롤러가 count/workspaces.k8slab.io를 셀 수 있을 때까지 기다린다.
 #    CRD를 처음 설치한 뒤 몇 분 동안은 그 리소스를 세는 Quota가 있는 네임스페이스에서
 #    생성이 "status unknown for quota"로 거절된다(k3s v1.35 실측 2분 40초~4분 50초).
+# 6. 노트북 이미지를 모든 노드에 미리 받는다. 첫 받기가 약 2분 40초(실측 157초)라 클러스터 테스트의
+#    생성 → Running 상한(180초)에 여유가 거의 없다. 이미지 이름은 코드의 `NOTEBOOK_IMAGE` 하나에서 읽는다.
 set -euo pipefail
 
 CLUSTER="k8s-lab"
@@ -17,6 +19,7 @@ PROBE_NAMESPACE="k8slab-quota-probe"
 QUOTA_RESOURCE="count/workspaces.k8slab.io"
 QUOTA_WAIT_TRIES=200 # 3초 간격, 최대 10분
 QUOTA_WAIT_INTERVAL_S=3
+TEMPLATES_PY="${DEPLOY_DIR}/../backend/src/services/workspace_templates.py"
 
 # 1. 클러스터
 if ! k3d cluster get "${CLUSTER}" >/dev/null 2>&1; then
@@ -76,4 +79,17 @@ if [[ "${ready}" != true ]]; then
   echo "Quota 컨트롤러가 10분 안에 ${QUOTA_RESOURCE}를 세지 않았습니다. 잠시 뒤 다시 실행하세요." >&2
   exit 1
 fi
+
+# 6. 노트북 이미지 미리 받기(이미 있으면 바로 끝난다).
+notebook_image="$(sed -n 's/^NOTEBOOK_IMAGE = "\(.*\)"$/\1/p' "${TEMPLATES_PY}")"
+if [[ -z "${notebook_image}" ]]; then
+  echo "${TEMPLATES_PY}에서 NOTEBOOK_IMAGE를 찾지 못했습니다." >&2
+  exit 1
+fi
+nodes="$(docker ps --filter "label=k3d.cluster=${CLUSTER}" --filter "label=k3d.role=server" --format '{{.Names}}')
+$(docker ps --filter "label=k3d.cluster=${CLUSTER}" --filter "label=k3d.role=agent" --format '{{.Names}}')"
+for node in ${nodes}; do
+  echo "${node}에 ${notebook_image}를 받습니다(처음이면 몇 분 걸립니다)."
+  docker exec "${node}" crictl pull "${notebook_image}" >/dev/null
+done
 echo "설치를 마쳤습니다."

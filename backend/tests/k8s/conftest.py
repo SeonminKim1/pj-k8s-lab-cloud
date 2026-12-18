@@ -44,6 +44,7 @@ _OPERATOR_ENV_NAMES = frozenset(
         "INGRESS_NAMESPACE",
         "INGRESS_POD_LABEL",
         "K8S_REQUEST_TIMEOUT_S",
+        "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
     }
 )
 _DENIED = re.compile(r"forbidden|\b403\b", re.IGNORECASE)
@@ -186,6 +187,47 @@ def _is_live(url: str) -> bool:
         return False
 
 
+def _is_test_namespace(name: str) -> bool:
+    """테스트가 만드는 네임스페이스(`user-t*`·`t*-client`)인지."""
+    return name.startswith("user-t") or (
+        name.startswith("t") and name.endswith("-client")
+    )
+
+
+def remove_leftover_test_workspaces(custom_api: client.CustomObjectsApi) -> None:
+    """operator 없이 남은 테스트 네임스페이스의 Workspace에서 kopf finalizer를 뗀다.
+
+    떼지 않으면 operator가 멈춘 뒤 그 CR이 지워지지 않아 네임스페이스 삭제가 멈춘다.
+    """
+    workspaces = custom_api.list_cluster_custom_object(
+        "k8slab.io", "v1alpha1", "workspaces"
+    )
+    for item in workspaces["items"]:
+        metadata = item["metadata"]
+        if not _is_test_namespace(metadata["namespace"]):
+            continue
+        finalizers = metadata.get("finalizers") or []
+        if KOPF_FINALIZER not in finalizers:
+            continue
+        try:
+            custom_api.patch_namespaced_custom_object(
+                "k8slab.io",
+                "v1alpha1",
+                metadata["namespace"],
+                "workspaces",
+                metadata["name"],
+                # 다른 finalizer(테스트의 HOLD 등)는 남긴다.
+                {
+                    "metadata": {
+                        "finalizers": [f for f in finalizers if f != KOPF_FINALIZER]
+                    }
+                },
+            )
+        except client.ApiException as error:
+            if error.status != 404:
+                raise
+
+
 def remove_leftover_test_tenants(custom_api: client.CustomObjectsApi) -> None:
     """operator 없이 남은 테스트 Tenant(`t*`)의 kopf finalizer를 떼고 지운다(삭제가 멈춰 있지 않게)."""
     tenants = custom_api.list_cluster_custom_object("k8slab.io", "v1alpha1", "tenants")
@@ -212,11 +254,14 @@ def remove_leftover_test_tenants(custom_api: client.CustomObjectsApi) -> None:
 
 @pytest.fixture(scope="module")
 def operator_process(
-    api_client: client.ApiClient, custom_api: client.CustomObjectsApi
+    request: pytest.FixtureRequest,
+    api_client: client.ApiClient,
+    custom_api: client.CustomObjectsApi,
 ) -> Iterator[None]:
     """operator를 operator 서비스 계정 권한으로 하위 프로세스로 띄운다. 준비(liveness)될 때까지 기다린다.
 
-    실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다. 출력은 임시 파일로 받아
+    실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다. 모듈의 `OPERATOR_ENV_OVERRIDES`
+    (없으면 빈 dict)를 `OPERATOR_TEST_ENV` 위에 덮는다(모듈마다 operator 설정이 다를 수 있어 모듈마다 띄운다). 출력은 임시 파일로 받아
     (파이프가 차서 멈추지 않게) 끝날 때 마지막 부분을 출력한다(테스트가 실패하면 보인다).
     """
     with tempfile.TemporaryDirectory() as tmp:
@@ -230,7 +275,10 @@ def operator_process(
             for key, value in os.environ.items()
             if key not in _OPERATOR_ENV_NAMES and key != "KUBERNETES_SERVICE_HOST"
         }
-        env |= {"KUBECONFIG": str(kubeconfig), **OPERATOR_TEST_ENV}
+        overrides: dict[str, str] = getattr(
+            request.module, "OPERATOR_ENV_OVERRIDES", {}
+        )
+        env |= {"KUBECONFIG": str(kubeconfig), **OPERATOR_TEST_ENV, **overrides}
         with log_path.open("w") as log:
             process = subprocess.Popen(
                 [
@@ -270,6 +318,7 @@ def operator_process(
                 process.wait()
             output = log_path.read_text()
             print(f"--- operator 로그(끝부분) ---\n{output[-4000:]}")
+            remove_leftover_test_workspaces(custom_api)
             remove_leftover_test_tenants(custom_api)
         # kopf는 일부 권한 거절(watch·list 등)을 경고로만 남기고 계속 돈다. 권한 누락을 놓치지 않게 막는다.
         denied = [line for line in output.splitlines() if _DENIED.search(line)]

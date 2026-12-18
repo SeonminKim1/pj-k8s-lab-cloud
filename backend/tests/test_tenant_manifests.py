@@ -17,6 +17,7 @@ _SETTINGS = OperatorSettings(
     reconcile_interval_s=60.0,
     retry_s=2.0,
     request_timeout_s=5.0,
+    unschedulable_timeout_s=300.0,
 )
 
 _TENANT = Tenant(
@@ -36,7 +37,7 @@ def _by_kind(manifests: TenantManifests) -> dict[str, dict[str, Any]]:
     return {m["kind"]: m for m in manifests.namespaced}
 
 
-# 네임스페이스는 이름·라벨·ownerReferences만 갖는다.
+# 네임스페이스는 이름·라벨(PSA `restricted` 포함)·ownerReferences만 갖는다.
 def test_namespace(manifests: TenantManifests) -> None:
     assert manifests.namespace == {
         "apiVersion": "v1",
@@ -46,6 +47,7 @@ def test_namespace(manifests: TenantManifests) -> None:
             "labels": {
                 "app.kubernetes.io/managed-by": "k8slab-operator",
                 "k8slab.io/tenant": "u0123456789ab",
+                "pod-security.kubernetes.io/enforce": "restricted",
             },
             "ownerReferences": [
                 {
@@ -71,7 +73,11 @@ def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
     for manifest in manifests.namespaced:
         metadata = manifest["metadata"]
         assert metadata["namespace"] == _NS
-        assert metadata["labels"] == manifests.namespace["metadata"]["labels"]
+        # PSA 라벨은 네임스페이스에만 의미가 있다. 나머지 공통 라벨은 같다.
+        assert metadata["labels"] == {
+            "app.kubernetes.io/managed-by": "k8slab-operator",
+            "k8slab.io/tenant": "u0123456789ab",
+        }
         assert (
             metadata["ownerReferences"]
             == (manifests.namespace["metadata"]["ownerReferences"])
@@ -106,6 +112,7 @@ def test_settings_flow_into_manifests() -> None:
         reconcile_interval_s=60.0,
         retry_s=2.0,
         request_timeout_s=5.0,
+        unschedulable_timeout_s=300.0,
     )
     kinds = _by_kind(build_tenant_manifests(_TENANT, settings))
     hard = kinds["ResourceQuota"]["spec"]["hard"]

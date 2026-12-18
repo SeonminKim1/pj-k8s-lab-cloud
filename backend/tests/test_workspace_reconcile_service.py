@@ -1,0 +1,559 @@
+"""Workspace 반영·삭제 판단: `docs/011-component-operator-workspace/spec.md` "처리 흐름"·"삭제 흐름"·"에러/재시도 처리"."""
+
+from dataclasses import replace
+from datetime import UTC, datetime, timedelta
+from typing import Any, cast
+
+import pytest
+
+from src.core.operator_settings import OperatorSettings
+from src.models.tenant_models import TenantPhase
+from src.models.workspace_models import (
+    Workspace,
+    WorkspacePhase,
+    WorkspaceReason,
+    WorkspaceStatus,
+)
+from src.repository.tenant_repository import TenantRepository
+from src.repository.workspace_repository import WorkspaceRepository
+from src.services.k8s_service import (
+    K8sRejectedError,
+    K8sService,
+    K8sTransientError,
+    OwnedState,
+    PodState,
+    ReplicaSetState,
+)
+from src.services.workspace_reconcile_service import (
+    ReconcileOutcome,
+    WorkspaceReconcileService,
+)
+from tests.fakes import FakeClock, FakeTenantRepository, make_tenant
+
+NOW = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
+_NS = "user-u1"
+_SETTINGS = OperatorSettings(
+    quota_cpu="2",
+    quota_memory="4Gi",
+    quota_storage="100Gi",
+    quota_pvc=10,
+    ingress_namespace="kube-system",
+    ingress_pod_label=("app.kubernetes.io/name", "traefik"),
+    reconcile_interval_s=60.0,
+    retry_s=2.0,
+    request_timeout_s=5.0,
+    unschedulable_timeout_s=300.0,
+)
+_READY_POD = PodState(
+    terminating=False, ready=True, waiting_reasons=(), unschedulable_since=None
+)
+
+
+def _workspace(
+    *,
+    namespace: str = _NS,
+    desired: str = "Running",
+    generation: int = 5,
+    status: dict[str, Any] | None = None,
+    deleting: bool = False,
+) -> Workspace:
+    metadata: dict[str, Any] = {
+        "name": "nb",
+        "namespace": namespace,
+        "uid": "ws-uid",
+        "generation": generation,
+        "creationTimestamp": "2026-12-18T00:00:00Z",
+    }
+    if deleting:
+        metadata["deletionTimestamp"] = "2026-12-18T01:00:00Z"
+    return Workspace.from_k8s(
+        {
+            "metadata": metadata,
+            "spec": {"type": "notebook", "size": "small", "desiredState": desired},
+            "status": status,
+        }
+    )
+
+
+class FakeK8s:
+    """`K8sService` 대역. apply·삭제를 기록하고 관찰 결과를 정해 둔다."""
+
+    def __init__(self) -> None:
+        self.applied: list[str] = []
+        self.apply_errors: dict[str, Exception] = {}
+        self.pods: list[PodState] = []
+        self.replica_sets: list[ReplicaSetState] = []
+        self.deployment_replicas: int | None = None
+        self.deployment_reads = 0
+        self.owned: dict[str, OwnedState] = {}
+        self.deleted: list[tuple[str, str, str]] = []
+        self.calls = 0
+
+    async def apply(self, manifest: dict[str, Any]) -> None:
+        self.calls += 1
+        kind = manifest["kind"]
+        assert manifest["metadata"]["namespace"] == _NS
+        if kind in self.apply_errors:
+            raise self.apply_errors[kind]
+        self.applied.append(kind)
+
+    async def list_pods(
+        self, *, namespace: str, selector: dict[str, str]
+    ) -> list[PodState]:
+        self.calls += 1
+        assert (namespace, selector) == (_NS, {"k8slab.io/workspace": "nb"})
+        return self.pods
+
+    async def list_replica_sets(
+        self, *, namespace: str, selector: dict[str, str]
+    ) -> list[ReplicaSetState]:
+        self.calls += 1
+        assert (namespace, selector) == (_NS, {"k8slab.io/workspace": "nb"})
+        return self.replica_sets
+
+    async def get_deployment_replicas(self, *, namespace: str, name: str) -> int | None:
+        self.calls += 1
+        self.deployment_reads += 1
+        assert (namespace, name) == (_NS, "nb")
+        return self.deployment_replicas
+
+    async def get_owner_uids(
+        self, *, kind: str, namespace: str, name: str
+    ) -> OwnedState | None:
+        assert name == "nb"
+        return self.owned.get(kind)
+
+    async def delete(self, *, kind: str, namespace: str, name: str, uid: str) -> None:
+        self.deleted.append((kind, namespace, uid))
+
+
+class FakeWorkspaces:
+    """`WorkspaceRepository` 대역. 쓴 status를 기록한다."""
+
+    def __init__(self, *, exists: bool = True) -> None:
+        self.written: list[tuple[str, WorkspaceStatus]] = []
+        self.exists = exists
+
+    async def patch_status(
+        self, *, namespace: str, name: str, status: WorkspaceStatus
+    ) -> bool:
+        assert name == "nb"
+        self.written.append((namespace, status))
+        return self.exists
+
+
+@pytest.fixture
+def k8s() -> FakeK8s:
+    return FakeK8s()
+
+
+@pytest.fixture
+def workspaces() -> FakeWorkspaces:
+    return FakeWorkspaces()
+
+
+@pytest.fixture
+def tenants() -> FakeTenantRepository:
+    repository = FakeTenantRepository()
+    repository.tenants["u1"] = make_tenant("u1")
+    return repository
+
+
+@pytest.fixture
+def service(
+    k8s: FakeK8s, workspaces: FakeWorkspaces, tenants: FakeTenantRepository
+) -> WorkspaceReconcileService:
+    return WorkspaceReconcileService(
+        k8s=cast(K8sService, k8s),
+        workspaces=cast(WorkspaceRepository, workspaces),
+        tenants=cast(TenantRepository, tenants),
+        clock=FakeClock(NOW),
+        settings=_SETTINGS,
+    )
+
+
+def _status(
+    phase: WorkspacePhase,
+    reason: WorkspaceReason | None = None,
+    generation: int | None = 5,
+) -> WorkspaceStatus:
+    return WorkspaceStatus(phase=phase, reason=reason, observed_generation=generation)
+
+
+# --- 처리 흐름 ---
+
+
+# 1단계: 지워지는 중이면 아무것도 하지 않는다.
+async def test_deleting_does_nothing(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    assert await service.reconcile(_workspace(deleting=True)) is ReconcileOutcome.GONE
+    assert k8s.calls == 0
+    assert workspaces.written == []
+
+
+# 2단계: 유저 네임스페이스가 아니거나 Tenant가 없으면 tenant_not_found. 하위 리소스는 건드리지 않는다.
+@pytest.mark.parametrize("namespace", ["team-a", "user-u2"])
+async def test_tenant_not_found(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    namespace: str,
+) -> None:
+    outcome = await service.reconcile(_workspace(namespace=namespace))
+
+    assert outcome is ReconcileOutcome.SETTLED
+    assert k8s.calls == 0
+    assert workspaces.written == [
+        (namespace, _status(WorkspacePhase.FAILED, WorkspaceReason.TENANT_NOT_FOUND))
+    ]
+
+
+# 3단계: Tenant가 Ready면 렌더러 순서(PVC → Deployment → Service)로 apply하고, Ready Pod면 Running.
+async def test_apply_and_running(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.pods = [_READY_POD]
+
+    outcome = await service.reconcile(_workspace())
+
+    assert outcome is ReconcileOutcome.SETTLED
+    assert k8s.applied == ["PersistentVolumeClaim", "Deployment", "Service"]
+    # apply가 성공했으면 실효 replicas는 렌더러 값이라 Deployment를 읽지 않는다.
+    assert k8s.deployment_reads == 0
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.RUNNING))]
+
+
+# desiredState=Stopped: 렌더러가 replicas 0을 넣었으므로 종료 전 Ready Pod가 있어도 Stopped.
+async def test_stopped(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.pods = [_READY_POD]
+    outcome = await service.reconcile(_workspace(desired="Stopped"))
+    assert outcome is ReconcileOutcome.SETTLED
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.STOPPED))]
+
+
+# Pod가 아직 Ready가 아니면 Pending이고 곧 다시 본다.
+async def test_pending(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    outcome = await service.reconcile(_workspace())
+    assert outcome is ReconcileOutcome.PENDING
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.PENDING))]
+
+
+# 실패 신호는 주입한 시계로 잰다(배치 실패가 timeout을 넘음 → unschedulable).
+async def test_unschedulable_uses_clock(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.pods = [
+        replace(
+            _READY_POD, ready=False, unschedulable_since=NOW - timedelta(seconds=300)
+        )
+    ]
+    await service.reconcile(_workspace())
+    assert workspaces.written == [
+        (_NS, _status(WorkspacePhase.FAILED, WorkspaceReason.UNSCHEDULABLE))
+    ]
+
+
+# Tenant가 Ready가 아니면 apply하지 않고 관찰만 한다. 실효 replicas는 클러스터 Deployment 값이고,
+# observedGeneration은 이전 값을 그대로 둔다(spec을 반영하지 못했다).
+@pytest.mark.parametrize("phase", [TenantPhase.PENDING, TenantPhase.FAILED, None])
+@pytest.mark.parametrize(
+    ("replicas", "pods", "expected"),
+    [
+        (1, [_READY_POD], WorkspacePhase.RUNNING),
+        (0, [_READY_POD], WorkspacePhase.STOPPED),
+        (None, [], WorkspacePhase.PENDING),
+    ],
+)
+async def test_tenant_not_ready_observes_only(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+    phase: TenantPhase | None,
+    replicas: int | None,
+    pods: list[PodState],
+    expected: WorkspacePhase,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=phase)
+    k8s.deployment_replicas = replicas
+    k8s.pods = pods
+    workspace = _workspace(
+        desired="Running",
+        generation=7,
+        # 세 기대값과 모두 달라 매번 쓰이게 한다.
+        status={"phase": "Failed", "reason": "quota_exceeded", "observedGeneration": 4},
+    )
+
+    await service.reconcile(workspace)
+
+    assert k8s.applied == []
+    assert workspaces.written == [(_NS, _status(expected, generation=4))]
+
+
+# apply 거절(Quota 초과·400·422): 뒤의 리소스는 apply하지 않고 Failed. 실효 replicas는 클러스터 값,
+# observedGeneration은 올린다(apply를 시도했다).
+@pytest.mark.parametrize(
+    ("error", "reason"),
+    [
+        (
+            K8sRejectedError(
+                status=403,
+                kind="PersistentVolumeClaim",
+                name="nb",
+                message="exceeded quota: user-quota",
+            ),
+            WorkspaceReason.QUOTA_EXCEEDED,
+        ),
+        (
+            K8sRejectedError(
+                status=422, kind="PersistentVolumeClaim", name="nb", message="invalid"
+            ),
+            WorkspaceReason.INVALID_MANIFEST,
+        ),
+        (
+            K8sRejectedError(
+                status=400, kind="PersistentVolumeClaim", name="nb", message="bad"
+            ),
+            WorkspaceReason.INVALID_MANIFEST,
+        ),
+    ],
+)
+async def test_apply_rejected(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    error: K8sRejectedError,
+    reason: WorkspaceReason,
+) -> None:
+    k8s.apply_errors["PersistentVolumeClaim"] = error
+    k8s.pods = [_READY_POD]
+
+    outcome = await service.reconcile(_workspace())
+
+    assert outcome is ReconcileOutcome.SETTLED
+    assert k8s.applied == []
+    assert k8s.deployment_reads == 1
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.FAILED, reason))]
+
+
+# --- 중지 예외: replicas 0은 앞 리소스 거절·Tenant 상태와 상관없이 Deployment에 반영한다 ---
+
+
+_PVC_REJECTED = K8sRejectedError(
+    status=422, kind="PersistentVolumeClaim", name="nb", message="forbidden: shrink"
+)
+
+
+# PVC가 거절돼도 중지는 Deployment에 반영된다. 상태는 거절 사유가 남는다(표 2행이 먼저).
+async def test_stop_applied_despite_rejection(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.apply_errors["PersistentVolumeClaim"] = _PVC_REJECTED
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert k8s.applied == ["Deployment"]
+    # 중지 apply가 성공했으므로 실효 replicas는 렌더러 값이다(클러스터를 읽지 않는다).
+    assert k8s.deployment_reads == 0
+    assert workspaces.written == [
+        (_NS, _status(WorkspacePhase.FAILED, WorkspaceReason.INVALID_MANIFEST))
+    ]
+
+
+# 실행 요청이면 예외가 없다: 거절 뒤의 리소스는 apply하지 않는다.
+async def test_running_not_applied_after_rejection(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.apply_errors["PersistentVolumeClaim"] = _PVC_REJECTED
+    await service.reconcile(_workspace(desired="Running"))
+    assert k8s.applied == []
+
+
+# Tenant가 Ready가 아니어도 이미 Pod를 돌리는 Deployment는 멈춘다. observedGeneration은 그대로다.
+async def test_stop_applied_when_tenant_not_ready(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.FAILED)
+    k8s.deployment_replicas = 1
+    workspace = _workspace(
+        desired="Stopped",
+        generation=7,
+        status={"phase": "Running", "observedGeneration": 4},
+    )
+    await service.reconcile(workspace)
+    assert k8s.applied == ["Deployment"]
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.STOPPED, generation=4))]
+
+
+# Tenant가 Ready가 아니고 Deployment가 없거나 이미 0이면 아무것도 만들지 않는다.
+@pytest.mark.parametrize("replicas", [None, 0])
+async def test_stop_skipped_when_nothing_runs(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    tenants: FakeTenantRepository,
+    replicas: int | None,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.PENDING)
+    k8s.deployment_replicas = replicas
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert k8s.applied == []
+
+
+# 중지 apply도 거절되면 경고만 남기고 상태는 클러스터 값으로 계산한다. 운영 문제 거절은 올린다.
+async def test_stop_rejection(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.PENDING)
+    k8s.deployment_replicas = 1
+    k8s.pods = [_READY_POD]
+    k8s.apply_errors["Deployment"] = K8sRejectedError(
+        status=422, kind="Deployment", name="nb", message="invalid"
+    )
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert workspaces.written[-1][1].phase is WorkspacePhase.RUNNING
+
+    k8s.apply_errors["Deployment"] = K8sRejectedError(
+        status=403, kind="Deployment", name="nb", message="forbidden"
+    )
+    with pytest.raises(K8sRejectedError):
+        await service.reconcile(_workspace(desired="Stopped"))
+
+
+# 중간 리소스가 거절되면 앞의 것은 apply됐고 뒤의 것은 하지 않는다.
+async def test_apply_stops_at_rejection(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.apply_errors["Deployment"] = K8sRejectedError(
+        status=422, kind="Deployment", name="nb", message="invalid"
+    )
+    await service.reconcile(_workspace())
+    assert k8s.applied == ["PersistentVolumeClaim"]
+    assert workspaces.written == [
+        (_NS, _status(WorkspacePhase.FAILED, WorkspaceReason.INVALID_MANIFEST))
+    ]
+
+
+# 운영 문제인 거절(그 밖의 403·404)과 일시적 오류는 status를 바꾸지 않고 올린다(handler가 로그·재시도).
+@pytest.mark.parametrize(
+    "error",
+    [
+        K8sRejectedError(status=403, kind="Service", name="nb", message="forbidden"),
+        K8sRejectedError(
+            status=404, kind="Service", name="nb", message="namespace not found"
+        ),
+        K8sTransientError("Service nb 요청 실패(503)"),
+    ],
+)
+async def test_operational_errors_propagate(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    error: Exception,
+) -> None:
+    k8s.apply_errors["Service"] = error
+    with pytest.raises(type(error)):
+        await service.reconcile(_workspace())
+    assert workspaces.written == []
+
+
+# Tenant 조회 실패도 그대로 올린다.
+async def test_tenant_lookup_error_propagates(
+    service: WorkspaceReconcileService,
+    tenants: FakeTenantRepository,
+    workspaces: FakeWorkspaces,
+) -> None:
+    tenants.get_error = RuntimeError("boom")
+    with pytest.raises(RuntimeError):
+        await service.reconcile(_workspace())
+    assert workspaces.written == []
+
+
+# 6단계: 지금 status와 같으면 쓰지 않는다.
+async def test_same_status_not_written(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.pods = [_READY_POD]
+    workspace = _workspace(status={"phase": "Running", "observedGeneration": 5})
+    assert await service.reconcile(workspace) is ReconcileOutcome.SETTLED
+    assert workspaces.written == []
+
+
+# Failed에서 원인이 사라지면 reason을 지운다(이전 값과 상관없이 다시 계산).
+async def test_failed_recovers(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.pods = [_READY_POD]
+    workspace = _workspace(
+        status={"phase": "Failed", "reason": "quota_exceeded", "observedGeneration": 5}
+    )
+    await service.reconcile(workspace)
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.RUNNING))]
+
+
+# status를 쓸 때 CR이 이미 없으면(반영 중 지워짐) GONE.
+async def test_gone_while_writing(
+    service: WorkspaceReconcileService, workspaces: FakeWorkspaces
+) -> None:
+    workspaces.exists = False
+    assert await service.reconcile(_workspace()) is ReconcileOutcome.GONE
+
+
+# --- 삭제 흐름 ---
+
+
+def _owned(uid: str, owner: str = "ws-uid") -> OwnedState:
+    return OwnedState(uid=uid, owner_uids=(owner,))
+
+
+# 이 CR의 것이면 만든 순서의 반대로 리소스 uid를 걸어 지우고, 남아 있었으므로 False.
+async def test_cleanup_deletes_owned(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.owned = {
+        "PersistentVolumeClaim": _owned("pvc-uid"),
+        "Deployment": _owned("deploy-uid"),
+        "Service": _owned("svc-uid"),
+    }
+
+    assert await service.cleanup(_workspace(deleting=True)) is False
+    assert k8s.deleted == [
+        ("Service", _NS, "svc-uid"),
+        ("Deployment", _NS, "deploy-uid"),
+        ("PersistentVolumeClaim", _NS, "pvc-uid"),
+    ]
+
+
+# 하나도 없으면 True(지울 것이 없다).
+async def test_cleanup_done(service: WorkspaceReconcileService, k8s: FakeK8s) -> None:
+    assert await service.cleanup(_workspace(deleting=True)) is True
+    assert k8s.deleted == []
+
+
+# 이름만 같은 남의 리소스는 지우지도 기다리지도 않는다(유저 네임스페이스가 아닌 CR도 같다).
+async def test_cleanup_skips_others(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.owned = {
+        "Service": OwnedState(uid="svc-uid", owner_uids=()),
+        "Deployment": _owned("deploy-uid", owner="other-uid"),
+    }
+    assert await service.cleanup(_workspace(deleting=True)) is True
+    assert k8s.deleted == []
+
+
+# 일부만 남았으면 그것만 지우고 False.
+async def test_cleanup_partial(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.owned = {"PersistentVolumeClaim": _owned("pvc-uid")}
+    assert await service.cleanup(_workspace(deleting=True)) is False
+    assert k8s.deleted == [("PersistentVolumeClaim", _NS, "pvc-uid")]

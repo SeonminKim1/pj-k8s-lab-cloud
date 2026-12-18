@@ -1,6 +1,7 @@
 """operator 설정(환경 변수). 시작 때 한 번 읽고, 틀리면 RuntimeError로 operator가 시작하지 않는다.
 
-값의 의미와 기본값은 `docs/009-component-operator-tenant/spec.md` "설정"이 기준이다.
+값의 의미와 기본값은 `docs/009-component-operator-tenant/spec.md`, `docs/011-component-operator-workspace/spec.md`의
+"설정"이 기준이다.
 """
 
 import math
@@ -21,6 +22,7 @@ DEFAULT_INGRESS_NAMESPACE = "kube-system"
 DEFAULT_INGRESS_POD_LABEL = "app.kubernetes.io/name=traefik"
 DEFAULT_RECONCILE_INTERVAL_S = "60"
 DEFAULT_RETRY_S = "2"
+DEFAULT_UNSCHEDULABLE_TIMEOUT_S = "300"
 
 # 쿠버네티스 수량 문법(부호, ASCII 숫자, 접미사 하나). `parse_quantity`는 공백·`_`·`inf`·유니코드 숫자도
 # 받아, 그대로 매니페스트에 넣으면 API 서버가 거절하므로 문법을 먼저 맞춘다. 값의 크기는 검증하지 않는다.
@@ -43,6 +45,8 @@ class OperatorSettings:
     reconcile_interval_s: float
     retry_s: float
     request_timeout_s: float
+    # 배치 실패(`PodScheduled=False`)를 `unschedulable`로 보기까지의 시간(component-operator-workspace).
+    unschedulable_timeout_s: float
 
 
 def _quantity(name: str, default: str) -> str:
@@ -109,4 +113,7 @@ def load_operator_settings() -> OperatorSettings:
         ),
         retry_s=_positive_seconds("OPERATOR_RETRY_S", DEFAULT_RETRY_S),
         request_timeout_s=load_k8s_request_timeout(),
+        unschedulable_timeout_s=_positive_seconds(
+            "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", DEFAULT_UNSCHEDULABLE_TIMEOUT_S
+        ),
     )

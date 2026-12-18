@@ -8,6 +8,7 @@ from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from kubernetes.client import (
     ApiClient,
+    AppsV1Api,
     CoreV1Api,
     CustomObjectsApi,
     NetworkingV1Api,
@@ -28,6 +29,7 @@ from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
+from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
 
 # 동시에 도는 비밀번호 해시·검증 수의 상한. argon2 한 번이 메모리 64MiB를 쓰므로 묶어 둔다.
@@ -53,18 +55,37 @@ def build_workspace_repository(
     return WorkspaceRepository(CustomObjectsApi(api_client), request_timeout_s)
 
 
+def build_k8s_service(api_client: ApiClient, settings: OperatorSettings) -> K8sService:
+    """operator의 하위 리소스 래퍼. tenant·workspace 반영 서비스가 함께 쓴다."""
+    return K8sService(
+        core=CoreV1Api(api_client),
+        apps=AppsV1Api(api_client),
+        networking=NetworkingV1Api(api_client),
+        rbac=RbacAuthorizationV1Api(api_client),
+        request_timeout_s=settings.request_timeout_s,
+    )
+
+
 def build_tenant_service(
     api_client: ApiClient, settings: OperatorSettings
 ) -> TenantService:
     """operator의 Tenant 반영 서비스를 만든다. operator startup이 한 번 부른다."""
     return TenantService(
-        k8s=K8sService(
-            core=CoreV1Api(api_client),
-            networking=NetworkingV1Api(api_client),
-            rbac=RbacAuthorizationV1Api(api_client),
-            request_timeout_s=settings.request_timeout_s,
-        ),
+        k8s=build_k8s_service(api_client, settings),
         tenants=build_tenant_repository(api_client, settings.request_timeout_s),
+        settings=settings,
+    )
+
+
+def build_workspace_reconcile_service(
+    api_client: ApiClient, settings: OperatorSettings
+) -> WorkspaceReconcileService:
+    """operator의 Workspace 반영 서비스를 만든다. operator startup이 한 번 부른다."""
+    return WorkspaceReconcileService(
+        k8s=build_k8s_service(api_client, settings),
+        workspaces=build_workspace_repository(api_client, settings.request_timeout_s),
+        tenants=build_tenant_repository(api_client, settings.request_timeout_s),
+        clock=SystemClock(),
         settings=settings,
     )
 

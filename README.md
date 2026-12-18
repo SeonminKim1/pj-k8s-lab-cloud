@@ -43,19 +43,19 @@ kubectl get k8slab -A                      # Tenant·Workspace 함께 보기
 cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한, operator, NetworkPolicy)
 ```
 
-- CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 이미 설치돼 있으면 몇 초면 끝난다.
+- CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 노트북 이미지(약 580MB)도 모든 노드에 미리 받는다(처음 약 3분). 이미 설치돼 있으면 몇 초면 끝난다.
 - 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다.
 - 클러스터 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다. NetworkPolicy 테스트는 처음 한 번 `busybox` 이미지를 받는다.
 - operator 테스트는 operator를 직접 띄운다. 로컬 operator를 켜 둔 채 돌리지 않는다(operator가 둘이 된다).
 
-**operator**: `Tenant`를 보고 유저 네임스페이스와 그 안의 Quota·LimitRange·NetworkPolicy·RoleBinding을 맞춘다. API와 별도 프로세스이고 하나만 실행한다. 지금은 로컬에서 kubeconfig의 현재 컨텍스트로 돈다.
+**operator**: `Tenant`를 보고 유저 네임스페이스와 그 안의 Quota·LimitRange·NetworkPolicy·RoleBinding을 맞춘다. `Workspace`를 보고 PVC·Deployment·Service를 맞추고(`desiredState=Stopped`면 replicas 0) 상태(`Pending`/`Running`/`Stopped`/`Failed`)를 쓴다. API와 별도 프로세스이고 하나만 실행한다. 지금은 로컬에서 kubeconfig의 현재 컨텍스트로 돈다.
 
 ```sh
 cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.operators.main
 ```
 
 - `kopf` 명령 대신 `python -m kopf`로 띄운다(`src`를 찾으려면 현재 폴더가 경로에 있어야 한다).
-- kopf가 `Tenant`에 finalizer를 붙인다. operator가 꺼져 있으면 `Tenant` 삭제가 operator가 돌아올 때까지 멈춘다.
+- kopf가 `Tenant`·`Workspace`에 finalizer를 붙인다. operator가 꺼져 있으면 삭제가 operator가 돌아올 때까지 멈춘다. `Workspace`는 operator가 하위 리소스를 모두 지운 뒤에 사라진다.
 - 설정 값이 틀리면 시작하자마자 끝난다.
 
 | 환경 변수 | 기본값 | 설명 |
@@ -73,8 +73,9 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | `TENANT_QUOTA_PVC` | `10` | operator. 유저당 PVC 개수 한도 |
 | `INGRESS_NAMESPACE` | `kube-system` | operator. 유저 Pod로 들어오는 트래픽을 허용할 Ingress 컨트롤러의 네임스페이스 |
 | `INGRESS_POD_LABEL` | `app.kubernetes.io/name=traefik` | operator. Ingress 컨트롤러 Pod 라벨(`키=값` 하나) |
-| `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`를 다시 맞추는 주기(초) |
-| `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초) |
+| `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`, `Running`·`Stopped`·`Failed`인 `Workspace`를 다시 맞추는 주기(초). `Workspace`의 spec 변경은 주기를 기다리지 않는다 |
+| `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초). `Workspace` 삭제 중 하위 리소스가 사라졌는지 다시 보는 간격이기도 하다 |
+| `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S` | `300` | operator. Pod가 노드에 배치되지 못한 채 이 시간(초)이 지나면 `Failed`(`unschedulable`). 0보다 커야 한다 |
 
 | Method | Path | 설명 |
 |---|---|---|

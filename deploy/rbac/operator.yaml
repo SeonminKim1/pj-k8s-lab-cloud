@@ -1,5 +1,6 @@
-# operator 서비스 계정과 권한(component-operator-tenant). 유저 네임스페이스가 가입마다 생겨 클러스터 전체 권한이다.
-# 권한은 기능마다 그 기능이 쓰는 것만 더한다. 기준: docs/009-component-operator-tenant/spec.md "권한".
+# operator 서비스 계정과 권한(component-operator-tenant, component-operator-workspace). 유저 네임스페이스가 가입마다 생겨 클러스터 전체 권한이다.
+# 권한은 기능마다 그 기능이 쓰는 것만 더한다. 기준: docs/009-component-operator-tenant/spec.md·
+# docs/011-component-operator-workspace/spec.md "권한".
 # 네임스페이스 k8slab-system은 api.yaml에 있다(파일 이름 순서로 먼저 apply된다).
 apiVersion: v1
 kind: ServiceAccount
@@ -35,6 +36,29 @@ rules:
     resources: [clusterroles]
     verbs: [bind]
     resourceNames: [k8slab-api-secret-reader]
+  # --- Workspace ---
+  # kopf watch, annotations(진행 상태)·finalizer
+  - apiGroups: [k8slab.io]
+    resources: [workspaces]
+    verbs: [get, list, watch, patch]
+  # 상태 쓰기
+  - apiGroups: [k8slab.io]
+    resources: [workspaces/status]
+    verbs: [patch]
+  # 하위 리소스의 server-side apply, 삭제 흐름(소유 확인 조회), 관찰(Deployment replicas)
+  - apiGroups: [""]
+    resources: [persistentvolumeclaims, services]
+    verbs: [get, create, patch, delete]
+  - apiGroups: [apps]
+    resources: [deployments]
+    verbs: [get, create, patch, delete]
+  # 관찰(Pod는 ReplicaSet 컨트롤러가 만들므로 생성 권한은 없다)
+  - apiGroups: [""]
+    resources: [pods]
+    verbs: [list]
+  - apiGroups: [apps]
+    resources: [replicasets]
+    verbs: [list]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
