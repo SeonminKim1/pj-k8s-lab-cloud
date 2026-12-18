@@ -107,6 +107,7 @@ API의 Foreground 삭제든 `kubectl delete`(Background)든 같은 흐름이다.
 2. 이 CR의 것이면 지운다. 전파 정책은 Foreground이고, 그 리소스의 uid를 precondition으로 건다(조회와 삭제 사이에 같은 이름의 다른 리소스로 바뀌었으면 지우지 않는다). 404·409(precondition 불일치)는 넘어간다.
 3. 이 CR의 것이 하나라도 남아 있었으면 `OPERATOR_RETRY_S`초 기다린 뒤 1단계부터 다시 한다.
 4. 모두 없으면 handler가 끝나고, kopf가 finalizer를 뗀다.
+- 예외(`domain-workspace-notebook`): 토큰 Secret의 조회가 403이면(operator의 Secret 권한은 유저 네임스페이스 RoleBinding에만 있다) 그 Secret은 기다리지 않는다. 남아 있으면 CR이 사라진 뒤 GC가 지운다.
 
 - **소유한 것만 지우는 이유**: `tenant_not_found`인 CR(예: `default` 네임스페이스에 손으로 만든 CR)에도 finalizer가 붙는다. 이름만 보고 지우면 그 네임스페이스에 원래 있던 같은 이름의 리소스를 지운다. "남아 있음" 판정도 같은 기준이라 남의 리소스 때문에 CR이 지워지지 않고 남지 않는다.
 

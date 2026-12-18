@@ -81,7 +81,7 @@
   - 전이: `Pending → Running ⇄ Stopped`, `Running → Pending`(Ready를 잃음), `Stopped → Pending`(다시 시작), 어디서든 `Failed`.
   - `Failed`는 종단 상태가 아니다. 원인이 사라지면 다른 상태로 돌아간다. 클러스터 연결 끊김·5xx 같은 일시적 오류는 상태를 바꾸지 않는다.
   - API 응답은 지금 계약대로 소문자(`pending` 등)로 바꿔 보여 준다.
-- **삭제**: API는 CR을 Foreground 전파로 지운다. 하위 리소스의 ownerReferences에는 `blockOwnerDeletion: true`를 붙인다. operator의 finalizer는 사용 구간을 닫고, 하위 리소스가 하나도 남지 않은 것을 확인한 뒤에 해제한다(`kubectl delete`처럼 Background로 지워도 같다). 그래서 하위 리소스가 모두 지워진 뒤에 CR이 사라진다. 그 전까지 같은 이름은 다시 쓸 수 없다(부분 삭제와 이름 충돌을 남기지 않는다).
+- **삭제**: API는 CR을 Foreground 전파로 지운다. 하위 리소스의 ownerReferences에는 `blockOwnerDeletion: true`를 붙인다. operator의 finalizer는 사용 구간을 닫고, 하위 리소스가 하나도 남지 않은 것을 확인한 뒤에 해제한다(`kubectl delete`처럼 Background로 지워도 같다). 예외: operator에게 Secret 권한이 없는 네임스페이스(403)의 토큰 Secret은 확인하지 않는다. 남아 있어도 CR이 사라진 뒤 GC가 지운다(`docs/013-domain-workspace-notebook/spec.md`). 그래서 하위 리소스가 모두 지워진 뒤에 CR이 사라진다. 그 전까지 같은 이름은 다시 쓸 수 없다(부분 삭제와 이름 충돌을 남기지 않는다).
 
 ### operator 패턴
 - `Workspace`·`Tenant` CR의 `spec`이 원하는 상태(desired), 클러스터가 실제 상태(actual), CR의 `status`가 관찰 결과다.

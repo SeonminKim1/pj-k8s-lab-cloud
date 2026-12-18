@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import re
 from collections.abc import Callable
 from typing import Any
 
@@ -135,6 +136,10 @@ def _children(
         ),
         "Deployment": lambda: apps.read_namespaced_deployment(name, namespace),
         "Service": lambda: core.read_namespaced_service(name, namespace),
+        "Secret": lambda: core.read_namespaced_secret(name, namespace),
+        "Ingress": lambda: client.NetworkingV1Api(api_client).read_namespaced_ingress(
+            name, namespace
+        ),
     }
     found: dict[str, Any] = {}
     for kind, read in readers.items():
@@ -189,14 +194,24 @@ def test_create_running(
 
     workspace = _get(custom_api, user_namespace)
     assert workspace is not None
-    assert workspace["status"] == {"phase": "Running", "observedGeneration": 1}
+    status = dict(workspace["status"])
+    url = status.pop("url")
+    assert status == {"phase": "Running", "observedGeneration": 1}
+    # 접속 URL: 불투명 호스트(이름·유저 ID 없음) + 로컬 k3d 기본 설정.
+    assert re.fullmatch(r"http://w[0-9a-f]{16}\.127\.0\.0\.1\.sslip\.io:8080/", url)
     assert workspace["metadata"]["finalizers"] == [KOPF_FINALIZER]
     namespace = core_api.read_namespace(user_namespace)
     assert namespace.metadata.labels["pod-security.kubernetes.io/enforce"] == (
         "restricted"
     )
     children = _children(api_client, user_namespace)
-    assert set(children) == {"PersistentVolumeClaim", "Deployment", "Service"}
+    assert set(children) == {
+        "PersistentVolumeClaim",
+        "Secret",
+        "Deployment",
+        "Service",
+        "Ingress",
+    }
     for obj in children.values():
         assert obj.metadata.labels[MANAGED_BY[0]] == MANAGED_BY[1]
         assert obj.metadata.labels["k8slab.io/workspace"] == NAME
@@ -384,8 +399,10 @@ def test_tenant_not_ready(
         _wait_phase(
             custom_api, namespace, "Pending", timeout_s=FIRST_RECONCILE_TIMEOUT_S
         )
-        # apply를 건너뛰었으므로 observedGeneration도 없다.
-        assert _status(custom_api, namespace) == {"phase": "Pending"}
+        # apply를 건너뛰었으므로 observedGeneration도 없다. URL은 계산해 쓴다.
+        status = _status(custom_api, namespace)
+        assert status["phase"] == "Pending"
+        assert set(status) == {"phase", "url"}
         assert _children(api_client, namespace) == {}
 
         custom_api.delete_namespaced_custom_object(

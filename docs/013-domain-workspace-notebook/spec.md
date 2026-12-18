@@ -45,15 +45,16 @@
   - `ingressClassName: traefik`.
   - 규칙 하나: 호스트 → 경로 `/`(Prefix) → Service의 `http` 포트.
   - TLS는 넣지 않는다(배포 단계).
+- 삭제 흐름에서 Secret 소유 확인이 403이면 그 Secret은 기다리지 않는다. operator의 Secret 권한은 `Tenant`가 만든 RoleBinding이 있는 유저 네임스페이스에만 있어, 권한이 없는 곳 중 유저 네임스페이스가 아닌 곳과 `Tenant` 충돌 네임스페이스에는 operator가 Secret을 만들 수 없었다. 정리 중인 유저 네임스페이스는 RoleBinding이 Secret보다 먼저 지워질 수 있어 Secret이 남아 있을 수 있지만, 네임스페이스와 함께 지워진다. 어느 경우든 CR이 사라진 뒤 가비지 컬렉터가 ownerReferences로 지운다. 이것은 "하위 리소스가 하나도 남지 않은 것을 확인한 뒤 finalizer를 뗀다"(`CLAUDE.md` "삭제")의 예외다. 다른 kind의 403은 기존대로 올린다.
 - 삭제 흐름은 지금처럼 렌더러 목록으로 지울 대상을 정한다. 렌더러 계약: 토큰 `""`를 받아들인다. 삭제 흐름은 호스트만 계산하고 토큰은 `""`로 넘긴다(kind·이름만 쓴다). Secret·Ingress도 같은 방식으로 ownerReferences를 확인하고 지운다.
 
 ### 반영 한 번 (기존 "처리 흐름"에 더하는 단계)
-1. 소유 `Tenant` 확인(기존 2단계) 뒤, 렌더링 전에 토큰을 정한다.
+1. 소유 `Tenant` 확인(기존 2단계) 뒤, `Tenant`가 `Ready`여서 apply할 때만 토큰을 정한다.
    - Secret `{이름}`을 읽는다. ownerReferences에 이 CR의 uid가 있고 `token` 값이 형식(`[A-Za-z0-9_-]{43}`)에 맞으면 그 값을 쓴다.
    - 404이거나, 이 CR의 것이 아니거나, 형식이 틀리면 새로 만든다. apply가 Secret을 그 값으로 덮어쓰고, annotation이 바뀌어 Pod가 다시 뜬다. 네임스페이스가 아직 없을 때도 404다.
    - 403·일시적 오류는 새로 만들지 않고 올린다(상태를 바꾸지 않고 다시 시도). 새로 만들면 토큰이 바뀌고 Pod가 다시 뜬다.
-   - `Tenant`가 `Ready`가 아니어서 apply를 건너뛰는 반영도 토큰을 정한다(중지 예외가 Deployment를 apply한다). 이때 새로 만든 토큰은 Secret에 쓰이지 않을 수 있지만, 중지된 Deployment라 Pod가 뜨지 않는다. 다음 `Ready` 반영에서 Secret과 annotation이 함께 맞춰진다.
-   - 받아들이는 낭비: `Ready`인데 앞 리소스(PVC 등)가 거절되고 `Stopped`이면 중지 예외가 반영마다 Deployment를 apply한다. Secret이 아직 없으면 반영마다 새 토큰이 나와 annotation이 바뀌고, replicas 0인 ReplicaSet이 주기마다 생긴다(Deployment가 옛 것을 지운다). Pod는 뜨지 않는다.
+   - `Tenant`가 `Ready`가 아니어서 apply를 건너뛰는 반영은 토큰을 정하지 않는다. 중지 예외는 언제나 토큰 없이(빈 값) 렌더링한 Deployment로 replicas 0을 반영한다. Pod가 뜨지 않으므로 토큰이 필요 없고, Secret 권한이 없는 네임스페이스(`Tenant` 충돌 등)에서도 멈출 수 있어야 한다(구현 중 클러스터 테스트에서 찾음). annotation이 한 번 바뀌어 replicas 0인 ReplicaSet이 하나 생긴다. 다음 `Ready` 반영에서 Secret과 annotation이 함께 맞춰진다.
+   - `Ready`인데 앞 리소스(PVC 등)가 거절되고 `Stopped`이면 중지 예외가 반영마다 Deployment를 apply한다. 이때도 토큰 없는 Deployment를 쓴다. 새 토큰의 해시를 넣으면 Secret이 없는 동안 반영마다 annotation이 바뀌어 replicas 0인 ReplicaSet이 쌓인다(리뷰에서 찾음).
 2. 호스트는 CR uid와 설정으로 계산한다.
 3. 나머지 apply·관찰·상태 계산은 그대로다. status를 쓸 때 `url`을 함께 계산한다.
 
