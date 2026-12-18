@@ -128,12 +128,12 @@ class WorkspaceService:
     ) -> WorkspaceResponse:
         """중지·시작 공통(docs/012-api-workspace-lifecycle/spec.md "비즈니스 로직 단계").
 
-        멱등 기준은 관찰된 status가 아니라 `desired_state`다. 같은 값이면 쓰지 않는다.
+        같은 값이어도 항상 쓴다. 조회한 값으로 건너뛰면, 조회와 쓰기 사이에 다른 요청(중지↔시작)이
+        쓴 값을 덮지 못해 나중 요청이 사라진다. 같은 값의 merge patch는 generation을 올리지 않아
+        멱등이다(component-operator-workspace 넘김 규칙).
         없음·정리 중·잘못된 이름, 조회 뒤 사라지거나 삭제가 시작된 것은 모두 `WORKSPACE_NOT_FOUND`.
         """
-        workspace = await self._find_active(owner.id, name)
-        if workspace.spec.desired_state is desired_state:
-            return WorkspaceResponse.from_workspace(workspace)
+        await self._find_active(owner.id, name)
         try:
             updated = await self._workspaces.set_desired_state(
                 owner_id=owner.id, name=name, desired_state=desired_state

@@ -342,8 +342,8 @@ async def test_stop_and_start(
     pvc = core_api.read_namespaced_persistent_volume_claim("nb", namespace)
     assert pvc.metadata.uid == pvc_uid
 
-    # 반복한 중지도 200이고 아무것도 바뀌지 않는다. 같은 값의 merge patch도 generation을 올리지 않아
-    # 서비스가 쓰지 않는 분기는 여기서 가려낼 수 없다. 그 분기는 단위 테스트(`test_stop_start_idempotent`)가 본다.
+    # 반복한 중지도 200이고 아무것도 바뀌지 않는다. 서비스는 같은 값도 쓰므로, 같은 값의 merge patch가
+    # generation을 올리지 않는다는 것(component-operator-workspace 넘김 규칙)을 실제 클러스터로 확인한다.
     generation = _workspace(custom_api, tenant_name, "nb")["metadata"]["generation"]
     again = await service.stop_workspace(owner=owner, name="nb")
     assert (again.desired_state, again.status) == ("stopped", "stopped")

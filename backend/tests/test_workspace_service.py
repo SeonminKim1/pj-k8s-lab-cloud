@@ -507,7 +507,8 @@ async def test_stop_start(
     assert workspaces.calls == ["get", "set_desired_state"]
 
 
-# 멱등: 이미 그 desired_state면 쓰지 않고 지금 값을 돌려준다(관찰된 status는 보지 않는다).
+# 멱등: 이미 그 desired_state여도 쓰고(같은 값이라 generation은 그대로), 지금 값을 돌려준다.
+# 관찰된 status는 보지 않는다. 조회한 값으로 건너뛰면 겹친 요청의 나중 쪽이 사라진다(아래 경합 테스트).
 @pytest.mark.parametrize(
     ("action", "desired", "phase"),
     [
@@ -534,7 +535,7 @@ async def test_stop_start_idempotent(
     response = await call(owner=_OWNER, name="ml-practice")
 
     assert response.desired_state == desired.value.lower()
-    assert workspaces.calls == ["get"]
+    assert workspaces.calls == ["get", "set_desired_state"]
     assert workspaces.namespaces[_OWNER.id].workspaces["ml-practice"] == existing
 
 
@@ -604,3 +605,28 @@ async def test_stop_passes_unexpected_errors(
 
     with pytest.raises(RuntimeError, match="cluster down"):
         await service.stop_workspace(owner=_OWNER, name="ml-practice")
+
+
+# 중지와 시작이 겹치면 나중에 쓴 요청이 남는다(last write wins). 중지가 Stopped를 조회한 뒤
+# 시작이 먼저 Running을 써도, 중지는 조회한 값으로 건너뛰지 않고 Stopped를 쓴다.
+async def test_stop_after_concurrent_start(
+    service: WorkspaceService, workspaces: FakeWorkspaceRepository
+) -> None:
+    stopped = workspaces.put(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        spec=_SPEC.model_copy(update={"desired_state": WorkspaceDesiredState.STOPPED}),
+    )
+    # 중지의 조회는 Stopped를 보고, 그 뒤 실제 CR은 시작 요청이 Running으로 바꿨다.
+    workspaces.next_get = [stopped]
+    await workspaces.set_desired_state(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        desired_state=WorkspaceDesiredState.RUNNING,
+    )
+
+    response = await service.stop_workspace(owner=_OWNER, name="ml-practice")
+
+    assert response.desired_state == "stopped"
+    stored = workspaces.namespaces[_OWNER.id].workspaces["ml-practice"]
+    assert stored.spec.desired_state is WorkspaceDesiredState.STOPPED

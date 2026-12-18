@@ -61,3 +61,8 @@
 ## 변경: 2026-12-18 T2 테스트 이름
 - OpenAPI 테스트는 `test_stop_openapi`·`test_start_openapi` 두 개가 아니라 동작을 parametrize한 `test_stop_start_openapi` 하나로 했다. 확인 범위는 같다.
 - `backend/CLAUDE.md`의 `error_response.py` 항목("404를 붙이는 엔드포인트")도 고친다(T2 리뷰).
+
+## 변경: 2026-12-18 코드 리뷰 — 같은 값도 쓴다
+- `workspace_service._set_desired_state`의 "같은 값이면 쓰지 않음" 분기를 없앤다(겹친 중지·시작에서 나중 요청이 사라짐).
+- 테스트: `test_stop_start_idempotent`는 쓰되 generation 그대로, `test_stop_after_concurrent_start` 추가. 클러스터 테스트 주석 수정.
+- 문서: spec 비즈니스 로직 단계·동시 요청·테스트 범위, `backend/CLAUDE.md` 한 줄, `docs/design-notes.md` 12.2와 이력서 요약.
