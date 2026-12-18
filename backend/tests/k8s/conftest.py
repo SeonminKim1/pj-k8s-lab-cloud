@@ -47,7 +47,9 @@ _OPERATOR_ENV_NAMES = frozenset(
         "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
     }
 )
-_DENIED = re.compile(r"forbidden|\b403\b", re.IGNORECASE)
+# 권한 거절 줄. 상태 코드는 괄호로 감싼 `(403)`만 본다(ApiException·`K8sRejectedError` 표기).
+# 맨 `403`을 찾으면 로그 시각의 밀리초(`12:00:00,403`)에 걸려 아무 거절 없이도 실패한다.
+_DENIED = re.compile(r"forbidden|\(403\)", re.IGNORECASE)
 REPO_ROOT = Path(__file__).resolve().parents[3]
 BACKEND_ROOT = REPO_ROOT / "backend"
 INSTALL_SCRIPT = REPO_ROOT / "deploy" / "k3d" / "install.sh"
