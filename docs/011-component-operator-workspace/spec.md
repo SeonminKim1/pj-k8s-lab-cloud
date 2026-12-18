@@ -34,13 +34,14 @@
 1. **지워지는 중이면 끝낸다**: `deletionTimestamp`가 있으면 아무것도 하지 않는다(삭제는 delete handler).
 2. **`Tenant` 확인**: 네임스페이스가 `user-{유저 ID}` 형식이 아니거나 그 유저의 `Tenant`가 없으면 `Failed`(`tenant_not_found`)로 쓰고 끝낸다. 하위 리소스는 만들지도 지우지도 않는다.
 3. **apply**: `Tenant`가 `Ready`일 때만 렌더러(`build_manifests`)의 매니페스트를 순서대로(PVC → Deployment → Service) server-side apply한다. 하나가 거절되면 뒤의 것은 apply하지 않는다. `Ready`가 아니면 이 단계를 건너뛴다(PRD 규칙: 관찰만).
+   - **중지 예외**: `desiredState=Stopped`(렌더러 replicas 0)인데 Deployment를 apply하지 못했으면 Deployment만 따로 apply한다. 중지는 자원을 풀기만 하므로 앞 리소스 거절(예: 프리셋을 바꿔 PVC 재apply가 거절됨)이나 `Tenant` 상태 때문에 막히면 안 된다(그동안 Pod가 계속 돌고 과금된다). `Tenant`가 `Ready`가 아니면 이미 있는 Deployment가 Pod를 돌리고 있을 때만 한다(새로 만들지 않는다). 이 apply의 거절은 status에 싣지 않고 경고 로그만 남긴다(운영 문제인 거절은 올린다). 성공하면 실효 replicas는 0이다.
 4. **관찰**: workspace 라벨(`k8slab.io/workspace=<이름>`)로 Pod와 ReplicaSet을 조회하고, Deployment를 읽는다.
 5. **상태 계산**: 아래 "상태 계산" 표로 `phase`·`reason`을 정한다(순수 함수).
 6. **기록**: `phase`·`reason`·`observedGeneration` 중 하나라도 지금 `status`와 다를 때만 status 서브리소스에 쓴다.
 
 ### `observedGeneration`
 - 3단계 apply를 시도한 반영(성공이든 거절이든)과 2단계 `tenant_not_found`에서는 이번에 읽은 `metadata.generation`을 쓴다.
-- apply를 건너뛴 반영(`Tenant`가 `Ready`가 아님)에서는 이전 값을 그대로 둔다. spec을 아직 반영하지 못했기 때문이다.
+- apply를 건너뛴 반영(`Tenant`가 `Ready`가 아님)에서는 이전 값을 그대로 둔다. spec을 아직 반영하지 못했기 때문이다. 중지 예외로 Deployment만 apply한 경우도 같다(나머지 spec은 반영하지 못했다).
 
 ## 상태 계산
 위에서부터 처음 맞는 행을 고른다. 매번 이전 값과 상관없이 다시 계산한다.

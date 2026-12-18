@@ -153,3 +153,8 @@
 ## 변경: 2026-12-18 apply의 Strict 필드 검증을 뺀다
 - T2 실측: server-side apply는 `fieldValidation` 값(없음·Ignore·Warn·Strict)과 상관없이 스키마에 없는 필드를 500으로 거절한다. Strict는 효과가 없어 `k8s_service.apply`에 붙이지 않는다.
 - 위 "리스크"의 Strict 항목은 없어진다. tenant 매니페스트의 apply 방식은 바뀌지 않는다.
+
+## 변경: 2026-12-18 중지는 언제나 Deployment에 반영한다
+- 코드 리뷰에서 찾음: 앞 리소스(PVC) 거절이나 `Tenant`가 `Ready`가 아님 때문에 apply 전체를 건너뛰면, `Stopped` 요청이 Deployment에 닿지 않아 Pod가 계속 돈다.
+- **`workspace_reconcile_service.py`**: `_apply`가 성공한 kind를 모으고, 렌더러 replicas가 0인데 Deployment가 빠졌으면 `_apply_stop`이 Deployment만 apply한다. `Tenant`가 `Ready`가 아니면 클러스터 Deployment replicas가 1 이상일 때만 한다. 실효 replicas는 "Deployment apply 성공 여부"로 정한다.
+- **테스트**: 거절 뒤 중지 반영, 실행 요청은 예외 없음, `Tenant` 미준비 중 중지 반영과 건너뜀, 중지 apply 거절 처리. 중지 예외를 빼는 변이가 테스트 3개에 걸린다.

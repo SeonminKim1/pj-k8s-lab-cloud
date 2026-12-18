@@ -283,7 +283,7 @@ async def test_tenant_not_ready_observes_only(
     k8s.deployment_replicas = replicas
     k8s.pods = pods
     workspace = _workspace(
-        desired="Stopped",
+        desired="Running",
         generation=7,
         # 세 기대값과 모두 달라 매번 쓰이게 한다.
         status={"phase": "Failed", "reason": "quota_exceeded", "observedGeneration": 4},
@@ -339,6 +339,93 @@ async def test_apply_rejected(
     assert k8s.applied == []
     assert k8s.deployment_reads == 1
     assert workspaces.written == [(_NS, _status(WorkspacePhase.FAILED, reason))]
+
+
+# --- 중지 예외: replicas 0은 앞 리소스 거절·Tenant 상태와 상관없이 Deployment에 반영한다 ---
+
+
+_PVC_REJECTED = K8sRejectedError(
+    status=422, kind="PersistentVolumeClaim", name="nb", message="forbidden: shrink"
+)
+
+
+# PVC가 거절돼도 중지는 Deployment에 반영된다. 상태는 거절 사유가 남는다(표 2행이 먼저).
+async def test_stop_applied_despite_rejection(
+    service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
+) -> None:
+    k8s.apply_errors["PersistentVolumeClaim"] = _PVC_REJECTED
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert k8s.applied == ["Deployment"]
+    # 중지 apply가 성공했으므로 실효 replicas는 렌더러 값이다(클러스터를 읽지 않는다).
+    assert k8s.deployment_reads == 0
+    assert workspaces.written == [
+        (_NS, _status(WorkspacePhase.FAILED, WorkspaceReason.INVALID_MANIFEST))
+    ]
+
+
+# 실행 요청이면 예외가 없다: 거절 뒤의 리소스는 apply하지 않는다.
+async def test_running_not_applied_after_rejection(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.apply_errors["PersistentVolumeClaim"] = _PVC_REJECTED
+    await service.reconcile(_workspace(desired="Running"))
+    assert k8s.applied == []
+
+
+# Tenant가 Ready가 아니어도 이미 Pod를 돌리는 Deployment는 멈춘다. observedGeneration은 그대로다.
+async def test_stop_applied_when_tenant_not_ready(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.FAILED)
+    k8s.deployment_replicas = 1
+    workspace = _workspace(
+        desired="Stopped",
+        generation=7,
+        status={"phase": "Running", "observedGeneration": 4},
+    )
+    await service.reconcile(workspace)
+    assert k8s.applied == ["Deployment"]
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.STOPPED, generation=4))]
+
+
+# Tenant가 Ready가 아니고 Deployment가 없거나 이미 0이면 아무것도 만들지 않는다.
+@pytest.mark.parametrize("replicas", [None, 0])
+async def test_stop_skipped_when_nothing_runs(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    tenants: FakeTenantRepository,
+    replicas: int | None,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.PENDING)
+    k8s.deployment_replicas = replicas
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert k8s.applied == []
+
+
+# 중지 apply도 거절되면 경고만 남기고 상태는 클러스터 값으로 계산한다. 운영 문제 거절은 올린다.
+async def test_stop_rejection(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.PENDING)
+    k8s.deployment_replicas = 1
+    k8s.pods = [_READY_POD]
+    k8s.apply_errors["Deployment"] = K8sRejectedError(
+        status=422, kind="Deployment", name="nb", message="invalid"
+    )
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert workspaces.written[-1][1].phase is WorkspacePhase.RUNNING
+
+    k8s.apply_errors["Deployment"] = K8sRejectedError(
+        status=403, kind="Deployment", name="nb", message="forbidden"
+    )
+    with pytest.raises(K8sRejectedError):
+        await service.reconcile(_workspace(desired="Stopped"))
 
 
 # 중간 리소스가 거절되면 앞의 것은 apply됐고 뒤의 것은 하지 않는다.

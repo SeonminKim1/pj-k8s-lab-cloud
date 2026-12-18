@@ -91,11 +91,13 @@ class WorkspaceReconcileService:
 
         # 3. apply: Tenant가 Ready일 때만(Quota 없는 네임스페이스에 Pod를 만들지 않는다).
         manifests = build_manifests(workspace)
-        applied = False
         rejection: WorkspaceReason | None = None
+        applied_kinds: set[str] = set()
         if gate is _TenantGate.READY:
-            rejection = await self._apply(workspace, manifests)
-            applied = rejection is None
+            rejection = await self._apply(workspace, manifests, applied_kinds)
+        # 3-1. 중지는 자원을 풀기만 하므로, 앞 리소스 거절이나 Tenant 상태와 상관없이 Deployment에 반영한다.
+        if _rendered_replicas(manifests) == 0 and "Deployment" not in applied_kinds:
+            await self._apply_stop(workspace, manifests, gate, applied_kinds)
 
         # 4. 관찰.
         selector = {WORKSPACE_LABEL: workspace.name}
@@ -105,8 +107,8 @@ class WorkspaceReconcileService:
         replica_sets = await self._k8s.list_replica_sets(
             namespace=workspace.namespace, selector=selector
         )
-        if applied:
-            # 실효 replicas: apply가 성공했으면 렌더러가 넣은 값이다.
+        if "Deployment" in applied_kinds:
+            # 실효 replicas: Deployment apply가 성공했으면 렌더러가 넣은 값이다.
             effective_replicas = _rendered_replicas(manifests)
         else:
             # 건너뛰었거나 거절됐으면 클러스터의 값이다(Deployment가 없으면 None).
@@ -159,13 +161,53 @@ class WorkspaceReconcileService:
             return _TenantGate.READY
         return _TenantGate.NOT_READY
 
+    async def _apply_stop(
+        self,
+        workspace: Workspace,
+        manifests: list[dict[str, Any]],
+        gate: _TenantGate,
+        applied_kinds: set[str],
+    ) -> None:
+        """replicas 0인 Deployment만 apply한다(SPEC 처리 흐름 3단계의 중지 예외).
+
+        Tenant가 Ready가 아니면 이미 있는 Deployment가 Pod를 돌리고 있을 때만 한다(새로 만들지 않는다).
+        거절은 status에 싣지 않는다(앞 단계의 사유가 있으면 그것이 남는다). 운영 문제인 거절은 올린다.
+        """
+        if gate is _TenantGate.NOT_READY:
+            replicas = await self._k8s.get_deployment_replicas(
+                namespace=workspace.namespace, name=workspace.name
+            )
+            if not replicas:
+                return
+        deployment = next(m for m in manifests if m["kind"] == "Deployment")
+        try:
+            await self._k8s.apply(deployment)
+        except K8sRejectedError as error:
+            if _rejection_reason(error) is None:
+                raise
+            logger.warning(
+                "Workspace %s/%s 중지 apply 거절: %s",
+                workspace.namespace,
+                workspace.name,
+                error,
+            )
+            return
+        applied_kinds.add("Deployment")
+
     async def _apply(
-        self, workspace: Workspace, manifests: list[dict[str, Any]]
+        self,
+        workspace: Workspace,
+        manifests: list[dict[str, Any]],
+        applied_kinds: set[str],
     ) -> WorkspaceReason | None:
-        """매니페스트를 순서대로 apply한다. 거절되면 뒤의 것은 하지 않고 사유를 돌려준다."""
+        """매니페스트를 순서대로 apply한다. 거절되면 뒤의 것은 하지 않고 사유를 돌려준다.
+
+        성공한 kind는 applied_kinds에 담는다(중지 예외와 실효 replicas가 쓴다).
+        """
         for manifest in manifests:
             try:
                 await self._k8s.apply(manifest)
+                applied_kinds.add(manifest["kind"])
             except K8sRejectedError as error:
                 reason = _rejection_reason(error)
                 if reason is None:
