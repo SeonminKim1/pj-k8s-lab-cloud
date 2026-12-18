@@ -5,13 +5,13 @@
 ## 현재 상태 (2026-12-18)
 | 구분 | 완료 | 남음 |
 |---|---|---|
-| Tier 1 단계 | 1 기반, 2 전환 | 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console, 8 배포 |
-| Tier 1 기능 | 13 / 22 (59%) | 9개 + 배포 작업 4개 |
+| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle | 4 notebook, 5 metering, 6 billing, 7 console, 8 배포 |
+| Tier 1 기능 | 14 / 22 (64%) | 8개 + 배포 작업 4개 |
 | Tier 2 | 0 / 6 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리).
-- **안 된 것**: 유저가 실제로 쓰는 기능. 노트북 접속(URL·토큰), 중지·시작 API, 과금, 화면, 배포.
-- **다음**: `api-workspace-lifecycle`.
+- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리).
+- **안 된 것**: 유저가 실제로 쓰는 기능. 노트북 접속(URL·토큰), 과금, 화면, 배포.
+- **다음**: `domain-workspace-notebook`.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -52,10 +52,10 @@
 | [x] | `api-workspace` | job API를 `Workspace` CR 조작(`/api/v1/workspaces`)으로 옮기고 MongoDB 제거 |
 | [x] | `component-operator-workspace` | PVC·Deployment·Service server-side apply, 상태 계산, 중지(replicas 0), finalizer 삭제 |
 
-### 3 lifecycle
-| ✔ | feature-name | 시작 문장 | 비고 |
-|---|---|---|---|
-| [ ] | `api-workspace-lifecycle` | 유저가 자기 workspace를 중지·시작한다. `spec.desiredState`만 바꾸고 바로 응답. 이미 그 상태면 멱등 성공 | replicas 0 처리는 `component-operator-workspace`에 포함 |
+### 3 lifecycle — 완료
+| ✔ | feature-name | 한 것 |
+|---|---|---|
+| [x] | `api-workspace-lifecycle` | `POST /api/v1/workspaces/{name}/stop`·`/start`. `desiredState`만 바꾸고 200, 같은 값이면 쓰지 않음(멱등) |
 
 ### 4 notebook
 | ✔ | feature-name | 시작 문장 | 비고 |
