@@ -1,4 +1,6 @@
-"""WorkspaceService를 실제 저장소로 조립해 클러스터에서 확인한다(`docs/010-api-workspace/spec.md` "테스트 범위").
+"""WorkspaceService를 실제 저장소로 조립해 클러스터에서 확인한다.
+
+기준은 `docs/010-api-workspace/spec.md`와 `docs/012-api-workspace-lifecycle/spec.md`의 "테스트 범위"다.
 
 - 저장소는 API 서비스 계정으로 가장한 클라이언트(`api_sa_client`)로 만든다. 그래서 RBAC도 함께 확인된다.
 - `Tenant`는 operator(`operator_process`)가 `Ready`로 만든다. 유저 네임스페이스도 operator가 만든다.
@@ -16,14 +18,17 @@ from typing import Any
 
 import pytest
 from kubernetes import client
+from kubernetes.stream import stream
 
 from src.core.dependencies import build_tenant_repository, build_workspace_repository
 from src.core.exception.my_exception import ErrorEnum, MyApiError
+from src.core.k8s import build_k8s_api_client
 from src.models.tenant_models import MAX_WORKSPACES_PER_USER
 from src.models.user_models import User
 from src.models.workspace_models import CRD_GROUP, CRD_VERSION, WORKSPACE_PLURAL
 from src.schemas.workspace_request import CreateWorkspaceRequest
 from src.services.workspace_service import WorkspaceService
+from src.services.workspace_templates import NOTEBOOK_WORK_DIR
 from tests.k8s.conftest import delete_tenant, new_test_name, wait_until
 
 pytestmark = pytest.mark.usefixtures("operator_process")
@@ -34,6 +39,12 @@ READY_TIMEOUT_S = 10
 _HOLD_FINALIZER = "k8slab.io/test-hold"
 # 삭제 → CR이 사라짐(component-operator-workspace SPEC "시간 상한"): Pod 종료와 PVC 정리를 기다린다.
 DELETE_TIMEOUT_S = 60
+# 생성·시작 → Running(component-operator-workspace SPEC "시간 상한"). 이미지는 install.sh가 미리 받는다.
+RUNNING_TIMEOUT_S = 180
+# desiredState 변경 → 반영(Stopped). operator의 event handler가 깨운다.
+DESIRED_STATE_TIMEOUT_S = 10
+# Stopped(replicas 0 반영) 뒤 Pod가 사라질 때까지. Stopped는 Pod 종료를 기다리지 않는다.
+POD_GONE_TIMEOUT_S = 60
 
 
 @pytest.fixture
@@ -243,3 +254,110 @@ async def test_missing_tenant_is_recreated(
 
     created = await service.create(owner=owner, request=_request("nb"))
     assert created.name == "nb"
+
+
+def _workspace(
+    custom_api: client.CustomObjectsApi, user_id: str, name: str
+) -> dict[str, Any]:
+    return custom_api.get_namespaced_custom_object(
+        CRD_GROUP, CRD_VERSION, f"user-{user_id}", WORKSPACE_PLURAL, name
+    )
+
+
+def _wait_phase(
+    custom_api: client.CustomObjectsApi,
+    user_id: str,
+    name: str,
+    phase: str,
+    *,
+    timeout_s: float,
+) -> None:
+    def phase_now() -> str | None:
+        return (_workspace(custom_api, user_id, name).get("status") or {}).get("phase")
+
+    assert wait_until(
+        lambda: phase_now() == phase, timeout_s=timeout_s, interval_s=0.5
+    ), phase_now()
+
+
+def _pods(core_api: client.CoreV1Api, user_id: str, name: str) -> list[Any]:
+    return core_api.list_namespaced_pod(
+        f"user-{user_id}", label_selector=f"k8slab.io/workspace={name}"
+    ).items
+
+
+def _exec(user_id: str, pod: str, command: list[str]) -> str:
+    """Pod 안에서 명령을 실행하고 출력을 돌려준다(관리자 권한, 테스트 도구).
+
+    `stream`은 클라이언트의 요청 함수를 잠시 바꾸므로 다른 테스트와 함께 쓰는 세션 클라이언트 대신
+    따로 만든 클라이언트를 쓴다.
+    """
+    exec_client = build_k8s_api_client()
+    try:
+        return stream(
+            client.CoreV1Api(exec_client).connect_get_namespaced_pod_exec,
+            pod,
+            f"user-{user_id}",
+            container="notebook",
+            command=command,
+            stderr=True,
+            stdin=False,
+            stdout=True,
+            tty=False,
+        )
+    finally:
+        exec_client.close()
+
+
+# 중지·시작 한 바퀴(012 spec "테스트 범위"): 중지하면 Pod가 없어지고 PVC는 그대로이며,
+# 다시 시작하면 중지 전에 노트북 디스크에 쓴 파일이 남아 있다. 중지를 반복해도 generation이 그대로다.
+async def test_stop_and_start(
+    service: WorkspaceService,
+    custom_api: client.CustomObjectsApi,
+    core_api: client.CoreV1Api,
+    tenant_name: str,
+) -> None:
+    _wait_ready(custom_api, tenant_name)
+    owner = _user(tenant_name)
+    namespace = f"user-{tenant_name}"
+    await service.create(owner=owner, request=_request("nb"))
+    _wait_phase(custom_api, tenant_name, "nb", "Running", timeout_s=RUNNING_TIMEOUT_S)
+
+    [pod] = _pods(core_api, tenant_name, "nb")
+    path = f"{NOTEBOOK_WORK_DIR}/lifecycle.txt"
+    _exec(tenant_name, pod.metadata.name, ["sh", "-c", f"echo kept > {path}"])
+    pvc_uid = core_api.read_namespaced_persistent_volume_claim(
+        "nb", namespace
+    ).metadata.uid
+
+    # 중지: 응답은 desired_state만 바뀌고, operator가 반영하면 Stopped·Pod 없음·PVC 그대로다.
+    stopped = await service.stop_workspace(owner=owner, name="nb")
+    assert stopped.desired_state == "stopped"
+    _wait_phase(
+        custom_api, tenant_name, "nb", "Stopped", timeout_s=DESIRED_STATE_TIMEOUT_S
+    )
+    assert wait_until(
+        lambda: not _pods(core_api, tenant_name, "nb"), timeout_s=POD_GONE_TIMEOUT_S
+    )
+    pvc = core_api.read_namespaced_persistent_volume_claim("nb", namespace)
+    assert pvc.metadata.uid == pvc_uid
+
+    # 반복한 중지도 200이고 아무것도 바뀌지 않는다. 같은 값의 merge patch도 generation을 올리지 않아
+    # 서비스가 쓰지 않는 분기는 여기서 가려낼 수 없다. 그 분기는 단위 테스트(`test_stop_start_idempotent`)가 본다.
+    generation = _workspace(custom_api, tenant_name, "nb")["metadata"]["generation"]
+    again = await service.stop_workspace(owner=owner, name="nb")
+    assert (again.desired_state, again.status) == ("stopped", "stopped")
+    assert (
+        _workspace(custom_api, tenant_name, "nb")["metadata"]["generation"]
+        == generation
+    )
+
+    # 시작: 다시 Running이 되고, 새 Pod에서 중지 전에 쓴 파일을 읽는다.
+    started = await service.start_workspace(owner=owner, name="nb")
+    assert (started.desired_state, started.status) == ("running", "stopped")
+    _wait_phase(custom_api, tenant_name, "nb", "Running", timeout_s=RUNNING_TIMEOUT_S)
+    [new_pod] = _pods(core_api, tenant_name, "nb")
+    assert new_pod.metadata.uid != pod.metadata.uid
+    assert _exec(tenant_name, new_pod.metadata.name, ["cat", path]).strip() == "kept"
+    pvc = core_api.read_namespaced_persistent_volume_claim("nb", namespace)
+    assert pvc.metadata.uid == pvc_uid

@@ -59,7 +59,7 @@
 | OpenAPI에 두 경로가 있고 200·401·404·500만 있음 | 단위(`test_workspace_router.py`, 기존 엔드포인트별 OpenAPI 테스트와 같은 방식) |
 | API 서비스 계정 권한으로 한 바퀴: 생성 → `running` → 중지 → `stopped`·Pod 없음·PVC 그대로 → 시작 → `running`·중지 전에 쓴 파일이 남음. 같은 요청 반복에 `generation`이 오르지 않음 | 클러스터(`tests/k8s/`, k3d + 테스트 안에서 operator 실행) |
 
-- 반복 중지 뒤 `generation`이 그대로인 것은 서비스의 멱등 분기(쓰지 않음)를 확인한다. "같은 값의 merge patch는 generation을 올리지 않는다"(`component-operator-workspace` 넘김 규칙)는 확인 대상이 아니다.
+- 클러스터 테스트의 반복 중지는 "200이고 아무것도 바뀌지 않음"만 본다. 같은 값의 merge patch도 generation을 올리지 않으므로(`component-operator-workspace` 넘김 규칙) 서비스가 쓰지 않는 분기는 클러스터에서 가려낼 수 없고, 단위 테스트(`set_desired_state`를 부르지 않음)가 지킨다.
 - 파일 유지는 테스트가 Pod 안에서 PVC 경로에 파일을 쓰고(exec), 다시 띄운 Pod에서 읽어 확인한다. PVC `uid`가 같은 것도 함께 본다.
 
 ## 다른 기능에 넘기는 규칙
