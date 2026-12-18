@@ -81,7 +81,8 @@
 | 새 ClusterRole `k8slab-operator-secret-manager` | `""` `secrets` | `get`, `create`, `patch`, `delete` | **유저 네임스페이스에만**(사용자 결정). operator가 `Tenant`를 반영할 때 유저 네임스페이스마다 RoleBinding으로 자기 서비스 계정(`k8slab-system/k8slab-operator`)에 묶는다 |
 | operator ClusterRole `k8slab-operator` | `clusterroles` `k8slab-operator-secret-manager` | `bind` | 위 RoleBinding을 만들려면 필요하다(API 쪽 `k8slab-api-secret-reader`와 같은 방식) |
 
-- **operator에게 클러스터 전체 Secret 권한을 주지 않는다.** operator가 뚫려도 시스템 네임스페이스(`kube-system` 등)의 Secret은 읽지 못한다. 기존 클러스터 테스트(`test_operator_pod_secret_workspace_denied`)가 확인하는 성질이고, 그대로 둔다.
+- **operator에게 클러스터 전체 Secret 권한을 주지 않는다.** operator의 버그나 실수로 시스템 네임스페이스(`kube-system` 등)의 Secret에 닿지 않는다. 기존 클러스터 테스트(`test_operator_pod_secret_workspace_denied`)가 확인하는 성질이고, 그대로 둔다.
+- **뚫린 operator는 막지 못한다.** operator의 `rolebindings create`와 `bind`는 네임스페이스를 가리지 않으므로, `kube-system`에 이 ClusterRole의 RoleBinding을 자기 앞으로 만들 수 있다. 이 경로가 없어도 `deployments create`가 클러스터 전체라 시스템 네임스페이스에 Pod를 띄울 수 있다. 이것은 "operator가 뚫리면 모든 네임스페이스에 닿는다"는 기존 대가(`CLAUDE.md` "멀티테넌시·제한")에 들어간다. 실제로 막으려면 ValidatingAdmissionPolicy로 operator의 RoleBinding·하위 리소스 생성을 `user-*` 네임스페이스로 제한한다(`## 확인 필요`).
 - 유저 네임스페이스 리소스가 여섯이 된다. `Tenant`는 이 RoleBinding까지 만든 뒤 `Ready`다. 이미 있는 `Tenant`는 다음 반영(최대 `OPERATOR_RECONCILE_INTERVAL_S`)에 RoleBinding이 생긴다. 그 전의 Secret 조회·apply 403은 "그 밖의 403"이라 상태를 바꾸지 않고 다시 시도한다.
 - API의 권한은 바꾸지 않는다. Secret `get`은 이미 유저 네임스페이스의 RoleBinding으로 있다.
 
@@ -114,4 +115,5 @@
 | `component-idle-stop` | JupyterLab `/api/status`는 토큰이 필요하다. operator가 Secret의 토큰으로 부른다 |
 
 ## 확인 필요
+- operator 쓰기를 `user-*` 네임스페이스로 제한하는 ValidatingAdmissionPolicy: 지금은 하지 않는다(위 "권한"). 배포 전에 할지 정한다.
 - 공용 상위 도메인의 cookie tossing: 한 노트북이 `127.0.0.1.sslip.io` 같은 상위 도메인에 쿠키를 심으면 다른 workspace 요청에도 실린다. JupyterLab은 토큰 로그인 뒤 서명 쿠키와 `_xsrf`를 쓰므로 영향이 있는지 확인되지 않았다. 지금은 로컬 전용이라 배포 단계로 미룬다.

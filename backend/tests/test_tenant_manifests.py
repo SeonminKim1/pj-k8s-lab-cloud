@@ -65,7 +65,7 @@ def test_namespace(manifests: TenantManifests) -> None:
     }
 
 
-# 네임스페이스 안 리소스 다섯은 이 순서·이름이고(개수 Quota가 실행 Quota보다 먼저), 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
+# 네임스페이스 안 리소스 여섯은 이 순서·이름이고(개수 Quota가 실행 Quota보다 먼저), 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
 def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
     assert [(m["kind"], m["metadata"]["name"]) for m in manifests.namespaced] == [
         ("ResourceQuota", "user-workspace-count"),
@@ -73,6 +73,7 @@ def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
         ("LimitRange", "user-limits"),
         ("NetworkPolicy", "allow-ingress-and-operator"),
         ("RoleBinding", "k8slab-api-secret-reader"),
+        ("RoleBinding", "k8slab-operator-secret-manager"),
     ]
     for manifest in manifests.namespaced:
         metadata = manifest["metadata"]
@@ -194,15 +195,33 @@ def test_network_policy(manifests: TenantManifests) -> None:
 
 
 # RoleBinding: API 서비스 계정에 Secret `get` ClusterRole을 이 네임스페이스에서만 묶는다.
-def test_api_secret_reader(manifests: TenantManifests) -> None:
-    binding = _by_kind(manifests)["RoleBinding"]
+# operator 서비스 계정에는 Secret 관리 ClusterRole을 이 네임스페이스에서만 묶는다(시스템 Secret은 못 읽게).
+@pytest.mark.parametrize(
+    ("name", "service_account"),
+    [
+        ("k8slab-api-secret-reader", "k8slab-api"),
+        ("k8slab-operator-secret-manager", "k8slab-operator"),
+    ],
+)
+def test_role_bindings(
+    manifests: TenantManifests, name: str, service_account: str
+) -> None:
+    (binding,) = [
+        m
+        for m in manifests.namespaced
+        if m["kind"] == "RoleBinding" and m["metadata"]["name"] == name
+    ]
     assert binding["roleRef"] == {
         "apiGroup": "rbac.authorization.k8s.io",
         "kind": "ClusterRole",
-        "name": "k8slab-api-secret-reader",
+        "name": name,
     }
     assert binding["subjects"] == [
-        {"kind": "ServiceAccount", "name": "k8slab-api", "namespace": "k8slab-system"}
+        {
+            "kind": "ServiceAccount",
+            "name": service_account,
+            "namespace": "k8slab-system",
+        }
     ]
 
 

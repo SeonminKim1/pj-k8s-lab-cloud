@@ -332,8 +332,8 @@ MongoDB 시기의 기록이다. 응답 규칙은 `api-workspace`로 그대로 �
 - **문제**: API는 노트북 토큰을 보여 주려고 Secret `get`이 필요하다. ClusterRole로 주면 이름만 알면 `kube-system`의 Secret까지 읽을 수 있다.
 - **선택지**: ClusterRole + ClusterRoleBinding / Secret 읽기 역할만 정의하고 operator가 유저 네임스페이스마다 RoleBinding.
 - **결정**: 후자. API의 클러스터 권한은 `tenants`(`get`·`create`)와 `workspaces`(`get`·`list`·`create`·`patch`·`delete`)뿐이고, status 서브리소스·watch·하위 리소스는 없다.
-- **대가**: operator에 RoleBinding을 만들 `bind` 권한이 필요하다. `resourceNames`로 이 ClusterRole 하나만 bind하게 묶었다(`component-operator-tenant`).
-- **검증**: API 서비스 계정을 가장한 클러스터 테스트가 허용 동작은 성공하고, status 변경·Pod 생성·Secret 조회·watch·Deployment 생성은 거절되는 것을 확인했다. operator가 만드는 RoleBinding이 있는 네임스페이스에서만 Secret `get`이 되고 `list`·`watch`·쓰기와 다른 네임스페이스는 거절되며, operator 계정은 이 ClusterRole만 bind할 수 있음(`cluster-admin`은 거절)을 확인했다.
+- **대가**: operator에 RoleBinding을 만들 `bind` 권한이 필요하다. `resourceNames`로 Secret용 ClusterRole만 bind하게 묶었다(`component-operator-tenant`. `domain-workspace-notebook`에서 operator 자신용 하나가 더해졌다). bind와 RoleBinding 생성은 네임스페이스를 가리지 않아, 뚫린 operator는 시스템 네임스페이스에도 이 권한을 묶을 수 있다.
+- **검증**: API 서비스 계정을 가장한 클러스터 테스트가 허용 동작은 성공하고, status 변경·Pod 생성·Secret 조회·watch·Deployment 생성은 거절되는 것을 확인했다. operator가 만드는 RoleBinding이 있는 네임스페이스에서만 Secret `get`이 되고 `list`·`watch`·쓰기와 다른 네임스페이스는 거절되며, operator 계정은 Secret용 ClusterRole만 bind할 수 있음(`cluster-admin`은 거절)을 확인했다.
 
 ---
 

@@ -9,7 +9,11 @@ from kubernetes.client.exceptions import ApiException
 
 from src.core.operator_settings import load_operator_settings
 from src.models.tenant_models import Tenant
-from src.services.tenant_manifests import build_tenant_manifests
+from src.services.tenant_manifests import (
+    API_SECRET_READER_NAME,
+    OPERATOR_SECRET_MANAGER_NAME,
+    build_tenant_manifests,
+)
 from tests.k8s.conftest import new_test_name, wait_until
 
 GROUP, VERSION = "k8slab.io", "v1alpha1"
@@ -152,15 +156,24 @@ def test_access_review_denied(
     assert review.status.allowed is False
 
 
-def _api_secret_reader(user_id: str) -> dict:
-    """operator가 만드는 RoleBinding(`build_tenant_manifests`). 소유 Tenant가 없어 ownerReferences는 뺀다
-    (남겨 두면 가비지 컬렉터가 없는 소유자를 보고 지운다)."""
+def _role_binding(user_id: str, name: str) -> dict:
+    """operator가 만드는 RoleBinding(`build_tenant_manifests`) 중 이름이 name인 것. 소유 Tenant가 없어
+    ownerReferences는 뺀다(남겨 두면 가비지 컬렉터가 없는 소유자를 보고 지운다)."""
     tenant = Tenant(name=user_id, uid="unused", created_at=datetime.now(UTC))
     manifests = build_tenant_manifests(tenant, load_operator_settings())
-    [binding] = [m for m in manifests.namespaced if m["kind"] == "RoleBinding"]
+    [binding] = [
+        m
+        for m in manifests.namespaced
+        if m["kind"] == "RoleBinding" and m["metadata"]["name"] == name
+    ]
     binding = copy.deepcopy(binding)
     del binding["metadata"]["ownerReferences"]
     return binding
+
+
+def _api_secret_reader(user_id: str) -> dict:
+    """API 계정에 Secret `get`을 주는 RoleBinding."""
+    return _role_binding(user_id, API_SECRET_READER_NAME)
 
 
 # operator가 만든 RoleBinding이 있는 네임스페이스에서만 API 계정이 Secret을 `get`한다(`list`는 안 된다).
@@ -326,10 +339,72 @@ def test_api_secret_only_get(
         ), verb
 
 
-# 대조군: operator 계정은 API용 ClusterRole만 bind할 수 있다(cluster-admin bind 거절과 짝).
+# operator 계정의 Secret 권한은 operator가 만든 RoleBinding이 있는 유저 네임스페이스에서만이다
+# (domain-workspace-notebook). 토큰 Secret을 만들고 읽고 고치고 지울 수 있고, 목록·watch는 없다.
+# 시스템 네임스페이스(kube-system)는 그대로 거절된다.
+def test_operator_secret_manager(
+    api_client: client.ApiClient,
+    operator_sa_client: client.ApiClient,
+    user_id: str,
+    namespace: str,
+) -> None:
+    client.RbacAuthorizationV1Api(api_client).create_namespaced_role_binding(
+        namespace, _role_binding(user_id, OPERATOR_SECRET_MANAGER_NAME)
+    )
+    assert wait_until(
+        lambda: _allowed(
+            operator_sa_client,
+            namespace=namespace,
+            verb="get",
+            group="",
+            resource="secrets",
+        ),
+        timeout_s=5,
+    )
+    core = client.CoreV1Api(operator_sa_client)
+    core.create_namespaced_secret(
+        namespace, {"metadata": {"name": "nb"}, "stringData": {"token": "x"}}
+    )
+    core.read_namespaced_secret("nb", namespace)
+    core.patch_namespaced_secret("nb", namespace, {"stringData": {"token": "y"}})
+    core.delete_namespaced_secret("nb", namespace)
+    for verb in ("list", "watch"):
+        assert not _allowed(
+            operator_sa_client,
+            namespace=namespace,
+            verb=verb,
+            group="",
+            resource="secrets",
+        ), verb
+    for verb in ("get", "create", "patch", "delete"):
+        assert not _allowed(
+            operator_sa_client,
+            namespace="kube-system",
+            verb=verb,
+            group="",
+            resource="secrets",
+        ), verb
+
+
+# operator 계정은 접속 Ingress를 다룬다(클러스터 전체, 다른 하위 리소스와 같다).
+@pytest.mark.parametrize("verb", ["get", "create", "patch", "delete"])
+def test_operator_ingress_allowed(
+    operator_sa_client: client.ApiClient, namespace: str, verb: str
+) -> None:
+    assert _allowed(
+        operator_sa_client,
+        namespace=namespace,
+        verb=verb,
+        group="networking.k8s.io",
+        resource="ingresses",
+    )
+
+
+# 대조군: operator 계정은 Secret용 ClusterRole 둘만 bind할 수 있다(cluster-admin bind 거절과 짝).
 # 가장이나 ClusterRoleBinding이 잘못되면 거절 테스트만으로는 드러나지 않아 허용 쪽도 본다.
-def test_operator_can_bind_only_secret_reader(
-    operator_sa_client: client.ApiClient, namespace: str
+@pytest.mark.parametrize("name", [API_SECRET_READER_NAME, OPERATOR_SECRET_MANAGER_NAME])
+def test_operator_can_bind_only_secret_roles(
+    operator_sa_client: client.ApiClient, namespace: str, name: str
 ) -> None:
     assert _allowed(
         operator_sa_client,
@@ -337,5 +412,5 @@ def test_operator_can_bind_only_secret_reader(
         verb="bind",
         group="rbac.authorization.k8s.io",
         resource="clusterroles",
-        name="k8slab-api-secret-reader",
+        name=name,
     )

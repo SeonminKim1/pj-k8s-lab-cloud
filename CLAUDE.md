@@ -56,7 +56,7 @@
 - **유저당 workspace 개수 제한**: 10개까지. 개수만 세는 ResourceQuota(`count/workspaces.k8slab.io`)로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 실행 한도 Quota와 한 객체에 두지 않는다(PVC·Pod 삭제 때 개수가 낮게 다시 세어져 한도가 뚫린다, `docs/design-notes.md` 13.1). 같은 유저가 workspace를 지우는 순간에 만들면 좁은 경합이 남는다. PVC 한도(`TENANT_QUOTA_PVC`)가 개수 한도 이하이면 넘친 것은 PVC를 만들지 못해 실행되지 않는다. 정리 중인 workspace도 지워질 때까지 개수에 들어간다. 그래서 목록에는 상태 `deleting`으로 보인다(상세·삭제는 404).
 - **이름**: workspace 이름은 DNS-1035 label이고 CR 이름이다. 자기 workspace끼리 중복 불가. 같은 이름이 정리 중이면 400(중복과 다른 코드).
 - **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`만 갖는다(`list`·`watch`·쓰기 없음). Secret 권한은 클러스터 전체가 아니라 operator가 유저 네임스페이스마다 만드는 RoleBinding으로만 준다. CR의 `status` 서브리소스는 쓰지 못한다. 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
-- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다. 단, Secret 권한은 클러스터 전체로 주지 않는다. operator가 유저 네임스페이스마다 자기에게 RoleBinding으로 준다(시스템 Secret을 읽지 못하게).
+- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다. 단, Secret 권한은 클러스터 전체로 주지 않는다. operator가 유저 네임스페이스마다 자기에게 RoleBinding으로 준다(버그·실수로 시스템 Secret에 닿지 않게. 뚫린 operator는 RoleBinding을 스스로 만들 수 있어 막지 못한다).
 
 ### API 경로
 - 모든 HTTP API는 `/api/v1` 아래에 둔다. 요청·응답 본문은 JSON이다.

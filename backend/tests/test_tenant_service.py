@@ -143,6 +143,7 @@ _ALL_KINDS = [
     "LimitRange",
     "NetworkPolicy",
     "RoleBinding",
+    "RoleBinding",
 ]
 
 

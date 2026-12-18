@@ -76,10 +76,17 @@ def test_ready_with_resources(
     policy = client.NetworkingV1Api(api_client).read_namespaced_network_policy(
         "allow-ingress-and-operator", namespace
     )
-    binding = client.RbacAuthorizationV1Api(api_client).read_namespaced_role_binding(
-        "k8slab-api-secret-reader", namespace
+    rbac = client.RbacAuthorizationV1Api(api_client)
+    binding = rbac.read_namespaced_role_binding("k8slab-api-secret-reader", namespace)
+    # operator 자신의 Secret 권한(domain-workspace-notebook)도 이 네임스페이스에만 둔다.
+    operator_binding = rbac.read_namespaced_role_binding(
+        "k8slab-operator-secret-manager", namespace
     )
-    for obj in (ns, quota, count_quota, limits, policy, binding):
+    assert operator_binding.role_ref.name == "k8slab-operator-secret-manager"
+    assert [(s.name, s.namespace) for s in operator_binding.subjects] == [
+        ("k8slab-operator", "k8slab-system")
+    ]
+    for obj in (ns, quota, count_quota, limits, policy, binding, operator_binding):
         assert obj.metadata.labels["app.kubernetes.io/managed-by"] == "k8slab-operator"
         assert obj.metadata.labels["k8slab.io/tenant"] == tenant_name
         [owner] = obj.metadata.owner_references

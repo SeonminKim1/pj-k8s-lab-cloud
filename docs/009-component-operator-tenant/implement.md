@@ -42,3 +42,8 @@
 - 고친 뒤 `test_workspace_api.py` 모듈 반복(앞 실행의 네임스페이스 정리를 기다림): 정규식 수정 뒤 20번 중 실패 0번, 정리 단계 에러 1번(내용 못 잡음). 한도 초과 생성 통과는 0번. `-m k8s` 전체 81개 통과(280초)
 - 함께 고친 테스트 도구 버그: `tests/k8s/conftest.py`의 권한 거절 정규식 `\b403\b`가 로그 시각의 밀리초(`,403`)에 걸려 거절 없이도 실패했다. `(403)`만 보게 바꿨다
 - 코드 리뷰 반영: 회귀 테스트가 PVC를 만들기 전에 실행 Quota도 세기 시작했는지 기다린다(아니면 PVC 생성이 `status unknown for quota`로 거절돼 개수와 상관없이 실패할 수 있다)
+
+## 변경: 2026-12-18 operator Secret RoleBinding(domain-workspace-notebook T3)
+- 유저 네임스페이스 리소스에 RoleBinding `k8slab-operator-secret-manager`(operator 서비스 계정 → 같은 이름 ClusterRole, Secret get·create·patch·delete)를 더했다. 리소스는 여섯이다. operator에게 클러스터 전체 Secret 권한을 주지 않으려는 것이다(시스템 Secret을 읽지 못하게)
+- operator ClusterRole에 이 ClusterRole의 `bind`와 Ingress 권한을 더했다
+- 확인: `test_rbac`(유저 네임스페이스에서 Secret get·create·patch·delete 허용, list·watch와 `kube-system` 거절, Ingress 허용, bind 대조군), `test_operator_tenant`(Ready 때 RoleBinding 있음). 두 모듈 40개 통과 3번 중 첫 실행에서 `test_namespace_deleted_recovers`가 네임스페이스 삭제 90초 상한에 한 번 걸렸다(단독 3번·모듈 2번 다시 통과, 이 변경과 무관한 삭제 지연으로 본다)
