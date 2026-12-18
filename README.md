@@ -46,6 +46,7 @@ cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 
 ```
 
 - CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 노트북 이미지(약 580MB)도 모든 노드에 미리 받는다(처음 약 3분). 이미 설치돼 있으면 몇 초면 끝난다.
+- 노트북 접속은 호스트 8080 포트(k3d 로드밸런서 → Traefik)로 연다. 스크립트는 클러스터가 없을 때만 포트를 달므로, 8080 매핑이 없는 옛 클러스터는 `k3d cluster delete k8s-lab` 후 다시 만든다.
 - 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다.
 - 클러스터 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다. NetworkPolicy 테스트는 처음 한 번 `busybox` 이미지를 받는다.
 - operator 테스트는 operator를 직접 띄운다. 로컬 operator를 켜 둔 채 돌리지 않는다(operator가 둘이 된다).
@@ -78,6 +79,9 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`, `Running`·`Stopped`·`Failed`인 `Workspace`를 다시 맞추는 주기(초). `Workspace`의 spec 변경은 주기를 기다리지 않는다 |
 | `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초). `Workspace` 삭제 중 하위 리소스가 사라졌는지 다시 보는 간격이기도 하다 |
 | `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S` | `300` | operator. Pod가 노드에 배치되지 못한 채 이 시간(초)이 지나면 `Failed`(`unschedulable`). 0보다 커야 한다 |
+| `WORKSPACE_HOST_DOMAIN` | `127.0.0.1.sslip.io` | operator. 노트북 호스트 `w{16진수 16자}.{도메인}`의 뒤 부분(와일드카드 DNS). 소문자 DNS 이름, 200자 이하 |
+| `WORKSPACE_URL_SCHEME` | `http` | operator. `status.url`의 scheme(`http`·`https`). Ingress에 TLS를 넣지는 않는다 |
+| `WORKSPACE_URL_PORT` | `8080` | operator. `status.url`의 포트. 기본 포트(80·443)면 빈 값으로 둔다(값을 주면 URL에 `:443`처럼 붙는다) |
 
 | Method | Path | 설명 |
 |---|---|---|

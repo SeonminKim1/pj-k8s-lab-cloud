@@ -5,6 +5,8 @@
 - `K8sRejectedError`: 그 밖의 4xx. 다시 해도 같다(권한 설정 오류, 코드 버그, 대상 없음, Quota 초과).
 """
 
+import base64
+import binascii
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
@@ -30,8 +32,12 @@ from src.repository.k8s_common import (
     call_k8s,
     error_message,
 )
+from src.services.workspace_access import TOKEN_SECRET_KEY, is_token
 
 APPLY_CONTENT_TYPE = "application/apply-patch+yaml"
+# 요청 본문에 비밀이 들어 있는 kind. 이 kind의 에러는 쿠버네티스 메시지를 싣지 않고 원래 예외를 잇지 않는다
+# (메시지·응답 본문에 요청 일부가 실릴 수 있다, docs/013-domain-workspace-notebook/spec.md "로그").
+_SENSITIVE_KINDS = frozenset({"Secret"})
 # 같은 요청을 다시 하면 될 수 있는 상태 코드. 401은 개발 kubeconfig 토큰 만료 등 연결 설정 문제다.
 _TRANSIENT_STATUSES = frozenset({401, 409, 429})
 
@@ -147,17 +153,23 @@ class K8sService:
             "PersistentVolumeClaim": core.patch_namespaced_persistent_volume_claim,
             "Deployment": apps.patch_namespaced_deployment,
             "Service": core.patch_namespaced_service,
+            "Secret": core.patch_namespaced_secret,
+            "Ingress": networking.patch_namespaced_ingress,
         }
         # workspace 하위 리소스(렌더러가 만드는 kind)의 조회·삭제. 삭제 흐름이 소유를 확인하고 지운다.
         self._readers: dict[str, Callable[..., Any]] = {
             "PersistentVolumeClaim": core.read_namespaced_persistent_volume_claim,
             "Deployment": apps.read_namespaced_deployment,
             "Service": core.read_namespaced_service,
+            "Secret": core.read_namespaced_secret,
+            "Ingress": networking.read_namespaced_ingress,
         }
         self._deleters: dict[str, Callable[..., Any]] = {
             "PersistentVolumeClaim": core.delete_namespaced_persistent_volume_claim,
             "Deployment": apps.delete_namespaced_deployment,
             "Service": core.delete_namespaced_service,
+            "Secret": core.delete_namespaced_secret,
+            "Ingress": networking.delete_namespaced_ingress,
         }
 
     async def _call(
@@ -171,25 +183,41 @@ class K8sService:
         """요청 하나를 보내고 에러를 내부 예외로 바꾼다. target은 (kind, 이름)으로 로그·예외에만 쓴다.
 
         ignore_statuses의 상태 코드는 변환하기 전에 걸러 None을 돌려준다(예: 삭제의 404·409).
+        비밀을 담는 kind(`_SENSITIVE_KINDS`)는 바꾼 예외에 쿠버네티스 메시지를 싣지 않고 원래 예외를 잇지 않는다.
         """
         kind, name = target
+        # 비밀 kind의 바꾼 예외. except 블록 밖에서 올려 원래 예외가 `__context__`에도 남지 않게 한다.
+        hidden: Exception
         try:
             return await call_k8s(fn, request_timeout_s=self._timeout, **kwargs)
         except HTTPError as error:
-            # urllib3의 연결 실패·타임아웃(자동 재시도는 꺼져 있다).
+            # urllib3의 연결 실패·타임아웃(자동 재시도는 꺼져 있다). 응답 본문이 없다.
             raise K8sTransientError(f"{kind} {name} 요청 실패: {error}") from error
         except ApiException as error:
             status = error.status or 0
             if status in ignore_statuses:
                 return None
             message = error_message(error)
-            if _is_transient_status(status, message):
-                raise K8sTransientError(
-                    f"{kind} {name} 요청 실패({status}): {message}"
+            transient = _is_transient_status(status, message)
+            if kind not in _SENSITIVE_KINDS:
+                if transient:
+                    raise K8sTransientError(
+                        f"{kind} {name} 요청 실패({status}): {message}"
+                    ) from error
+                raise K8sRejectedError(
+                    status=status, kind=kind, name=name, message=message
                 ) from error
-            raise K8sRejectedError(
-                status=status, kind=kind, name=name, message=message
-            ) from error
+            # 분류는 원래 메시지로 끝냈다. Quota 판정 문구만 남기고 나머지는 버린다.
+            message = _scrubbed_message(message)
+            if transient:
+                hidden = K8sTransientError(
+                    f"{kind} {name} 요청 실패({status}): {message}"
+                )
+            else:
+                hidden = K8sRejectedError(
+                    status=status, kind=kind, name=name, message=message
+                )
+        raise hidden
 
     async def get_namespace(self, name: str) -> NamespaceState | None:
         """네임스페이스 상태. 없으면(404) None."""
@@ -283,6 +311,35 @@ class K8sService:
             body=V1DeleteOptions(preconditions=V1Preconditions(uid=uid)),
         )
 
+    async def get_secret_token(
+        self, *, namespace: str, name: str, owner_uid: str
+    ) -> str | None:
+        """토큰 Secret의 `token` 값. 쓸 수 있는 토큰이 없으면 None(새로 만들라는 뜻).
+
+        None: Secret이 없음(404), ownerReferences에 owner_uid가 없음(남의 것), 값이 없거나 형식이 틀림.
+        403·일시적 오류는 올린다(여기서 None을 돌려주면 토큰이 바뀌고 Pod가 다시 뜬다).
+        """
+        secret = await self._call(
+            self._core.read_namespaced_secret,
+            target=("Secret", name),
+            ignore_statuses=frozenset({404}),
+            name=name,
+            namespace=namespace,
+        )
+        if secret is None:
+            return None
+        owners = secret.metadata.owner_references or []
+        if owner_uid not in {ref.uid for ref in owners}:
+            return None
+        encoded = (secret.data or {}).get(TOKEN_SECRET_KEY)
+        if not isinstance(encoded, str):
+            return None
+        try:
+            token = base64.b64decode(encoded, validate=True).decode("ascii")
+        except (binascii.Error, UnicodeDecodeError):
+            return None
+        return token if is_token(token) else None
+
     async def get_deployment_replicas(self, *, namespace: str, name: str) -> int | None:
         """Deployment의 `spec.replicas`. Deployment가 없으면(404) None."""
         deployment = await self._call(
@@ -321,6 +378,15 @@ class K8sService:
             label_selector=_selector(selector),
         )
         return [_replica_set_state(rs) for rs in result.items]
+
+
+def _scrubbed_message(message: str) -> str:
+    """비밀 kind의 에러 메시지에서 Quota 판정 문구만 남긴다(`quota_exceeded`·일시적 분류가 같게 나온다)."""
+    if QUOTA_EXCEEDED_MESSAGE in message:
+        return QUOTA_EXCEEDED_MESSAGE
+    if QUOTA_NOT_READY_MESSAGE in message:
+        return QUOTA_NOT_READY_MESSAGE
+    return ""
 
 
 def _selector(labels: dict[str, str]) -> str:

@@ -1309,6 +1309,7 @@ dev = [
     { name = "pytest-asyncio" },
     { name = "pyyaml" },
     { name = "ruff" },
+    { name = "websocket-client" },
 ]
 
 [package.metadata]
@@ -1332,6 +1333,7 @@ dev = [
     { name = "pytest-asyncio", specifier = ">=1.5.0" },
     { name = "pyyaml", specifier = ">=6.0.4" },
     { name = "ruff", specifier = ">=0.17.6" },
+    { name = "websocket-client", specifier = ">=1.9.2" },
 ]
 
 [[package]]

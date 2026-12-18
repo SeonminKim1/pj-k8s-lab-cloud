@@ -110,6 +110,10 @@ class WorkspaceSpec(BaseModel):
         return self.model_dump(mode="json", by_alias=True)
 
 
+# `status.url` 최대 길이(CRD `maxLength`와 같다). 실제 최대는 약 233자다(docs/013 spec).
+WORKSPACE_URL_MAX_LENGTH = 300
+
+
 class WorkspaceStatus(BaseModel):
     """`Workspace.status`: operator만 쓴다. operator가 아직 쓰지 않았으면 모두 None이다."""
 
@@ -121,6 +125,11 @@ class WorkspaceStatus(BaseModel):
         default=None,
         alias="observedGeneration",
         description="operator가 반영한 metadata.generation",
+    )
+    url: str | None = Field(
+        default=None,
+        max_length=WORKSPACE_URL_MAX_LENGTH,
+        description="접속 URL. operator가 설정과 CR uid로 계산한다. 소유 Tenant가 없으면 None",
     )
 
 

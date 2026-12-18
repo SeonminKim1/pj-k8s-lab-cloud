@@ -46,6 +46,9 @@ _SETTINGS = OperatorSettings(
     retry_s=2.0,
     request_timeout_s=5.0,
     unschedulable_timeout_s=300.0,
+    workspace_host_domain="127.0.0.1.sslip.io",
+    workspace_url_scheme="http",
+    workspace_url_port=8080,
 )
 
 

@@ -46,7 +46,8 @@
 - **`Tenant` 상태**(`Pending`/`Ready`/`Failed`)는 operator가 이전 값과 상관없이 매번 관찰 결과로 다시 계산한다. `Failed`도 종단 상태가 아니고, 일시적 오류(연결 끊김, 5xx)는 상태를 바꾸지 않는다.
 - **`Tenant`를 지우면** ownerReferences에 따라 유저 네임스페이스와 그 안의 모든 것이 함께 지워진다. 탈퇴 기능이 없어 운영자가 손으로 지울 때만 일어난다.
 - **`Tenant`는 가입할 때 만든다**: 유저를 저장(커밋)한 뒤 CR을 만들고, CR 생성이 실패해도 가입은 성공으로 둔다. workspace를 만들 때 `Tenant`가 없으면 멱등으로 다시 만든다(이때는 `Ready`가 아니므로 400 준비 중).
-- **노트북 접속 토큰**은 operator가 만들어 Secret에만 둔다. CR·목록 응답·로그에 남기지 않고, workspace 상세에서 소유자에게만 보여 준다.
+- **노트북 접속 토큰**은 operator가 만들어 Secret에만 둔다. CR·목록 응답·로그에 남기지 않고, 컨테이너에는 Secret 참조로만 넘기며(Pod spec에 원문 금지), workspace 상세에서 소유자에게만 보여 준다.
+- **노트북 접속 URL의 호스트는 비밀이 아니다.** 접근 제어는 노트북 토큰이 한다. 토큰이 오가므로 실제 유저에게 열기 전에 TLS(HTTPS)를 붙인다(배포 단계).
 
 ### 멀티테넌시·제한
 - **유저별 네임스페이스**: 유저의 리소스는 모두 전용 네임스페이스 `user-{유저 ID}`에만 둔다. operator가 `Tenant`를 반영할 때 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy를 멱등으로 만들고, 모두 만든 뒤에만 `Tenant`를 `Ready`로 바꾼다. NetworkPolicy는 Ingress 컨트롤러(Traefik)와 operator에서 오는 트래픽만 받게 해서, 다른 유저의 Pod가 접근하지 못하게 한다. 나가는 트래픽은 막지 않는다.
@@ -55,7 +56,7 @@
 - **유저당 workspace 개수 제한**: 10개까지. 개수만 세는 ResourceQuota(`count/workspaces.k8slab.io`)로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 실행 한도 Quota와 한 객체에 두지 않는다(PVC·Pod 삭제 때 개수가 낮게 다시 세어져 한도가 뚫린다, `docs/design-notes.md` 13.1). 같은 유저가 workspace를 지우는 순간에 만들면 좁은 경합이 남는다. PVC 한도(`TENANT_QUOTA_PVC`)가 개수 한도 이하이면 넘친 것은 PVC를 만들지 못해 실행되지 않는다. 정리 중인 workspace도 지워질 때까지 개수에 들어간다. 그래서 목록에는 상태 `deleting`으로 보인다(상세·삭제는 404).
 - **이름**: workspace 이름은 DNS-1035 label이고 CR 이름이다. 자기 workspace끼리 중복 불가. 같은 이름이 정리 중이면 400(중복과 다른 코드).
 - **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`만 갖는다(`list`·`watch`·쓰기 없음). Secret 권한은 클러스터 전체가 아니라 operator가 유저 네임스페이스마다 만드는 RoleBinding으로만 준다. CR의 `status` 서브리소스는 쓰지 못한다. 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
-- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다.
+- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다. 단, Secret 권한은 클러스터 전체로 주지 않는다. operator가 유저 네임스페이스마다 자기에게 RoleBinding으로 준다(버그·실수로 시스템 Secret에 닿지 않게. 뚫린 operator는 RoleBinding을 스스로 만들 수 있어 막지 못한다).
 
 ### API 경로
 - 모든 HTTP API는 `/api/v1` 아래에 둔다. 요청·응답 본문은 JSON이다.
@@ -80,7 +81,7 @@
   - 전이: `Pending → Running ⇄ Stopped`, `Running → Pending`(Ready를 잃음), `Stopped → Pending`(다시 시작), 어디서든 `Failed`.
   - `Failed`는 종단 상태가 아니다. 원인이 사라지면 다른 상태로 돌아간다. 클러스터 연결 끊김·5xx 같은 일시적 오류는 상태를 바꾸지 않는다.
   - API 응답은 지금 계약대로 소문자(`pending` 등)로 바꿔 보여 준다.
-- **삭제**: API는 CR을 Foreground 전파로 지운다. 하위 리소스의 ownerReferences에는 `blockOwnerDeletion: true`를 붙인다. operator의 finalizer는 사용 구간을 닫고, 하위 리소스가 하나도 남지 않은 것을 확인한 뒤에 해제한다(`kubectl delete`처럼 Background로 지워도 같다). 그래서 하위 리소스가 모두 지워진 뒤에 CR이 사라진다. 그 전까지 같은 이름은 다시 쓸 수 없다(부분 삭제와 이름 충돌을 남기지 않는다).
+- **삭제**: API는 CR을 Foreground 전파로 지운다. 하위 리소스의 ownerReferences에는 `blockOwnerDeletion: true`를 붙인다. operator의 finalizer는 사용 구간을 닫고, 하위 리소스가 하나도 남지 않은 것을 확인한 뒤에 해제한다(`kubectl delete`처럼 Background로 지워도 같다). 예외: operator에게 Secret 권한이 없는 네임스페이스(403)의 토큰 Secret은 확인하지 않는다. 남아 있어도 CR이 사라진 뒤 GC가 지운다(`docs/013-domain-workspace-notebook/spec.md`). 그래서 하위 리소스가 모두 지워진 뒤에 CR이 사라진다. 그 전까지 같은 이름은 다시 쓸 수 없다(부분 삭제와 이름 충돌을 남기지 않는다).
 
 ### operator 패턴
 - `Workspace`·`Tenant` CR의 `spec`이 원하는 상태(desired), 클러스터가 실제 상태(actual), CR의 `status`가 관찰 결과다.

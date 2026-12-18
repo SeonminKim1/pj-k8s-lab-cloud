@@ -1,5 +1,6 @@
 """Workspace 반영·삭제 판단: `docs/011-component-operator-workspace/spec.md` "처리 흐름"·"삭제 흐름"·"에러/재시도 처리"."""
 
+import base64
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -24,10 +25,17 @@ from src.services.k8s_service import (
     PodState,
     ReplicaSetState,
 )
+from src.services.workspace_access import (
+    is_token,
+    token_hash,
+    workspace_host,
+    workspace_url,
+)
 from src.services.workspace_reconcile_service import (
     ReconcileOutcome,
     WorkspaceReconcileService,
 )
+from src.services.workspace_templates import TOKEN_HASH_ANNOTATION
 from tests.fakes import FakeClock, FakeTenantRepository, make_tenant
 
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
@@ -43,7 +51,14 @@ _SETTINGS = OperatorSettings(
     retry_s=2.0,
     request_timeout_s=5.0,
     unschedulable_timeout_s=300.0,
+    workspace_host_domain="127.0.0.1.sslip.io",
+    workspace_url_scheme="http",
+    workspace_url_port=8080,
 )
+_HOST = workspace_host(uid="ws-uid", domain="127.0.0.1.sslip.io")
+_URL = workspace_url(host=_HOST, scheme="http", port=8080)
+_TOKEN = "T" * 43
+_ALL_KINDS = ["PersistentVolumeClaim", "Secret", "Deployment", "Service", "Ingress"]
 _READY_POD = PodState(
     terminating=False, ready=True, waiting_reasons=(), unschedulable_since=None
 )
@@ -88,6 +103,12 @@ class FakeK8s:
         self.owned: dict[str, OwnedState] = {}
         self.deleted: list[tuple[str, str, str]] = []
         self.calls = 0
+        # Secret의 토큰(None이면 쓸 수 있는 토큰이 없음)과 조회 에러, 조회 횟수.
+        self.secret_token: str | None = _TOKEN
+        self.secret_error: Exception | None = None
+        self.secret_reads = 0
+        # apply한 매니페스트(kind → 마지막 것). 토큰·annotation을 확인한다.
+        self.manifests: dict[str, dict[str, Any]] = {}
 
     async def apply(self, manifest: dict[str, Any]) -> None:
         self.calls += 1
@@ -96,6 +117,17 @@ class FakeK8s:
         if kind in self.apply_errors:
             raise self.apply_errors[kind]
         self.applied.append(kind)
+        self.manifests[kind] = manifest
+
+    async def get_secret_token(
+        self, *, namespace: str, name: str, owner_uid: str
+    ) -> str | None:
+        self.calls += 1
+        self.secret_reads += 1
+        assert (namespace, name, owner_uid) == (_NS, "nb", "ws-uid")
+        if self.secret_error is not None:
+            raise self.secret_error
+        return self.secret_token
 
     async def list_pods(
         self, *, namespace: str, selector: dict[str, str]
@@ -176,8 +208,11 @@ def _status(
     phase: WorkspacePhase,
     reason: WorkspaceReason | None = None,
     generation: int | None = 5,
+    url: str | None = _URL,
 ) -> WorkspaceStatus:
-    return WorkspaceStatus(phase=phase, reason=reason, observed_generation=generation)
+    return WorkspaceStatus(
+        phase=phase, reason=reason, observed_generation=generation, url=url
+    )
 
 
 # --- 처리 흐름 ---
@@ -205,11 +240,15 @@ async def test_tenant_not_found(
     assert outcome is ReconcileOutcome.SETTLED
     assert k8s.calls == 0
     assert workspaces.written == [
-        (namespace, _status(WorkspacePhase.FAILED, WorkspaceReason.TENANT_NOT_FOUND))
+        (
+            namespace,
+            _status(WorkspacePhase.FAILED, WorkspaceReason.TENANT_NOT_FOUND, url=None),
+        )
     ]
 
 
-# 3단계: Tenant가 Ready면 렌더러 순서(PVC → Deployment → Service)로 apply하고, Ready Pod면 Running.
+# 3단계: Tenant가 Ready면 렌더러 순서(PVC → Secret → Deployment → Service → Ingress)로 apply하고, Ready Pod면 Running.
+# status에는 접속 URL을 함께 쓴다.
 async def test_apply_and_running(
     service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
 ) -> None:
@@ -218,7 +257,7 @@ async def test_apply_and_running(
     outcome = await service.reconcile(_workspace())
 
     assert outcome is ReconcileOutcome.SETTLED
-    assert k8s.applied == ["PersistentVolumeClaim", "Deployment", "Service"]
+    assert k8s.applied == _ALL_KINDS
     # apply가 성공했으면 실효 replicas는 렌더러 값이라 Deployment를 읽지 않는다.
     assert k8s.deployment_reads == 0
     assert workspaces.written == [(_NS, _status(WorkspacePhase.RUNNING))]
@@ -436,7 +475,7 @@ async def test_apply_stops_at_rejection(
         status=422, kind="Deployment", name="nb", message="invalid"
     )
     await service.reconcile(_workspace())
-    assert k8s.applied == ["PersistentVolumeClaim"]
+    assert k8s.applied == ["PersistentVolumeClaim", "Secret"]
     assert workspaces.written == [
         (_NS, _status(WorkspacePhase.FAILED, WorkspaceReason.INVALID_MANIFEST))
     ]
@@ -482,7 +521,9 @@ async def test_same_status_not_written(
     service: WorkspaceReconcileService, k8s: FakeK8s, workspaces: FakeWorkspaces
 ) -> None:
     k8s.pods = [_READY_POD]
-    workspace = _workspace(status={"phase": "Running", "observedGeneration": 5})
+    workspace = _workspace(
+        status={"phase": "Running", "observedGeneration": 5, "url": _URL}
+    )
     assert await service.reconcile(workspace) is ReconcileOutcome.SETTLED
     assert workspaces.written == []
 
@@ -522,14 +563,20 @@ async def test_cleanup_deletes_owned(
         "PersistentVolumeClaim": _owned("pvc-uid"),
         "Deployment": _owned("deploy-uid"),
         "Service": _owned("svc-uid"),
+        "Secret": _owned("secret-uid"),
+        "Ingress": _owned("ing-uid"),
     }
 
     assert await service.cleanup(_workspace(deleting=True)) is False
     assert k8s.deleted == [
+        ("Ingress", _NS, "ing-uid"),
         ("Service", _NS, "svc-uid"),
         ("Deployment", _NS, "deploy-uid"),
+        ("Secret", _NS, "secret-uid"),
         ("PersistentVolumeClaim", _NS, "pvc-uid"),
     ]
+    # 삭제 흐름은 토큰을 정하지 않는다(Secret을 읽지 않는다).
+    assert k8s.secret_reads == 0
 
 
 # 하나도 없으면 True(지울 것이 없다).
@@ -557,3 +604,148 @@ async def test_cleanup_partial(
     k8s.owned = {"PersistentVolumeClaim": _owned("pvc-uid")}
     assert await service.cleanup(_workspace(deleting=True)) is False
     assert k8s.deleted == [("PersistentVolumeClaim", _NS, "pvc-uid")]
+
+
+# --- 접속 토큰·URL (docs/013-domain-workspace-notebook/spec.md "operator 동작") ---
+
+
+# Secret에 이 CR의 토큰이 있으면 그대로 apply한다(중지·시작에도 바뀌지 않는다). annotation은 그 해시다.
+async def test_existing_token_reused(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    await service.reconcile(_workspace())
+    secret = k8s.manifests["Secret"]
+    assert base64.b64decode(secret["data"]["token"]).decode() == _TOKEN
+    template = k8s.manifests["Deployment"]["spec"]["template"]
+    assert template["metadata"]["annotations"] == {
+        TOKEN_HASH_ANNOTATION: token_hash(_TOKEN)
+    }
+    assert k8s.manifests["Ingress"]["spec"]["rules"][0]["host"] == _HOST
+
+
+# 쓸 수 있는 토큰이 없으면(404·남의 것·형식 틀림) 새로 만들고 Secret과 annotation을 함께 맞춘다.
+async def test_new_token_when_missing(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.secret_token = None
+    await service.reconcile(_workspace())
+    token = base64.b64decode(k8s.manifests["Secret"]["data"]["token"]).decode()
+    assert is_token(token)
+    assert token != _TOKEN
+    annotations = k8s.manifests["Deployment"]["spec"]["template"]["metadata"][
+        "annotations"
+    ]
+    assert annotations[TOKEN_HASH_ANNOTATION] == token_hash(token)
+
+
+# Secret 조회의 403·일시적 오류는 새 토큰을 만들지 않고 올린다. apply도 status 쓰기도 없다.
+@pytest.mark.parametrize(
+    "error",
+    [
+        K8sRejectedError(status=403, kind="Secret", name="nb", message=""),
+        K8sTransientError("Secret nb 요청 실패(503): "),
+    ],
+)
+async def test_secret_read_error_propagates(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    error: Exception,
+) -> None:
+    k8s.secret_error = error
+    with pytest.raises(type(error)):
+        await service.reconcile(_workspace())
+    assert k8s.applied == []
+    assert workspaces.written == []
+
+
+# Tenant가 Ready가 아니면 apply하지 않으므로 Secret도 읽지 않는다. URL은 그대로 쓴다.
+async def test_tenant_not_ready_skips_token(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.PENDING)
+    k8s.secret_error = K8sRejectedError(
+        status=403, kind="Secret", name="nb", message=""
+    )
+    await service.reconcile(_workspace())
+    assert k8s.secret_reads == 0
+    assert workspaces.written[-1][1].url == _URL
+
+
+# Tenant가 Ready가 아니어도 돌고 있는 Deployment는 멈춘다. 토큰은 정하지 않는다(Secret 권한이 없어도 멈춘다).
+async def test_stop_when_tenant_not_ready_skips_token(
+    service: WorkspaceReconcileService, k8s: FakeK8s, tenants: FakeTenantRepository
+) -> None:
+    tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.FAILED)
+    k8s.deployment_replicas = 1
+    k8s.secret_error = K8sRejectedError(
+        status=403, kind="Secret", name="nb", message=""
+    )
+    await service.reconcile(_workspace(desired="Stopped"))
+    assert k8s.secret_reads == 0
+    assert k8s.applied == ["Deployment"]
+    assert k8s.manifests["Deployment"]["spec"]["replicas"] == 0
+
+
+# 삭제 흐름: Secret 조회가 403이면(operator 권한이 없는 네임스페이스) 기다리지 않고 나머지를 본다.
+# 다른 kind의 403은 그대로 올린다.
+async def test_cleanup_secret_forbidden_skipped(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    async def get_owner_uids(
+        *, kind: str, namespace: str, name: str
+    ) -> OwnedState | None:
+        if kind == "Secret":
+            raise K8sRejectedError(status=403, kind="Secret", name="nb", message="")
+        return None
+
+    k8s.get_owner_uids = get_owner_uids  # type: ignore[method-assign]
+    assert await service.cleanup(_workspace(deleting=True)) is True
+
+    async def forbidden(*, kind: str, namespace: str, name: str) -> OwnedState | None:
+        raise K8sRejectedError(status=403, kind=kind, name="nb", message="")
+
+    k8s.get_owner_uids = forbidden  # type: ignore[method-assign]
+    with pytest.raises(K8sRejectedError):
+        await service.cleanup(_workspace(deleting=True))
+
+
+# URL은 설정으로 계산한다(포트가 없으면 scheme 기본 포트).
+async def test_url_from_settings(
+    k8s: FakeK8s, workspaces: FakeWorkspaces, tenants: FakeTenantRepository
+) -> None:
+    settings = replace(
+        _SETTINGS,
+        workspace_host_domain="lab.example.com",
+        workspace_url_scheme="https",
+        workspace_url_port=None,
+    )
+    service = WorkspaceReconcileService(
+        k8s=cast(K8sService, k8s),
+        workspaces=cast(WorkspaceRepository, workspaces),
+        tenants=cast(TenantRepository, tenants),
+        clock=FakeClock(NOW),
+        settings=settings,
+    )
+    await service.reconcile(_workspace())
+    host = workspace_host(uid="ws-uid", domain="lab.example.com")
+    assert workspaces.written[-1][1].url == f"https://{host}/"
+    assert k8s.manifests["Ingress"]["spec"]["rules"][0]["host"] == host
+
+
+# Ready인데 앞 리소스가 거절되고 Stopped이면 중지 예외는 토큰 없는 Deployment를 쓴다.
+# 반영마다 새 토큰 해시가 들어가 annotation이 바뀌면 replicas 0 ReplicaSet이 쌓인다.
+async def test_stop_after_rejection_uses_fixed_annotation(
+    service: WorkspaceReconcileService, k8s: FakeK8s
+) -> None:
+    k8s.secret_token = None
+    k8s.apply_errors["PersistentVolumeClaim"] = _PVC_REJECTED
+    hashes = set()
+    for _ in range(2):
+        await service.reconcile(_workspace(desired="Stopped"))
+        template = k8s.manifests["Deployment"]["spec"]["template"]
+        hashes.add(template["metadata"]["annotations"][TOKEN_HASH_ANNOTATION])
+    assert hashes == {""}

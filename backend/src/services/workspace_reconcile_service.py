@@ -1,7 +1,8 @@
 """`Workspace` 반영과 삭제 판단. operator만 쓴다(API 규칙은 `workspace_service.py`).
 
 kopf를 import하지 않는다(가짜 객체로 단위 테스트). 흐름의 기준은
-`docs/011-component-operator-workspace/spec.md` "처리 흐름"·"삭제 흐름"·"에러/재시도 처리"다.
+`docs/011-component-operator-workspace/spec.md` "처리 흐름"·"삭제 흐름"·"에러/재시도 처리"와
+`docs/013-domain-workspace-notebook/spec.md` "operator 동작"(접속 호스트·토큰·`status.url`)이다.
 렌더러가 만든 매니페스트만 다루고 타입 전용 분기는 두지 않는다.
 """
 
@@ -21,6 +22,12 @@ from src.models.workspace_models import (
 from src.repository.tenant_repository import TenantRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.k8s_service import K8sRejectedError, K8sService
+from src.services.workspace_access import (
+    WorkspaceAccess,
+    new_token,
+    workspace_host,
+    workspace_url,
+)
 from src.services.workspace_status import WorkspaceObservation, compute_status
 from src.services.workspace_templates import WORKSPACE_LABEL, build_manifests
 
@@ -28,6 +35,8 @@ logger = logging.getLogger(__name__)
 
 # apply 거절 중 유저 입력·한도 문제로 `Failed`가 되는 상태 코드(그 밖의 403·404는 운영 문제라 올린다).
 _INVALID_MANIFEST_STATUSES = frozenset({400, 422})
+# operator 권한이 유저 네임스페이스 RoleBinding으로만 있는 kind(docs/013 spec "권한").
+_SECRET_KINDS = frozenset({"Secret"})
 
 
 class ReconcileOutcome(StrEnum):
@@ -87,17 +96,26 @@ class WorkspaceReconcileService:
                 pods=(),
                 replica_sets=(),
             )
-            return await self._record(workspace, observation, reflected=True)
+            return await self._record(workspace, observation, reflected=True, url=None)
+
+        host = self._host(workspace)
+        # 토큰 없이 렌더링한 것: kind·replicas만 본다. 토큰은 apply할 때만 정한다(Secret 조회가 필요하다).
+        skeleton = build_manifests(workspace, access=WorkspaceAccess(host=host))
+        desired_replicas = _rendered_replicas(skeleton)
 
         # 3. apply: Tenant가 Ready일 때만(Quota 없는 네임스페이스에 Pod를 만들지 않는다).
-        manifests = build_manifests(workspace)
+        manifests: list[dict[str, Any]] | None = None
         rejection: WorkspaceReason | None = None
         applied_kinds: set[str] = set()
         if gate is _TenantGate.READY:
+            manifests = await self._render(workspace, host)
             rejection = await self._apply(workspace, manifests, applied_kinds)
         # 3-1. 중지는 자원을 풀기만 하므로, 앞 리소스 거절이나 Tenant 상태와 상관없이 Deployment에 반영한다.
-        if _rendered_replicas(manifests) == 0 and "Deployment" not in applied_kinds:
-            await self._apply_stop(workspace, manifests, gate, applied_kinds)
+        # 중지에는 토큰이 필요 없다(Pod가 뜨지 않는다). 늘 토큰 없는 것을 쓴다:
+        # Secret 권한이 없는 네임스페이스(Tenant 미준비·충돌)에서도 멈출 수 있어야 하고, 앞 리소스가 거절돼
+        # Secret이 없을 때 반영마다 새 토큰의 해시가 annotation에 들어가 ReplicaSet이 쌓이지 않게 한다.
+        if desired_replicas == 0 and "Deployment" not in applied_kinds:
+            await self._apply_stop(workspace, skeleton, gate, applied_kinds)
 
         # 4. 관찰.
         selector = {WORKSPACE_LABEL: workspace.name}
@@ -109,7 +127,7 @@ class WorkspaceReconcileService:
         )
         if "Deployment" in applied_kinds:
             # 실효 replicas: Deployment apply가 성공했으면 렌더러가 넣은 값이다.
-            effective_replicas = _rendered_replicas(manifests)
+            effective_replicas = desired_replicas
         else:
             # 건너뛰었거나 거절됐으면 클러스터의 값이다(Deployment가 없으면 None).
             effective_replicas = await self._k8s.get_deployment_replicas(
@@ -124,7 +142,9 @@ class WorkspaceReconcileService:
         )
         # observedGeneration은 apply를 시도한 반영(성공이든 거절이든)에서만 올린다.
         reflected = gate is _TenantGate.READY
-        return await self._record(workspace, observation, reflected=reflected)
+        return await self._record(
+            workspace, observation, reflected=reflected, url=self._url(host)
+        )
 
     async def cleanup(self, workspace: Workspace) -> bool:
         """SPEC "삭제 흐름" 1~2단계를 한 번 한다. 이 CR의 것이 하나도 남아 있지 않았으면 True.
@@ -133,12 +153,28 @@ class WorkspaceReconcileService:
         리소스는 지우지도 기다리지도 않는다). 만든 순서의 반대로 지운다.
         """
         remaining = False
-        for manifest in reversed(build_manifests(workspace)):
+        # kind·이름만 쓰므로 토큰은 빈 값이다(렌더러 계약).
+        access = WorkspaceAccess(host=self._host(workspace))
+        for manifest in reversed(build_manifests(workspace, access=access)):
             kind = manifest["kind"]
             name = manifest["metadata"]["name"]
-            owned = await self._k8s.get_owner_uids(
-                kind=kind, namespace=workspace.namespace, name=name
-            )
+            try:
+                owned = await self._k8s.get_owner_uids(
+                    kind=kind, namespace=workspace.namespace, name=name
+                )
+            except K8sRejectedError as error:
+                # operator의 Secret 권한은 Tenant가 만든 RoleBinding이 있는 유저 네임스페이스에만 있다.
+                # 없는 곳(유저 네임스페이스가 아님·충돌·정리 중)에는 operator가 Secret을 만들 수 없었다.
+                # 남아 있더라도 CR이 사라진 뒤 GC가 ownerReferences로 지운다. 기다리지 않는다.
+                if kind in _SECRET_KINDS and error.status == 403:
+                    logger.info(
+                        "Workspace %s/%s %s 권한이 없는 네임스페이스라 확인을 건너뛴다",
+                        workspace.namespace,
+                        workspace.name,
+                        kind,
+                    )
+                    continue
+                raise
             if owned is None or workspace.uid not in owned.owner_uids:
                 continue
             remaining = True
@@ -146,6 +182,40 @@ class WorkspaceReconcileService:
                 kind=kind, namespace=workspace.namespace, name=name, uid=owned.uid
             )
         return not remaining
+
+    def _host(self, workspace: Workspace) -> str:
+        """접속 호스트(CR uid와 설정의 도메인)."""
+        return workspace_host(
+            uid=workspace.uid, domain=self._settings.workspace_host_domain
+        )
+
+    def _url(self, host: str) -> str:
+        """`status.url`에 쓰는 접속 URL."""
+        return workspace_url(
+            host=host,
+            scheme=self._settings.workspace_url_scheme,
+            port=self._settings.workspace_url_port,
+        )
+
+    async def _render(self, workspace: Workspace, host: str) -> list[dict[str, Any]]:
+        """토큰을 정해 apply할 매니페스트를 만든다.
+
+        Secret에 이 CR의 토큰이 있으면 그대로 쓰고, 없으면(404·남의 것·형식 틀림) 새로 만든다.
+        403·일시적 오류는 올린다(새로 만들면 토큰이 바뀌고 Pod가 다시 뜬다). 토큰은 로그에 남기지 않는다.
+        """
+        token = await self._k8s.get_secret_token(
+            namespace=workspace.namespace, name=workspace.name, owner_uid=workspace.uid
+        )
+        if token is None:
+            token = new_token()
+            logger.info(
+                "Workspace %s/%s 새 노트북 토큰을 만든다",
+                workspace.namespace,
+                workspace.name,
+            )
+        return build_manifests(
+            workspace, access=WorkspaceAccess(host=host, token=token)
+        )
 
     async def _tenant_gate(self, workspace: Workspace) -> _TenantGate:
         """소유 Tenant를 보고 반영 범위를 정한다. Tenant 조회 실패는 그대로 올린다."""
@@ -233,8 +303,9 @@ class WorkspaceReconcileService:
         observation: WorkspaceObservation,
         *,
         reflected: bool,
+        url: str | None,
     ) -> ReconcileOutcome:
-        """5~6단계: 상태를 계산하고 지금 status와 다를 때만 쓴다."""
+        """5~6단계: 상태를 계산하고 지금 status와 다를 때만 쓴다. url은 소유 Tenant가 없으면 None."""
         decision = compute_status(
             observation=observation,
             now=self._clock.now(),
@@ -249,6 +320,7 @@ class WorkspaceReconcileService:
                 if reflected
                 else workspace.status.observed_generation
             ),
+            url=url,
         )
         if status != workspace.status:
             written = await self._workspaces.patch_status(

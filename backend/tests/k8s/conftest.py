@@ -259,8 +259,10 @@ def operator_process(
     request: pytest.FixtureRequest,
     api_client: client.ApiClient,
     custom_api: client.CustomObjectsApi,
-) -> Iterator[None]:
+) -> Iterator[Path]:
     """operator를 operator 서비스 계정 권한으로 하위 프로세스로 띄운다. 준비(liveness)될 때까지 기다린다.
+
+    operator 로그 파일 경로를 돌려준다(실행 중에 읽어 내용을 확인할 수 있다).
 
     실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다. 모듈의 `OPERATOR_ENV_OVERRIDES`
     (없으면 빈 dict)를 `OPERATOR_TEST_ENV` 위에 덮는다(모듈마다 operator 설정이 다를 수 있어 모듈마다 띄운다). 출력은 임시 파일로 받아
@@ -310,7 +312,7 @@ def operator_process(
                 pytest.fail(
                     f"operator가 시작하지 않았다:\n{log_path.read_text()[-4000:]}"
                 )
-            yield
+            yield log_path
         finally:
             process.terminate()
             try:

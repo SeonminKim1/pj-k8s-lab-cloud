@@ -15,16 +15,19 @@ set -euo pipefail
 CLUSTER="k8s-lab"
 CONTEXT="k3d-${CLUSTER}"
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-PROBE_NAMESPACE="k8slab-quota-probe"
+# 실행마다 다른 이름이다. 같은 이름이면 지난 실행의 네임스페이스가 지워질 때까지(수십 초) 기다려야 한다.
+PROBE_LABEL="k8slab.io/quota-probe=true"
+PROBE_NAMESPACE="k8slab-quota-probe-$(date +%s)-${RANDOM}"
 QUOTA_RESOURCE="count/workspaces.k8slab.io"
-QUOTA_WAIT_TRIES=200 # 3초 간격, 최대 10분
-QUOTA_WAIT_INTERVAL_S=3
+QUOTA_WAIT_TRIES=600 # 1초 간격, 최대 10분
+QUOTA_WAIT_INTERVAL_S=1
 TEMPLATES_PY="${DEPLOY_DIR}/../backend/src/services/workspace_templates.py"
 
 # 1. 클러스터
 if ! k3d cluster get "${CLUSTER}" >/dev/null 2>&1; then
   echo "k3d 클러스터 ${CLUSTER}를 만듭니다."
-  k3d cluster create "${CLUSTER}"
+  # 노트북 접속(Ingress)을 호스트 8080으로 연다. 기본 operator 설정(WORKSPACE_URL_PORT=8080)과 같다.
+  k3d cluster create "${CLUSTER}" -p "8080:80@loadbalancer"
 fi
 
 # 2. 컨텍스트
@@ -44,13 +47,15 @@ kubectl wait --for=condition=Established --timeout=60s \
 kubectl apply -f "${DEPLOY_DIR}/rbac/"
 
 # 5. Quota 준비 확인: 임시 네임스페이스에 Quota를 만들고 status.used에 리소스가 생기기를 기다린다.
-# 지난 실행에서 지우던 네임스페이스가 남아 있으면 사라질 때까지 기다린다.
-kubectl wait --for=delete "namespace/${PROBE_NAMESPACE}" --timeout=120s >/dev/null 2>&1 || true
+# 지난 실행이 중간에 끝나 남긴 확인용 네임스페이스는 지우되 기다리지 않는다.
+kubectl delete namespace -l "${PROBE_LABEL}" --wait=false >/dev/null 2>&1 || true
 kubectl apply -f - <<YAML
 apiVersion: v1
 kind: Namespace
 metadata:
   name: ${PROBE_NAMESPACE}
+  labels:
+    ${PROBE_LABEL%%=*}: "${PROBE_LABEL#*=}"
 ---
 apiVersion: v1
 kind: ResourceQuota

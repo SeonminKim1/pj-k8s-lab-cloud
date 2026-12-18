@@ -1,3 +1,5 @@
+import base64
+import json
 from datetime import UTC, datetime
 from typing import Any
 
@@ -11,14 +13,19 @@ from src.models.workspace_models import (
     WorkspaceType,
 )
 from src.services import workspace_templates
+from src.services.workspace_access import WorkspaceAccess, new_token, token_hash
 from src.services.workspace_templates import (
     MANAGED_BY_LABEL,
     NOTEBOOK_WORK_DIR,
+    TOKEN_HASH_ANNOTATION,
     WORKSPACE_LABEL,
     build_manifests,
 )
 
 UID = "3f1c2d4e-0000-4000-8000-000000000001"
+HOST = "w0123456789abcdef.127.0.0.1.sslip.io"
+TOKEN = new_token()
+_KINDS = ["PersistentVolumeClaim", "Secret", "Deployment", "Service", "Ingress"]
 
 
 # 테스트용 Workspace. size·desiredState만 바꿔 가며 쓴다.
@@ -44,24 +51,28 @@ def _build(
     size: WorkspaceSize = WorkspaceSize.SMALL,
     desired_state: WorkspaceDesiredState = WorkspaceDesiredState.RUNNING,
 ) -> list[dict[str, Any]]:
-    return build_manifests(_workspace(size, desired_state))
+    return build_manifests(
+        _workspace(size, desired_state), access=WorkspaceAccess(host=HOST, token=TOKEN)
+    )
+
+
+def _kind(manifests: list[dict[str, Any]], kind: str) -> dict[str, Any]:
+    """kind로 매니페스트 하나를 꺼낸다."""
+    (manifest,) = [m for m in manifests if m["kind"] == kind]
+    return manifest
 
 
 # Deployment의 notebook 컨테이너를 꺼낸다.
 def _container(manifests: list[dict[str, Any]]) -> dict[str, Any]:
-    return manifests[1]["spec"]["template"]["spec"]["containers"][0]
+    return _kind(manifests, "Deployment")["spec"]["template"]["spec"]["containers"][0]
 
 
-# apply 순서는 PVC → Deployment → Service.
+# apply 순서는 PVC → Secret → Deployment → Service → Ingress(Secret이 Deployment보다 먼저).
 def test_order() -> None:
-    assert [m["kind"] for m in _build()] == [
-        "PersistentVolumeClaim",
-        "Deployment",
-        "Service",
-    ]
+    assert [m["kind"] for m in _build()] == _KINDS
 
 
-# 세 리소스 모두 이름·네임스페이스·공통 라벨이 같다.
+# 모든 리소스 이름·네임스페이스·공통 라벨이 같다.
 def test_common_metadata() -> None:
     for manifest in _build():
         metadata = manifest["metadata"]
@@ -73,7 +84,7 @@ def test_common_metadata() -> None:
         }
 
 
-# 세 리소스 모두 소유 Workspace를 ownerReferences로 가리킨다(Foreground 삭제를 막는다).
+# 모든 리소스가 소유 Workspace를 ownerReferences로 가리킨다(Foreground 삭제를 막는다).
 def test_owner_references() -> None:
     for manifest in _build():
         assert manifest["metadata"]["ownerReferences"] == [
@@ -97,12 +108,8 @@ def test_replicas_follow_desired_state(
     desired_state: WorkspaceDesiredState, replicas: int
 ) -> None:
     manifests = _build(desired_state=desired_state)
-    assert [m["kind"] for m in manifests] == [
-        "PersistentVolumeClaim",
-        "Deployment",
-        "Service",
-    ]
-    assert manifests[1]["spec"]["replicas"] == replicas
+    assert [m["kind"] for m in manifests] == _KINDS
+    assert _kind(manifests, "Deployment")["spec"]["replicas"] == replicas
 
 
 # 프리셋 값: CPU·메모리는 requests = limits, PVC는 저장 용량.
@@ -122,13 +129,14 @@ def test_preset_resources(
     expected = {"cpu": cpu, "memory": memory}
     assert resources["requests"] == expected
     assert resources["limits"] == expected
-    assert manifests[0]["spec"]["resources"]["requests"]["storage"] == storage
+    pvc = _kind(manifests, "PersistentVolumeClaim")
+    assert pvc["spec"]["resources"]["requests"]["storage"] == storage
 
 
 # 보안 기본값: non-root, 권한 상승 금지, capabilities 모두 drop, seccomp.
 def test_security_defaults() -> None:
     manifests = _build()
-    pod_spec = manifests[1]["spec"]["template"]["spec"]
+    pod_spec = _kind(manifests, "Deployment")["spec"]["template"]["spec"]
     assert pod_spec["automountServiceAccountToken"] is False
     assert pod_spec["securityContext"]["runAsNonRoot"] is True
     assert pod_spec["securityContext"]["runAsUser"] == 1000  # jovyan
@@ -148,7 +156,7 @@ def test_readiness_probe() -> None:
 # PVC를 작업 폴더에 마운트하고, Deployment는 Recreate로 Pod를 교체한다.
 def test_pvc_mount_and_recreate() -> None:
     manifests = _build()
-    deployment_spec = manifests[1]["spec"]
+    deployment_spec = _kind(manifests, "Deployment")["spec"]
     assert deployment_spec["strategy"] == {"type": "Recreate"}
     volume = deployment_spec["template"]["spec"]["volumes"][0]
     assert volume["persistentVolumeClaim"]["claimName"] == "my-notebook"
@@ -159,12 +167,14 @@ def test_pvc_mount_and_recreate() -> None:
 # Deployment·Service selector는 workspace 라벨이고 Pod 라벨과 맞는다.
 def test_selectors_match_pod_labels() -> None:
     manifests = _build()
-    pod_labels = manifests[1]["spec"]["template"]["metadata"]["labels"]
+    deployment = _kind(manifests, "Deployment")
+    service = _kind(manifests, "Service")
+    pod_labels = deployment["spec"]["template"]["metadata"]["labels"]
     selector = {WORKSPACE_LABEL: "my-notebook"}
-    assert manifests[1]["spec"]["selector"]["matchLabels"] == selector
-    assert manifests[2]["spec"]["selector"] == selector
+    assert deployment["spec"]["selector"]["matchLabels"] == selector
+    assert service["spec"]["selector"] == selector
     assert pod_labels[WORKSPACE_LABEL] == "my-notebook"
-    assert manifests[2]["spec"]["type"] == "ClusterIP"
+    assert service["spec"]["type"] == "ClusterIP"
 
 
 # 서버 이미지 상수가 latest면 생성 시점에 막는다.
@@ -183,3 +193,91 @@ def test_metadata_not_shared() -> None:
     manifests[0]["metadata"]["ownerReferences"][0]["extra"] = "x"
     assert "extra" not in manifests[1]["metadata"]["labels"]
     assert "extra" not in manifests[1]["metadata"]["ownerReferences"][0]
+
+
+# --- 접속(domain-workspace-notebook) ---
+
+
+# 토큰 Secret: data(base64)의 `token` 하나. stringData는 쓰지 않는다.
+def test_token_secret() -> None:
+    secret = _kind(_build(), "Secret")
+    assert secret["type"] == "Opaque"
+    assert secret["data"] == {"token": base64.b64encode(TOKEN.encode()).decode()}
+    assert "stringData" not in secret
+
+
+# 컨테이너는 토큰을 Secret 참조로만 받고, Pod template에는 해시만 단다.
+def test_token_env_and_hash() -> None:
+    manifests = _build()
+    assert _container(manifests)["env"] == [
+        {
+            "name": "JUPYTER_TOKEN",
+            "valueFrom": {"secretKeyRef": {"name": "my-notebook", "key": "token"}},
+        }
+    ]
+    template = _kind(manifests, "Deployment")["spec"]["template"]
+    assert template["metadata"]["annotations"] == {
+        TOKEN_HASH_ANNOTATION: token_hash(TOKEN)
+    }
+
+
+# 토큰 원문(과 그 base64)은 Secret 말고 어디에도 없다(Deployment·Pod spec·Service·Ingress·PVC).
+def test_token_only_in_secret() -> None:
+    encoded = base64.b64encode(TOKEN.encode()).decode()
+    for manifest in _build():
+        if manifest["kind"] == "Secret":
+            continue
+        text = json.dumps(manifest)
+        assert TOKEN not in text, manifest["kind"]
+        assert encoded not in text, manifest["kind"]
+
+
+# 토큰이 바뀌면 annotation이 바뀐다(Pod가 다시 뜬다). 같으면 그대로다.
+def test_hash_changes_with_token() -> None:
+    def hash_of(token: str) -> str:
+        manifests = build_manifests(
+            _workspace(), access=WorkspaceAccess(host=HOST, token=token)
+        )
+        template = _kind(manifests, "Deployment")["spec"]["template"]
+        return template["metadata"]["annotations"][TOKEN_HASH_ANNOTATION]
+
+    other = new_token()
+    assert hash_of(TOKEN) == hash_of(TOKEN)
+    assert hash_of(TOKEN) != hash_of(other)
+
+
+# Ingress: traefik, 호스트 하나의 `/` 전체를 Service의 http 포트로. TLS는 없다.
+def test_ingress() -> None:
+    ingress = _kind(_build(), "Ingress")
+    assert ingress["spec"] == {
+        "ingressClassName": "traefik",
+        "rules": [
+            {
+                "host": HOST,
+                "http": {
+                    "paths": [
+                        {
+                            "path": "/",
+                            "pathType": "Prefix",
+                            "backend": {
+                                "service": {
+                                    "name": "my-notebook",
+                                    "port": {"name": "http"},
+                                }
+                            },
+                        }
+                    ]
+                },
+            }
+        ],
+    }
+    service_ports = _kind(_build(), "Service")["spec"]["ports"]
+    assert [p["name"] for p in service_ports] == ["http"]
+
+
+# 삭제 흐름 계약: 빈 토큰도 렌더링되고 kind·이름은 같다.
+def test_empty_token_for_cleanup() -> None:
+    manifests = build_manifests(_workspace(), access=WorkspaceAccess(host=HOST))
+    assert [(m["kind"], m["metadata"]["name"]) for m in manifests] == [
+        (kind, "my-notebook") for kind in _KINDS
+    ]

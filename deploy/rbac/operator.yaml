@@ -31,11 +31,12 @@ rules:
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [rolebindings]
     verbs: [get, create, patch]
-  # operator에게 없는 Secret get을 RoleBinding으로 API에 주려면 그 ClusterRole의 bind가 필요하다
+  # operator에게 없는 Secret 권한을 RoleBinding으로 주려면 그 ClusterRole의 bind가 필요하다.
+  # API(get)와 operator 자신(토큰 Secret, domain-workspace-notebook) 둘 다 유저 네임스페이스에서만 준다.
   - apiGroups: [rbac.authorization.k8s.io]
     resources: [clusterroles]
     verbs: [bind]
-    resourceNames: [k8slab-api-secret-reader]
+    resourceNames: [k8slab-api-secret-reader, k8slab-operator-secret-manager]
   # --- Workspace ---
   # kopf watch, annotations(진행 상태)·finalizer
   - apiGroups: [k8slab.io]
@@ -51,6 +52,10 @@ rules:
     verbs: [get, create, patch, delete]
   - apiGroups: [apps]
     resources: [deployments]
+    verbs: [get, create, patch, delete]
+  # 접속 Ingress(domain-workspace-notebook). Secret은 여기 두지 않는다(아래 k8slab-operator-secret-manager).
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
     verbs: [get, create, patch, delete]
   # 관찰(Pod는 ReplicaSet 컨트롤러가 만들므로 생성 권한은 없다)
   - apiGroups: [""]
@@ -72,3 +77,16 @@ subjects:
   - kind: ServiceAccount
     name: k8slab-operator
     namespace: k8slab-system
+---
+# 토큰 Secret 조회·apply·삭제(domain-workspace-notebook). 클러스터 전체에 연결하지 않는다.
+# operator가 유저 네임스페이스마다 RoleBinding으로 자기 서비스 계정에 연결한다(component-operator-tenant).
+# operator의 버그·실수로 시스템 Secret에 닿지 않게 하는 것이다. 뚫린 operator는 rolebindings create·bind가
+# 네임스페이스를 가리지 않아 막지 못한다(docs/013-domain-workspace-notebook/spec.md "권한").
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8slab-operator-secret-manager
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, create, patch, delete]

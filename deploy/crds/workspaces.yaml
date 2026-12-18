@@ -72,3 +72,7 @@ spec:
                 observedGeneration:
                   type: integer
                   format: int64
+                # 접속 URL(domain-workspace-notebook). 길이는 코드의 WORKSPACE_URL_MAX_LENGTH와 같다.
+                url:
+                  type: string
+                  maxLength: 300
