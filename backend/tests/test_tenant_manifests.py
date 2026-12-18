@@ -62,9 +62,10 @@ def test_namespace(manifests: TenantManifests) -> None:
     }
 
 
-# 네임스페이스 안 리소스 넷은 이 순서·이름이고, 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
+# 네임스페이스 안 리소스 다섯은 이 순서·이름이고(개수 Quota가 실행 Quota보다 먼저), 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
 def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
     assert [(m["kind"], m["metadata"]["name"]) for m in manifests.namespaced] == [
+        ("ResourceQuota", "user-workspace-count"),
         ("ResourceQuota", "user-quota"),
         ("LimitRange", "user-limits"),
         ("NetworkPolicy", "allow-ingress-and-operator"),
@@ -85,18 +86,26 @@ def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
         assert "blockOwnerDeletion" not in metadata["ownerReferences"][0]
 
 
-# Quota 값은 설정에서, workspace 개수는 고정 10이다.
+# 실행 Quota 값은 설정에서 온다. workspace 개수(고정 10)는 개수만 세는 Quota에 따로 둔다.
+# 한 Quota에 두면 PVC·Pod 삭제 때 개수가 낡은 캐시로 다시 세어져 한도가 뚫린다(design-notes 13.1).
 def test_resource_quota(manifests: TenantManifests) -> None:
-    assert _by_kind(manifests)["ResourceQuota"]["spec"] == {
-        "hard": {
-            "requests.cpu": "2",
-            "limits.cpu": "2",
-            "requests.memory": "4Gi",
-            "limits.memory": "4Gi",
-            "requests.storage": "100Gi",
-            "persistentvolumeclaims": "10",
-            "count/workspaces.k8slab.io": "10",
-        }
+    quotas = {
+        m["metadata"]["name"]: m["spec"]
+        for m in manifests.namespaced
+        if m["kind"] == "ResourceQuota"
+    }
+    assert quotas == {
+        "user-workspace-count": {"hard": {"count/workspaces.k8slab.io": "10"}},
+        "user-quota": {
+            "hard": {
+                "requests.cpu": "2",
+                "limits.cpu": "2",
+                "requests.memory": "4Gi",
+                "limits.memory": "4Gi",
+                "requests.storage": "100Gi",
+                "persistentvolumeclaims": "10",
+            }
+        },
     }
 
 

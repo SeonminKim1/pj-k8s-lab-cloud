@@ -83,7 +83,7 @@ class FakeK8s:
     async def quota_counts(self, *, namespace: str, name: str, key: str) -> bool:
         assert (namespace, name, key) == (
             _NS,
-            "user-quota",
+            "user-workspace-count",
             "count/workspaces.k8slab.io",
         )
         if isinstance(self.counts, Exception):
@@ -135,6 +135,7 @@ _CONFLICT = TenantStatus(
 )
 _ALL_KINDS = [
     "Namespace",
+    "ResourceQuota",
     "ResourceQuota",
     "LimitRange",
     "NetworkPolicy",

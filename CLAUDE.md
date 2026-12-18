@@ -52,7 +52,7 @@
 - **유저별 네임스페이스**: 유저의 리소스는 모두 전용 네임스페이스 `user-{유저 ID}`에만 둔다. operator가 `Tenant`를 반영할 때 네임스페이스·ResourceQuota·LimitRange·NetworkPolicy를 멱등으로 만들고, 모두 만든 뒤에만 `Tenant`를 `Ready`로 바꾼다. NetworkPolicy는 Ingress 컨트롤러(Traefik)와 operator에서 오는 트래픽만 받게 해서, 다른 유저의 Pod가 접근하지 못하게 한다. 나가는 트래픽은 막지 않는다.
 - **ResourceQuota는 유저당 동시 실행 한도**다. 한도 값은 모든 유저가 같고 operator 환경 변수로 정한다(플랜 없음). 한도를 넘는 workspace는 `Failed`(한도 초과)가 되고, 한도가 생기면 회복한다.
 - **workspace 생성은 `Tenant`가 `Ready`일 때만** 받는다. 아니면 400(준비 중). 네임스페이스나 Quota가 아직 없을 때 만들면 개수 제한이 걸리지 않기 때문이다.
-- **유저당 workspace 개수 제한**: 10개까지. ResourceQuota의 `count/workspaces.k8slab.io`로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 정리 중인 workspace도 지워질 때까지 개수에 들어간다. 그래서 목록에는 상태 `deleting`으로 보인다(상세·삭제는 404).
+- **유저당 workspace 개수 제한**: 10개까지. 개수만 세는 ResourceQuota(`count/workspaces.k8slab.io`)로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 실행 한도 Quota와 한 객체에 두지 않는다(PVC·Pod 삭제 때 개수가 낮게 다시 세어져 한도가 뚫린다, `docs/design-notes.md` 13.1). 같은 유저가 workspace를 지우는 순간에 만들면 좁은 경합이 남는다. PVC 한도(`TENANT_QUOTA_PVC`)가 개수 한도 이하이면 넘친 것은 PVC를 만들지 못해 실행되지 않는다. 정리 중인 workspace도 지워질 때까지 개수에 들어간다. 그래서 목록에는 상태 `deleting`으로 보인다(상세·삭제는 404).
 - **이름**: workspace 이름은 DNS-1035 label이고 CR 이름이다. 자기 workspace끼리 중복 불가. 같은 이름이 정리 중이면 400(중복과 다른 코드).
 - **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`만 갖는다(`list`·`watch`·쓰기 없음). Secret 권한은 클러스터 전체가 아니라 operator가 유저 네임스페이스마다 만드는 RoleBinding으로만 준다. CR의 `status` 서브리소스는 쓰지 못한다. 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
 - **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다.

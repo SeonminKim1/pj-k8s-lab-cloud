@@ -9,6 +9,7 @@ from typing import Any
 import pytest
 from kubernetes import client
 
+from src.models.k8s_names import OPERATOR_NAME
 from tests.k8s.conftest import new_test_name, wait_until
 
 pytestmark = pytest.mark.usefixtures("operator_process")
@@ -52,7 +53,7 @@ def _wait_ready(custom_api: client.CustomObjectsApi, name: str) -> None:
     ), _status(custom_api, name)
 
 
-# 만들면 10초 안에 Ready가 되고, 다섯 리소스가 SPEC 값과 라벨·소유자로 생긴다.
+# 만들면 10초 안에 Ready가 되고, 여섯 리소스가 SPEC 값과 라벨·소유자로 생긴다.
 def test_ready_with_resources(
     api_client: client.ApiClient,
     custom_api: client.CustomObjectsApi,
@@ -68,6 +69,9 @@ def test_ready_with_resources(
 
     ns = core_api.read_namespace(namespace)
     quota = core_api.read_namespaced_resource_quota("user-quota", namespace)
+    count_quota = core_api.read_namespaced_resource_quota(
+        "user-workspace-count", namespace
+    )
     limits = core_api.read_namespaced_limit_range("user-limits", namespace)
     policy = client.NetworkingV1Api(api_client).read_namespaced_network_policy(
         "allow-ingress-and-operator", namespace
@@ -75,7 +79,7 @@ def test_ready_with_resources(
     binding = client.RbacAuthorizationV1Api(api_client).read_namespaced_role_binding(
         "k8slab-api-secret-reader", namespace
     )
-    for obj in (ns, quota, limits, policy, binding):
+    for obj in (ns, quota, count_quota, limits, policy, binding):
         assert obj.metadata.labels["app.kubernetes.io/managed-by"] == "k8slab-operator"
         assert obj.metadata.labels["k8slab.io/tenant"] == tenant_name
         [owner] = obj.metadata.owner_references
@@ -87,9 +91,10 @@ def test_ready_with_resources(
         "limits.memory": "4Gi",
         "requests.storage": "100Gi",
         "persistentvolumeclaims": "10",
-        "count/workspaces.k8slab.io": "10",
     }
-    assert "count/workspaces.k8slab.io" in quota.status.used
+    # workspace 개수는 개수만 세는 Quota에 따로 둔다(design-notes 13.1).
+    assert count_quota.spec.hard == {"count/workspaces.k8slab.io": "10"}
+    assert "count/workspaces.k8slab.io" in count_quota.status.used
     assert binding.subjects[0].name == "k8slab-api"
 
 
@@ -127,6 +132,46 @@ def test_restores_changed_resources(
         return quota.spec.hard["requests.cpu"] == "2" and len(limits) == 1
 
     assert wait_until(restored, timeout_s=15)
+
+
+# 옛 버전 operator가 실행 Quota에 넣었던 개수 키는 다음 반영에서 빠진다(같은 field manager의
+# server-side apply가 더는 보내지 않는 필드를 지운다). 그동안 개수 Quota는 계속 센다.
+def test_legacy_count_key_removed(
+    custom_api: client.CustomObjectsApi,
+    core_api: client.CoreV1Api,
+    tenant_name: str,
+) -> None:
+    _wait_ready(custom_api, tenant_name)
+    namespace = f"user-{tenant_name}"
+    # 옛 operator처럼 같은 field manager로, 지금 값에 개수 키를 더한 실행 Quota 전체를 apply한다.
+    # (같은 manager의 apply는 보낸 것이 전체 의도라, 일부만 보내면 나머지 키가 지워진다.)
+    current = core_api.read_namespaced_resource_quota("user-quota", namespace)
+    legacy_hard = dict(current.spec.hard) | {"count/workspaces.k8slab.io": "10"}
+    core_api.patch_namespaced_resource_quota(
+        "user-quota",
+        namespace,
+        {
+            "apiVersion": "v1",
+            "kind": "ResourceQuota",
+            "metadata": {"name": "user-quota", "namespace": namespace},
+            "spec": {"hard": legacy_hard},
+        },
+        field_manager=OPERATOR_NAME,
+        force=True,
+        _content_type="application/apply-patch+yaml",
+    )
+    hard = core_api.read_namespaced_resource_quota("user-quota", namespace).spec.hard
+    assert "count/workspaces.k8slab.io" in hard
+
+    def migrated() -> bool:
+        quota = core_api.read_namespaced_resource_quota("user-quota", namespace)
+        return "count/workspaces.k8slab.io" not in quota.spec.hard
+
+    assert wait_until(migrated, timeout_s=15)
+    count_quota = core_api.read_namespaced_resource_quota(
+        "user-workspace-count", namespace
+    )
+    assert count_quota.spec.hard == {"count/workspaces.k8slab.io": "10"}
 
 
 # 네임스페이스를 지우면 그동안 Pending이고, 지워진 뒤 다시 만들어 Ready가 된다.

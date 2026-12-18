@@ -13,8 +13,8 @@ from src.models.tenant_models import Tenant, TenantPhase, TenantReason, TenantSt
 from src.repository.tenant_repository import TenantRepository
 from src.services.k8s_service import K8sRejectedError, K8sService
 from src.services.tenant_manifests import (
-    QUOTA_NAME,
     WORKSPACE_COUNT_KEY,
+    WORKSPACE_COUNT_QUOTA_NAME,
     TenantManifests,
     build_tenant_manifests,
 )
@@ -132,7 +132,9 @@ class TenantService:
         """Quota가 workspace 개수를 세면 True. Quota가 없는데(404) 네임스페이스도 사라졌으면 False."""
         try:
             return await self._k8s.quota_counts(
-                namespace=namespace, name=QUOTA_NAME, key=WORKSPACE_COUNT_KEY
+                namespace=namespace,
+                name=WORKSPACE_COUNT_QUOTA_NAME,
+                key=WORKSPACE_COUNT_KEY,
             )
         except K8sRejectedError as error:
             if error.status == 404 and await self._namespace_gone(namespace):

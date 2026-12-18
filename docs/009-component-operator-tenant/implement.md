@@ -33,3 +33,12 @@
 ## 메모
 - operator는 아직 로컬 실행만 한다. 클러스터 안 Deployment는 배포 기능에서 만든다(spec "다른 기능에 넘기는 규칙")
 - 로컬 operator를 멈추면 그동안 반영한 `Tenant`(로컬 가입으로 생긴 `u*` 포함)에 kopf finalizer가 남아 삭제가 멈춘다
+
+## 변경: 2026-12-18 개수 Quota 분리(fix/workspace-quota-overshoot)
+- 증상 재현: `tests/k8s/test_workspace_api.py` 모듈 실행에서 `test_limit_counts_deleting`이 11번째 생성을 통과시켰다(4번 중 1번, 6번 중 1번 등). 단독 실행은 5번 모두 통과. Quota·Workspace 이벤트 기록(10번 모듈 실행): Quota 갱신 437번 중 20번이 실제 개수보다 작은 used였다(40개 네임스페이스 중 7개)
+- 개수 한도가 가끔 뚫리던 원인: 실행 Quota와 한 객체에 있던 `count/workspaces`가 PVC·Pod 삭제 때 낡은 캐시로 다시 세어져 낮아졌다. k3d 실험(workspace 150개 생성 중 PVC 생성·삭제 반복): 합친 Quota는 6번 중 4번 낮아짐(27~106회), 나눈 Quota는 6번 모두 0회. workspace 생성·삭제를 반복하면 나눠도 3번 중 2번 낮아졌다(3·6회, 남는 경합)
+- `user-workspace-count` Quota를 더하고 `user-quota`에서 개수 키를 뺐다. Ready 판정은 개수 Quota를 본다. 옛 Quota의 개수 키가 다음 반영에서 빠짐을 클러스터 테스트(`test_legacy_count_key_removed`)로 확인
+- 회귀 테스트 `tests/k8s/test_workspace_count_quota.py`(실제 매니페스트, PVC 삭제 반복): 다시 합치는 변이에서 150개는 4번 중 1번만 실패해 600개로 늘렸다. 600개는 변이 5번 모두 실패, 지금 구성 5번 모두 통과. 확률적 테스트다
+- 고친 뒤 `test_workspace_api.py` 모듈 반복(앞 실행의 네임스페이스 정리를 기다림): 정규식 수정 뒤 20번 중 실패 0번, 정리 단계 에러 1번(내용 못 잡음). 한도 초과 생성 통과는 0번. `-m k8s` 전체 81개 통과(280초)
+- 함께 고친 테스트 도구 버그: `tests/k8s/conftest.py`의 권한 거절 정규식 `\b403\b`가 로그 시각의 밀리초(`,403`)에 걸려 거절 없이도 실패했다. `(403)`만 보게 바꿨다
+- 코드 리뷰 반영: 회귀 테스트가 PVC를 만들기 전에 실행 Quota도 세기 시작했는지 기다린다(아니면 PVC 생성이 `status unknown for quota`로 거절돼 개수와 상관없이 실패할 수 있다)
