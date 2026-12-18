@@ -28,6 +28,10 @@ TENANT_LABEL = "k8slab.io/tenant"
 
 # 리소스 이름. 네임스페이스마다 하나씩이라 고정 이름을 쓴다.
 QUOTA_NAME = "user-quota"
+# workspace 개수만 세는 Quota. 실행 한도(`QUOTA_NAME`)와 나눈다. 한 Quota에 두면 PVC·Pod가 지워질 때
+# Quota 컨트롤러가 개수까지 다시 세는데, 아직 최신이 아닌 캐시로 세어 사용량을 낮게 덮어쓰고
+# 그 사이 한도를 넘는 생성이 통과한다(k3d 실측, `docs/design-notes.md` 13.1).
+WORKSPACE_COUNT_QUOTA_NAME = "user-workspace-count"
 LIMIT_RANGE_NAME = "user-limits"
 NETWORK_POLICY_NAME = "allow-ingress-and-operator"
 # API 서비스 계정에 Secret `get`을 주는 RoleBinding. ClusterRole과 이름이 같다(`deploy/rbac/api.yaml`).
@@ -50,7 +54,8 @@ class TenantManifests:
     """유저 네임스페이스와 그 안의 리소스. 네임스페이스를 먼저 apply해야 나머지를 만들 수 있다."""
 
     namespace: dict[str, Any]
-    # ResourceQuota, LimitRange, NetworkPolicy, RoleBinding 순서.
+    # 개수 ResourceQuota, 실행 ResourceQuota, LimitRange, NetworkPolicy, RoleBinding 순서.
+    # 개수 Quota가 먼저다: 옛 Tenant의 실행 Quota에서 개수 키가 빠지기 전에 새 Quota가 세기 시작해야 한다.
     namespaced: tuple[dict[str, Any], ...]
 
 
@@ -89,8 +94,25 @@ def _namespace(tenant: Tenant) -> dict[str, Any]:
     return {"apiVersion": "v1", "kind": "Namespace", "metadata": metadata}
 
 
+def _workspace_count_quota(tenant: Tenant) -> dict[str, Any]:
+    """유저당 workspace 개수 한도. 이 Quota에는 다른 키를 넣지 않는다(`WORKSPACE_COUNT_QUOTA_NAME`)."""
+    return {
+        "apiVersion": "v1",
+        "kind": "ResourceQuota",
+        "metadata": _metadata(
+            tenant,
+            name=WORKSPACE_COUNT_QUOTA_NAME,
+            namespace=namespace_for(tenant.name),
+        ),
+        "spec": {"hard": {WORKSPACE_COUNT_KEY: str(MAX_WORKSPACES_PER_USER)}},
+    }
+
+
 def _resource_quota(tenant: Tenant, settings: OperatorSettings) -> dict[str, Any]:
-    """유저당 동시 실행 한도(CPU·메모리·스토리지·PVC)와 workspace 개수 한도."""
+    """유저당 동시 실행 한도(CPU·메모리·스토리지·PVC). 개수 한도는 따로 둔다.
+
+    server-side apply라, 이전 버전이 이 Quota에 넣었던 개수 키는 다음 apply에서 빠진다.
+    """
     return {
         "apiVersion": "v1",
         "kind": "ResourceQuota",
@@ -105,7 +127,6 @@ def _resource_quota(tenant: Tenant, settings: OperatorSettings) -> dict[str, Any
                 "limits.memory": settings.quota_memory,
                 "requests.storage": settings.quota_storage,
                 "persistentvolumeclaims": str(settings.quota_pvc),
-                WORKSPACE_COUNT_KEY: str(MAX_WORKSPACES_PER_USER),
             }
         },
     }
@@ -199,10 +220,11 @@ def _api_secret_reader(tenant: Tenant) -> dict[str, Any]:
 def build_tenant_manifests(
     tenant: Tenant, settings: OperatorSettings
 ) -> TenantManifests:
-    """`Tenant` 하나의 네임스페이스와 그 안 리소스 넷을 만든다."""
+    """`Tenant` 하나의 네임스페이스와 그 안 리소스 다섯을 만든다."""
     return TenantManifests(
         namespace=_namespace(tenant),
         namespaced=(
+            _workspace_count_quota(tenant),
             _resource_quota(tenant, settings),
             _limit_range(tenant),
             _network_policy(tenant, settings),

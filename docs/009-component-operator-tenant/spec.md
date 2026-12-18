@@ -42,8 +42,8 @@
    - 그 밖에 ownerReferences에 이 `Tenant`의 uid가 없으면 `Failed`(`namespace_conflict`)로 쓰고 끝낸다. 그 네임스페이스는 바꾸지 않는다.
 2. 네임스페이스를 server-side apply로 만든다(이미 있으면 라벨·ownerReferences만 맞춘다).
    - 1단계에서 없다고 본 직후 누가 같은 이름을 만들면, apply가 그 네임스페이스에 이 `Tenant`의 ownerReferences를 덧붙인다. `user-*` 네임스페이스는 operator만 만들므로 이 짧은 경합은 받아들인다.
-3. 네임스페이스 안의 ResourceQuota, LimitRange, NetworkPolicy, RoleBinding을 server-side apply로 만든다.
-4. ResourceQuota의 `status.used`에 `count/workspaces.k8slab.io`가 있는지 본다.
+3. 네임스페이스 안의 ResourceQuota 둘(개수, 실행), LimitRange, NetworkPolicy, RoleBinding을 server-side apply로 만든다. 개수 Quota를 먼저 만든다.
+4. 개수 Quota(`user-workspace-count`)의 `status.used`에 `count/workspaces.k8slab.io`가 있는지 본다.
 5. 상태를 계산하고, 지금 `status`와 다를 때만 쓴다.
 
 | 관찰 결과 | `phase` | `reason` | `namespace` |
@@ -66,10 +66,13 @@
 | 리소스 | 이름 | 내용 |
 |---|---|---|
 | Namespace | `user-{유저 ID}` | 라벨과 ownerReferences만 |
-| ResourceQuota | `user-quota` | `requests.cpu`·`limits.cpu` = `TENANT_QUOTA_CPU`, `requests.memory`·`limits.memory` = `TENANT_QUOTA_MEMORY`, `requests.storage` = `TENANT_QUOTA_STORAGE`, `persistentvolumeclaims` = `TENANT_QUOTA_PVC`, `count/workspaces.k8slab.io` = 10 |
+| ResourceQuota | `user-workspace-count` | `count/workspaces.k8slab.io` = 10만. 다른 키를 넣지 않는다(아래) |
+| ResourceQuota | `user-quota` | `requests.cpu`·`limits.cpu` = `TENANT_QUOTA_CPU`, `requests.memory`·`limits.memory` = `TENANT_QUOTA_MEMORY`, `requests.storage` = `TENANT_QUOTA_STORAGE`, `persistentvolumeclaims` = `TENANT_QUOTA_PVC` |
 | LimitRange | `user-limits` | 컨테이너: 기본 requests·limits = small 프리셋, 최대 = large 프리셋(CPU·메모리). PVC: 최대 = large 프리셋 저장 용량. 값은 `SIZE_PRESETS`에서 만든다 |
 | NetworkPolicy | `allow-ingress-and-operator` | 네임스페이스의 모든 Pod에 들어오는 트래픽은 아래 둘만 허용. 나가는 트래픽은 정하지 않는다(막지 않음) |
 | RoleBinding | `k8slab-api-secret-reader` | ClusterRole `k8slab-api-secret-reader`(Secret `get`)를 서비스 계정 `k8slab-system/k8slab-api`에 묶는다 |
+
+- **개수 Quota를 나누는 이유**: Quota 컨트롤러는 같은 네임스페이스에서 그 Quota가 세는 리소스(PVC·Pod 등)가 지워지면 Quota의 모든 키를 다시 센다. 이때 workspace 개수를 최신이 아닌 캐시로 세어 낮게 덮어쓰고, 그 사이 한도를 넘는 생성이 통과한다(k3d 실측). 개수만 세는 Quota는 workspace 변화에만 다시 세어진다. 옛 `user-quota`에 있던 개수 키는 같은 field manager의 server-side apply가 다음 반영에서 지운다.
 
 NetworkPolicy의 허용 출처(`ingress.from`). 각 항목은 `namespaceSelector`(라벨 `kubernetes.io/metadata.name`)와 `podSelector`를 **한 항목 안에** 함께 넣어 AND로 묶는다. 둘로 나누면 OR가 되어 그 네임스페이스의 모든 Pod, 또는 유저 네임스페이스 안의 그 라벨 Pod가 허용된다(`namespaceSelector` 없는 `podSelector`는 정책의 네임스페이스만 본다. 클러스터 테스트로 확인).
 | 출처 | 네임스페이스 | Pod 라벨 |

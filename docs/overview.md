@@ -38,7 +38,7 @@
 | 원하는 상태 저장소 | CRD(`Tenant`, `Workspace`) | spec/status 분리, finalizer, ownerReferences GC, kubectl 가시성을 쿠버네티스가 제공. 버린 MongoDB 안은 `docs/design-notes.md` 1.2 |
 | DB | PostgreSQL — 유저, 사용 구간, 일 집계만 | etcd는 쿼리·집계·이력용이 아님. 과금은 부분 유니크 인덱스·`ON CONFLICT` upsert·`NUMERIC`이 맞음 |
 | operator | Python kopf, API와 별도 프로세스, 하나만 | Watch 재연결·finalizer·객체별 반복 작업(daemon)을 프레임워크에 맡기고 reconcile 판단에 집중 |
-| 개수 제한 | ResourceQuota `count/workspaces.<group>: 10` | API 서버가 원자적으로 막음. 앱 코드에 잠금이 없음 |
+| 개수 제한 | 개수 전용 ResourceQuota `count/workspaces.<group>: 10` | API 서버가 원자적으로 막음. 앱 코드에 잠금이 없음. 실행 한도 Quota와 나눈다(design-notes 13.1) |
 | 삭제 | Foreground 삭제 + finalizer(사용 구간 닫기) + ownerReferences GC | 부분 삭제·같은 이름 충돌이 남지 않음 |
 | 권한 | API 서비스 계정은 `tenants`·`workspaces` CR과 Secret `get`(토큰 조회)만, operator는 하위 리소스까지 | 최소 권한 |
 | 과금 기준 | Ready 시각부터 | 이미지 pull 지연·실패 시간을 과금하지 않음 |
