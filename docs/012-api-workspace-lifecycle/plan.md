@@ -57,3 +57,7 @@
 - **클러스터 테스트 시간**: Pod가 두 번 `Running`이 되어야 한다(이미지는 `install.sh`가 미리 받는다). `test_workspace_api.py`에 `RUNNING_TIMEOUT_S`(180)·`DESIRED_STATE_TIMEOUT_S`(10)를 `test_operator_workspace.py`와 같은 값으로 따로 둔다. 다른 클러스터 테스트 모듈도 시간 상수를 모듈마다 두고, 테스트 모듈끼리 import하지 않는다.
 - **중지 뒤 Pod 없음**: `Stopped`는 replicas 0 apply 성공으로 정해지고 Pod 종료를 기다리지 않는다(`component-operator-workspace` SPEC). 테스트는 `Stopped`를 본 뒤 Pod가 사라질 때까지 따로 기다린다.
 - **exec와 PSA**: 유저 네임스페이스는 `restricted`다. exec는 Pod 생성이 아니라 PSA 대상이 아니다. 파일은 비루트 사용자가 쓸 수 있는 `NOTEBOOK_WORK_DIR`(PVC 마운트)에 쓴다.
+
+## 변경: 2026-12-18 T2 테스트 이름
+- OpenAPI 테스트는 `test_stop_openapi`·`test_start_openapi` 두 개가 아니라 동작을 parametrize한 `test_stop_start_openapi` 하나로 했다. 확인 범위는 같다.
+- `backend/CLAUDE.md`의 `error_response.py` 항목("404를 붙이는 엔드포인트")도 고친다(T2 리뷰).

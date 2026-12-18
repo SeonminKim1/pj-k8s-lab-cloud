@@ -1,4 +1,4 @@
-"""workspace 라우터: `api-job-*` 라우터 테스트 시나리오를 옮겼다(401, 검증 코드, 검사 순서, 상태 코드, 404, OpenAPI).
+"""workspace 라우터: `api-job-*` 라우터 테스트 시나리오를 옮겼다(401, 검증 코드, 검사 순서, 상태 코드, 404, OpenAPI). 중지·시작도 같은 항목을 본다.
 
 비즈니스 규칙의 줄마다 확인은 `test_workspace_service.py`가 한다. 여기서는 HTTP 층만 본다.
 옛 `test_delete_frees_slot`은 옮기지 않았다. workspace는 정리 중에도 개수에 들어가 가짜 저장소로는
@@ -108,6 +108,14 @@ class _App:
         # TestClient의 `.delete()`는 `json=`을 받지 않아 본문을 붙이려면 `request`로 보낸다.
         return self.client.request(
             "DELETE", f"{_WORKSPACES}/{name}", headers=headers, **kwargs
+        )
+
+    def action(
+        self, headers: dict[str, str], name: str, verb: str, **kwargs: Any
+    ) -> Any:
+        """중지·시작(`verb`는 `stop` 또는 `start`)."""
+        return self.client.post(
+            f"{_WORKSPACES}/{name}/{verb}", headers=headers, **kwargs
         )
 
     def stored(self, headers: dict[str, str]) -> dict[str, Any]:
@@ -642,3 +650,95 @@ def test_delete_openapi() -> None:
     assert operation["parameters"] == path["get"]["parameters"]
     example = operation["responses"]["404"]["content"]["application/json"]["example"]
     assert example["code"] == "workspace_not_found"
+
+
+# --- 중지·시작 ---
+
+
+# 중지하면 desired_state만 stopped로 바뀐 200 본문이고, 다시 시작하면 running이다.
+# status는 operator가 반영하기 전이라 그대로다. 같은 요청을 반복해도 200이다.
+def test_stop_start(api: _App) -> None:
+    alice = api.login()
+    api.create_named(alice, "nb")
+
+    for verb, desired in (
+        ("stop", "stopped"),
+        ("stop", "stopped"),
+        ("start", "running"),
+    ):
+        response = api.action(alice, "nb", verb)
+        assert response.status_code == 200
+        body = response.json()
+        assert set(body) == _RESPONSE_FIELDS
+        assert (body["name"], body["desired_state"], body["status"]) == (
+            "nb",
+            desired,
+            "pending",
+        )
+        stored = api.stored(alice)["nb"]
+        assert stored.spec.desired_state.value.lower() == desired
+    # 중지 한 번, 시작 한 번만 값이 바뀌었다(반복한 중지는 쓰지 않는다).
+    assert api.stored(alice)["nb"].generation == 3
+
+
+# 없음·남의 것·정리 중·형식이 틀린 이름은 모두 같은 404이고 아무것도 바뀌지 않는다.
+@pytest.mark.parametrize("verb", ["stop", "start"])
+def test_stop_start_not_found(api: _App, verb: str) -> None:
+    alice, bob = api.login("alice@example.com"), api.login("bob@example.com")
+    api.create_named(alice, "leaving")
+    api.create_named(bob, "bobs")
+    api.workspaces.hold_on_delete = True
+    assert api.delete(alice, "leaving").status_code == 204
+    api.workspaces.calls.clear()
+
+    bodies = []
+    for name in ("nope", "bobs", "leaving", "KEPT", "Bad Name"):
+        response = api.action(alice, name, verb)
+        _assert_error(response, 404, "workspace_not_found")
+        bodies.append(response.json())
+    assert all(body == bodies[0] for body in bodies)
+    assert "set_desired_state" not in api.workspaces.calls
+
+
+# 토큰이 없거나 틀리거나 만료·없는 유저면 401이고 바뀌지 않는다. 이름이 무엇이든 401이 먼저다.
+@pytest.mark.parametrize("verb", ["stop", "start"])
+def test_stop_start_unauthenticated(api: _App, verb: str) -> None:
+    alice = api.login()
+    api.create_named(alice, "nb")
+    for headers in ({}, {"Authorization": "Bearer not-a-token"}):
+        for target in ("nb", "Bad"):
+            response = api.action(headers, target, verb)
+            _assert_error(response, 401, "auth_invalid_token")
+            assert response.headers["www-authenticate"] == "Bearer"
+    for headers in _expired_or_unknown(api, alice):
+        _assert_error(api.action(headers, "nb", verb), 401, "auth_invalid_token")
+    api.clock.current = _NOW
+    assert "set_desired_state" not in api.workspaces.calls
+
+
+# 본문과 정의되지 않은 쿼리는 무시한다(본문으로 다른 상태를 넣을 수 없다).
+def test_stop_ignores_body_and_query(api: _App) -> None:
+    alice = api.login()
+    api.create_named(alice, "nb")
+    response = api.action(
+        alice, "nb", "stop", json={"desired_state": "running"}, params={"force": "1"}
+    )
+    assert response.status_code == 200
+    assert response.json()["desired_state"] == "stopped"
+
+
+# OpenAPI: 200·401·404·500만(400 없음), 본문 없음, 경로 파라미터는 상세와 같다.
+@pytest.mark.parametrize("verb", ["stop", "start"])
+def test_stop_start_openapi(verb: str) -> None:
+    schema = app.openapi()
+    operation = schema["paths"][f"{_WORKSPACES}/{{name}}/{verb}"]["post"]
+    assert set(operation["responses"]) == {"200", "401", "404", "500"}
+    assert "requestBody" not in operation
+    assert operation["security"] == [{"HTTPBearer": []}]
+    get_parameters = schema["paths"][f"{_WORKSPACES}/{{name}}"]["get"]["parameters"]
+    assert operation["parameters"] == get_parameters
+    example = operation["responses"]["404"]["content"]["application/json"]["example"]
+    assert example["code"] == "workspace_not_found"
+    ok = operation["responses"]["200"]["content"]["application/json"]["example"]
+    assert ok == _without_none(WORKSPACE_RESPONSE_EXAMPLE)
+    assert "012-api-workspace-lifecycle" in operation["description"]
