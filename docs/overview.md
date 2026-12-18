@@ -119,7 +119,7 @@
 | CR | 스코프 | spec | status |
 |---|---|---|---|
 | `Tenant` | 클러스터, 이름 = 유저 ID | 없음(한도는 모든 유저 공통, operator 환경 변수) | `phase`(`Pending`/`Ready`/`Failed`), `namespace`, `reason` |
-| `Workspace` | 네임스페이스 `user-{유저 ID}` | `type`, `size`(둘 다 변경 불가), `desiredState` | `phase`, `reason`, `observedGeneration`. `url`은 `domain-workspace-notebook`에서 |
+| `Workspace` | 네임스페이스 `user-{유저 ID}` | `type`, `size`(둘 다 변경 불가), `desiredState` | `phase`, `reason`, `observedGeneration`, `url`(접속 URL) |
 
 노트북 접속 토큰은 CR에 넣지 않고 operator가 만든 Secret에만 둔다.
 

@@ -199,7 +199,7 @@ API의 Foreground 삭제든 `kubectl delete`(Background)든 같은 흐름이다.
 |---|---|
 | `api-workspace-lifecycle` | `desiredState`만 바꾼다. 반영은 몇 초 안이고, `status.observedGeneration`이 `metadata.generation`에 닿으면 반영된 것이다. 이미 `Stopped`인데 다시 중지해도 generation이 오르지 않는다(값이 같으면 spec이 바뀌지 않는다) |
 | `component-metering` | 구간은 `phase`가 `Running`이 될 때 열고 다른 값이 될 때 닫는다. operator가 전이를 알아채는 지연은 전이마다 다르다: `Running`이 됨은 최대 `OPERATOR_RETRY_S`, Ready를 잃음은 최대 `OPERATOR_RECONCILE_INTERVAL_S`, 유저 중지는 깨우기로 몇 초 안. 정확한 시각이 필요하면 Pod 조건의 전환 시각을 쓸지 그 기능에서 정한다. 삭제 때 구간 닫기는 delete handler 앞부분에 더한다 |
-| `domain-workspace-notebook` | Ingress·Secret을 렌더러에 더하면 apply·삭제 흐름이 그대로 다룬다. `k8s_service.py`의 kind 표 셋(`_patchers`·`_readers`·`_deleters`)과 `deploy/rbac/operator.yaml`에 그 kind를 더한다. Secret 매니페스트는 PSA와 무관하다 |
+| `domain-workspace-notebook`(이행함) | Ingress·Secret을 렌더러에 더하면 apply·삭제 흐름이 그대로 다룬다. `k8s_service.py`의 kind 표 셋(`_patchers`·`_readers`·`_deleters`)과 `deploy/rbac/operator.yaml`에 그 kind를 더한다. Secret 매니페스트는 PSA와 무관하다 |
 | `ui-workspace-list` | `reason` 코드를 문구로 바꿔 보여 준다. 모르는 코드는 일반 실패 문구다 |
 | 배포 | 노트북 이미지(약 1GB)를 노드에 미리 받아 두면 첫 생성이 빨라진다. `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S`는 VM 크기에 맞춰 정한다 |
 

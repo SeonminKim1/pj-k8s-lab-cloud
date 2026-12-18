@@ -12,7 +12,7 @@
   - `workspace_host(uid, domain) → str`: `w` + SHA-256(uid) 앞 16자 + `.` + 도메인.
   - `workspace_url(host, scheme, port) → str`: `{scheme}://{host}[:{port}]/`.
   - `new_token() → str`, `is_token(value) → bool`(`[A-Za-z0-9_-]{43}`), `token_hash(token) → str`(SHA-256 앞 16자).
-  - 렌더러에서 떼는 이유: 렌더러는 매니페스트 모양만, 이 모듈은 값 규칙만 맡는다. API(`api-workspace` 수정)도 토큰 형식 검사를 여기서 가져다 쓴다.
+  - 렌더러에서 떼는 이유: 렌더러는 매니페스트 모양만, 이 모듈은 값 규칙만 맡는다. API(`api-workspace-access`)도 토큰 형식 검사를 여기서 가져다 쓴다.
 - `workspace_templates.py`
   - `build_manifests(workspace, *, access)`, `build_notebook_manifests(workspace, *, access)`, `_Renderer` Protocol에 `access`를 더한다.
   - Secret(`data.token` = base64), Ingress(`ingressClassName: traefik`, host, `/` Prefix → Service `http`)를 더한다. 순서는 PVC → Secret → Deployment → Service → Ingress다.

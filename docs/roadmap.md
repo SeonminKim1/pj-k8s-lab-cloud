@@ -2,16 +2,16 @@
 
 `docs/overview.md` 4장의 단계를 `/sdd-feat` 기능 하나씩으로 나눈 목록이다. 위에서부터 진행하고, 기능이 끝나면(PR 머지) 체크한다.
 
-## 현재 상태 (2026-12-18)
+## 현재 상태 (2026-12-19)
 | 구분 | 완료 | 남음 |
 |---|---|---|
 | Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle | 4 notebook, 5 metering, 6 billing, 7 console, 8 배포 |
-| Tier 1 기능 | 14 / 22 (64%) | 8개 + 배포 작업 4개 |
+| Tier 1 기능 | 15 / 23 (65%) | 8개 + 배포 작업 4개 |
 | Tier 2 | 0 / 6 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리).
-- **안 된 것**: 유저가 실제로 쓰는 기능. 노트북 접속(URL·토큰), 과금, 화면, 배포.
-- **다음**: `domain-workspace-notebook`.
+- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret).
+- **안 된 것**: 유저가 실제로 쓰는 기능. 상세 API의 URL·토큰, 과금, 화면, 배포.
+- **다음**: `api-workspace-access`.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -60,7 +60,8 @@
 ### 4 notebook
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-workspace-notebook` | notebook workspace에 접속 URL(Traefik Ingress + sslip.io)과 operator가 만든 노트북 토큰(Secret) 추가 | 상세에 URL·토큰을 소유자에게만 노출하는 것은 `api-workspace` 수정으로. 토큰이 없으면 Ready(과금 시작)여도 노트북에 들어갈 수 없으므로 실제 유저에게 열기 전에 끝낸다 |
+| [x] | `domain-workspace-notebook` | notebook workspace에 접속 URL(Traefik Ingress + sslip.io)과 operator가 만든 노트북 토큰(Secret) 추가 | `status.url`(불투명 호스트), 토큰은 Secret에만. operator Secret 권한은 유저 네임스페이스 RoleBinding으로 |
+| [ ] | `api-workspace-access` | workspace 상세 응답에 접속 URL(`status.url`)과 노트북 토큰(Secret)을 소유자에게만 싣는다 | 목록에 URL을 실을지는 그 기능의 SPEC에서 정한다. 넘김 규칙은 `docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙". Secret이 없거나 이 CR 소유가 아니면 토큰을 싣지 않는다 |
 
 ### 5 metering
 | ✔ | feature-name | 시작 문장 | 비고 |
@@ -82,7 +83,7 @@
 | [ ] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | |
 
 ### 8 배포 (기능 아님)
-- [ ] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리
+- [ ] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리. 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")
 - [ ] API·operator 배포 매니페스트. operator는 `replicas: 1`과 `strategy: Recreate`로 둘이 겹쳐 돌지 않게 한다(`docs/design-notes.md` 11.3)
 - [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(`docs/architecture/architecture.png`)은 반영됨. 구성이 바뀌면 `docs/architecture.py`로 다시 그린다
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)

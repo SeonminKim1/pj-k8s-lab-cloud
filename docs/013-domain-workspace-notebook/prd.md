@@ -5,11 +5,11 @@ workspace를 만들면 JupyterLab Pod가 뜨고 `running`이 되어 과금 대�
 - 클러스터 밖에서 닿는 주소(Ingress)가 없다.
 - 노트북 토큰을 서버가 정하지 않아, Jupyter가 컨테이너 로그에만 남기는 임의 토큰을 쓴다.
 
-이 기능은 notebook workspace마다 접속 URL과 노트북 토큰을 만든다. URL은 CR의 `status.url`에, 토큰은 operator가 만든 Secret에만 둔다. 이것을 API 응답으로 소유자에게 보여 주는 일은 이어지는 `api-workspace` 수정이 한다.
+이 기능은 notebook workspace마다 접속 URL과 노트북 토큰을 만든다. URL은 CR의 `status.url`에, 토큰은 operator가 만든 Secret에만 둔다. 이것을 API 응답으로 소유자에게 보여 주는 일은 이어지는 `api-workspace-access`이 한다.
 
 ## 대상
 - 유저: 브라우저로 자기 노트북 URL에 토큰을 넣어 JupyterLab에 들어간다.
-- 이후 기능: `api-workspace` 수정(상세에 URL·토큰), `ui-workspace-*`(열기 버튼), 배포(TLS).
+- 이후 기능: `api-workspace-access`(상세에 URL·토큰), `ui-workspace-*`(열기 버튼), 배포(TLS).
 
 ## 하는 일
 
@@ -43,7 +43,7 @@ workspace를 만들면 JupyterLab Pod가 뜨고 `running`이 되어 과금 대�
 ## 범위 제외
 | 다루지 않는 것 | 다루는 곳 |
 |---|---|
-| 상세 API에 URL·토큰 보여 주기 | 이어지는 `api-workspace` 수정 |
+| 상세 API에 URL·토큰 보여 주기 | 이어지는 `api-workspace-access` |
 | TLS(HTTPS), 배포 VM의 도메인 값 | 8단계 배포 |
 | 토큰 다시 만들기(유출 시 교체) | 필요해지면 별도 기능. 지금은 workspace를 지우고 다시 만든다 |
 | 콘솔의 열기 버튼 | `ui-workspace-*` |
