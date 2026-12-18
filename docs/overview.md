@@ -100,7 +100,17 @@
 ## 5. 아키텍처
 ![아키텍처](architecture.png)
 
-실선은 구현, 점선은 예정이다. 그림 원본은 `docs/architecture.py`(Python `diagrams`)이고, 구성이 바뀌면 다시 그린다.
+실선은 구현, 점선은 예정이다. 한 장에 모두 담은 그림이라, 처음 볼 때는 아래 관점별 그림을 순서대로 본다.
+
+| 그림 | 보여 주는 것 |
+|---|---|
+| [① 전체 구성](architecture/01-overview.png) | API·operator·DB·쿠버네티스가 각각 무엇을 하나 |
+| [② 선언형 제어](architecture/02-declarative-flow.png) | workspace 생성 요청 하나가 흘러가는 순서(1~8) |
+| [③ 테넌트 격리](architecture/03-tenant-isolation.png) | 가입하면 생기는 유저 네임스페이스와 NetworkPolicy |
+| [④ workspace](architecture/04-workspace-resources.png) | 하위 리소스와 브라우저 접속 경로 |
+| [⑤ 과금 (예정)](architecture/05-billing.png) | 사용 구간 → 일 집계 → 사용량 조회 |
+
+그림 원본은 `docs/architecture.py`(전체)와 `docs/architecture_parts.py`(관점별)이고, 구성이 바뀌면 다시 그린다.
 
 - API와 operator는 같은 코드(`backend/src/`)를 쓰고 엔트리포인트만 다르다(`src/main.py`, `src/operators/main.py`).
 - operator가 죽어 있어도 API는 CR을 받아 두고, operator가 돌아오면 밀린 것을 맞춘다.
