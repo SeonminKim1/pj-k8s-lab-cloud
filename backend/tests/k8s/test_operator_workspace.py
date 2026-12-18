@@ -33,15 +33,15 @@ OPERATOR_ENV_OVERRIDES = {
 RUNNING_TIMEOUT_S = 180
 DESIRED_STATE_TIMEOUT_S = 10
 DELETE_TIMEOUT_S = 60
-QUOTA_RECOVER_TIMEOUT_S = 120
+QUOTA_RECOVER_TIMEOUT_S = 120  # test_operator_workspace_resync.py가 쓴다
 # Tenant Ready(tenant SPEC 10초)와 Failed 판정.
 TENANT_TIMEOUT_S = 10
 # 반영 한 번으로 정해지는 Workspace 상태(apply 없음·Tenant 확인만): operator가 처음 보고 곧바로 쓴다.
 FIRST_RECONCILE_TIMEOUT_S = 10
 # ReplicaSet이 Pod 생성을 Quota로 거절하고 ReplicaFailure 조건을 남길 때까지.
 QUOTA_FAILED_TIMEOUT_S = 60
-# 손으로 바꾼 리소스가 돌아오기까지: 주기(20초) + 반영 한 번의 여유.
-RESTORE_TIMEOUT_S = 30
+# 주기 반영을 기다리는 시나리오 3·4는 짧은 주기로 따로 돈다(`test_operator_workspace_resync.py`).
+# 이 모듈의 주기는 깨우기(10초 안)를 주기 반영과 가려내려고 20초로 길게 둔다.
 
 GROUP, VERSION, PLURAL = "k8slab.io", "v1alpha1", "workspaces"
 NAME = "nb"
@@ -254,64 +254,6 @@ def test_stop_and_start(
     _set_desired(custom_api, user_namespace, "Running")
     _wait_phase(custom_api, user_namespace, "Running", timeout_s=RUNNING_TIMEOUT_S)
     assert _children(api_client, user_namespace)["Deployment"].spec.replicas == 1
-
-
-# 3. 손으로 지운 Service와 바꾼 replicas는 다음 주기 반영에서 되돌아온다.
-def test_restores_changed_resources(
-    api_client: client.ApiClient,
-    custom_api: client.CustomObjectsApi,
-    core_api: client.CoreV1Api,
-    user_namespace: str,
-) -> None:
-    _create(custom_api, user_namespace)
-    _wait_phase(custom_api, user_namespace, "Running", timeout_s=RUNNING_TIMEOUT_S)
-
-    # Deployment·Service 변경은 Workspace 이벤트가 아니라 깨우기가 없다. 되돌림은 주기 반영이 한다.
-    core_api.delete_namespaced_service(NAME, user_namespace)
-    client.AppsV1Api(api_client).patch_namespaced_deployment(
-        NAME, user_namespace, {"spec": {"replicas": 0}}
-    )
-
-    def restored() -> bool:
-        children = _children(api_client, user_namespace)
-        return "Service" in children and children["Deployment"].spec.replicas == 1
-
-    assert wait_until(restored, timeout_s=RESTORE_TIMEOUT_S, interval_s=0.5)
-
-
-# 4. 한도를 넘는 둘째는 Failed(quota_exceeded)이고, 첫째를 지워 여유가 생기면 Running으로 회복한다.
-def test_quota_exceeded_recovers(
-    custom_api: client.CustomObjectsApi, user_namespace: str
-) -> None:
-    _create(custom_api, user_namespace, name="first")
-    _wait_phase(
-        custom_api,
-        user_namespace,
-        "Running",
-        timeout_s=RUNNING_TIMEOUT_S,
-        name="first",
-    )
-    _create(custom_api, user_namespace, name="second")
-    _wait_phase(
-        custom_api,
-        user_namespace,
-        "Failed",
-        timeout_s=QUOTA_FAILED_TIMEOUT_S,
-        name="second",
-    )
-    assert _status(custom_api, user_namespace, "second")["reason"] == "quota_exceeded"
-
-    custom_api.delete_namespaced_custom_object(
-        GROUP, VERSION, user_namespace, PLURAL, "first"
-    )
-    _wait_phase(
-        custom_api,
-        user_namespace,
-        "Running",
-        timeout_s=QUOTA_RECOVER_TIMEOUT_S,
-        name="second",
-    )
-    assert "reason" not in _status(custom_api, user_namespace, "second")
 
 
 # 5. API의 Foreground 삭제와 kubectl 기본(Background) 삭제 모두 하위 리소스가 지워진 뒤 CR이 사라진다.

@@ -208,10 +208,11 @@ def build_notebook_manifests(
                                 "capabilities": {"drop": ["ALL"]},
                             },
                             # /api는 토큰 없이 응답한다. Ready가 running·과금 시작의 기준이다.
+                            # Jupyter는 몇 초 안에 뜬다. 자주 봐서 Ready를 빨리 알린다(요청 하나는 가볍다).
                             "readinessProbe": {
                                 "httpGet": {"path": "/api", "port": NOTEBOOK_PORT},
-                                "initialDelaySeconds": 5,
-                                "periodSeconds": 5,
+                                "initialDelaySeconds": 1,
+                                "periodSeconds": 2,
                             },
                             "volumeMounts": [
                                 {"name": "work", "mountPath": NOTEBOOK_WORK_DIR}

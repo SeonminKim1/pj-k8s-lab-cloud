@@ -187,7 +187,7 @@ API의 Foreground 삭제든 `kubectl delete`(Background)든 같은 흐름이다.
 | 삭제 → CR이 사라짐 | 60초 | Pod 종료 유예(30초)와 PVC 정리 |
 | Quota 초과 → 여유가 생기면 `Running` | 120초 | `Failed`를 확인한 직후 여유를 만들어 재시도 간격이 짧을 때 확인한다(1.4의 실측 129초는 실패가 3분 쌓인 경우) |
 
-**workspace 클러스터 테스트의 operator 설정**: Quota 값을 손으로 바꾸면 tenant daemon이 되돌리므로, 한도는 operator 환경 변수로 작게 준다(`TENANT_QUOTA_CPU=500m`: small 하나만 들어간다). 여유는 먼저 만든 workspace를 지워서 만든다. 주기는 `OPERATOR_RECONCILE_INTERVAL_S=20`, `OPERATOR_RETRY_S=0.5`로 둔다. 20초는 깨우기 상한(10초)보다 길어 깨우기를 가려내고, `Failed`의 다음 반영(20초)이 회복 상한 안에 든다. tenant 테스트와 operator 설정이 다르므로 operator 프로세스를 모듈마다 따로 띄운다.
+**workspace 클러스터 테스트의 operator 설정**: Quota 값을 손으로 바꾸면 tenant daemon이 되돌리므로, 한도는 operator 환경 변수로 작게 준다(`TENANT_QUOTA_CPU=500m`: small 하나만 들어간다). 여유는 먼저 만든 workspace를 지워서 만든다. 주기는 `OPERATOR_RECONCILE_INTERVAL_S=20`, `OPERATOR_RETRY_S=0.5`로 둔다. 20초는 깨우기 상한(10초)보다 길어 깨우기를 가려낸다. 주기 반영을 기다리는 시나리오(손으로 바꾼 리소스 되돌림, `Failed` 회복)는 주기 3초로 다른 모듈(`test_operator_workspace_resync.py`)에서 돈다(테스트 시간 단축, 2026-12-18). tenant 테스트와 operator 설정이 다르므로 operator 프로세스를 모듈마다 따로 띄운다.
 
 ## 의존 리소스
 - **쿠버네티스 API**: `Workspace`(watch, status, finalizer), `Tenant`(get), PVC·Deployment·Service(apply·get·delete), Pod·ReplicaSet(list), Namespace(라벨, tenant 반영).
