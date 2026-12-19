@@ -6,6 +6,7 @@ from typing import Any, cast
 
 import pytest
 from kubernetes.client.exceptions import ApiException
+from sqlalchemy.exc import OperationalError
 
 from src.core.operator_settings import OperatorSettings
 from src.models.workspace_models import Workspace
@@ -305,13 +306,24 @@ async def test_event_wakes_on_spec_change(body: dict[str, Any], woken: bool) -> 
 # 지울 것이 남아 있으면 retry_s씩 쉬며 다시 하고, 없으면 끝난다. 예외 뒤에도 다시 한다.
 async def test_cleanup_repeats_until_done(caplog: pytest.LogCaptureFixture) -> None:
     service = FakeService(
-        cleanups=(False, K8sTransientError("503"), RuntimeError("boom"), True)
+        cleanups=(
+            False,
+            K8sTransientError("503"),
+            # 사용 구간 닫기의 DB 연결 실패도 일시적 오류라 경고다(DB 장애 동안 재시도마다 스택을 남기지 않는다).
+            OperationalError("UPDATE", {}, Exception("connection refused")),
+            RuntimeError("boom"),
+            True,
+        )
     )
     with caplog.at_level(logging.WARNING, logger=_LOGGER.name):
         async with asyncio.timeout(1):
             await cleanup_workspace(
                 body=_body(deleting=True), memo=_memo(service), logger=_LOGGER
             )
-    assert len(service.cleaned) == 4
+    assert len(service.cleaned) == 5
     assert service.cleaned[0].uid == "ws-uid"
-    assert [r.levelno for r in caplog.records] == [logging.WARNING, logging.ERROR]
+    assert [r.levelno for r in caplog.records] == [
+        logging.WARNING,
+        logging.WARNING,
+        logging.ERROR,
+    ]

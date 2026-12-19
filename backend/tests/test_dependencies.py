@@ -13,6 +13,8 @@ from src.core.clock import SystemClock
 from src.core.dependencies import (
     build_hash_executor,
     build_tenant_service,
+    build_usage_segment_repository,
+    build_workspace_metering_service,
     build_workspace_reconcile_service,
     get_auth_service,
     get_auth_settings,
@@ -31,6 +33,7 @@ from src.core.dependencies import (
 )
 from src.core.operator_settings import OperatorSettings
 from src.repository.tenant_repository import TenantRepository
+from src.repository.usage_segment_repository import UsageSegmentRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
@@ -39,6 +42,7 @@ from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
+from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
 
@@ -203,8 +207,12 @@ def test_build_workspace_reconcile_service() -> None:
         workspace_url_scheme="http",
         workspace_url_port=8080,
     )
-    service = build_workspace_reconcile_service(api_client, settings)
+    metering = cast(WorkspaceMeteringService, object())
+    service = build_workspace_reconcile_service(
+        api_client=api_client, settings=settings, metering=metering
+    )
     assert isinstance(service, WorkspaceReconcileService)
+    assert service._metering is metering
     assert service._settings is settings
     assert isinstance(service._clock, SystemClock)
     assert service._k8s._apps.api_client is api_client
@@ -212,3 +220,41 @@ def test_build_workspace_reconcile_service() -> None:
     assert service._workspaces._api.api_client is api_client
     assert service._workspaces._timeout == 2.5
     assert service._tenants._api.api_client is api_client
+
+
+# 사용 구간 저장소는 주어진 엔진을 쓴다.
+def test_build_usage_segment_repository() -> None:
+    engine = cast(AsyncEngine, object())
+    repository = build_usage_segment_repository(engine)
+    assert isinstance(repository, UsageSegmentRepository)
+    assert repository._engine is engine
+
+
+# 사용 구간 기록 서비스: 엔진의 구간 저장소, 같은 클라이언트·타임아웃의 Workspace 저장소, 실제 시계, 설정.
+def test_build_workspace_metering_service() -> None:
+    api_client = ApiClient()
+    engine = cast(AsyncEngine, object())
+    settings = OperatorSettings(
+        quota_cpu="2",
+        quota_memory="4Gi",
+        quota_storage="100Gi",
+        quota_pvc=10,
+        ingress_namespace="kube-system",
+        ingress_pod_label=("app.kubernetes.io/name", "traefik"),
+        reconcile_interval_s=60.0,
+        retry_s=2.0,
+        request_timeout_s=2.5,
+        unschedulable_timeout_s=300.0,
+        workspace_host_domain="127.0.0.1.sslip.io",
+        workspace_url_scheme="http",
+        workspace_url_port=8080,
+    )
+    service = build_workspace_metering_service(
+        engine=engine, api_client=api_client, settings=settings
+    )
+    assert isinstance(service, WorkspaceMeteringService)
+    assert service._segments._engine is engine
+    assert service._workspaces._api.api_client is api_client
+    assert service._workspaces._timeout == 2.5
+    assert isinstance(service._clock, SystemClock)
+    assert service._settings is settings

@@ -8,6 +8,9 @@
 - ▶ 2단계 T3 시작 — 반영 결과로 구간을 열고·확인하고·닫는 판단, 삭제 닫기, 고아 구간 훑기
 - ✔ T3 완료 — `workspace_metering_service.py`(순수 함수 `ready_start`·`end_time`), `FakeUsageSegmentRepository`. 단위 41개 추가, `uv run pytest` 통과
 - ■ 2단계 완료 — 다음: 3단계 T4 (반영 연결과 operator의 DB 연결)
+- ▶ 3단계 T4 시작 — 반영 끝·삭제 끝에 구간 기록을 붙이고 operator가 DB에 붙는다
+- ✔ T4 완료 — 반영 서비스·삭제 handler·조립·startup DB 확인. `uv run pytest` 882개 통과. 잘못된 `DATABASE_URL`이면 operator가 `configure` 실패로 끝나고(exit 1), 개발 DB면 시작함을 직접 실행해 확인
+- ■ 3단계 완료 — 다음: 4단계 T5 (클러스터 테스트 DB), T6 (훑기 진입점)
 
 ## spec과 달라진 점
 - 지워지는 중인 Pod는 부르는 쪽이 아니라 `record` 안에서 거른다(PLAN은 부르는 쪽). 판단을 한곳에 둔다.

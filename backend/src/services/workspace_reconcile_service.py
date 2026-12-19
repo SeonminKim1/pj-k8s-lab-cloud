@@ -3,14 +3,18 @@
 kopf를 import하지 않는다(가짜 객체로 단위 테스트). 흐름의 기준은
 `docs/011-component-operator-workspace/spec.md` "처리 흐름"·"삭제 흐름"·"에러/재시도 처리"와
 `docs/013-domain-workspace-notebook/spec.md` "operator 동작"(접속 호스트·토큰·`status.url`)이다.
+사용 구간 기록은 `WorkspaceMeteringService`에 맡기고, 여기서는 부르는 시점과 DB 오류 처리만 정한다
+(`docs/016-component-metering/spec.md` "처리 흐름"·"에러/재시도 처리").
 렌더러가 만든 매니페스트만 다루고 타입 전용 분기는 두지 않는다.
 """
 
 import logging
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from src.core.clock import Clock
+from src.core.db.postgres import is_transient_db_error
 from src.core.operator_settings import OperatorSettings
 from src.models.tenant_models import TenantPhase
 from src.models.workspace_models import (
@@ -28,6 +32,7 @@ from src.services.workspace_access import (
     workspace_host,
     workspace_url,
 )
+from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_status import WorkspaceObservation, compute_status
 from src.services.workspace_templates import WORKSPACE_LABEL, build_manifests
 
@@ -72,12 +77,14 @@ class WorkspaceReconcileService:
         k8s: K8sService,
         workspaces: WorkspaceRepository,
         tenants: TenantRepository,
+        metering: WorkspaceMeteringService,
         clock: Clock,
         settings: OperatorSettings,
     ) -> None:
         self._k8s = k8s
         self._workspaces = workspaces
         self._tenants = tenants
+        self._metering = metering
         self._clock = clock
         self._settings = settings
 
@@ -181,7 +188,12 @@ class WorkspaceReconcileService:
             await self._k8s.delete(
                 kind=kind, namespace=workspace.namespace, name=name, uid=owned.uid
             )
-        return not remaining
+        if remaining:
+            return False
+        # 하위 리소스가 모두 사라진 것을 확인한 뒤 사용 구간을 닫는다. 삭제와 겹쳐 돌던 반영이 그 전에 연
+        # 구간도 여기서 닫힌다. 실패는 올린다: handler가 재시도하고 finalizer는 남는다(닫고 나서 뗀다).
+        await self._metering.close_deleted(workspace)
+        return True
 
     def _host(self, workspace: Workspace) -> str:
         """접속 호스트(CR uid와 설정의 도메인)."""
@@ -305,10 +317,15 @@ class WorkspaceReconcileService:
         reflected: bool,
         url: str | None,
     ) -> ReconcileOutcome:
-        """5~6단계: 상태를 계산하고 지금 status와 다를 때만 쓴다. url은 소유 Tenant가 없으면 None."""
+        """5~6단계: 상태를 계산하고 지금 status와 다를 때만 쓴다. url은 소유 Tenant가 없으면 None.
+
+        status를 쓴 뒤(CR이 남아 있으면) 사용 구간을 맞춘다. 구간 기록 실패는 반영을 막지 않는다.
+        """
+        # 상태 계산과 구간 기록이 같은 관찰 시각을 쓴다.
+        now = self._clock.now()
         decision = compute_status(
             observation=observation,
-            now=self._clock.now(),
+            now=now,
             unschedulable_timeout_s=self._settings.unschedulable_timeout_s,
         )
         status = WorkspaceStatus(
@@ -328,7 +345,53 @@ class WorkspaceReconcileService:
             )
             if not written:
                 return ReconcileOutcome.GONE
+        if not await self._record_usage(
+            workspace, observation, phase=decision.phase, now=now
+        ):
+            return ReconcileOutcome.PENDING
         return _OUTCOMES[decision.phase]
+
+    async def _record_usage(
+        self,
+        workspace: Workspace,
+        observation: WorkspaceObservation,
+        *,
+        phase: WorkspacePhase,
+        now: datetime,
+    ) -> bool:
+        """사용 구간을 맞춘다. 실패하면 로그를 남기고 False(곧 다시 반영해 맞춘다).
+
+        하위 리소스 반영과 status 쓰기는 이미 끝났다(PRD "과금 기록 실패가 클러스터 반영을 막지 않는다").
+        일시적 DB 오류는 경고 한 줄, 그 밖은 버그일 수 있어 스택을 담은 에러다. 취소는 잡지 않는다.
+        """
+        try:
+            await self._metering.record(
+                workspace=workspace,
+                # 반영 시작 때 복사한 CR의 phase. 방금 쓴 status가 아니다.
+                previous_phase=workspace.status.phase,
+                phase=phase,
+                tenant_found=observation.tenant_found,
+                pods=observation.pods,
+                now=now,
+            )
+        except Exception as error:
+            if is_transient_db_error(error):
+                logger.warning(
+                    "Workspace %s/%s 사용 구간 기록 실패(일시적), %s초 뒤 재시도: %s",
+                    workspace.namespace,
+                    workspace.name,
+                    self._settings.retry_s,
+                    error,
+                )
+            else:
+                logger.exception(
+                    "Workspace %s/%s 사용 구간 기록 실패, %s초 뒤 재시도",
+                    workspace.namespace,
+                    workspace.name,
+                    self._settings.retry_s,
+                )
+            return False
+        return True
 
 
 def _rejection_reason(error: K8sRejectedError) -> WorkspaceReason | None:
