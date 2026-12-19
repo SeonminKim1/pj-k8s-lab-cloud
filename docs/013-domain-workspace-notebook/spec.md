@@ -110,7 +110,7 @@
 ## 다른 기능에 넘기는 규칙
 | 기능 | 지켜야 할 것 |
 |---|---|
-| `api-workspace-access` | URL은 `status.url`, 토큰은 Secret `{이름}`의 `token`에서 읽어 상세에만 싣는다. Secret이 없거나 이 CR의 uid가 ownerReferences에 없으면 토큰을 싣지 않는다(정리 중 경합, 남의 Secret). 응답과 로그에 Secret 본문을 남기지 않는다 |
+| `api-workspace-access` | URL은 `status.url`로 모든 workspace 응답에 싣고, 토큰은 Secret `{이름}`의 `token`에서 읽어 상세에만 싣는다. Secret이 없거나 이 CR의 uid가 ownerReferences에 없으면 토큰을 싣지 않는다(정리 중 경합, 남의 Secret). 응답과 로그에 Secret 본문을 남기지 않는다 |
 | `ui-workspace-*` | 열기 버튼은 `{url}lab?token={토큰}`으로 연다. 토큰이 브라우저 기록에 남는 것은 받아들인다 |
 | 배포 | URL 설정 세 값을 정한다. TLS를 붙이기 전에 실제 유저에게 열지 않는다. Traefik access log를 켜면 `?token=`이 남으므로 끈 채로 두거나 쿼리를 지운다. 공용 상위 도메인(sslip.io)의 cookie tossing을 다시 본다 |
 | `component-idle-stop` | JupyterLab `/api/status`는 토큰이 필요하다. operator가 Secret의 토큰으로 부른다 |

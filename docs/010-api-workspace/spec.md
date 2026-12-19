@@ -13,6 +13,7 @@
 | `desired_state` | str | 원하는 상태(`running`, `stopped`). CR `spec.desiredState`를 소문자로 |
 | `status` | str | 관찰된 상태(`pending`, `running`, `stopped`, `failed`, `deleting`). 아래 "상태 계산" |
 | `reason` | str 또는 null | 실패 사유 코드. `failed`일 때만 값이 있다 |
+| `url` | str 또는 null | 접속 URL(CR `status.url`). `api-workspace-access`에서 더했다. 노트북 토큰은 상세에만 있다(`docs/014-api-workspace-access/spec.md`) |
 | `created_at` | datetime | CR 생성 시각(UTC, `ResponseDatetime`). 쿠버네티스가 초 단위로 주므로 밀리초는 항상 `.000`이다 |
 
 - job 응답에서 `id`와 `updated_at`이 빠진다.
@@ -137,11 +138,11 @@ job API와 같다(`docs/004-api-job-create/spec.md` "검사 순서").
 - **Method & Path**: `GET /api/v1/workspaces/{name}`
 - **설명**: 자기 workspace 하나. 정리 중이면 없는 것과 같다.
 - **Request**: header `Authorization`(필수), path `name`(제약 없음, "이름 규칙")
-- **Response**: `200`, `WorkspaceResponse`. 정리 중이 아니므로 `status`는 `deleting`이 아니다.
+- **Response**: `200`, `WorkspaceResponse`. 정리 중이 아니므로 `status`는 `deleting`이 아니다. `api-workspace-access`부터는 `WorkspaceDetailResponse`(`token` 추가, `Cache-Control: no-store`)다(`docs/014-api-workspace-access/spec.md`).
 - **비즈니스 로직 단계**
   1. 이름이 `WorkspaceName` 형식이 아니면 `WORKSPACE_NOT_FOUND`.
   2. `WorkspaceRepository.get(유저 ID, name)`. 없거나 정리 중이면 `WORKSPACE_NOT_FOUND`.
-  3. `WorkspaceResponse`로 돌려준다.
+  3. `WorkspaceResponse`로 돌려준다(`api-workspace-access`부터는 토큰을 읽어 `WorkspaceDetailResponse`로).
 - **에러 케이스**
 
   | 상황 | 에러 식별자 | 결과 |
@@ -208,7 +209,7 @@ job API와 같다(`docs/004-api-job-create/spec.md` "검사 순서").
 |---|---|
 | `component-operator-workspace` | `status.phase`·`reason`을 쓰면 이 API가 그대로 보여 준다. 정리 중이면 phase와 상관없이 `deleting`이다 |
 | `api-workspace-lifecycle` | 변경도 먼저 조회해 정리 중이면 404로 끝낸다(삭제와 같은 순서). 경로 이름 규칙(제약 없음, 형식이 틀리면 404)도 같다 |
-| `domain-workspace-notebook`, 이후 `api-workspace` 수정 | 상세 응답에만 URL·토큰을 더한다. 목록 항목(`WorkspaceResponse`)에는 넣지 않는다 |
+| `domain-workspace-notebook`, 이후 `api-workspace` 수정 | 토큰은 상세 응답에만 더한다. URL은 비밀이 아니라 목록 항목(`WorkspaceResponse`)에도 싣는다(`api-workspace-access`에서 바꿨다) |
 | `ui-workspace-list` | `deleting` 항목은 열기·삭제 버튼을 끄고 "삭제 중"으로 보여 준다(상세가 404). `workspace_limit_exceeded`, `workspace_name_deleting`, `tenant_not_ready`는 "잠시 후 다시" 안내다 |
 | `ui-workspace-create` | `workspace_invalid_name`이면 이름 칸에 에러를 보여 준다 |
 
