@@ -1,0 +1,22 @@
+# IMPLEMENT: api-workspace-access
+
+## 진행 기록
+- ▶ 1단계 (병렬) T1, T2 시작 — 응답에 `url`·상세 `token`을 더하고, Secret 읽기를 읽기 전용 클래스로 나눈다. 확인은 T1 → T2 순서로 받는다.
+- ✔ T1 완료 — `schemas/workspace_response.py`(`url`, `WorkspaceDetailResponse`, example), `test_workspace_schemas.py`. 생성 응답이 `url: null`을 갖게 되어 `test_workspace_router.py`의 기대값 한 줄을 고쳤다. 테스트 806개 통과.
+
+## spec과 달라진 점
+- 없음.
+
+## plan과 달라진 점
+- 상세 모델 생성 함수는 `from_workspace(workspace, token=...)`이 아니라 `WorkspaceDetailResponse.from_workspace_with_token`이다. 상속한 `from_workspace`를 다른 시그니처로 덮어쓰지 않기 위해서다.
+
+## 완료 체크리스트
+- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
+- [ ] 레이어 규칙(Router → Service → Repository)·`ErrorEnum` 준수
+- [ ] `/docs`에서 상세·목록을 직접 호출해 `url`·`token`·`Cache-Control` 확인
+- [ ] `uv run pytest`, `uv run pytest -m k8s`(관련 모듈) 통과
+- [ ] `/redoc`에서 상세·목록 example이 실제 값으로 보임
+- [ ] README API 표, `backend/CLAUDE.md`, 010·013 spec 넘김 규칙 갱신
+- [ ] task.md 체크리스트 모두 완료
+
+## 메모

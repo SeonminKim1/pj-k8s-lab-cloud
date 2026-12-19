@@ -197,6 +197,7 @@ def test_create(api: _App) -> None:
         "desired_state": "running",
         "status": "pending",
         "reason": None,
+        "url": None,
         "created_at": None,
     }
     assert body["created_at"].endswith(".000Z")
