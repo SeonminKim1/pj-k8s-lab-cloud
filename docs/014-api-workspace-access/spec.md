@@ -86,4 +86,5 @@ workspace 응답에 접속 URL(`url`)을 더하고, 상세 응답에만 노트�
 |---|---|
 | `ui-workspace-list` | 목록의 `url`이 있고 `status`가 `running`이면 열기를 켠다. 누르면 상세를 불러 `{url}lab?token={token}`으로 연다. 토큰을 저장하지 않는다. `token`이 null이면 "준비 중"으로 보고 다시 부른다 |
 | `component-idle-stop` | 토큰은 API가 아니라 operator가 Secret에서 직접 읽는다 |
+| 배포 | 콘솔이 `{url}lab?token=`으로 열면 토큰이 쿼리에 실린다. Traefik·프록시 access log를 켜면 원문이 남으므로 끈 채로 두거나 쿼리를 지운다. TLS 전에는 실제 유저에게 열지 않는다(`docs/013-domain-workspace-notebook/spec.md` 배포 행). 쿼리 대신 `/login` POST로 여는 방식은 `ui-workspace-*`에서 정한다 |
 | 이후 workspace 타입 추가 | 접속 값이 다른 타입은 `url`·`token`의 의미를 그 기능에서 다시 정한다 |
