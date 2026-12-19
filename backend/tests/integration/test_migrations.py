@@ -2,9 +2,11 @@ import pytest
 from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.runtime.migration import MigrationContext
-from sqlalchemy import create_engine
+from sqlalchemy import create_engine, text
 
 from src.models.db_tables import metadata
+from src.models.usage_segment_models import UsageEndReason
+from src.models.workspace_models import WorkspaceSize
 
 from .conftest import DATABASE_TEST_URL, alembic_config
 
@@ -32,3 +34,82 @@ def test_downgrade_and_upgrade(pg_schema: None) -> None:
         command.downgrade(config, "base")
     finally:
         command.upgrade(config, "head")
+
+
+# --- Alembic 비교가 보지 못하는 정의(usage_segments) ---
+# CHECK, 부분 인덱스의 WHERE, 배타 제약의 식, 제약 이름은 `compare_metadata`가 비교하지 않는다
+# (Alembic 1.20 실험: 바꿔도 차이 없음). 마이그레이션을 적용한 DB의 정의 문자열과 직접 비교한다.
+
+
+def _definitions(query: str) -> dict[str, str]:
+    engine = create_engine(DATABASE_TEST_URL)
+    try:
+        with engine.connect() as connection:
+            return {
+                name: definition for name, definition in connection.execute(text(query))
+            }
+    finally:
+        engine.dispose()
+
+
+def _any_of(column: str, values: list[str]) -> str:
+    """PostgreSQL이 `column IN (...)` CHECK를 다시 쓴 모양."""
+    items = ", ".join(f"'{value}'::character varying" for value in values)
+    return f"CHECK ((({column})::text = ANY ((ARRAY[{items}])::text[])))"
+
+
+# 제약 이름과 식이 SPEC과 같다. 끝 사유·크기 값 목록은 코드의 enum과 같다(어긋나면 여기서 걸린다).
+def test_usage_segment_constraints(pg_schema: None) -> None:
+    constraints = _definitions(
+        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = 'usage_segments'::regclass"
+    )
+    assert constraints == {
+        "pk_usage_segments": "PRIMARY KEY (id)",
+        "ck_usage_segments_closed_together": (
+            "CHECK ((((ended_at IS NULL) = (end_reason IS NULL)) "
+            "AND ((ended_at IS NULL) = (closed_at IS NULL))))"
+        ),
+        "ck_usage_segments_ended_after_start": "CHECK ((ended_at >= started_at))",
+        "ck_usage_segments_seen_after_start": "CHECK ((last_seen_at >= started_at))",
+        "ck_usage_segments_end_reason": _any_of(
+            "end_reason", [reason.value for reason in UsageEndReason]
+        ),
+        "ck_usage_segments_size": _any_of(
+            "size", [size.value for size in WorkspaceSize]
+        ),
+        "ck_usage_segments_unit_price": "CHECK ((unit_price >= 0))",
+        "ex_usage_segments_no_overlap": (
+            "EXCLUDE USING gist (workspace_uid WITH =, "
+            "tstzrange(started_at, ended_at, '[)'::text) WITH &&)"
+        ),
+    }
+
+
+# 부분 유니크 인덱스의 WHERE와 조회용 인덱스의 열이 SPEC과 같다.
+def test_usage_segment_indexes(pg_schema: None) -> None:
+    indexes = _definitions(
+        "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'usage_segments'"
+    )
+    prefix = "CREATE {unique}INDEX {name} ON public.usage_segments USING "
+    assert indexes == {
+        "pk_usage_segments": prefix.format(unique="UNIQUE ", name="pk_usage_segments")
+        + "btree (id)",
+        "uq_usage_segments_open": prefix.format(
+            unique="UNIQUE ", name="uq_usage_segments_open"
+        )
+        + "btree (workspace_uid) WHERE (ended_at IS NULL)",
+        "ix_usage_segments_workspace_uid": prefix.format(
+            unique="", name="ix_usage_segments_workspace_uid"
+        )
+        + "btree (workspace_uid, ended_at)",
+        "ix_usage_segments_closed_at": prefix.format(
+            unique="", name="ix_usage_segments_closed_at"
+        )
+        + "btree (closed_at)",
+        # 배타 제약이 만드는 gist 인덱스.
+        "ex_usage_segments_no_overlap": prefix.format(
+            unique="", name="ex_usage_segments_no_overlap"
+        )
+        + "gist (workspace_uid, tstzrange(started_at, ended_at, '[)'::text))",
+    }
