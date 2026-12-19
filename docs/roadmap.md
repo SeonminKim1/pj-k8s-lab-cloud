@@ -6,12 +6,12 @@
 | 구분 | 완료 | 남음 |
 |---|---|---|
 | Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook | 5 metering, 6 billing, 7 console, 8 배포 |
-| Tier 1 기능 | 16 / 24 (67%) | 8개 + 배포 작업 4개 |
+| Tier 1 기능 | 17 / 24 (71%) | 7개 + 배포 작업 4개 |
 | Tier 2 | 0 / 6 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기.
-- **안 된 것**: 과금, 화면, 배포.
-- **다음**: `domain-usage-segment` → `component-metering`.
+- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소).
+- **안 된 것**: 과금(구간을 여닫는 operator, 일 집계), 화면, 배포.
+- **다음**: `component-metering`.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -66,7 +66,7 @@
 ### 5 metering
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `domain-usage-segment` | PostgreSQL `usage_segments` 테이블·저장소·크기별 단가 상수. 열린 구간 하나(부분 유니크), 겹침 방지, 멱등 닫기, 끝 사유 `interrupted` 추가 | `component-metering`에서 나눔(저장 구조를 먼저 정한다) |
+| [x] | `domain-usage-segment` | PostgreSQL `usage_segments` 테이블·저장소·크기별 단가 상수. 열린 구간 하나(부분 유니크), 겹침 방지, 멱등 닫기, 끝 사유 `interrupted` 추가 | `component-metering`에서 나눔(저장 구조를 먼저 정한다) |
 | [ ] | `component-metering` | operator가 Ready 시각에 사용 구간을 열고 중지·삭제(finalizer)·실패 시각에 닫는다. 단가는 구간 시작 시 스냅샷. 재시작 후 주기적 재확인에서 열린 구간을 실제 상태와 대조 | 구간은 CR `uid`로 잇는다. 시작·끝 시각 기준과 operator 중복 실행은 `docs/design-notes.md` 11.3·11.4 |
 
 ### 6 billing

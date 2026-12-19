@@ -13,7 +13,7 @@
 ## 고유 모듈
 (경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)
 - `src/core/db/postgres.py`: PostgreSQL 엔진(`DATABASE_URL`, `DATABASE_CONNECT_TIMEOUT_S`, `DATABASE_STATEMENT_TIMEOUT_MS`). 앱(async)과 Alembic(sync)이 같은 접속 정보를 쓴다. 테스트는 `create_db_engine(url)`로 URL만 바꾼다(기본 인자는 정의 시점에 정해진다)
-- `src/models/db_tables.py`: PostgreSQL 테이블 정의(SQLAlchemy Core)와 `metadata`(제약·인덱스 이름 규칙). 테이블은 모두 여기에 둔다. 마이그레이션 파일은 이 모듈을 import하지 않는다
+- `src/models/db_tables.py`: PostgreSQL 테이블 정의(SQLAlchemy Core)와 `metadata`(제약·인덱스 이름 규칙). 테이블은 모두 여기에 둔다. 마이그레이션 파일은 이 모듈을 import하지 않는다. CHECK·부분 인덱스 WHERE·배타 제약은 Alembic 비교가 보지 않아 DB 정의의 기준은 마이그레이션이고, `test_migrations.py`가 정의 문자열로 비교한다. 마이그레이션의 CHECK 이름은 `op.f()`로 감싼다(이름 규칙이 접두사를 한 번 더 붙인다)
 - `alembic.ini`, `migrations/`: 스키마 변경은 마이그레이션으로만. API 기동과 따로 `uv run alembic upgrade head`로 실행한다. 새 리비전은 `--rev-id 0002`처럼 번호를 직접 준다. 컬럼·제약을 바꾸면 `db_tables.py`와 새 리비전을 함께 고친다(`tests/integration/test_migrations.py`가 차이를 잡는다)
 - `src/core/dependencies.py`: 실제 객체 조립(DB → 저장소 → 서비스). PostgreSQL 엔진은 `app.state.engine`(유저), 쿠버네티스 클라이언트는 `app.state.k8s_api_client`(CR 저장소)에 `main.py` lifespan이 둔다. lifespan은 엔진의 연결만 확인하고 스키마는 만들지 않는다. 해시 풀(`build_hash_executor`, `PASSWORD_HASH_CONCURRENCY`)도 lifespan이 만들어 `app.state.hash_executor`에 두고 종료 때 닫는다
   - 현재 유저 의존성 `CurrentUser`(`get_current_user`)도 여기 있다. 보호된 라우터는 `user: CurrentUser`로 받는다
@@ -50,4 +50,5 @@
 - `src/services/auth_service.py`: 로그인·현재 유저 확인·내 정보. 토큰 없음·무효·없는 유저는 모두 `AUTH_INVALID_TOKEN`
 - `src/services/signup_service.py`: 가입. 유저를 커밋한 뒤 `Tenant`를 `ensure`하고, 실패는 경고 로그만 남긴다(`Exception`만 잡아 취소는 전파). 가입 API를 부르는 테스트는 `get_tenant_repository`를 `FakeTenantRepository`로 덮는다(통합 테스트는 `app_databases`가 한다)
 - `src/repository/user_repository.py`: PostgreSQL `users` 접근(Core, 메서드마다 트랜잭션 하나). 유저 ID 생성(`u` + 16진수 12자)·행 변환(읽을 때 UTC)은 여기서만 한다. 유니크 위반을 제약 이름(`pk_users`·`uq_users_email`, `IntegrityError.orig.diag.constraint_name`)으로 내부 예외로 바꾼다. 제약 이름을 바꾸면 여기와 마이그레이션을 함께 고친다
+- `src/repository/usage_segment_repository.py`: PostgreSQL `usage_segments` 접근(사용 구간 열기·마지막 확인·닫기). 정합성은 DB 제약(열린 구간 하나 `uq_usage_segments_open`, 겹침 없음 `ex_usage_segments_no_overlap`)이 지키고, 열기·닫기는 첫 문장의 `pg_advisory_xact_lock`으로 workspace마다 줄 세운다(빼면 `test_usage_segment_concurrency.py`가 실패한다). 끝을 모르는 닫기는 `last_seen_at`으로 닫는다. SQL `GREATEST`는 NULL을 무시하므로 끝 시각 식에 NULL을 넣지 않는다. 입력 시각은 시간대가 있어야 하고 UTC·밀리초로 맞춘다
 - `tests/integration/conftest.py`: 앱을 띄우는 통합 테스트는 `app_databases` fixture를 요청한다(없으면 lifespan이 개발 DB에 붙는다). PostgreSQL 테스트 DB는 세션마다 스키마를 비우고 `alembic upgrade head`, 테스트마다 `TRUNCATE`
