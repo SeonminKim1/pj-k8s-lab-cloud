@@ -6,6 +6,7 @@ import pytest
 from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from src.core.clock import truncate_to_millis
 from src.models.usage_segment_models import UNIT_PRICES, UsageEndReason
 from src.models.workspace_models import WorkspaceSize
 from src.repository.usage_segment_repository import UsageSegmentRepository
@@ -38,6 +39,12 @@ async def _open(
         started_at=started_at,
         observed_at=started_at if observed_at is None else observed_at,
     )
+
+
+async def _db_now(engine: AsyncEngine) -> datetime:
+    async with engine.connect() as connection:
+        value = await connection.scalar(text("SELECT clock_timestamp()"))
+    return value.astimezone(UTC)
 
 
 # --- 열기 ---
@@ -147,9 +154,12 @@ async def test_touch_ignores_closed(repo: UsageSegmentRepository) -> None:
 
 
 # 끝 시각을 주면 그 시각으로 닫는다. 사유와 닫은 시각(DB 시각)이 함께 채워진다.
-async def test_close_with_end(repo: UsageSegmentRepository) -> None:
+async def test_close_with_end(
+    repo: UsageSegmentRepository, engine: AsyncEngine
+) -> None:
     await _open(repo)
-    before = datetime.now(UTC) - timedelta(seconds=1)
+    # closed_at은 DB 시각이라 DB 시계와 비교한다(호스트와 DB 컨테이너의 시계는 어긋날 수 있다).
+    before = await _db_now(engine)
 
     closed = await repo.close(
         workspace_uid=_UID, reason=UsageEndReason.FAILED, ended_at=_T0 + 3 * _MINUTE
@@ -161,7 +171,7 @@ async def test_close_with_end(repo: UsageSegmentRepository) -> None:
         UsageEndReason.FAILED,
     )
     assert closed.closed_at is not None
-    assert before <= closed.closed_at <= datetime.now(UTC)
+    assert truncate_to_millis(before) <= closed.closed_at <= await _db_now(engine)
     assert closed.closed_at.microsecond % 1000 == 0
     assert await repo.get_open(_UID) is None
 
