@@ -71,18 +71,44 @@ async def test_open_existing(repo: UsageSegmentRepository) -> None:
     assert len(await repo.list_open()) == 1
 
 
-# 시작이 마지막 끝 시각보다 이르면 끝 시각으로 당겨 올린다(겹침 방지).
-async def test_open_raises_start_to_last_end(repo: UsageSegmentRepository) -> None:
+# 시작이 마지막 끝 시각보다 이르면 max(관찰 시각, 마지막 끝)으로 둔다(겹침 방지).
+# 그 Ready는 이미 청구했거나 일부러 청구하지 않은 것이라(예: Failed 동안 살아 있던 Pod) 다시 쓸 수 있게 된
+# 시각은 관찰 시각이다. 관찰 시각이 마지막 끝보다 이르면(시계 차이) 마지막 끝이다.
+@pytest.mark.parametrize(
+    ("observed", "expected"),
+    [
+        (_T0 + 30 * _MINUTE, _T0 + 30 * _MINUTE),
+        (_T0 + 8 * _MINUTE, _T0 + 10 * _MINUTE),
+    ],
+)
+async def test_open_start_before_last_end(
+    repo: UsageSegmentRepository, observed: datetime, expected: datetime
+) -> None:
     await _open(repo)
     await repo.close(
-        workspace_uid=_UID, reason=UsageEndReason.STOPPED, ended_at=_T0 + 10 * _MINUTE
+        workspace_uid=_UID, reason=UsageEndReason.FAILED, ended_at=_T0 + 10 * _MINUTE
     )
 
-    reopened = await _open(repo, started_at=_T0 + 5 * _MINUTE)
+    reopened = await _open(repo, started_at=_T0 + 5 * _MINUTE, observed_at=observed)
 
-    assert reopened.started_at == _T0 + 10 * _MINUTE
-    # 마지막 확인은 당겨 올린 시작보다 이르지 않다.
-    assert reopened.last_seen_at == _T0 + 10 * _MINUTE
+    assert reopened is not None
+    assert reopened.started_at == expected
+    # 마지막 확인은 시작보다 이르지 않다.
+    assert reopened.last_seen_at == expected
+
+
+# 삭제로 닫힌 workspace는 다시 열지 않는다(삭제와 겹쳐 돌던 반영이 지운 뒤에 여는 것을 막는다).
+# 그 뒤에 다른 사유로 닫힌 구간이 있어도 같다(uid에 deleted가 하나라도 있으면).
+async def test_open_after_deleted(repo: UsageSegmentRepository) -> None:
+    await _open(repo)
+    await repo.close(
+        workspace_uid=_UID, reason=UsageEndReason.DELETED, ended_at=_T0 + _MINUTE
+    )
+
+    assert await _open(repo, started_at=_T0 + 5 * _MINUTE) is None
+    assert await repo.get_open(_UID) is None
+    # 다른 workspace는 상관없다.
+    assert await _open(repo, uid="uid-other") is not None
 
 
 # 시작이 마지막 끝 시각보다 늦으면 넘긴 값 그대로다(재시작은 거의 항상 이 경우).
@@ -94,6 +120,7 @@ async def test_open_keeps_start_after_last_end(repo: UsageSegmentRepository) -> 
 
     reopened = await _open(repo, started_at=_T0 + 5 * _MINUTE)
 
+    assert reopened is not None
     assert reopened.started_at == _T0 + 5 * _MINUTE
 
 

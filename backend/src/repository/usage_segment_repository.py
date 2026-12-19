@@ -90,11 +90,18 @@ class UsageSegmentRepository:
         size: WorkspaceSize,
         started_at: datetime,
         observed_at: datetime,
-    ) -> UsageSegment:
-        """구간을 연다. 이미 열려 있으면 그 구간을 그대로 돌려준다.
+    ) -> UsageSegment | None:
+        """구간을 연다. 이미 열려 있으면 그 구간을 그대로 돌려준다. 삭제로 닫힌 workspace면 열지 않고 None.
 
-        시작은 그 workspace의 마지막 끝 시각보다 이르지 않게 당겨 올리고(겹침 방지), 마지막 확인은
-        시작보다 이르지 않게 한다. 단가는 지금의 `UNIT_PRICES`로 스냅샷한다.
+        규칙(`docs/016-component-metering/spec.md` "열기 규칙", 모두 workspace 잠금 안에서 정한다):
+        - 이 uid에 `deleted`로 닫힌 구간이 있으면 None. 삭제와 겹쳐 돌던 반영이 지운 뒤에 다시 여는 것을
+          막는다(CR uid는 다시 쓰이지 않는다).
+        - 시작이 마지막 끝 시각보다 이르면 `max(관찰 시각, 마지막 끝)`으로 둔다. 그 Ready는 이미
+          청구했거나 일부러 청구하지 않은 것이다(예: `Failed` 동안 살아 있던 Pod). 마지막 끝으로 당겨
+          올리면 `Failed`로 닫은 구간이 회복할 때 Failed 기간이 다시 청구된다.
+        마지막 확인은 시작보다 이르지 않게 한다. 단가는 지금의 `UNIT_PRICES`로 스냅샷한다.
+        열린 구간을 `deleted`보다 먼저 봐도 spec 표와 결과가 같다: `deleted` 행은 열린 구간을 닫아야만
+        생기고 그 뒤의 열기는 막히므로, 한 uid에 열린 구간과 `deleted` 행이 함께 있을 수 없다.
         """
         start = _to_millis(started_at)
         observed = _to_millis(observed_at)
@@ -105,13 +112,23 @@ class UsageSegmentRepository:
                 existing = await _select_open(connection, workspace_uid)
                 if existing is not None:
                     return existing
-                last_end = await connection.scalar(
-                    select(func.max(usage_segments.c.ended_at)).where(
-                        usage_segments.c.workspace_uid == workspace_uid
+                # 닫힌 구간에서 마지막 끝 시각과 삭제 여부를 한 번에 본다.
+                closed = (
+                    await connection.execute(
+                        select(
+                            func.max(usage_segments.c.ended_at),
+                            func.bool_or(
+                                usage_segments.c.end_reason
+                                == UsageEndReason.DELETED.value
+                            ),
+                        ).where(usage_segments.c.workspace_uid == workspace_uid)
                     )
-                )
-                if last_end is not None:
-                    start = max(start, last_end.astimezone(UTC))
+                ).one()
+                last_end, deleted = closed
+                if deleted:
+                    return None
+                if last_end is not None and start < last_end:
+                    start = max(observed, last_end.astimezone(UTC))
                 result = await connection.execute(
                     insert(usage_segments)
                     .values(
