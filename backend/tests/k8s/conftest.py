@@ -26,13 +26,19 @@ import yaml
 from kubernetes import client, config
 
 from src.core.k8s import build_k8s_api_client
+from tests.pg_test_db import DATABASE_TEST_URL
 
 EXPECTED_CONTEXT = "k3d-k8s-lab"
 API_SERVICE_ACCOUNT = "system:serviceaccount:k8slab-system:k8slab-api"
 OPERATOR_NAMESPACE = "k8slab-system"
 OPERATOR_SERVICE_ACCOUNT_NAME = "k8slab-operator"
 # 테스트용 짧은 주기. 되돌림·회복 테스트가 이 주기 안에 끝난다.
-OPERATOR_TEST_ENV = {"OPERATOR_RECONCILE_INTERVAL_S": "2", "OPERATOR_RETRY_S": "0.5"}
+# operator는 사용 구간을 기록하려고 시작 때 DB에 붙는다(`docs/016-component-metering`). 테스트 DB를 쓴다.
+OPERATOR_TEST_ENV = {
+    "OPERATOR_RECONCILE_INTERVAL_S": "2",
+    "OPERATOR_RETRY_S": "0.5",
+    "DATABASE_URL": DATABASE_TEST_URL,
+}
 KOPF_FINALIZER = "kopf.zalando.org/KopfFinalizerMarker"
 # 하위 프로세스에 넘기지 않는 operator 설정(테스트가 기본값을 기대한다).
 _OPERATOR_ENV_NAMES = frozenset(
@@ -45,6 +51,7 @@ _OPERATOR_ENV_NAMES = frozenset(
         "INGRESS_POD_LABEL",
         "K8S_REQUEST_TIMEOUT_S",
         "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
+        "OPERATOR_USAGE_SWEEP_INTERVAL_S",
     }
 )
 # 권한 거절 줄. 상태 코드는 괄호로 감싼 `(403)`만 본다(ApiException·`K8sRejectedError` 표기).
@@ -259,10 +266,13 @@ def operator_process(
     request: pytest.FixtureRequest,
     api_client: client.ApiClient,
     custom_api: client.CustomObjectsApi,
+    pg_schema: None,
 ) -> Iterator[Path]:
     """operator를 operator 서비스 계정 권한으로 하위 프로세스로 띄운다. 준비(liveness)될 때까지 기다린다.
 
     operator 로그 파일 경로를 돌려준다(실행 중에 읽어 내용을 확인할 수 있다).
+    operator는 테스트 DB에 붙는다. `pg_schema`가 먼저 스키마를 만든다(세션에 한 번이라 앞 모듈의 구간이 남는다.
+    구간을 확인하는 테스트는 CR uid로 거른다).
 
     실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다. 모듈의 `OPERATOR_ENV_OVERRIDES`
     (없으면 빈 dict)를 `OPERATOR_TEST_ENV` 위에 덮는다(모듈마다 operator 설정이 다를 수 있어 모듈마다 띄운다). 출력은 임시 파일로 받아

@@ -11,6 +11,8 @@
 - ▶ 3단계 T4 시작 — 반영 끝·삭제 끝에 구간 기록을 붙이고 operator가 DB에 붙는다
 - ✔ T4 완료 — 반영 서비스·삭제 handler·조립·startup DB 확인. `uv run pytest` 882개 통과. 잘못된 `DATABASE_URL`이면 operator가 `configure` 실패로 끝나고(exit 1), 개발 DB면 시작함을 직접 실행해 확인
 - ■ 3단계 완료 — 다음: 4단계 T5 (클러스터 테스트 DB), T6 (훑기 진입점)
+- ▶ 4단계 T5 시작 — operator가 DB 없이 뜨지 않으므로 클러스터 테스트의 operator를 테스트 DB에 붙인다
+- ✔ T5 완료 — 테스트 DB 준비를 `tests/pg_test_db.py`와 세션 fixture `pg_schema`(`tests/conftest.py`)로 옮기고, `operator_process`가 `DATABASE_URL`=테스트 DB를 넘긴다. 기본 882, 통합 50, 클러스터 91개 통과(약 4분 20초). 테스트 DB에 operator가 남긴 구간(deleted 4, failed 6, interrupted 2, stopped 3, 열림 1)으로 연결을 확인. `backend/CLAUDE.md`의 conftest 항목은 T8에서 고친다
 
 ## spec과 달라진 점
 - 지워지는 중인 Pod는 부르는 쪽이 아니라 `record` 안에서 거른다(PLAN은 부르는 쪽). 판단을 한곳에 둔다.

@@ -4,6 +4,7 @@ import pytest
 
 from src import main
 from tests.k8s_fakes import FakeK8sApiClient
+from tests.pg_test_db import reset_schema
 
 # 테스트 전용 JWT 키(32바이트 이상).
 TEST_JWT_SECRET_KEY = "test-jwt-secret-key-0123456789abcdef"
@@ -26,3 +27,11 @@ def fake_k8s_api_client(monkeypatch: pytest.MonkeyPatch) -> FakeK8sApiClient:
     fake = FakeK8sApiClient()
     monkeypatch.setattr(main, "build_k8s_api_client", lambda: fake)
     return fake
+
+
+# 세션에 한 번: PostgreSQL 테스트 DB의 스키마를 비우고 `alembic upgrade head`로 만든다.
+# 통합 테스트와 클러스터 테스트(operator가 붙는다)가 함께 쓰므로 여기 둔다(함께 돌려도 한 번).
+# sync fixture다(세션 스코프 async fixture는 함수 스코프 이벤트 루프와 맞지 않는다).
+@pytest.fixture(scope="session")
+def pg_schema() -> None:
+    reset_schema()
