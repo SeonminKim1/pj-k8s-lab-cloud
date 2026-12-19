@@ -5,6 +5,8 @@
 `docs/009-component-operator-tenant/spec.md` "kopf 설정"이다. handler는 `Tenant`·`Workspace`를 다룬다.
 """
 
+import asyncio
+import contextlib
 from typing import Any
 
 import kopf
@@ -23,6 +25,7 @@ from src.operators.tenant_handlers import (
     MEMO_TENANT_SERVICE,
     register_tenant_handlers,
 )
+from src.operators.usage_handlers import run_usage_sweep
 from src.operators.workspace_handlers import (
     MEMO_WORKSPACE_SERVICE,
     register_workspace_handlers,
@@ -30,6 +33,7 @@ from src.operators.workspace_handlers import (
 
 MEMO_API_CLIENT = "api_client"
 MEMO_ENGINE = "engine"
+MEMO_USAGE_SWEEP = "usage_sweep"
 
 SETTINGS = load_operator_settings()
 
@@ -75,11 +79,23 @@ async def configure(settings: kopf.OperatorSettings, memo: kopf.Memo, **_: Any) 
     memo[MEMO_WORKSPACE_SERVICE] = build_workspace_reconcile_service(
         api_client=api_client, settings=SETTINGS, metering=metering
     )
+    # CR이 사라진 열린 구간 훑기. startup 안에서 훑지 않고 태스크로 띄운다(첫 회차는 바로 돈다):
+    # 실패가 startup 밖으로 나가면 kopf가 startup을 다시 돌린다. 마지막에 띄워 앞 단계 실패 때 남지 않게 한다.
+    memo[MEMO_USAGE_SWEEP] = asyncio.create_task(
+        run_usage_sweep(service=metering, interval_s=SETTINGS.usage_sweep_interval_s),
+        name="usage-sweep",
+    )
 
 
 @kopf.on.cleanup()
 async def close(memo: kopf.Memo, **_: Any) -> None:
-    """종료 때 쿠버네티스 클라이언트와 DB 엔진을 닫는다."""
+    """종료 때 훑기 태스크를 멈추고 쿠버네티스 클라이언트와 DB 엔진을 닫는다."""
+    sweep: asyncio.Task[None] | None = memo.get(MEMO_USAGE_SWEEP)
+    if sweep is not None:
+        sweep.cancel()
+        # 취소를 기다린다(엔진을 닫기 전에 쿼리가 끝나게). 취소 예외는 여기서 끝낸다.
+        with contextlib.suppress(asyncio.CancelledError):
+            await sweep
     api_client = memo.get(MEMO_API_CLIENT)
     if api_client is not None:
         api_client.close()

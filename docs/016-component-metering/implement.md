@@ -13,7 +13,10 @@
 - ■ 3단계 완료 — 다음: 4단계 T5 (클러스터 테스트 DB), T6 (훑기 진입점)
 - ▶ 4단계 T5 시작 — operator가 DB 없이 뜨지 않으므로 클러스터 테스트의 operator를 테스트 DB에 붙인다
 - ✔ T5 완료 — 테스트 DB 준비를 `tests/pg_test_db.py`와 세션 fixture `pg_schema`(`tests/conftest.py`)로 옮기고, `operator_process`가 `DATABASE_URL`=테스트 DB를 넘긴다. 기본 882, 통합 50, 클러스터 91개 통과(약 4분 20초). 테스트 DB에 operator가 남긴 구간(deleted 4, failed 6, interrupted 2, stopped 3, 열림 1)으로 연결을 확인. `backend/CLAUDE.md`의 conftest 항목은 T8에서 고친다
+- ✔ T6 완료 — `operators/usage_handlers.py`(`run_usage_sweep`), startup이 태스크로 띄우고 cleanup이 취소·대기. 단위 2개, `uv run pytest` 884개 통과. 테스트 DB에 오래된 고아 구간을 넣고 operator를 띄워 약 1초 뒤 `interrupted`(끝 = 마지막 확인)로 닫힘을 직접 확인
+- ■ 4단계 완료 — 다음: 5단계 T7 (metering 클러스터 테스트)
 
 ## spec과 달라진 점
+- 훑기 전체의 실패 로그: PLAN은 "경고"였지만, 일시적 오류(DB·쿠버네티스 연결)만 경고이고 그 밖은 스택을 담은 에러다. 반영 중 구간 기록 실패와 같은 기준이다.
 - 지워지는 중인 Pod는 부르는 쪽이 아니라 `record` 안에서 거른다(PLAN은 부르는 쪽). 판단을 한곳에 둔다.
 - `is_transient_db_error`에 풀 대기 타임아웃(`sqlalchemy.exc.TimeoutError`)을 더했다. 다시 하면 될 수 있는 오류인데 `OperationalError`의 하위 클래스가 아니다(spec "에러/재시도 처리" 수정).
