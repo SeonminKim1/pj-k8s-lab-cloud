@@ -91,6 +91,7 @@ API가 없어 `ErrorEnum`은 없다. 저장소는 아래처럼 처리하고, 그
 | `open`에서 부분 유니크 위반(잠금이 있어 정상 흐름에서는 나지 않음) | 다시 조회해 열린 구간을 돌려준다 |
 | `open`에서 배타 제약 위반 | 그대로 올린다. 잠금과 당겨 올리기가 있으므로 나면 버그다 |
 | 모르는 `size`(enum이 아닌 값) | 타입이 `WorkspaceSize`라 호출 전에 막힌다. 단가가 없으면 `KeyError`(테스트가 막는다) |
+| 시간대 없는 시각(`started_at`·`observed_at`·`seen_at`·`ended_at`) | 트랜잭션을 열기 전에 `ValueError`. 어느 순간인지 모르므로 추정하지 않는다(쿠버네티스 시각은 모두 시간대가 있다) |
 | DB 연결 실패·타임아웃 | 그대로 올린다(`DATABASE_STATEMENT_TIMEOUT_MS`) |
 
 ## 의존 리소스
