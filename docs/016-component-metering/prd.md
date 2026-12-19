@@ -61,7 +61,7 @@ workspace가 떠도 사용 시간을 기록하는 곳이 없다. 그래서 과�
 ## 다른 기능에 넘기는 규칙(초안)
 | 기능 | 지켜야 할 것 |
 |---|---|
-| `component-idle-stop` | 이 기능은 `desiredState=Stopped`를 보면 `stopped`로 닫는다. `idle`로 남기려면 idle-stop이 `desiredState`를 바꾸기 전에 구간을 먼저 `idle`로 닫는다(닫기는 멱등이라 뒤의 `stopped`는 아무것도 바꾸지 않는다) |
+| `component-idle-stop` | 먼저 `idle`로 닫고 `desiredState`를 바꾸면 그 사이 옛 spec으로 돌던 반영이 구간을 다시 열 수 있다. 중지 사유를 `desiredState`와 같은 patch에 남겨 metering이 `Stopped`를 닫을 때 쓰게 하는 방법을 idle-stop에서 정한다(`docs/016-component-metering/spec.md`) |
 
 ## 관련 문서
 - `docs/015-domain-usage-segment/prd.md`

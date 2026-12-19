@@ -115,5 +115,10 @@ API가 없어 `ErrorEnum`은 없다. 저장소는 아래처럼 처리하고, 그
 |---|---|
 | `component-metering` | 시작 시각은 Pod Ready 전환 시각, `observed_at`은 관찰 시각을 넘긴다. 끝을 모르면 `close(ended_at=None)`. 열 때 당겨 올린 시작은 돌려받은 행에서 본다. DB 오류는 반영을 막지 않게 잡는다 |
 | `component-billing-daily` | 새로 닫힌 구간은 `closed_at`으로 찾는다(`ended_at`은 과거 값이 들어온다). 커밋 순서와 `closed_at` 순서가 조금 어긋날 수 있으므로 워터마크에 여유를 두고 다시 계산한다(집계는 멱등). 금액은 `unit_price × 초 / 3600`을 `Decimal`로 계산한다. 열린 구간은 집계하지 않는다 |
-| `component-idle-stop` | `close(reason=idle)`을 `desiredState`를 바꾸기 전에 부른다. 뒤의 `stopped` 닫기는 멱등이라 아무것도 바꾸지 않는다 |
+| `component-idle-stop` | 먼저 `idle`로 닫고 `desiredState`를 바꾸면 그 사이 옛 spec으로 돌던 반영이 구간을 다시 열 수 있다. 중지 사유를 `desiredState`와 같은 patch에 남겨 metering이 `Stopped`를 닫을 때 쓰게 하는 방법을 idle-stop에서 정한다(`docs/016-component-metering/spec.md`) |
 | 배포 | DB 계정이 그 DB의 소유자(CREATE 권한)여야 마이그레이션이 `btree_gist`를 켠다 |
+
+## 변경: component-metering (016)
+`open`의 규칙을 바꾼다(`docs/016-component-metering/spec.md` "열기 규칙").
+- 이 uid에 `deleted`로 닫힌 구간이 있으면 열지 않고 None을 돌려준다(반환 타입 `UsageSegment | None`).
+- 시작이 마지막 끝 시각보다 이르면 마지막 끝이 아니라 `max(관찰 시각, 마지막 끝)`으로 둔다. 마지막 끝으로 당겨 올리면 `Failed`로 닫은 구간이 회복할 때 Failed 기간이 다시 청구된다.
