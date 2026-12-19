@@ -89,7 +89,7 @@ status를 쓴 뒤(`_record`), 결과가 `GONE`이 아닐 때 부른다.
 ## 에러/재시도 처리
 | 상황 | 처리 |
 |---|---|
-| 반영 중 DB 오류(연결 실패, 타임아웃, 그 밖의 예외) | `record`가 잡는다. 하위 리소스 반영과 status 쓰기는 이미 끝났다. 일시적 오류(`sqlalchemy.exc.OperationalError`·`InterfaceError`)는 경고, 그 밖은 스택을 담은 에러 로그다. 반영 결과를 `PENDING`으로 바꿔 `OPERATOR_RETRY_S` 뒤 다시 맞춘다 |
+| 반영 중 DB 오류(연결 실패, 타임아웃, 그 밖의 예외) | `record`가 잡는다. 하위 리소스 반영과 status 쓰기는 이미 끝났다. 일시적 오류(`sqlalchemy.exc.OperationalError`·`InterfaceError`·풀 대기 `TimeoutError`)는 경고, 그 밖은 스택을 담은 에러 로그다. 반영 결과를 `PENDING`으로 바꿔 `OPERATOR_RETRY_S` 뒤 다시 맞춘다 |
 | 삭제 중 DB 오류 | `cleanup`이 그대로 올린다. 삭제 handler가 로그를 남기고 `OPERATOR_RETRY_S` 뒤 다시 한다. finalizer는 남는다 |
 | 훑기 중 DB·쿠버네티스 오류 | 구간 하나 단위로 잡아 경고 로그. 다음 주기에 다시 본다 |
 | operator 시작 때 DB 연결 실패 | startup에서 연결을 확인하고 실패하면 operator가 끝난다(재시작은 배포의 재시작 정책). 반영 중 끊김과 달리 설정 오류일 가능성이 크다 |

@@ -116,6 +116,11 @@ class PodState:
     waiting_reasons: tuple[str, ...]
     # 조건 `PodScheduled=False`, 사유 `Unschedulable`의 전환 시각. 아니면 None.
     unschedulable_since: datetime | None
+    # 조건 `Ready`의 전환 시각(초 단위). Ready면 Ready가 된 시각, 아니면 Ready를 잃은(처음부터 아니었던) 시각.
+    # 조건이 없으면 None. 사용 구간의 시작·끝 시각에 쓴다(component-metering).
+    ready_changed_at: datetime | None = None
+    # Pod 생성 시각(`creationTimestamp`). 끝 시각의 증거로 쓸 Pod를 가른다(component-metering).
+    created_at: datetime | None = None
 
 
 @dataclass(frozen=True)
@@ -462,11 +467,16 @@ def _pod_state(pod: Any) -> PodState:
         and c.state.waiting is not None
         and c.state.waiting.reason is not None
     )
+    ready_changed_at = next(
+        (c.last_transition_time for c in conditions if c.type == "Ready"), None
+    )
     return PodState(
         terminating=pod.metadata.deletion_timestamp is not None,
         ready=ready,
         waiting_reasons=waiting_reasons,
         unschedulable_since=unschedulable_since,
+        ready_changed_at=ready_changed_at,
+        created_at=pod.metadata.creation_timestamp,
     )
 
 

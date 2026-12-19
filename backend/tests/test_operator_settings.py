@@ -16,6 +16,7 @@ _ENV_NAMES = [
     "WORKSPACE_HOST_DOMAIN",
     "WORKSPACE_URL_SCHEME",
     "WORKSPACE_URL_PORT",
+    "OPERATOR_USAGE_SWEEP_INTERVAL_S",
 ]
 
 
@@ -42,6 +43,7 @@ def test_defaults() -> None:
         workspace_host_domain="127.0.0.1.sslip.io",
         workspace_url_scheme="http",
         workspace_url_port=8080,
+        usage_sweep_interval_s=300.0,
     )
 
 
@@ -60,6 +62,7 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WORKSPACE_HOST_DOMAIN", "lab.example.com")
     monkeypatch.setenv("WORKSPACE_URL_SCHEME", "https")
     monkeypatch.setenv("WORKSPACE_URL_PORT", "443")
+    monkeypatch.setenv("OPERATOR_USAGE_SWEEP_INTERVAL_S", "4")
     settings = load_operator_settings()
     assert settings.quota_cpu == "1500m"
     assert settings.quota_memory == "3G"
@@ -74,6 +77,7 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.workspace_host_domain == "lab.example.com"
     assert settings.workspace_url_scheme == "https"
     assert settings.workspace_url_port == 443
+    assert settings.usage_sweep_interval_s == 4.0
 
 
 # 포트를 비우면 scheme의 기본 포트(URL에 포트를 넣지 않는다)다.
@@ -146,9 +150,23 @@ def test_label_with_empty_value(monkeypatch: pytest.MonkeyPatch) -> None:
         ("WORKSPACE_URL_PORT", " 80"),
         ("WORKSPACE_URL_PORT", "٨٠"),
         ("WORKSPACE_URL_PORT", "80.0"),
+        ("OPERATOR_USAGE_SWEEP_INTERVAL_S", "0"),
+        ("OPERATOR_USAGE_SWEEP_INTERVAL_S", "nan"),
     ],
 )
 def test_invalid_values(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
     monkeypatch.setenv(name, value)
     with pytest.raises(RuntimeError, match=name):
+        load_operator_settings()
+
+
+# 훑기 주기는 반영 주기의 2배 이상이어야 한다(반영 중인 구간을 고아로 닫지 않게). 딱 2배는 받는다.
+def test_usage_sweep_interval_must_cover_two_reconciles(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("OPERATOR_RECONCILE_INTERVAL_S", "60")
+    monkeypatch.setenv("OPERATOR_USAGE_SWEEP_INTERVAL_S", "120")
+    assert load_operator_settings().usage_sweep_interval_s == 120.0
+    monkeypatch.setenv("OPERATOR_USAGE_SWEEP_INTERVAL_S", "119.9")
+    with pytest.raises(RuntimeError, match="OPERATOR_USAGE_SWEEP_INTERVAL_S"):
         load_operator_settings()

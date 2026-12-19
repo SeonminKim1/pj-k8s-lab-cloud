@@ -28,6 +28,10 @@ DEFAULT_INGRESS_POD_LABEL = "app.kubernetes.io/name=traefik"
 DEFAULT_RECONCILE_INTERVAL_S = "60"
 DEFAULT_RETRY_S = "2"
 DEFAULT_UNSCHEDULABLE_TIMEOUT_S = "300"
+DEFAULT_USAGE_SWEEP_INTERVAL_S = "300"
+# 훑기 주기는 반영 주기의 이 배수 이상이어야 한다. 반영 중인 workspace의 구간은 마지막 확인 시각이
+# 반영 주기마다 오르므로, 훑기의 "오래됨" 기준(= 훑기 주기)이 이보다 길면 반영 중인 구간을 닫지 않는다.
+USAGE_SWEEP_MIN_RECONCILE_MULTIPLE = 2
 # 접속 URL 기본값은 로컬 k3d(로드밸런서 8080 → Traefik 80)다.
 DEFAULT_WORKSPACE_HOST_DOMAIN = "127.0.0.1.sslip.io"
 DEFAULT_WORKSPACE_URL_SCHEME = "http"
@@ -64,6 +68,9 @@ class OperatorSettings:
     workspace_host_domain: str
     workspace_url_scheme: str
     workspace_url_port: int | None
+    # 고아 사용 구간 훑기 주기이자 "마지막 확인이 이보다 오래됨" 기준(component-metering).
+    # 기본값을 둬 설정을 직접 만드는 테스트가 이 값을 몰라도 되게 한다.
+    usage_sweep_interval_s: float = float(DEFAULT_USAGE_SWEEP_INTERVAL_S)
 
 
 def _quantity(name: str, default: str) -> str:
@@ -146,6 +153,20 @@ def _optional_port(name: str, default: str) -> int | None:
 
 def load_operator_settings() -> OperatorSettings:
     """환경 변수를 읽어 설정을 만든다. 하나라도 틀리면 RuntimeError."""
+    reconcile_interval_s = _positive_seconds(
+        "OPERATOR_RECONCILE_INTERVAL_S", DEFAULT_RECONCILE_INTERVAL_S
+    )
+    usage_sweep_interval_s = _positive_seconds(
+        "OPERATOR_USAGE_SWEEP_INTERVAL_S", DEFAULT_USAGE_SWEEP_INTERVAL_S
+    )
+    if (
+        usage_sweep_interval_s
+        < reconcile_interval_s * USAGE_SWEEP_MIN_RECONCILE_MULTIPLE
+    ):
+        raise RuntimeError(
+            "OPERATOR_USAGE_SWEEP_INTERVAL_S는 OPERATOR_RECONCILE_INTERVAL_S의 "
+            f"{USAGE_SWEEP_MIN_RECONCILE_MULTIPLE}배 이상이어야 합니다."
+        )
     return OperatorSettings(
         quota_cpu=_quantity("TENANT_QUOTA_CPU", DEFAULT_QUOTA_CPU),
         quota_memory=_quantity("TENANT_QUOTA_MEMORY", DEFAULT_QUOTA_MEMORY),
@@ -153,9 +174,7 @@ def load_operator_settings() -> OperatorSettings:
         quota_pvc=_positive_int("TENANT_QUOTA_PVC", DEFAULT_QUOTA_PVC),
         ingress_namespace=_namespace("INGRESS_NAMESPACE", DEFAULT_INGRESS_NAMESPACE),
         ingress_pod_label=_label("INGRESS_POD_LABEL", DEFAULT_INGRESS_POD_LABEL),
-        reconcile_interval_s=_positive_seconds(
-            "OPERATOR_RECONCILE_INTERVAL_S", DEFAULT_RECONCILE_INTERVAL_S
-        ),
+        reconcile_interval_s=reconcile_interval_s,
         retry_s=_positive_seconds("OPERATOR_RETRY_S", DEFAULT_RETRY_S),
         request_timeout_s=load_k8s_request_timeout(),
         unschedulable_timeout_s=_positive_seconds(
@@ -172,4 +191,5 @@ def load_operator_settings() -> OperatorSettings:
         workspace_url_port=_optional_port(
             "WORKSPACE_URL_PORT", DEFAULT_WORKSPACE_URL_PORT
         ),
+        usage_sweep_interval_s=usage_sweep_interval_s,
     )

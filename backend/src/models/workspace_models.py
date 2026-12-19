@@ -146,6 +146,10 @@ class Workspace(BaseModel):
     generation: int = Field(description="spec이 바뀌거나 삭제가 시작되면 오른다")
     created_at: AwareDatetime = Field(description="생성 시각(UTC, 초 단위)")
     deleting: bool = Field(description="정리 중(deletionTimestamp 있음)이면 True")
+    deletion_timestamp: AwareDatetime | None = Field(
+        default=None,
+        description="삭제가 시작된 시각(`deletionTimestamp`, UTC, 초 단위). 삭제로 닫는 사용 구간의 끝 시각",
+    )
     spec: WorkspaceSpec
     status: WorkspaceStatus = Field(default_factory=WorkspaceStatus)
 
@@ -160,6 +164,7 @@ class Workspace(BaseModel):
             generation=metadata["generation"],
             created_at=metadata["creationTimestamp"],
             deleting=metadata.get("deletionTimestamp") is not None,
+            deletion_timestamp=metadata.get("deletionTimestamp"),
             spec=WorkspaceSpec.model_validate(obj["spec"]),
             # status가 없거나 null이면 빈 status다.
             status=WorkspaceStatus.model_validate(obj.get("status") or {}),
