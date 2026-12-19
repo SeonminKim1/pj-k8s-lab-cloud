@@ -3,6 +3,8 @@
 ## 진행 기록
 - ▶ 1단계 (병렬) T1, T2 시작 — 응답에 `url`·상세 `token`을 더하고, Secret 읽기를 읽기 전용 클래스로 나눈다. 확인은 T1 → T2 순서로 받는다.
 - ✔ T1 완료 — `schemas/workspace_response.py`(`url`, `WorkspaceDetailResponse`, example), `test_workspace_schemas.py`. 생성 응답이 `url: null`을 갖게 되어 `test_workspace_router.py`의 기대값 한 줄을 고쳤다. 테스트 806개 통과.
+- ✔ T2 완료 — `services/k8s_service.py`(`call_converted` 추출, `K8sSecretService`, `K8sService`가 주입받아 넘겨줌), `core/dependencies.py`(`build_k8s_secret_service`), `workspace_access.py` 주석. 토큰 테스트를 `K8sSecretService`로 옮기고 읽기 실패의 메시지 지우기 테스트를 더했다. 단위 809개, `tests/k8s/test_workspace_notebook.py` 3개 통과(operator 회귀 없음).
+- ■ 1단계 완료 — 다음: 2단계 T3(상세가 토큰을 읽어 `WorkspaceDetailResponse`를 돌려줌).
 
 ## spec과 달라진 점
 - 없음.

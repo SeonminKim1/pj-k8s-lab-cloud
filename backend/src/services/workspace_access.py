@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 
 # 호스트 앞 label: `w` + CR uid의 SHA-256 앞 16자. 이름·유저 ID를 넣지 않는다(인증서 공개 기록·DNS에 남는다).
 _HOST_HASH_LENGTH = 16
-# 토큰 Secret의 데이터 키. 렌더러(Secret·secretKeyRef)와 조회(`K8sService.get_secret_token`)가 함께 쓴다.
+# 토큰 Secret의 데이터 키. 렌더러(Secret·secretKeyRef)와 조회(`K8sSecretService.get_secret_token`)가 함께 쓴다.
 TOKEN_SECRET_KEY = "token"
 # `secrets.token_urlsafe(32)`의 결과 형식(256비트 → base64url 43자).
 _TOKEN_BYTES = 32

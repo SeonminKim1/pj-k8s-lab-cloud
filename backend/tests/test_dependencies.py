@@ -33,7 +33,7 @@ from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
-from src.services.k8s_service import K8sService
+from src.services.k8s_service import K8sSecretService, K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
@@ -172,6 +172,9 @@ def test_build_tenant_service() -> None:
     assert k8s._apps.api_client is api_client
     assert k8s._networking.api_client is api_client
     assert k8s._rbac.api_client is api_client
+    assert isinstance(k8s._secrets, K8sSecretService)
+    assert k8s._secrets._core.api_client is api_client
+    assert k8s._secrets._timeout == 2.5
     assert service._tenants._api.api_client is api_client
     assert service._tenants._timeout == 2.5
 
