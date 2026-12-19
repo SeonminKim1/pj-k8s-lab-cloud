@@ -127,7 +127,7 @@
 | 테이블 | 주요 컬럼 | 제약 |
 |---|---|---|
 | `users` | id(유저 ID), email, password_hash, created_at | 기본 키 `pk_users`, email 유니크 `uq_users_email` |
-| `usage_segments` | id, workspace_uid, owner_id, workspace_name, size, unit_price, started_at, ended_at, end_reason(`stopped`/`idle`/`deleted`/`failed`) | `(workspace_uid) WHERE ended_at IS NULL` 부분 유니크 → 열린 구간은 workspace당 하나 |
+| `usage_segments` | id, workspace_uid, owner_id, workspace_name, size, unit_price, started_at, last_seen_at, ended_at, closed_at, end_reason(`stopped`/`idle`/`deleted`/`failed`/`interrupted`) | `(workspace_uid) WHERE ended_at IS NULL` 부분 유니크 → 열린 구간은 workspace당 하나 |
 | `daily_usage` | owner_id, workspace_uid, date, seconds, amount(`NUMERIC`) | `(owner_id, workspace_uid, date)` 유니크 → `ON CONFLICT` upsert |
 
 workspace 목록·상태는 DB에 복제하지 않는다. 컬럼·인덱스 확정은 기능 SPEC·PLAN에서 하고, 달라지면 이 표를 고친다.
