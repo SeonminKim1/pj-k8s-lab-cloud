@@ -4,8 +4,24 @@
 - 마이그레이션 파일은 이 모듈을 import하지 않는다(정의가 바뀌면 옛 마이그레이션이 새 모양을 만든다).
 """
 
-from sqlalchemy import Column, MetaData, String, Table, Text
-from sqlalchemy.dialects.postgresql import TIMESTAMP
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    Column,
+    Identity,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    func,
+    literal_column,
+)
+from sqlalchemy.dialects.postgresql import TIMESTAMP, ExcludeConstraint
+
+from src.models.usage_segment_models import UsageEndReason
+from src.models.workspace_models import WorkspaceSize
 
 # 제약·인덱스 이름 규칙(Alembic 권장 규칙 전체). 저장소가 충돌한 제약을 이름으로 구분하고,
 # downgrade의 drop_constraint도 이름이 필요하므로 DB가 이름을 자동으로 붙이지 않게 모두 정한다.
@@ -31,3 +47,78 @@ users = Table(
     # 범용 DateTime에는 precision이 없어 TIMESTAMP(3)을 직접 쓴다. 값은 앱이 밀리초로 잘라 넣는다.
     Column("created_at", TIMESTAMP(timezone=True, precision=3), nullable=False),
 )
+
+
+def _in_values(column: str, values: list[str]) -> str:
+    """CHECK 식 `column IN ('a', 'b')`. 값 목록은 enum에서 만든다(마이그레이션 `0002`는 같은 값을 직접 적는다)."""
+    quoted = ", ".join(f"'{value}'" for value in values)
+    return f"{column} IN ({quoted})"
+
+
+# 사용 구간(`docs/015-domain-usage-segment/spec.md`). 정합성은 앱이 아니라 아래 제약이 지킨다.
+# CHECK·부분 인덱스의 WHERE·배타 제약의 식은 Alembic 비교가 보지 않는다. DB 정의의 기준은 마이그레이션
+# `0002`이고(`tests/integration/test_migrations.py`가 DB의 정의 문자열과 비교한다), 여기의 제약은
+# 코드만 보고 스키마를 알 수 있게 남긴 문서 역할이다(`create_all`은 쓰지 않는다).
+_TS = TIMESTAMP(timezone=True, precision=3)
+usage_segments = Table(
+    "usage_segments",
+    metadata,
+    Column("id", BigInteger, Identity(), primary_key=True),
+    # CR uid(UUID 문자열). 외래 키는 두지 않는다(과금 기록은 유저와 따로 남는다).
+    Column("workspace_uid", String(36), nullable=False),
+    Column("owner_id", String(58), nullable=False),
+    Column("workspace_name", String(30), nullable=False),
+    Column("size", String(16), nullable=False),
+    Column("unit_price", Integer, nullable=False),
+    Column("started_at", _TS, nullable=False),
+    Column("last_seen_at", _TS, nullable=False),
+    Column("ended_at", _TS, nullable=True),
+    Column("end_reason", String(16), nullable=True),
+    Column("closed_at", _TS, nullable=True),
+    # CHECK 이름은 `ck` 규칙이 `ck_usage_segments_` 접두사를 붙이므로 짧은 이름만 준다.
+    CheckConstraint(
+        "(ended_at IS NULL) = (end_reason IS NULL) "
+        "AND (ended_at IS NULL) = (closed_at IS NULL)",
+        name="closed_together",
+    ),
+    CheckConstraint("ended_at >= started_at", name="ended_after_start"),
+    CheckConstraint("last_seen_at >= started_at", name="seen_after_start"),
+    CheckConstraint(
+        _in_values("end_reason", [reason.value for reason in UsageEndReason]),
+        name="end_reason",
+    ),
+    CheckConstraint(
+        _in_values("size", [size.value for size in WorkspaceSize]), name="size"
+    ),
+    CheckConstraint("unit_price >= 0", name="unit_price"),
+)
+# 같은 workspace의 구간끼리 시간이 겹치지 않는다. 열린 구간은 끝이 무한대다. `btree_gist` 확장이 필요하다.
+usage_segments.append_constraint(
+    ExcludeConstraint(
+        (usage_segments.c.workspace_uid, "="),
+        (
+            func.tstzrange(
+                usage_segments.c.started_at,
+                usage_segments.c.ended_at,
+                literal_column("'[)'"),
+            ),
+            "&&",
+        ),
+        name="ex_usage_segments_no_overlap",
+        using="gist",
+    )
+)
+# 열린 구간은 workspace당 하나. `ix` 규칙을 타지 않게 이름을 직접 준다.
+Index(
+    "uq_usage_segments_open",
+    usage_segments.c.workspace_uid,
+    unique=True,
+    postgresql_where=usage_segments.c.ended_at.is_(None),
+)
+# 마지막 끝 시각 조회(겹침 방지)와 새로 닫힌 구간 찾기(집계).
+Index(
+    "ix_usage_segments_workspace_uid",
+    usage_segments.c.workspace_uid,
+    usage_segments.c.ended_at,
+)
+Index("ix_usage_segments_closed_at", usage_segments.c.closed_at)
