@@ -20,14 +20,17 @@ from src.schemas.workspace_request import (
     CreateWorkspaceRequest,
 )
 from src.schemas.workspace_response import (
+    WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
     DesiredStateValue,
+    WorkspaceDetailResponse,
     WorkspaceListResponse,
     WorkspaceResponse,
     WorkspaceStatusValue,
     response_status,
 )
+from src.services.workspace_access import is_token
 
 _CREATED = datetime(2026, 12, 17, 9, 30, 0, tzinfo=UTC)
 
@@ -38,6 +41,7 @@ def _workspace(
     reason: str | None = None,
     deleting: bool = False,
     desired_state: WorkspaceDesiredState = WorkspaceDesiredState.RUNNING,
+    url: str | None = None,
 ) -> Workspace:
     return Workspace(
         name="ml-practice",
@@ -51,7 +55,7 @@ def _workspace(
             size=WorkspaceSize.MEDIUM,
             desired_state=desired_state,
         ),
-        status=WorkspaceStatus(phase=phase, reason=reason),
+        status=WorkspaceStatus(phase=phase, reason=reason, url=url),
     )
 
 
@@ -107,8 +111,51 @@ def test_from_workspace() -> None:
         "desired_state": "stopped",
         "status": "pending",
         "reason": None,
+        "url": None,
         "created_at": "2026-12-17T09:30:00.000Z",
     }
+
+
+_URL = "http://w0123456789abcdef.127.0.0.1.sslip.io:8080/"
+_TOKEN = "t" * 43
+
+
+# url은 status.url을 그대로 싣는다. 상태와 상관없이 실리고, 정리 중이어도 같다.
+@pytest.mark.parametrize(
+    ("phase", "deleting"),
+    [
+        (None, False),
+        (WorkspacePhase.RUNNING, False),
+        (WorkspacePhase.STOPPED, False),
+        (WorkspacePhase.FAILED, False),
+        (WorkspacePhase.RUNNING, True),
+    ],
+)
+def test_url_regardless_of_status(phase: WorkspacePhase | None, deleting: bool) -> None:
+    workspace = _workspace(phase=phase, deleting=deleting, url=_URL)
+    assert WorkspaceResponse.from_workspace(workspace).url == _URL
+
+
+# 상세는 목록 항목의 필드 전부에 token을 더한다. 토큰이 없으면 null이다.
+@pytest.mark.parametrize("token", [_TOKEN, None])
+def test_detail_adds_token(token: str | None) -> None:
+    workspace = _workspace(phase=WorkspacePhase.RUNNING, url=_URL)
+    detail = WorkspaceDetailResponse.from_workspace_with_token(workspace, token=token)
+    base = WorkspaceResponse.from_workspace(workspace).model_dump(mode="json")
+    assert detail.model_dump(mode="json") == {**base, "token": token}
+
+
+# 토큰 원문은 repr에 나오지 않는다(예외·디버그 출력으로 새지 않게).
+def test_detail_repr_hides_token() -> None:
+    workspace = _workspace(phase=WorkspacePhase.RUNNING, url=_URL)
+    detail = WorkspaceDetailResponse.from_workspace_with_token(workspace, token=_TOKEN)
+    assert _TOKEN not in repr(detail)
+    assert _TOKEN not in str(detail)
+
+
+# 목록 항목 모델에는 token 필드가 없다(토큰은 상세에만).
+def test_list_item_has_no_token() -> None:
+    assert "token" not in WorkspaceResponse.model_fields
 
 
 # reason은 응답 상태가 failed일 때만 나간다. 정리 중이면 phase가 Failed여도 null이다.
@@ -197,6 +244,9 @@ def test_response_examples_are_valid() -> None:
     assert response.model_dump(mode="json") == WORKSPACE_RESPONSE_EXAMPLE
     listing = WorkspaceListResponse.model_validate(WORKSPACE_LIST_RESPONSE_EXAMPLE)
     assert listing.model_dump(mode="json") == WORKSPACE_LIST_RESPONSE_EXAMPLE
+    detail = WorkspaceDetailResponse.model_validate(WORKSPACE_DETAIL_RESPONSE_EXAMPLE)
+    assert detail.model_dump(mode="json") == WORKSPACE_DETAIL_RESPONSE_EXAMPLE
+    assert is_token(WORKSPACE_DETAIL_RESPONSE_EXAMPLE["token"])
 
 
 # Failed인데 operator가 reason을 아직 쓰지 않았으면 null이다.

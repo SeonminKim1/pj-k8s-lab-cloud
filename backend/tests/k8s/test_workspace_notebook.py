@@ -1,15 +1,18 @@
 """operator가 만든 노트북에 Traefik(로컬 k3d 8080)을 거쳐 토큰으로 접속되는지 확인한다.
 
 기준: `docs/013-domain-workspace-notebook/spec.md`, 시나리오는 `plan.md` "클러스터 테스트" 1~5.
+상세 API(API 서비스 계정 권한)로 받은 URL·토큰으로 여는 것은 `docs/014-api-workspace-access/spec.md` "테스트 범위".
 6(삭제 뒤 Ingress·Secret 없음)은 `test_operator_workspace.py`의 삭제 테스트가 본다(`_children`에 두 kind가 있다).
 요청은 `127.0.0.1:8080`에 `status.url`의 호스트를 `Host` 헤더로 붙여 보낸다(DNS에 기대지 않는다).
 """
 
+import asyncio
 import base64
 import json
 import socket
 import time
 import uuid
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
@@ -19,7 +22,14 @@ import urllib3
 import websocket
 from kubernetes import client
 
+from src.core.dependencies import (
+    build_k8s_secret_service,
+    build_tenant_repository,
+    build_workspace_repository,
+)
+from src.models.user_models import User
 from src.services.workspace_access import TOKEN_SECRET_KEY, token_hash
+from src.services.workspace_service import WorkspaceService
 from src.services.workspace_templates import TOKEN_HASH_ANNOTATION, WORKSPACE_LABEL
 from tests.k8s.conftest import wait_until
 from tests.k8s.test_operator_workspace import (
@@ -211,6 +221,54 @@ def test_token_access(
         ),
     }
     assert [place for place, text in places.items() if token in text] == []
+
+
+# api-workspace-access: API 서비스 계정 권한의 상세가 URL·토큰을 주고, `{url}lab?token={token}`으로 JupyterLab이 열린다.
+def test_detail_api_opens_lab(
+    api_sa_client: client.ApiClient,
+    custom_api: client.CustomObjectsApi,
+    core_api: client.CoreV1Api,
+    tenant_name: str,
+    user_namespace: str,
+) -> None:
+    host, token = _start_running(custom_api, core_api, user_namespace)
+    service = WorkspaceService(
+        workspaces=build_workspace_repository(api_sa_client, 5.0),
+        tenants=build_tenant_repository(api_sa_client, 5.0),
+        secrets=build_k8s_secret_service(api_sa_client, 5.0),
+    )
+    owner = User(
+        id=tenant_name,
+        email=f"{tenant_name}@example.com",
+        password_hash="unused",
+        created_at=datetime.now(UTC),
+    )
+
+    detail = asyncio.run(service.get_workspace(owner=owner, name=NAME))
+
+    assert (detail.status, detail.url, detail.token) == (
+        "running",
+        _status(custom_api, user_namespace)["url"],
+        token,
+    )
+    assert detail.url is not None and detail.token is not None
+    url = urlsplit(detail.url)
+    assert url.hostname == host
+    # 콘솔이 여는 링크 그대로. 로컬은 127.0.0.1:8080(Traefik)에 Host 헤더로 보낸다.
+    lab = _http.request(
+        "GET",
+        f"http://{TRAEFIK}{url.path}lab?token={detail.token}",
+        headers={"Host": host},
+        redirect=False,
+    )
+    assert lab.status == 200, lab.status
+    assert b"jupyter" in lab.data.lower()
+    # 토큰 없이 열면 로그인 화면으로 보낸다(같은 경로가 토큰으로만 열린다).
+    anonymous = _http.request(
+        "GET", f"http://{TRAEFIK}{url.path}lab", headers={"Host": host}, redirect=False
+    )
+    assert anonymous.status == 302, anonymous.status
+    assert "login" in anonymous.headers["location"]
 
 
 # 4. 중지 → 시작 뒤에도 같은 토큰으로 들어간다.

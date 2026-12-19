@@ -24,7 +24,7 @@ from src.repository.tenant_repository import TenantRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
-from src.services.k8s_service import K8sService
+from src.services.k8s_service import K8sSecretService, K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
@@ -55,6 +55,15 @@ def build_workspace_repository(
     return WorkspaceRepository(CustomObjectsApi(api_client), request_timeout_s)
 
 
+def build_k8s_secret_service(
+    api_client: ApiClient, request_timeout_s: float
+) -> K8sSecretService:
+    """토큰 Secret 읽기 전용 래퍼. API(상세)와 operator(`K8sService` 안)가 쓴다."""
+    return K8sSecretService(
+        core=CoreV1Api(api_client), request_timeout_s=request_timeout_s
+    )
+
+
 def build_k8s_service(api_client: ApiClient, settings: OperatorSettings) -> K8sService:
     """operator의 하위 리소스 래퍼. tenant·workspace 반영 서비스가 함께 쓴다."""
     return K8sService(
@@ -62,6 +71,7 @@ def build_k8s_service(api_client: ApiClient, settings: OperatorSettings) -> K8sS
         apps=AppsV1Api(api_client),
         networking=NetworkingV1Api(api_client),
         rbac=RbacAuthorizationV1Api(api_client),
+        secrets=build_k8s_secret_service(api_client, settings.request_timeout_s),
         request_timeout_s=settings.request_timeout_s,
     )
 
@@ -150,12 +160,21 @@ def get_workspace_repository(
     return build_workspace_repository(api_client, request_timeout_s)
 
 
+def get_k8s_secret_service(
+    api_client: Annotated[ApiClient, Depends(get_k8s_api_client)],
+    request_timeout_s: Annotated[float, Depends(get_k8s_request_timeout)],
+) -> K8sSecretService:
+    """요청마다 쓰는 토큰 Secret 읽기 래퍼(상세 응답의 토큰)."""
+    return build_k8s_secret_service(api_client, request_timeout_s)
+
+
 def get_workspace_service(
     workspaces: Annotated[WorkspaceRepository, Depends(get_workspace_repository)],
     tenants: Annotated[TenantRepository, Depends(get_tenant_repository)],
+    secrets: Annotated[K8sSecretService, Depends(get_k8s_secret_service)],
 ) -> WorkspaceService:
     """workspace 서비스. 현재 유저 의존성과 따로 쿠버네티스 클라이언트에 의존한다."""
-    return WorkspaceService(workspaces=workspaces, tenants=tenants)
+    return WorkspaceService(workspaces=workspaces, tenants=tenants, secrets=secrets)
 
 
 def get_auth_settings(request: Request) -> AuthSettings:

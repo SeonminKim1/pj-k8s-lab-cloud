@@ -13,8 +13,10 @@ from src.schemas.workspace_request import (
     WorkspaceNamePath,
 )
 from src.schemas.workspace_response import (
+    WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
+    WorkspaceDetailResponse,
     WorkspaceListResponse,
     WorkspaceResponse,
 )
@@ -22,6 +24,8 @@ from src.services.workspace_service import WorkspaceService
 
 # 에러 code 목록의 기준은 기능 문서의 에러 표다.
 _ERRORS_DOC = "에러 code: `docs/010-api-workspace/spec.md`"
+# 상세의 접속 값(url·token) 규칙과 Secret 조회 실패(500)는 그 기능 문서에 있다.
+_ACCESS_DOC = "접속 값 규칙: `docs/014-api-workspace-access/spec.md`"
 # 중지·시작의 에러 code 목록은 그 기능 문서에 있다.
 _LIFECYCLE_ERRORS_DOC = "에러 code: `docs/012-api-workspace-lifecycle/spec.md`"
 
@@ -87,20 +91,31 @@ async def list_workspaces(
     "/{name}",
     summary="workspace 상세",
     description=(
-        "자기 workspace 하나를 돌려준다. 없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 "
-        f"같은 404다. {_ERRORS_DOC}"
+        "자기 workspace 하나와 노트북 토큰을 돌려준다. `{url}lab?token={token}`으로 연다. "
+        "토큰은 이 응답에만 있고, 아직 없으면 null이다. 응답은 캐시하지 않는다(`Cache-Control: no-store`). "
+        "없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 "
+        f"같은 404다. {_ERRORS_DOC}, {_ACCESS_DOC}"
     ),
     responses={
-        200: {"content": {"application/json": {"example": WORKSPACE_RESPONSE_EXAMPLE}}},
+        200: {
+            "content": {
+                "application/json": {"example": WORKSPACE_DETAIL_RESPONSE_EXAMPLE}
+            }
+        },
         **ERROR_404,
     },
 )
 async def get_workspace(
     user: CurrentUser,
     name: WorkspaceNamePath,
+    response: Response,
     workspace_service: Annotated[WorkspaceService, Depends(get_workspace_service)],
-) -> WorkspaceResponse:
-    return await workspace_service.get_workspace(owner=user, name=name)
+) -> WorkspaceDetailResponse:
+    # 반환 타입이 응답 모델이다. `WorkspaceResponse`로 두면 FastAPI가 token을 걸러 낸다.
+    detail = await workspace_service.get_workspace(owner=user, name=name)
+    # 토큰이 든 200 응답만 브라우저·프록시 캐시에 남기지 않는다(404·500 본문에는 토큰이 없다).
+    response.headers["Cache-Control"] = "no-store"
+    return detail
 
 
 @router.delete(

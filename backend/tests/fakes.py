@@ -177,6 +177,7 @@ class FakeWorkspaceRepository:
         reason: str | None = None,
         deleting: bool = False,
         created_at: datetime | None = None,
+        url: str | None = None,
     ) -> Workspace:
         """테스트가 CR을 직접 넣는다(operator가 쓴 status·정리 중 상태 포함)."""
         workspace = Workspace(
@@ -187,7 +188,7 @@ class FakeWorkspaceRepository:
             created_at=created_at or self._tick(),
             deleting=deleting,
             spec=spec,
-            status=WorkspaceStatus(phase=phase, reason=reason),
+            status=WorkspaceStatus(phase=phase, reason=reason, url=url),
         )
         self._namespace(owner_id).workspaces[name] = workspace
         return workspace
@@ -271,3 +272,24 @@ class FakeWorkspaceRepository:
     def _tick(self) -> datetime:
         self._clock += timedelta(seconds=1)
         return self._clock
+
+
+class FakeSecretService:
+    """메모리 토큰 Secret 읽기(`K8sSecretService` 대역). 소유·형식 판정은 실제 클래스의 테스트가 본다.
+
+    `tokens`의 키는 (네임스페이스, 이름, 소유 CR uid)다. uid가 다르면 남의 Secret처럼 None이다.
+    `error`를 넣으면 읽을 때 그 예외를 올린다(403·일시적 오류).
+    """
+
+    def __init__(self) -> None:
+        self.tokens: dict[tuple[str, str, str], str] = {}
+        self.error: Exception | None = None
+        self.calls: list[tuple[str, str, str]] = []
+
+    async def get_secret_token(
+        self, *, namespace: str, name: str, owner_uid: str
+    ) -> str | None:
+        self.calls.append((namespace, name, owner_uid))
+        if self.error is not None:
+            raise self.error
+        return self.tokens.get((namespace, name, owner_uid))

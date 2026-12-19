@@ -19,8 +19,14 @@ from src.repository.tenant_repository import TenantRepository
 from src.repository.workspace_repository import WorkspaceNotFound, WorkspaceRepository
 from src.schemas.workspace_request import CreateWorkspaceRequest
 from src.schemas.workspace_response import WorkspaceStatusValue
+from src.services.k8s_service import (
+    K8sRejectedError,
+    K8sSecretService,
+    K8sTransientError,
+)
 from src.services.workspace_service import WorkspaceService
 from tests.fakes import (
+    FakeSecretService,
     FakeTenantRepository,
     FakeWorkspaceRepository,
     NamespaceState,
@@ -52,12 +58,20 @@ def tenants() -> FakeTenantRepository:
 
 
 @pytest.fixture
+def secrets() -> FakeSecretService:
+    return FakeSecretService()
+
+
+@pytest.fixture
 def service(
-    workspaces: FakeWorkspaceRepository, tenants: FakeTenantRepository
+    workspaces: FakeWorkspaceRepository,
+    tenants: FakeTenantRepository,
+    secrets: FakeSecretService,
 ) -> WorkspaceService:
     return WorkspaceService(
         workspaces=cast(WorkspaceRepository, workspaces),
         tenants=cast(TenantRepository, tenants),
+        secrets=cast(K8sSecretService, secrets),
     )
 
 
@@ -389,6 +403,85 @@ async def test_get(
     assert (response.status, response.reason) == ("failed", "quota_exceeded")
 
 
+_URL = "http://w0123456789abcdef.127.0.0.1.sslip.io:8080/"
+_TOKEN = "t" * 43
+
+
+# 상세: url은 CR에서, 토큰은 유저 네임스페이스의 같은 이름 Secret에서 이 CR uid로 소유를 확인해 읽는다.
+async def test_get_with_token(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    secrets: FakeSecretService,
+) -> None:
+    workspace = workspaces.put(
+        owner_id=_OWNER.id,
+        name="ml-practice",
+        spec=_SPEC,
+        phase=WorkspacePhase.RUNNING,
+        url=_URL,
+    )
+    key = (workspace.namespace, "ml-practice", workspace.uid)
+    secrets.tokens[key] = _TOKEN
+
+    response = await service.get_workspace(owner=_OWNER, name="ml-practice")
+
+    assert (response.url, response.token) == (_URL, _TOKEN)
+    assert secrets.calls == [key]
+
+
+# 상세: 쓸 수 있는 토큰이 없으면(없음·남의 것·옛 CR 소유) null이고 나머지는 그대로다.
+# 같은 이름을 다시 만든 경합: 옛 CR uid 소유의 Secret은 새 CR의 토큰이 아니다.
+async def test_get_without_token(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    secrets: FakeSecretService,
+) -> None:
+    workspace = workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC)
+    secrets.tokens[(workspace.namespace, "ml-practice", "uid-old")] = _TOKEN
+
+    response = await service.get_workspace(owner=_OWNER, name="ml-practice")
+
+    assert (response.status, response.url, response.token) == ("pending", None, None)
+
+
+# 상세: Secret 읽기 실패(403·일시적 오류)는 null로 숨기지 않고 그대로 올린다(전역 핸들러가 500).
+@pytest.mark.parametrize(
+    "error",
+    [
+        K8sRejectedError(status=403, kind="Secret", name="ml-practice", message=""),
+        K8sTransientError("Secret ml-practice 요청 실패(503): "),
+    ],
+)
+async def test_get_secret_errors_propagate(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    secrets: FakeSecretService,
+    error: Exception,
+) -> None:
+    workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC)
+    secrets.error = error
+
+    with pytest.raises(type(error)):
+        await service.get_workspace(owner=_OWNER, name="ml-practice")
+
+
+# 목록·생성·중지·시작은 Secret을 읽지 않는다(토큰은 상세에만). 목록에는 url이 실린다.
+async def test_only_detail_reads_secret(
+    service: WorkspaceService,
+    workspaces: FakeWorkspaceRepository,
+    secrets: FakeSecretService,
+) -> None:
+    workspaces.put(owner_id=_OWNER.id, name="ml-practice", spec=_SPEC, url=_URL)
+
+    listing = await service.list_workspaces(owner=_OWNER, status=None)
+    await service.create(owner=_OWNER, request=_request(name="second"))
+    await service.stop_workspace(owner=_OWNER, name="ml-practice")
+    await service.start_workspace(owner=_OWNER, name="ml-practice")
+
+    assert [item.url for item in listing.items] == [_URL]
+    assert secrets.calls == []
+
+
 # 삭제: CR을 지운다.
 async def test_delete(
     service: WorkspaceService, workspaces: FakeWorkspaceRepository
@@ -408,6 +501,7 @@ async def test_delete(
 async def test_not_found(
     service: WorkspaceService,
     workspaces: FakeWorkspaceRepository,
+    secrets: FakeSecretService,
     action: str,
     name: str,
 ) -> None:
@@ -421,6 +515,7 @@ async def test_not_found(
 
     await _expect(ErrorEnum.WORKSPACE_NOT_FOUND, call)
     assert "delete" not in workspaces.calls
+    assert secrets.calls == []  # 404면 토큰 Secret을 읽지 않는다
     if name in ("Bad Name", "a" * 31, "../x", ""):
         assert workspaces.calls == []
 

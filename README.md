@@ -89,8 +89,8 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급 |
 | GET | `/api/v1/users/me` | 내 정보 조회(Bearer 토큰 필요) |
 | POST | `/api/v1/workspaces` | workspace 생성(Bearer 토큰 필요). `Workspace` CR을 만들고 `pending`으로 바로 응답. 계정(`Tenant`)이 준비 전이면 400 |
-| GET | `/api/v1/workspaces` | 내 workspace 목록(Bearer 토큰 필요). 정리 중(`deleting`)까지 최신순으로, `status`로 거르기 |
-| GET | `/api/v1/workspaces/{name}` | 내 workspace 상세(Bearer 토큰 필요). 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
+| GET | `/api/v1/workspaces` | 내 workspace 목록(Bearer 토큰 필요). 정리 중(`deleting`)까지 최신순으로, `status`로 거르기. 접속 URL(`url`)을 싣고 노트북 토큰은 싣지 않는다 |
+| GET | `/api/v1/workspaces/{name}` | 내 workspace 상세(Bearer 토큰 필요). 접속 URL과 노트북 토큰(`token`, 아직 없으면 null)을 싣고 `{url}lab?token={token}`으로 연다. 캐시 금지(`no-store`). 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | DELETE | `/api/v1/workspaces/{name}` | 내 workspace 삭제(Bearer 토큰 필요). CR을 Foreground로 지우고 본문 없이 204. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | POST | `/api/v1/workspaces/{name}/stop` | 내 workspace 중지(Bearer 토큰 필요). `desired_state`만 `stopped`로 바꾸고 200. Pod는 operator가 내리고 디스크는 남는다. 이미 `stopped`를 원하는 상태면 바꾸지 않고 200. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | POST | `/api/v1/workspaces/{name}/start` | 내 workspace 시작(Bearer 토큰 필요). `desired_state`만 `running`으로 바꾸고 200. Pod가 Ready가 되면 `running`. 그 밖은 중지와 같다 |

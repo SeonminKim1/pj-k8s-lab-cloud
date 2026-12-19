@@ -6,7 +6,7 @@
 """
 
 from src.core.exception.my_exception import ErrorEnum, MyApiError
-from src.models.k8s_names import is_workspace_name
+from src.models.k8s_names import is_workspace_name, namespace_for
 from src.models.tenant_models import TenantPhase
 from src.models.user_models import User
 from src.models.workspace_models import (
@@ -26,21 +26,29 @@ from src.repository.workspace_repository import (
 )
 from src.schemas.workspace_request import CreateWorkspaceRequest
 from src.schemas.workspace_response import (
+    WorkspaceDetailResponse,
     WorkspaceListResponse,
     WorkspaceResponse,
     WorkspaceStatusValue,
     response_status,
 )
+from src.services.k8s_service import K8sSecretService
 
 
 class WorkspaceService:
     """workspace API의 비즈니스 로직. 시각은 쿠버네티스가 정하므로 시계를 받지 않는다."""
 
     def __init__(
-        self, *, workspaces: WorkspaceRepository, tenants: TenantRepository
+        self,
+        *,
+        workspaces: WorkspaceRepository,
+        tenants: TenantRepository,
+        secrets: K8sSecretService,
     ) -> None:
         self._workspaces = workspaces
         self._tenants = tenants
+        # 노트북 토큰 읽기 전용(상세만 쓴다). 쓰기 메서드가 없는 래퍼다.
+        self._secrets = secrets
 
     async def create(
         self, *, owner: User, request: CreateWorkspaceRequest
@@ -94,10 +102,19 @@ class WorkspaceService:
             items=[WorkspaceResponse.from_workspace(w) for w in workspaces]
         )
 
-    async def get_workspace(self, *, owner: User, name: str) -> WorkspaceResponse:
-        """자기 workspace 하나. 없음·정리 중·잘못된 이름은 모두 `WORKSPACE_NOT_FOUND`."""
+    async def get_workspace(self, *, owner: User, name: str) -> WorkspaceDetailResponse:
+        """자기 workspace 하나와 노트북 토큰. 없음·정리 중·잘못된 이름은 모두 `WORKSPACE_NOT_FOUND`.
+
+        토큰은 이 CR uid가 소유한 Secret에서만 읽는다(같은 이름을 다시 만든 경합에서 옛 토큰을 보이지 않게).
+        쓸 수 있는 토큰이 없으면 None, 읽기 실패(403·일시적 오류)는 그대로 올라가 500이 된다(spec "에러 케이스").
+        """
         workspace = await self._find_active(owner.id, name)
-        return WorkspaceResponse.from_workspace(workspace)
+        token = await self._secrets.get_secret_token(
+            namespace=namespace_for(owner.id),
+            name=workspace.name,
+            owner_uid=workspace.uid,
+        )
+        return WorkspaceDetailResponse.from_workspace_with_token(workspace, token=token)
 
     async def delete_workspace(self, *, owner: User, name: str) -> None:
         """CR을 지운다(Foreground). 없음·이미 정리 중·잘못된 이름은 모두 `WORKSPACE_NOT_FOUND`.

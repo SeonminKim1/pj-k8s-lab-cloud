@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.core.dependencies import (
+    get_k8s_secret_service,
     get_tenant_repository,
     get_token_service,
     get_user_service,
@@ -24,19 +25,23 @@ from src.main import app
 from src.models.tenant_models import MAX_WORKSPACES_PER_USER, Tenant, TenantPhase
 from src.models.workspace_models import WorkspacePhase
 from src.repository.user_repository import UserRepository
+from src.schemas.error_response import UNKNOWN_ERROR_BODY
 from src.schemas.workspace_request import (
     CREATE_WORKSPACE_EXAMPLES,
     LIST_WORKSPACES_STATUS_EXAMPLES,
     WORKSPACE_NAME_PATH_EXAMPLES,
 )
 from src.schemas.workspace_response import (
+    WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
     WorkspaceStatusValue,
 )
+from src.services.k8s_service import K8sRejectedError, K8sTransientError
 from src.services.user_service import UserService
 from tests.fakes import (
     FakeClock,
+    FakeSecretService,
     FakeTenantRepository,
     FakeUserRepository,
     FakeWorkspaceRepository,
@@ -73,11 +78,13 @@ class _App:
         client: TestClient,
         workspaces: FakeWorkspaceRepository,
         tenants: _ReadyTenants,
+        secrets: FakeSecretService,
         clock: FakeClock,
     ) -> None:
         self.client = client
         self.workspaces = workspaces
         self.tenants = tenants
+        self.secrets = secrets
         self.clock = clock
 
     def login(self, email: str = "alice@example.com") -> dict[str, str]:
@@ -131,6 +138,7 @@ def api() -> Iterator[_App]:
     workspaces = FakeWorkspaceRepository()
     workspaces.default_namespace_state = NamespaceState.READY
     tenants = _ReadyTenants()
+    secrets = FakeSecretService()
     pool = ThreadPoolExecutor(max_workers=1)
     user_service = UserService(
         repository=cast(UserRepository, FakeUserRepository()),
@@ -142,9 +150,14 @@ def api() -> Iterator[_App]:
     app.dependency_overrides[get_token_service] = lambda: token_service
     app.dependency_overrides[get_tenant_repository] = lambda: tenants
     app.dependency_overrides[get_workspace_repository] = lambda: workspaces
+    app.dependency_overrides[get_k8s_secret_service] = lambda: secrets
     try:
         yield _App(
-            client=TestClient(app), workspaces=workspaces, tenants=tenants, clock=clock
+            client=TestClient(app),
+            workspaces=workspaces,
+            tenants=tenants,
+            secrets=secrets,
+            clock=clock,
         )
     finally:
         app.dependency_overrides.clear()
@@ -197,6 +210,7 @@ def test_create(api: _App) -> None:
         "desired_state": "running",
         "status": "pending",
         "reason": None,
+        "url": None,
         "created_at": None,
     }
     assert body["created_at"].endswith(".000Z")
@@ -483,7 +497,7 @@ def test_list_openapi() -> None:
 # --- 상세 ---
 
 
-# 자기 workspace를 목록 항목과 같은 모양으로 받는다. 실패면 사유가 보인다.
+# 자기 workspace를 목록 항목 + token으로 받는다(아직 Secret이 없으면 null). 실패면 사유가 보인다.
 def test_get(api: _App) -> None:
     alice = api.login()
     api.create_named(alice, "ml-practice")
@@ -491,7 +505,7 @@ def test_get(api: _App) -> None:
     response = api.get(alice, "ml-practice")
 
     assert response.status_code == 200
-    assert response.json() == api.list(alice).json()["items"][0]
+    assert response.json() == {**api.list(alice).json()["items"][0], "token": None}
 
     stored = api.stored(alice)["ml-practice"]
     api.workspaces.put(
@@ -568,7 +582,76 @@ def test_get_openapi() -> None:
     example = operation["responses"]["404"]["content"]["application/json"]["example"]
     assert example["code"] == "workspace_not_found"
     ok = operation["responses"]["200"]["content"]["application/json"]["example"]
-    assert ok == _without_none(WORKSPACE_RESPONSE_EXAMPLE)
+    assert ok == _without_none(WORKSPACE_DETAIL_RESPONSE_EXAMPLE)
+    # 200 스키마는 상세 모델(token 포함)이고, 목록 항목 스키마에는 token이 없다.
+    ok_schema = operation["responses"]["200"]["content"]["application/json"]["schema"]
+    assert ok_schema == {"$ref": "#/components/schemas/WorkspaceDetailResponse"}
+    schemas = schema["components"]["schemas"]
+    assert "token" in schemas["WorkspaceDetailResponse"]["properties"]
+    assert "token" not in schemas["WorkspaceResponse"]["properties"]
+    assert "url" in schemas["WorkspaceResponse"]["properties"]
+
+
+_URL = "http://w0123456789abcdef.127.0.0.1.sslip.io:8080/"
+_TOKEN = "t" * 43
+
+
+# 접속 값: 상세는 url·token을, 목록·중지·시작은 url만 싣는다. 상세 200만 캐시 금지 헤더가 붙는다.
+def test_get_access_values(api: _App) -> None:
+    alice = api.login()
+    api.create_named(alice, "ml-practice")
+    stored = api.stored(alice)["ml-practice"]
+    workspace = api.workspaces.put(
+        owner_id=api.user_id(alice),
+        name="ml-practice",
+        spec=stored.spec,
+        phase=WorkspacePhase.RUNNING,
+        created_at=stored.created_at,
+        url=_URL,
+    )
+    api.secrets.tokens[(workspace.namespace, "ml-practice", workspace.uid)] = _TOKEN
+
+    detail = api.get(alice, "ml-practice")
+    assert detail.status_code == 200
+    assert (detail.json()["url"], detail.json()["token"]) == (_URL, _TOKEN)
+    assert detail.headers["cache-control"] == "no-store"
+
+    listing = api.list(alice)
+    [item] = listing.json()["items"]
+    assert item["url"] == _URL
+    assert "token" not in item
+    assert "cache-control" not in listing.headers
+    for verb in ("stop", "start"):
+        body = api.action(alice, "ml-practice", verb).json()
+        assert body["url"] == _URL
+        assert "token" not in body
+    created = api.create(alice, json={"name": "second", "type": "notebook"}).json()
+    assert "token" not in created
+
+    missing = api.get(alice, "nope")
+    assert missing.status_code == 404
+    assert "cache-control" not in missing.headers
+
+
+# Secret 조회 실패(403·일시적 오류)는 null로 숨기지 않고 500이다. 본문은 전역 500 본문뿐이다.
+@pytest.mark.parametrize(
+    "error",
+    [
+        K8sRejectedError(status=403, kind="Secret", name="ml-practice", message=""),
+        K8sTransientError("Secret ml-practice 요청 실패(503): "),
+    ],
+)
+def test_get_secret_failure(api: _App, error: Exception) -> None:
+    alice = api.login()
+    api.create_named(alice, "ml-practice")
+    api.secrets.error = error
+    client = TestClient(app, raise_server_exceptions=False)
+
+    response = client.get(f"{_WORKSPACES}/ml-practice", headers=alice)
+
+    assert response.status_code == 500
+    assert response.json() == UNKNOWN_ERROR_BODY
+    assert "cache-control" not in response.headers
 
 
 # --- 삭제 ---

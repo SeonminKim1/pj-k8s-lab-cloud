@@ -71,6 +71,12 @@ class WorkspaceResponse(BaseModel):
         )
     )
     reason: str | None = Field(description="실패 사유 코드. `failed`가 아니면 null")
+    url: str | None = Field(
+        description=(
+            "접속 URL(`{scheme}://{host}[:{port}]/`). operator가 아직 쓰지 않았으면 null. "
+            "상태와 상관없이 실린다(`running`이 아니면 열어도 응답이 없다)"
+        )
+    )
     created_at: ResponseDatetime = Field(
         description="생성 시각(UTC). 쿠버네티스가 초 단위로 정해 밀리초는 항상 0"
     )
@@ -89,6 +95,7 @@ class WorkspaceResponse(BaseModel):
             ),
             status=status,
             reason=workspace.status.reason if failed else None,
+            url=workspace.status.url,
             created_at=workspace.created_at,
         )
 
@@ -100,7 +107,40 @@ WORKSPACE_RESPONSE_EXAMPLE: dict[str, Any] = {
     "desired_state": "running",
     "status": "pending",
     "reason": None,
+    "url": None,
     "created_at": "2026-12-17T09:30:00.000Z",
+}
+
+# 예시 접속 URL(로컬 기본 설정의 모양). 호스트는 CR uid 해시라 이름이 드러나지 않는다.
+_EXAMPLE_URL = "http://w3a7f09c1d2e4b5a6.127.0.0.1.sslip.io:8080/"
+
+
+class WorkspaceDetailResponse(WorkspaceResponse):
+    """workspace 상세. 목록 항목에 노트북 토큰을 더한다. 소유자의 상세 조회에서만 돌려준다."""
+
+    # repr에 원문이 찍히지 않게 한다(예외·디버그 출력). pydantic repr은 필드를 모두 보인다.
+    token: str | None = Field(
+        repr=False,
+        description=(
+            "노트북 토큰. `{url}lab?token={token}`으로 연다. operator가 아직 만들지 않았거나 "
+            "이 workspace 소유의 토큰이 없으면 null(잠시 뒤 다시 조회)"
+        ),
+    )
+
+    @classmethod
+    def from_workspace_with_token(
+        cls, workspace: Workspace, *, token: str | None
+    ) -> "WorkspaceDetailResponse":
+        """CR의 공개 필드에 토큰을 더한다."""
+        base = WorkspaceResponse.from_workspace(workspace)
+        return cls(**base.model_dump(), token=token)
+
+
+WORKSPACE_DETAIL_RESPONSE_EXAMPLE: dict[str, Any] = {
+    **WORKSPACE_RESPONSE_EXAMPLE,
+    "status": "running",
+    "url": _EXAMPLE_URL,
+    "token": "fQ3kZ8pX2vN7rT1yW6bH9mJ4sL0aD5cE8gU2iO7qR3w",
 }
 
 
@@ -126,7 +166,7 @@ WORKSPACE_LIST_RESPONSE_EXAMPLE: dict[str, Any] = {
             "size": "medium",
             "created_at": "2026-12-17T10:05:12.000Z",
         },
-        {**WORKSPACE_RESPONSE_EXAMPLE, "status": "running"},
+        {**WORKSPACE_RESPONSE_EXAMPLE, "status": "running", "url": _EXAMPLE_URL},
         {
             **WORKSPACE_RESPONSE_EXAMPLE,
             "name": "old-practice",

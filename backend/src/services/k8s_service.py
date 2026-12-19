@@ -1,4 +1,8 @@
-"""하위 리소스(네임스페이스 안 리소스 등) 조작 래퍼. operator만 쓴다. CR은 저장소에서 다룬다.
+"""하위 리소스(네임스페이스 안 리소스 등) 래퍼. CR은 저장소에서 다룬다.
+
+- `K8sService`: 조회·apply·삭제. operator만 쓴다.
+- `K8sSecretService`: 노트북 토큰 Secret 읽기만. operator(`K8sService`를 거쳐)와 API(상세)가 쓴다.
+  에러 변환·Secret 메시지 지우기를 한 파일에 모으려고 같은 모듈에 둔다(클래스 하나 규칙의 예외).
 
 쿠버네티스 에러를 두 가지로 바꾸는 곳은 여기뿐이다(상태 코드 분류도 여기 하나에 둔다).
 - `K8sTransientError`: 연결 실패·타임아웃·401·409·429·5xx, Quota 준비 전 403. 같은 요청을 다시 하면 될 수 있다.
@@ -124,6 +128,91 @@ class ReplicaSetState:
     failure_message: str | None
 
 
+async def call_converted(
+    fn: Callable[..., Any],
+    *,
+    target: tuple[str, str],
+    request_timeout_s: float,
+    ignore_statuses: frozenset[int] = frozenset(),
+    **kwargs: Any,
+) -> Any:
+    """요청 하나를 보내고 에러를 내부 예외로 바꾼다. target은 (kind, 이름)으로 로그·예외에만 쓴다.
+
+    ignore_statuses의 상태 코드는 변환하기 전에 걸러 None을 돌려준다(예: 삭제의 404·409).
+    비밀을 담는 kind(`_SENSITIVE_KINDS`)는 바꾼 예외에 쿠버네티스 메시지를 싣지 않고 원래 예외를 잇지 않는다.
+    """
+    kind, name = target
+    # 비밀 kind의 바꾼 예외. except 블록 밖에서 올려 원래 예외가 `__context__`에도 남지 않게 한다.
+    hidden: Exception
+    try:
+        return await call_k8s(fn, request_timeout_s=request_timeout_s, **kwargs)
+    except HTTPError as error:
+        # urllib3의 연결 실패·타임아웃(자동 재시도는 꺼져 있다). 응답 본문이 없다.
+        raise K8sTransientError(f"{kind} {name} 요청 실패: {error}") from error
+    except ApiException as error:
+        status = error.status or 0
+        if status in ignore_statuses:
+            return None
+        message = error_message(error)
+        transient = _is_transient_status(status, message)
+        if kind not in _SENSITIVE_KINDS:
+            if transient:
+                raise K8sTransientError(
+                    f"{kind} {name} 요청 실패({status}): {message}"
+                ) from error
+            raise K8sRejectedError(
+                status=status, kind=kind, name=name, message=message
+            ) from error
+        # 분류는 원래 메시지로 끝냈다. Quota 판정 문구만 남기고 나머지는 버린다.
+        message = _scrubbed_message(message)
+        if transient:
+            hidden = K8sTransientError(f"{kind} {name} 요청 실패({status}): {message}")
+        else:
+            hidden = K8sRejectedError(
+                status=status, kind=kind, name=name, message=message
+            )
+    raise hidden
+
+
+class K8sSecretService:
+    """노트북 토큰 Secret 읽기만 하는 래퍼. 쓰기 메서드가 없어 API가 가져도 하위 리소스를 바꿀 길이 없다."""
+
+    def __init__(self, *, core: CoreV1Api, request_timeout_s: float) -> None:
+        self._core = core
+        self._timeout = request_timeout_s
+
+    async def get_secret_token(
+        self, *, namespace: str, name: str, owner_uid: str
+    ) -> str | None:
+        """토큰 Secret의 `token` 값. 쓸 수 있는 토큰이 없으면 None.
+
+        None: Secret이 없음(404), ownerReferences에 owner_uid가 없음(남의 것), 값이 없거나 형식이 틀림.
+        403·일시적 오류는 올린다. operator에서 None은 "새 토큰을 만든다"이고(여기서 삼키면 토큰이 바뀌어
+        Pod가 다시 뜬다), API에서 None은 "아직 준비 안 됨"이다(실패를 숨기지 않는다).
+        """
+        secret = await call_converted(
+            self._core.read_namespaced_secret,
+            target=("Secret", name),
+            request_timeout_s=self._timeout,
+            ignore_statuses=frozenset({404}),
+            name=name,
+            namespace=namespace,
+        )
+        if secret is None:
+            return None
+        owners = secret.metadata.owner_references or []
+        if owner_uid not in {ref.uid for ref in owners}:
+            return None
+        encoded = (secret.data or {}).get(TOKEN_SECRET_KEY)
+        if not isinstance(encoded, str):
+            return None
+        try:
+            token = base64.b64decode(encoded, validate=True).decode("ascii")
+        except (binascii.Error, UnicodeDecodeError):
+            return None
+        return token if is_token(token) else None
+
+
 class K8sService:
     """하위 리소스 조회와 server-side apply. 동기 클라이언트는 스레드에서 부른다."""
 
@@ -134,9 +223,11 @@ class K8sService:
         apps: AppsV1Api,
         networking: NetworkingV1Api,
         rbac: RbacAuthorizationV1Api,
+        secrets: K8sSecretService,
         request_timeout_s: float,
     ) -> None:
         self._core = core
+        self._secrets = secrets
         self._apps = apps
         self._networking = networking
         self._rbac = rbac
@@ -180,44 +271,14 @@ class K8sService:
         ignore_statuses: frozenset[int] = frozenset(),
         **kwargs: Any,
     ) -> Any:
-        """요청 하나를 보내고 에러를 내부 예외로 바꾼다. target은 (kind, 이름)으로 로그·예외에만 쓴다.
-
-        ignore_statuses의 상태 코드는 변환하기 전에 걸러 None을 돌려준다(예: 삭제의 404·409).
-        비밀을 담는 kind(`_SENSITIVE_KINDS`)는 바꾼 예외에 쿠버네티스 메시지를 싣지 않고 원래 예외를 잇지 않는다.
-        """
-        kind, name = target
-        # 비밀 kind의 바꾼 예외. except 블록 밖에서 올려 원래 예외가 `__context__`에도 남지 않게 한다.
-        hidden: Exception
-        try:
-            return await call_k8s(fn, request_timeout_s=self._timeout, **kwargs)
-        except HTTPError as error:
-            # urllib3의 연결 실패·타임아웃(자동 재시도는 꺼져 있다). 응답 본문이 없다.
-            raise K8sTransientError(f"{kind} {name} 요청 실패: {error}") from error
-        except ApiException as error:
-            status = error.status or 0
-            if status in ignore_statuses:
-                return None
-            message = error_message(error)
-            transient = _is_transient_status(status, message)
-            if kind not in _SENSITIVE_KINDS:
-                if transient:
-                    raise K8sTransientError(
-                        f"{kind} {name} 요청 실패({status}): {message}"
-                    ) from error
-                raise K8sRejectedError(
-                    status=status, kind=kind, name=name, message=message
-                ) from error
-            # 분류는 원래 메시지로 끝냈다. Quota 판정 문구만 남기고 나머지는 버린다.
-            message = _scrubbed_message(message)
-            if transient:
-                hidden = K8sTransientError(
-                    f"{kind} {name} 요청 실패({status}): {message}"
-                )
-            else:
-                hidden = K8sRejectedError(
-                    status=status, kind=kind, name=name, message=message
-                )
-        raise hidden
+        """요청 하나를 보낸다. 에러 변환은 `call_converted`."""
+        return await call_converted(
+            fn,
+            target=target,
+            request_timeout_s=self._timeout,
+            ignore_statuses=ignore_statuses,
+            **kwargs,
+        )
 
     async def get_namespace(self, name: str) -> NamespaceState | None:
         """네임스페이스 상태. 없으면(404) None."""
@@ -314,31 +375,10 @@ class K8sService:
     async def get_secret_token(
         self, *, namespace: str, name: str, owner_uid: str
     ) -> str | None:
-        """토큰 Secret의 `token` 값. 쓸 수 있는 토큰이 없으면 None(새로 만들라는 뜻).
-
-        None: Secret이 없음(404), ownerReferences에 owner_uid가 없음(남의 것), 값이 없거나 형식이 틀림.
-        403·일시적 오류는 올린다(여기서 None을 돌려주면 토큰이 바뀌고 Pod가 다시 뜬다).
-        """
-        secret = await self._call(
-            self._core.read_namespaced_secret,
-            target=("Secret", name),
-            ignore_statuses=frozenset({404}),
-            name=name,
-            namespace=namespace,
+        """토큰 Secret의 `token` 값(`K8sSecretService.get_secret_token`). None이면 새로 만든다."""
+        return await self._secrets.get_secret_token(
+            namespace=namespace, name=name, owner_uid=owner_uid
         )
-        if secret is None:
-            return None
-        owners = secret.metadata.owner_references or []
-        if owner_uid not in {ref.uid for ref in owners}:
-            return None
-        encoded = (secret.data or {}).get(TOKEN_SECRET_KEY)
-        if not isinstance(encoded, str):
-            return None
-        try:
-            token = base64.b64decode(encoded, validate=True).decode("ascii")
-        except (binascii.Error, UnicodeDecodeError):
-            return None
-        return token if is_token(token) else None
 
     async def get_deployment_replicas(self, *, namespace: str, name: str) -> int | None:
         """Deployment의 `spec.replicas`. Deployment가 없으면(404) None."""

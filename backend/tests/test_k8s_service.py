@@ -20,6 +20,7 @@ from urllib3.exceptions import MaxRetryError, ReadTimeoutError
 
 from src.services.k8s_service import (
     K8sRejectedError,
+    K8sSecretService,
     K8sService,
     K8sTransientError,
     NamespaceState,
@@ -73,17 +74,24 @@ def rbac() -> FakeTypedApi:
 
 
 @pytest.fixture
+def secrets(core: FakeTypedApi) -> K8sSecretService:
+    return K8sSecretService(core=cast(CoreV1Api, core), request_timeout_s=3.0)
+
+
+@pytest.fixture
 def service(
     core: FakeTypedApi,
     apps: FakeTypedApi,
     networking: FakeTypedApi,
     rbac: FakeTypedApi,
+    secrets: K8sSecretService,
 ) -> K8sService:
     return K8sService(
         core=cast(CoreV1Api, core),
         apps=cast(AppsV1Api, apps),
         networking=cast(NetworkingV1Api, networking),
         rbac=cast(RbacAuthorizationV1Api, rbac),
+        secrets=secrets,
         request_timeout_s=3.0,
     )
 
@@ -630,9 +638,9 @@ def _secret(
 
 
 # 이 CR이 소유하고 형식에 맞는 토큰이면 그 값을 돌려준다.
-async def test_get_secret_token(core: FakeTypedApi, service: K8sService) -> None:
+async def test_get_secret_token(core: FakeTypedApi, secrets: K8sSecretService) -> None:
     core.set_result("read_namespaced_secret", _secret())
-    token = await service.get_secret_token(
+    token = await secrets.get_secret_token(
         namespace="user-u1", name="nb", owner_uid="ws-1"
     )
     assert token == _TOKEN
@@ -656,11 +664,11 @@ async def test_get_secret_token(core: FakeTypedApi, service: K8sService) -> None
     ],
 )
 async def test_get_secret_token_none(
-    core: FakeTypedApi, service: K8sService, result: Any
+    core: FakeTypedApi, secrets: K8sSecretService, result: Any
 ) -> None:
     core.set_result("read_namespaced_secret", result)
     assert (
-        await service.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
+        await secrets.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
         is None
     )
 
@@ -672,13 +680,46 @@ async def test_get_secret_token_none(
 )
 async def test_get_secret_token_errors(
     core: FakeTypedApi,
-    service: K8sService,
+    secrets: K8sSecretService,
     error: Exception,
     expected: type[Exception],
 ) -> None:
     core.set_result("read_namespaced_secret", error)
     with pytest.raises(expected):
-        await service.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
+        await secrets.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
+
+
+# 토큰 읽기 실패도 쿠버네티스 메시지를 싣지 않고 원래 예외를 잇지 않는다(API 500 로그에 본문이 남지 않게).
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (api_error(403, _LEAK), K8sRejectedError),
+        (api_error(500, _LEAK), K8sTransientError),
+    ],
+)
+async def test_get_secret_token_errors_hide_message(
+    core: FakeTypedApi,
+    secrets: K8sSecretService,
+    error: Exception,
+    expected: type[Exception],
+) -> None:
+    core.set_result("read_namespaced_secret", error)
+    with pytest.raises(expected) as info:
+        await secrets.get_secret_token(namespace="user-u1", name="nb", owner_uid="ws-1")
+    assert _LEAK not in str(info.value)
+    assert info.value.__cause__ is None
+    assert info.value.__context__ is None
+
+
+# operator의 K8sService는 토큰 읽기를 주입받은 K8sSecretService에 넘긴다.
+async def test_k8s_service_delegates_secret_token(
+    core: FakeTypedApi, service: K8sService
+) -> None:
+    core.set_result("read_namespaced_secret", _secret())
+    token = await service.get_secret_token(
+        namespace="user-u1", name="nb", owner_uid="ws-1"
+    )
+    assert token == _TOKEN
 
 
 # Secret 요청의 에러는 쿠버네티스 메시지를 싣지 않고 원래 예외(응답 본문)를 잇지 않는다.
