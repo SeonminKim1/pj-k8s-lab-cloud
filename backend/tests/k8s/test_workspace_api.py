@@ -20,7 +20,11 @@ import pytest
 from kubernetes import client
 from kubernetes.stream import stream
 
-from src.core.dependencies import build_tenant_repository, build_workspace_repository
+from src.core.dependencies import (
+    build_k8s_secret_service,
+    build_tenant_repository,
+    build_workspace_repository,
+)
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.core.k8s import build_k8s_api_client
 from src.models.tenant_models import MAX_WORKSPACES_PER_USER
@@ -53,6 +57,7 @@ def service(api_sa_client: client.ApiClient) -> WorkspaceService:
     return WorkspaceService(
         workspaces=build_workspace_repository(api_sa_client, 5.0),
         tenants=build_tenant_repository(api_sa_client, 5.0),
+        secrets=build_k8s_secret_service(api_sa_client, 5.0),
     )
 
 
@@ -156,7 +161,10 @@ async def test_round_trip(
 
     listing = await service.list_workspaces(owner=owner, status=None)
     assert [w.name for w in listing.items] == ["nb"]
-    assert await service.get_workspace(owner=owner, name="nb") == created
+    detail = await service.get_workspace(owner=owner, name="nb")
+    assert detail.model_dump(exclude={"token"}) == created.model_dump()
+    # workspace operator가 없어 Secret이 없다. API 권한의 Secret 조회가 403 없이 404 → null로 끝난다.
+    assert detail.token is None
 
     await service.delete_workspace(owner=owner, name="nb")
     # operator가 하위 리소스를 지운 뒤 CR이 사라진다.

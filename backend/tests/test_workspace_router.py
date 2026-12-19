@@ -15,6 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from src.core.dependencies import (
+    get_k8s_secret_service,
     get_tenant_repository,
     get_token_service,
     get_user_service,
@@ -37,6 +38,7 @@ from src.schemas.workspace_response import (
 from src.services.user_service import UserService
 from tests.fakes import (
     FakeClock,
+    FakeSecretService,
     FakeTenantRepository,
     FakeUserRepository,
     FakeWorkspaceRepository,
@@ -73,11 +75,13 @@ class _App:
         client: TestClient,
         workspaces: FakeWorkspaceRepository,
         tenants: _ReadyTenants,
+        secrets: FakeSecretService,
         clock: FakeClock,
     ) -> None:
         self.client = client
         self.workspaces = workspaces
         self.tenants = tenants
+        self.secrets = secrets
         self.clock = clock
 
     def login(self, email: str = "alice@example.com") -> dict[str, str]:
@@ -131,6 +135,7 @@ def api() -> Iterator[_App]:
     workspaces = FakeWorkspaceRepository()
     workspaces.default_namespace_state = NamespaceState.READY
     tenants = _ReadyTenants()
+    secrets = FakeSecretService()
     pool = ThreadPoolExecutor(max_workers=1)
     user_service = UserService(
         repository=cast(UserRepository, FakeUserRepository()),
@@ -142,9 +147,14 @@ def api() -> Iterator[_App]:
     app.dependency_overrides[get_token_service] = lambda: token_service
     app.dependency_overrides[get_tenant_repository] = lambda: tenants
     app.dependency_overrides[get_workspace_repository] = lambda: workspaces
+    app.dependency_overrides[get_k8s_secret_service] = lambda: secrets
     try:
         yield _App(
-            client=TestClient(app), workspaces=workspaces, tenants=tenants, clock=clock
+            client=TestClient(app),
+            workspaces=workspaces,
+            tenants=tenants,
+            secrets=secrets,
+            clock=clock,
         )
     finally:
         app.dependency_overrides.clear()

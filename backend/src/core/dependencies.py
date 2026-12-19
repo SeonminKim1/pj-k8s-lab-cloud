@@ -160,12 +160,21 @@ def get_workspace_repository(
     return build_workspace_repository(api_client, request_timeout_s)
 
 
+def get_k8s_secret_service(
+    api_client: Annotated[ApiClient, Depends(get_k8s_api_client)],
+    request_timeout_s: Annotated[float, Depends(get_k8s_request_timeout)],
+) -> K8sSecretService:
+    """요청마다 쓰는 토큰 Secret 읽기 래퍼(상세 응답의 토큰)."""
+    return build_k8s_secret_service(api_client, request_timeout_s)
+
+
 def get_workspace_service(
     workspaces: Annotated[WorkspaceRepository, Depends(get_workspace_repository)],
     tenants: Annotated[TenantRepository, Depends(get_tenant_repository)],
+    secrets: Annotated[K8sSecretService, Depends(get_k8s_secret_service)],
 ) -> WorkspaceService:
     """workspace 서비스. 현재 유저 의존성과 따로 쿠버네티스 클라이언트에 의존한다."""
-    return WorkspaceService(workspaces=workspaces, tenants=tenants)
+    return WorkspaceService(workspaces=workspaces, tenants=tenants, secrets=secrets)
 
 
 def get_auth_settings(request: Request) -> AuthSettings:

@@ -20,6 +20,7 @@ from src.core.dependencies import (
     get_hash_executor,
     get_k8s_api_client,
     get_k8s_request_timeout,
+    get_k8s_secret_service,
     get_signup_service,
     get_tenant_repository,
     get_token_service,
@@ -119,7 +120,7 @@ def test_tenant_dependency_chain() -> None:
     assert repository._timeout == 2.5
 
 
-# 앱의 쿠버네티스 클라이언트·타임아웃 → Workspace 저장소 → 서비스(Tenant 저장소와 함께) 순서로 조립된다.
+# 앱의 쿠버네티스 클라이언트·타임아웃 → Workspace 저장소·토큰 Secret 읽기 → 서비스(Tenant 저장소와 함께) 순서로 조립된다.
 def test_workspace_dependency_chain() -> None:
     api_client = ApiClient()
     repository = get_workspace_repository(api_client, 2.5)
@@ -129,10 +130,15 @@ def test_workspace_dependency_chain() -> None:
     assert repository._api.api_client is api_client
     assert repository._timeout == 2.5
     tenants = get_tenant_repository(api_client, 2.5)
-    service = get_workspace_service(repository, tenants)
+    secrets = get_k8s_secret_service(api_client, 2.5)
+    assert isinstance(secrets, K8sSecretService)
+    assert secrets._core.api_client is api_client
+    assert secrets._timeout == 2.5
+    service = get_workspace_service(repository, tenants, secrets)
     assert isinstance(service, WorkspaceService)
     assert service._workspaces is repository
     assert service._tenants is tenants
+    assert service._secrets is secrets
 
 
 # 가입 서비스는 유저 서비스와 Tenant 저장소로 조립된다.

@@ -5,11 +5,14 @@
 - ✔ T1 완료 — `schemas/workspace_response.py`(`url`, `WorkspaceDetailResponse`, example), `test_workspace_schemas.py`. 생성 응답이 `url: null`을 갖게 되어 `test_workspace_router.py`의 기대값 한 줄을 고쳤다. 테스트 806개 통과.
 - ✔ T2 완료 — `services/k8s_service.py`(`call_converted` 추출, `K8sSecretService`, `K8sService`가 주입받아 넘겨줌), `core/dependencies.py`(`build_k8s_secret_service`), `workspace_access.py` 주석. 토큰 테스트를 `K8sSecretService`로 옮기고 읽기 실패의 메시지 지우기 테스트를 더했다. 단위 809개, `tests/k8s/test_workspace_notebook.py` 3개 통과(operator 회귀 없음).
 - ■ 1단계 완료 — 다음: 2단계 T3(상세가 토큰을 읽어 `WorkspaceDetailResponse`를 돌려줌).
+- ✔ T3 완료 — `workspace_service.py`(생성자 `secrets`, 상세가 CR uid로 토큰을 읽음), `dependencies.py`(`get_k8s_secret_service`, `get_workspace_service` 연결), `tests/fakes.py`(`FakeSecretService`, `put(url=)`), 서비스 테스트 4개 추가와 404에서 Secret을 읽지 않는 확인. 라우터 테스트 fixture와 `tests/k8s/test_workspace_api.py` fixture에 새 인자를 넘겼고, 그곳의 상세 비교를 `token` 제외로 바꿨다(API 권한 Secret 조회가 403 없이 null). 단위 814개, `test_workspace_api.py` 5개 통과.
+- ■ 2단계 완료 — 다음: 3단계 T4(라우터 반환 타입·`Cache-Control`, 라우터·OpenAPI 테스트, JupyterLab 접속 클러스터 테스트, 문서).
 
 ## spec과 달라진 점
 - 없음.
 
 ## plan과 달라진 점
+- `dependencies.py`의 `get_k8s_secret_service`·`get_workspace_service` 연결을 T4에서 T3으로 당겼다. `WorkspaceService` 생성자가 바뀌어 T3에서 연결하지 않으면 앱 조립이 깨진다. T3 동안 라우터는 아직 `WorkspaceResponse`로 선언돼 FastAPI가 `token`을 걸러 낸다(T4에서 바꾼다).
 - 상세 모델 생성 함수는 `from_workspace(workspace, token=...)`이 아니라 `WorkspaceDetailResponse.from_workspace_with_token`이다. 상속한 `from_workspace`를 다른 시그니처로 덮어쓰지 않기 위해서다.
 
 ## 완료 체크리스트
