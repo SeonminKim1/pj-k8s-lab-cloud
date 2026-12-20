@@ -13,6 +13,7 @@ import kopf
 
 from src.core.db.postgres import check_connection, create_db_engine
 from src.core.dependencies import (
+    build_daily_usage_service,
     build_tenant_service,
     build_workspace_metering_service,
     build_workspace_reconcile_service,
@@ -20,6 +21,7 @@ from src.core.dependencies import (
 from src.core.k8s import build_k8s_api_client
 from src.core.operator_settings import load_operator_settings
 from src.models.workspace_models import CRD_GROUP
+from src.operators.billing_handlers import run_daily_usage_aggregation
 from src.operators.tenant_handlers import (
     MEMO_SETTINGS,
     MEMO_TENANT_SERVICE,
@@ -33,7 +35,8 @@ from src.operators.workspace_handlers import (
 
 MEMO_API_CLIENT = "api_client"
 MEMO_ENGINE = "engine"
-MEMO_USAGE_SWEEP = "usage_sweep"
+# DB 주기 작업 태스크 목록(고아 구간 훑기, 일 집계). cleanup이 엔진을 닫기 전에 모두 취소하고 기다린다.
+MEMO_BACKGROUND_TASKS = "background_tasks"
 
 SETTINGS = load_operator_settings()
 
@@ -79,23 +82,36 @@ async def configure(settings: kopf.OperatorSettings, memo: kopf.Memo, **_: Any) 
     memo[MEMO_WORKSPACE_SERVICE] = build_workspace_reconcile_service(
         api_client=api_client, settings=SETTINGS, metering=metering
     )
-    # CR이 사라진 열린 구간 훑기. startup 안에서 훑지 않고 태스크로 띄운다(첫 회차는 바로 돈다):
-    # 실패가 startup 밖으로 나가면 kopf가 startup을 다시 돌린다. 마지막에 띄워 앞 단계 실패 때 남지 않게 한다.
-    memo[MEMO_USAGE_SWEEP] = asyncio.create_task(
-        run_usage_sweep(service=metering, interval_s=SETTINGS.usage_sweep_interval_s),
-        name="usage-sweep",
-    )
+    # 객체와 상관없는 DB 주기 작업: CR이 사라진 열린 구간 훑기, 일 집계. startup 안에서 돌리지 않고 태스크로
+    # 띄운다(첫 회차는 바로 돈다): 실패가 startup 밖으로 나가면 kopf가 startup을 다시 돌린다.
+    # 마지막에 띄워 앞 단계 실패 때 남지 않게 한다.
+    memo[MEMO_BACKGROUND_TASKS] = [
+        asyncio.create_task(
+            run_usage_sweep(
+                service=metering, interval_s=SETTINGS.usage_sweep_interval_s
+            ),
+            name="usage-sweep",
+        ),
+        asyncio.create_task(
+            run_daily_usage_aggregation(
+                service=build_daily_usage_service(engine),
+                interval_s=SETTINGS.billing_interval_s,
+            ),
+            name="daily-usage",
+        ),
+    ]
 
 
 @kopf.on.cleanup()
 async def close(memo: kopf.Memo, **_: Any) -> None:
-    """종료 때 훑기 태스크를 멈추고 쿠버네티스 클라이언트와 DB 엔진을 닫는다."""
-    sweep: asyncio.Task[None] | None = memo.get(MEMO_USAGE_SWEEP)
-    if sweep is not None:
-        sweep.cancel()
+    """종료 때 DB 주기 작업 태스크를 멈추고 쿠버네티스 클라이언트와 DB 엔진을 닫는다."""
+    tasks: list[asyncio.Task[None]] = memo.get(MEMO_BACKGROUND_TASKS, [])
+    for task in tasks:
+        task.cancel()
+    for task in tasks:
         # 취소를 기다린다(엔진을 닫기 전에 쿼리가 끝나게). 취소 예외는 여기서 끝낸다.
         with contextlib.suppress(asyncio.CancelledError):
-            await sweep
+            await task
     api_client = memo.get(MEMO_API_CLIENT)
     if api_client is not None:
         api_client.close()

@@ -13,6 +13,9 @@
 - ✔ T4 완료 — `test_daily_usage_scenarios.py` 6개(며칠째 열린 구간, 배치 경계 반례, 고정 시드 임의 시나리오 4개). 기대값은 구간 전체를 순수 함수로 합친 값과 `rebuild` 두 가지로 비교한다. 코드를 일부러 틀리게 바꾼 다섯 변형(열린 구간을 모든 배치에서 읽기, 길이 0 구간을 범위에서 빼기, 끝에서 기존 최대 날짜 빼기, 열린 구간 시작을 하루 뒤로, 범위 안 구간을 미반영만 읽기)이 모두 실패함을 확인했다. 통합 70 통과.
 - ✔ T5 완료 — `services/daily_usage_service.py`(배치 반복, 끝 조건, 첫·중간 배치 잠금 실패, 실패 전파, 배치 크기 1 이상), `operator_settings.py`(`OPERATOR_BILLING_INTERVAL_S`, 기본 300, 유한한 양수), `dependencies.py`(`build_daily_usage_service`), `k8s/conftest.py` 환경 변수 목록. 단위 919·통합 70 통과.
 - ■ 3단계 완료 — 다음: 4단계 T6 (operator 진입점)
+- ▶ 4단계 T6 시작 — operator 진입점.
+- ✔ T6 완료 — `operators/billing_handlers.py`(`run_daily_usage_aggregation`), `main.py`(백그라운드 태스크 목록 `MEMO_BACKGROUND_TASKS`, cleanup이 모두 취소·대기 후 엔진 닫기). 단위 922 통과, 클러스터 `test_workspace_metering.py` 5 통과. 직접 확인: operator 재시작 뒤 테스트 DB의 닫힌 구간 7개 중 6개가 반영되고 `daily_usage` 합이 구간 길이와 밀리초까지 같다(1개는 마지막 시작 뒤 닫혀 다음 주기 몫).
+- ■ 4단계 완료 — 다음: 5단계 T7 (문서)
 
 ## spec과 달라진 점
 - **길이 0 구간도 날짜 범위의 시작에 넣는다**(T3 리뷰에서 찾음): 처음 SPEC은 "날짜를 만들지 않는 구간은 범위에 넣지 않는다"였다. 그러면 잠정으로 들어갔던 열린 구간이 길이 0으로 닫힐 때 잠정 행이 남는다. 시작에는 넣고 끝에는 넣지 않도록 `recompute_range`와 SPEC "날짜 범위"를 고쳤다. 단위·통합 테스트를 더했다.
