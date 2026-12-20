@@ -19,6 +19,7 @@ from src.core.dependencies import (
     build_workspace_reconcile_service,
     get_auth_service,
     get_auth_settings,
+    get_daily_usage_repository,
     get_engine,
     get_hash_executor,
     get_k8s_api_client,
@@ -27,6 +28,7 @@ from src.core.dependencies import (
     get_signup_service,
     get_tenant_repository,
     get_token_service,
+    get_usage_service,
     get_user_repository,
     get_user_service,
     get_workspace_repository,
@@ -44,6 +46,7 @@ from src.services.k8s_service import K8sSecretService, K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
+from src.services.usage_service import UsageService
 from src.services.user_service import UserService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
@@ -231,6 +234,18 @@ def test_build_usage_segment_repository() -> None:
     repository = build_usage_segment_repository(engine)
     assert isinstance(repository, UsageSegmentRepository)
     assert repository._engine is engine
+
+
+# 사용량 조회: 앱 엔진의 `daily_usage` 저장소와 실제 시계. 쿠버네티스에 의존하지 않는다.
+def test_usage_dependency_chain() -> None:
+    engine = cast(AsyncEngine, object())
+    repository = get_daily_usage_repository(engine)
+    assert isinstance(repository, DailyUsageRepository)
+    assert repository._engine is engine
+    service = get_usage_service(repository)
+    assert isinstance(service, UsageService)
+    assert service._repository is repository
+    assert isinstance(service._clock, SystemClock)
 
 
 # 일 집계 서비스: 엔진의 집계 저장소, 기본 배치 크기.

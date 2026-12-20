@@ -181,7 +181,7 @@ async def _replace_days(
 
 
 class DailyUsageRepository:
-    """`daily_usage` 집계 쓰기. 메서드마다 트랜잭션 하나를 열고 끝낸다."""
+    """`daily_usage` 집계 쓰기와 조회. 메서드마다 트랜잭션 하나를 열고 끝낸다."""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
@@ -258,3 +258,22 @@ class DailyUsageRepository:
                 rows_written=rows_written,
                 rows_deleted=rows_deleted,
             )
+
+    async def list_for_owner(
+        self, *, owner_id: str, first_day: date, last_day: date
+    ) -> list[DailyUsage]:
+        """유저의 `first_day`~`last_day`(양끝 포함) 행. 순서는 정하지 않는다(`docs/018-api-usage/spec.md`).
+
+        다음 날 0시 대신 `BETWEEN`을 쓴다(`9999-12-31` 다음 날은 없다). SELECT 하나라
+        집계 트랜잭션의 커밋 전이나 후 한 시점만 본다. 인덱스 `ix_daily_usage_owner_id_usage_date`를 탄다.
+        """
+        async with self._engine.connect() as connection:
+            result = await connection.execute(
+                select(daily_usage).where(
+                    and_(
+                        daily_usage.c.owner_id == owner_id,
+                        daily_usage.c.usage_date.between(first_day, last_day),
+                    )
+                )
+            )
+            return [DailyUsage.model_validate(dict(row._mapping)) for row in result]

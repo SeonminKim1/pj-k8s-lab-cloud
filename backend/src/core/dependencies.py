@@ -31,6 +31,7 @@ from src.services.k8s_service import K8sSecretService, K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
+from src.services.usage_service import UsageService
 from src.services.user_service import UserService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
@@ -162,6 +163,20 @@ def get_user_service(
     return UserService(
         repository=repository, clock=SystemClock(), hash_executor=hash_executor
     )
+
+
+def get_daily_usage_repository(
+    engine: Annotated[AsyncEngine, Depends(get_engine)],
+) -> DailyUsageRepository:
+    """요청마다 쓰는 `daily_usage` 저장소(사용량 조회는 읽기만 한다)."""
+    return DailyUsageRepository(engine)
+
+
+def get_usage_service(
+    repository: Annotated[DailyUsageRepository, Depends(get_daily_usage_repository)],
+) -> UsageService:
+    """사용량 조회 서비스(실제 시계). 쿠버네티스에 의존하지 않는다."""
+    return UsageService(repository=repository, clock=SystemClock())
 
 
 def get_k8s_api_client(request: Request) -> ApiClient:

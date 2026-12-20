@@ -5,14 +5,14 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, insert, select, text, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from src.core.db.postgres import connect_args
-from src.models.daily_usage_models import DailyUsageBatch
+from src.models.daily_usage_models import DailyUsage, DailyUsageBatch
 from src.models.db_tables import daily_usage, usage_segments
 from src.repository.daily_usage_repository import DailyUsageRepository
 from tests.integration.daily_usage_support import (
@@ -382,3 +382,77 @@ async def _wait_for_advisory_waiter(holder: AsyncConnection) -> None:
             return
         await asyncio.sleep(0.01)
     raise AssertionError("집계가 workspace 잠금을 기다리지 않았다")
+
+
+# list_for_owner: `api-usage`의 한 달 조회(`docs/018-api-usage/spec.md` "비즈니스 로직 단계" 3).
+
+
+async def _insert_day(
+    engine: AsyncEngine, *, uid: str, day: date, owner_id: str = OWNER
+) -> None:
+    """`daily_usage` 행 하나를 직접 넣는다(조회만 확인하므로 집계를 거치지 않는다)."""
+    async with engine.begin() as connection:
+        await connection.execute(
+            insert(daily_usage).values(
+                workspace_uid=uid,
+                usage_date=day,
+                owner_id=owner_id,
+                workspace_name="ml-practice",
+                usage_ms=_HOUR_MS,
+                price_ms=100 * _HOUR_MS,
+            )
+        )
+
+
+async def test_list_for_owner_includes_month_bounds_only(
+    engine: AsyncEngine, repo: DailyUsageRepository
+) -> None:
+    for day in [
+        date(2026, 11, 30),  # 전달 마지막 날: 제외
+        date(2026, 12, 1),  # 첫날: 포함
+        date(2026, 12, 15),
+        date(2026, 12, 31),  # 마지막 날: 포함
+        date(2027, 1, 1),  # 다음 달 첫날: 제외
+    ]:
+        await _insert_day(engine, uid=_UID, day=day)
+
+    rows = await repo.list_for_owner(
+        owner_id=OWNER, first_day=date(2026, 12, 1), last_day=date(2026, 12, 31)
+    )
+
+    assert sorted(row.usage_date for row in rows) == [
+        date(2026, 12, 1),
+        date(2026, 12, 15),
+        date(2026, 12, 31),
+    ]
+    assert rows[0] == DailyUsage(
+        workspace_uid=_UID,
+        usage_date=rows[0].usage_date,
+        owner_id=OWNER,
+        workspace_name="ml-practice",
+        usage_ms=_HOUR_MS,
+        price_ms=100 * _HOUR_MS,
+    )
+
+
+async def test_list_for_owner_excludes_other_users(
+    engine: AsyncEngine, repo: DailyUsageRepository
+) -> None:
+    await _insert_day(engine, uid=_UID, day=date(2026, 12, 1))
+    await _insert_day(
+        engine, uid=_UID2, day=date(2026, 12, 1), owner_id="uother0000001"
+    )
+
+    rows = await repo.list_for_owner(
+        owner_id=OWNER, first_day=date(2026, 12, 1), last_day=date(2026, 12, 31)
+    )
+
+    assert [row.workspace_uid for row in rows] == [_UID]
+
+
+async def test_list_for_owner_empty(repo: DailyUsageRepository) -> None:
+    rows = await repo.list_for_owner(
+        owner_id=OWNER, first_day=date(9999, 12, 1), last_day=date(9999, 12, 31)
+    )
+
+    assert rows == []

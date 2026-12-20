@@ -25,11 +25,12 @@ async def insert_segment(
     closed: bool = True,
     unit_price: int = 100,
     name: str = "ml-practice",
+    owner_id: str = OWNER,
 ) -> int:
     """구간 하나를 넣고 id를 돌려준다. 열린 구간은 end_at이 마지막 확인 시각이다."""
     values = {
         "workspace_uid": uid,
-        "owner_id": OWNER,
+        "owner_id": owner_id,
         "workspace_name": name,
         "size": "small",
         "unit_price": unit_price,
