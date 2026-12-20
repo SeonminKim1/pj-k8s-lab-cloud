@@ -163,6 +163,13 @@ def test_range_open_span_before_existing_rows() -> None:
     assert recompute_range(targets=[open_span], existing_last=_D3) == (_D3, _D3)
 
 
+# 잠정으로 들어갔던 구간이 길이 0으로 닫히면(끝을 시작으로 끌어올림) 시작 날짜부터 기존 행까지 다시 계산한다.
+def test_range_empty_closed_span_covers_existing_rows() -> None:
+    empty = _span(_at(_D1, 10), _at(_D1, 10))
+    assert recompute_range(targets=[empty], existing_last=_D1) == (_D1, _D1)
+    assert recompute_range(targets=[empty], existing_last=_D2) == (_D1, _D2)
+
+
 # 날짜를 만들지 않는 구간만 있으면 계산할 날짜가 없다(닫힌 구간 표시만 한다).
 def test_range_none_when_only_empty_spans() -> None:
     empty = _span(_at(_D2), _at(_D2))

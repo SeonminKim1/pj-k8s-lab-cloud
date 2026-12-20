@@ -116,25 +116,27 @@ def recompute_range(
     - 시작: 대상 닫힌 구간의 시작 날짜, 대상 열린 구간의 max(시작 날짜, 기존 행 최대 날짜) 중 가장 이른 것.
       열린 구간은 시작이 바뀌지 않으므로 앞선 집계가 쓴 마지막 날짜 이전은 다시 계산해도 같다.
     - 끝: 대상 구간의 마지막 날짜와 기존 행 최대 날짜 중 가장 늦은 것. 잠정 값이 줄어 뒤 날짜에 남은 행을 지우기 위해서다.
-    - 길이 0 이하인 구간은 날짜를 만들지 않아 범위에 넣지 않는다.
+    - 길이 0 이하인 구간은 날짜를 만들지 않아 끝에는 넣지 않지만 시작에는 넣는다. 잠정으로 들어갔던 열린 구간이
+      길이 0으로 닫혀도(metering이 끝을 시작으로 끌어올림) 그 시작 날짜부터 기존 행까지 다시 계산해 잠정 행을 지운다.
+    - 시작이 끝보다 늦으면(거꾸로 된 범위: 날짜를 만드는 구간도, 그 뒤의 기존 행도 없음) 계산할 날짜가 없다.
     """
     starts: list[date] = []
     ends: list[date] = []
     for span in targets:
-        dates = span_dates(started_at=span.started_at, end_at=span.end_at)
-        if dates is None:
-            continue
-        first, last = dates
+        first = _utc(span.started_at).date()
         if span.closed or existing_last is None:
             starts.append(first)
         else:
             starts.append(max(first, existing_last))
-        ends.append(last)
-    if not starts:
-        return None
+        dates = span_dates(started_at=span.started_at, end_at=span.end_at)
+        if dates is not None:
+            ends.append(dates[1])
     if existing_last is not None:
         ends.append(existing_last)
-    return min(starts), max(ends)
+    if not starts or not ends:
+        return None
+    start, end = min(starts), max(ends)
+    return (start, end) if start <= end else None
 
 
 def sum_days(
