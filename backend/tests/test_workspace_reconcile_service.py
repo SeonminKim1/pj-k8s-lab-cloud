@@ -841,13 +841,17 @@ async def test_no_usage_when_gone(
     assert metering.recorded == []
 
 
-# 구간 기록이 실패해도 하위 리소스 반영과 status 쓰기는 끝나 있고, 결과는 PENDING(곧 다시 맞춘다).
-# 일시적 DB 오류는 경고 한 줄, 그 밖은 스택을 담은 에러 로그다.
+# 구간 기록이 실패해도 하위 리소스 반영과 status 쓰기는 끝나 있다. 일시적 DB 오류는 경고 한 줄이고
+# PENDING(곧 다시 맞춘다), 그 밖은 스택을 담은 에러 로그이고 원래 주기(다시 해도 같은 실패를 2초마다 되풀이하지 않게).
 @pytest.mark.parametrize(
-    ("error", "level"),
+    ("error", "level", "outcome"),
     [
-        (OperationalError("SELECT", {}, Exception("connection refused")), "WARNING"),
-        (RuntimeError("bug"), "ERROR"),
+        (
+            OperationalError("SELECT", {}, Exception("connection refused")),
+            "WARNING",
+            ReconcileOutcome.PENDING,
+        ),
+        (RuntimeError("bug"), "ERROR", ReconcileOutcome.SETTLED),
     ],
 )
 async def test_usage_failure_does_not_block(
@@ -858,11 +862,12 @@ async def test_usage_failure_does_not_block(
     caplog: pytest.LogCaptureFixture,
     error: BaseException,
     level: str,
+    outcome: ReconcileOutcome,
 ) -> None:
     k8s.pods = [_READY_POD]
     metering.error = error
 
-    assert await service.reconcile(_workspace()) is ReconcileOutcome.PENDING
+    assert await service.reconcile(_workspace()) is outcome
 
     assert k8s.applied == _ALL_KINDS
     assert workspaces.written == [(_NS, _status(WorkspacePhase.RUNNING))]

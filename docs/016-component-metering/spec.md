@@ -89,7 +89,7 @@ status를 쓴 뒤(`_record`), 결과가 `GONE`이 아닐 때 부른다.
 ## 에러/재시도 처리
 | 상황 | 처리 |
 |---|---|
-| 반영 중 DB 오류(연결 실패, 타임아웃, 그 밖의 예외) | `record`가 잡는다. 하위 리소스 반영과 status 쓰기는 이미 끝났다. 일시적 오류(`sqlalchemy.exc.OperationalError`·`InterfaceError`·풀 대기 `TimeoutError`)는 경고, 그 밖은 스택을 담은 에러 로그다. 반영 결과를 `PENDING`으로 바꿔 `OPERATOR_RETRY_S` 뒤 다시 맞춘다 |
+| 반영 중 DB 오류(연결 실패, 타임아웃, 그 밖의 예외) | `record`가 잡는다. 하위 리소스 반영과 status 쓰기는 이미 끝났다. 일시적 오류(`sqlalchemy.exc.OperationalError`·`InterfaceError`·풀 대기 `TimeoutError`)는 경고이고, 반영 결과를 `PENDING`으로 바꿔 `OPERATOR_RETRY_S` 뒤 다시 맞춘다. 그 밖은 스택을 담은 에러 로그이고 결과는 그대로 둔다(다시 해도 같은 실패라 짧은 주기로 되풀이하지 않는다. 다음 반영 주기에 다시 맞춘다) |
 | 삭제 중 DB 오류 | `cleanup`이 그대로 올린다. 삭제 handler가 로그를 남기고 `OPERATOR_RETRY_S` 뒤 다시 한다. finalizer는 남는다 |
 | 훑기 중 DB·쿠버네티스 오류 | 구간 하나 단위로 잡아 경고 로그. 다음 주기에 다시 본다 |
 | operator 시작 때 DB 연결 실패 | startup에서 연결을 확인하고 실패하면 operator가 끝난다(재시작은 배포의 재시작 정책). 반영 중 끊김과 달리 설정 오류일 가능성이 크다 |
@@ -115,7 +115,7 @@ status를 쓴 뒤(`_record`), 결과가 `GONE`이 아닐 때 부른다.
 |---|---|
 | 반영 끝 표의 행마다(열기, touch, 끊김 감지 후 다시 열기, 닫기 셋), 끝 시각 표의 행마다(나중에 생긴 Pod는 증거가 아님 포함), Ready 시각 None | 단위(`tests/test_workspace_metering_service.py`, 가짜 저장소) |
 | 열기 규칙: `deleted` 뒤 열지 않음, 마지막 끝 이전 시작은 관찰 시각, 삭제 닫기와 겹친 열기 | 통합(`tests/integration/test_usage_segment_repository.py`·`_concurrency.py`) |
-| DB 오류가 나도 반영이 status를 쓰고 `PENDING`을 돌려줌. 삭제는 닫기 실패 시 올려 finalizer를 남김 | 단위(`tests/test_workspace_reconcile_service.py`) |
+| DB 오류가 나도 반영이 status를 쓰고, 일시적 오류면 `PENDING`, 그 밖은 원래 결과를 돌려줌. 삭제는 닫기 실패 시 올려 finalizer를 남김 | 단위(`tests/test_workspace_reconcile_service.py`) |
 | 훑기: 오래된 구간만, CR 없음·uid 다름만 닫음, 하나 실패해도 계속 | 단위 |
 | `ready_changed_at` 파싱 | 단위(`tests/test_k8s_service.py`) |
 | 설정 검증(`OPERATOR_USAGE_SWEEP_INTERVAL_S` ≥ 반영 주기 × 2) | 단위 |

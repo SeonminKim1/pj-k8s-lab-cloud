@@ -345,13 +345,14 @@ class WorkspaceReconcileService:
             )
             if not written:
                 return ReconcileOutcome.GONE
-        if not await self._record_usage(
+        if await self._record_usage_needs_retry(
             workspace, observation, phase=decision.phase, now=now
         ):
+            # 일시적 DB 오류만 곧 다시 맞춘다. 그 밖의 실패는 다시 해도 같으니 원래 주기를 지킨다.
             return ReconcileOutcome.PENDING
         return _OUTCOMES[decision.phase]
 
-    async def _record_usage(
+    async def _record_usage_needs_retry(
         self,
         workspace: Workspace,
         observation: WorkspaceObservation,
@@ -359,10 +360,11 @@ class WorkspaceReconcileService:
         phase: WorkspacePhase,
         now: datetime,
     ) -> bool:
-        """사용 구간을 맞춘다. 실패하면 로그를 남기고 False(곧 다시 반영해 맞춘다).
+        """사용 구간을 맞춘다. 일시적 DB 오류로 실패했으면 True(곧 다시 반영해 맞춘다).
 
         하위 리소스 반영과 status 쓰기는 이미 끝났다(PRD "과금 기록 실패가 클러스터 반영을 막지 않는다").
-        일시적 DB 오류는 경고 한 줄, 그 밖은 버그일 수 있어 스택을 담은 에러다. 취소는 잡지 않는다.
+        일시적 DB 오류는 경고 한 줄이다. 그 밖은 버그일 수 있어 스택을 담은 에러이고, 짧은 주기로 다시 하면
+        반영과 에러 로그만 늘어나므로 False(원래 주기)다. 취소는 잡지 않는다.
         """
         try:
             await self._metering.record(
@@ -383,15 +385,13 @@ class WorkspaceReconcileService:
                     self._settings.retry_s,
                     error,
                 )
-            else:
-                logger.exception(
-                    "Workspace %s/%s 사용 구간 기록 실패, %s초 뒤 재시도",
-                    workspace.namespace,
-                    workspace.name,
-                    self._settings.retry_s,
-                )
-            return False
-        return True
+                return True
+            logger.exception(
+                "Workspace %s/%s 사용 구간 기록 실패, 다음 반영 주기에 다시 맞춘다",
+                workspace.namespace,
+                workspace.name,
+            )
+        return False
 
 
 def _rejection_reason(error: K8sRejectedError) -> WorkspaceReason | None:
