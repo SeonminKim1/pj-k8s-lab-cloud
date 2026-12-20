@@ -8,6 +8,7 @@ from sqlalchemy import (
     BigInteger,
     CheckConstraint,
     Column,
+    Date,
     Identity,
     Index,
     Integer,
@@ -50,14 +51,14 @@ users = Table(
 
 
 def _in_values(column: str, values: list[str]) -> str:
-    """CHECK 식 `column IN ('a', 'b')`. 값 목록은 enum에서 만든다(마이그레이션 `0002`는 같은 값을 직접 적는다)."""
+    """CHECK 식 `column IN ('a', 'b')`. 값 목록은 enum에서 만든다(마이그레이션은 같은 값을 직접 적는다)."""
     quoted = ", ".join(f"'{value}'" for value in values)
     return f"{column} IN ({quoted})"
 
 
 # 사용 구간(`docs/015-domain-usage-segment/spec.md`). 정합성은 앱이 아니라 아래 제약이 지킨다.
 # CHECK·부분 인덱스의 WHERE·배타 제약의 식은 Alembic 비교가 보지 않는다. DB 정의의 기준은 마이그레이션
-# `0002`이고(`tests/integration/test_migrations.py`가 DB의 정의 문자열과 비교한다), 여기의 제약은
+# `0002`·`0003`이고(`tests/integration/test_migrations.py`가 DB의 정의 문자열과 비교한다), 여기의 제약은
 # 코드만 보고 스키마를 알 수 있게 남긴 문서 역할이다(`create_all`은 쓰지 않는다).
 _TS = TIMESTAMP(timezone=True, precision=3)
 usage_segments = Table(
@@ -75,6 +76,8 @@ usage_segments = Table(
     Column("ended_at", _TS, nullable=True),
     Column("end_reason", String(16), nullable=True),
     Column("closed_at", _TS, nullable=True),
+    # 집계(`daily_usage`)가 이 닫힌 구간을 반영한 DB 시각. 집계 저장소만 쓴다(`docs/017-component-billing-daily/spec.md`).
+    Column("aggregated_at", _TS, nullable=True),
     # CHECK 이름은 `ck` 규칙이 `ck_usage_segments_` 접두사를 붙이므로 짧은 이름만 준다.
     CheckConstraint(
         "(ended_at IS NULL) = (end_reason IS NULL) "
@@ -91,6 +94,10 @@ usage_segments = Table(
         _in_values("size", [size.value for size in WorkspaceSize]), name="size"
     ),
     CheckConstraint("unit_price >= 0", name="unit_price"),
+    # 반영 표시는 닫힌 구간에만 둔다(열린 구간은 매 집계 다시 계산한다).
+    CheckConstraint(
+        "aggregated_at IS NULL OR ended_at IS NOT NULL", name="aggregated_closed"
+    ),
 )
 # 같은 workspace의 구간끼리 시간이 겹치지 않는다. 열린 구간은 끝이 무한대다. `btree_gist` 확장이 필요하다.
 usage_segments.append_constraint(
@@ -115,10 +122,38 @@ Index(
     unique=True,
     postgresql_where=usage_segments.c.ended_at.is_(None),
 )
-# 마지막 끝 시각 조회(겹침 방지)와 새로 닫힌 구간 찾기(집계).
+# 마지막 끝 시각 조회(겹침 방지)와 집계의 workspace별 구간 조회.
 Index(
     "ix_usage_segments_workspace_uid",
     usage_segments.c.workspace_uid,
     usage_segments.c.ended_at,
 )
-Index("ix_usage_segments_closed_at", usage_segments.c.closed_at)
+# 아직 집계에 반영되지 않은 닫힌 구간. 집계가 `id` 순서로 배치를 읽는다.
+Index(
+    "ix_usage_segments_unaggregated",
+    usage_segments.c.id,
+    postgresql_where=usage_segments.c.ended_at.is_not(None)
+    & usage_segments.c.aggregated_at.is_(None),
+)
+
+# 날짜별 사용량(`docs/017-component-billing-daily/spec.md`). 사용 구간에서 언제든 다시 만들 수 있는 파생 데이터다.
+# CHECK는 `usage_segments`와 같이 Alembic 비교가 보지 않는다. 기준은 마이그레이션 `0003`이다(`test_migrations.py`가 비교).
+# 금액은 정수 원본 `price_ms`(단가(원/시간) × 밀리초의 합)이고, 원 단위는 표시할 때 3,600,000으로 나눈다.
+daily_usage = Table(
+    "daily_usage",
+    metadata,
+    Column("workspace_uid", String(36), primary_key=True),
+    Column("usage_date", Date, primary_key=True),  # UTC 날짜
+    Column("owner_id", String(58), nullable=False),
+    Column("workspace_name", String(30), nullable=False),
+    Column("usage_ms", BigInteger, nullable=False),
+    Column("price_ms", BigInteger, nullable=False),
+    CheckConstraint("usage_ms > 0", name="usage_ms"),
+    CheckConstraint("price_ms >= 0", name="price_ms"),
+)
+# `api-usage`의 유저·기간 조회.
+Index(
+    "ix_daily_usage_owner_id_usage_date",
+    daily_usage.c.owner_id,
+    daily_usage.c.usage_date,
+)

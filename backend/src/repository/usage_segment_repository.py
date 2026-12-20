@@ -1,8 +1,9 @@
 """PostgreSQL `usage_segments` 테이블 접근: 사용 구간을 열고, 마지막 확인 시각을 갱신하고, 닫는다.
 
-정합성은 DB 제약(열린 구간 하나, 겹침 없음, `migrations/versions/0002`)이 지키고, 이 저장소는
+정합성은 DB 제약(열린 구간 하나, 겹침 없음, `migrations/versions/0002`·`0003`)이 지키고, 이 저장소는
 열기·닫기를 workspace 단위 잠금으로 줄 세워 제약에 걸리지 않게 값을 정한다
 (`docs/015-domain-usage-segment/spec.md`). 행 ↔ `UsageSegment` 변환은 이 모듈에서만 한다.
+`aggregated_at`은 이 저장소가 아니라 집계 저장소(`daily_usage_repository.py`)만 쓴다. `UsageSegment`에는 담지 않는다.
 """
 
 from datetime import UTC, datetime

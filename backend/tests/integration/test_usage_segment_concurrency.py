@@ -141,7 +141,7 @@ async def test_open_waits_for_close(
 
 
 # 닫은 시각(closed_at)은 workspace 잠금을 얻은 뒤의 DB 시각이다. `now()`는 트랜잭션 시작 시각이라
-# 잠금을 기다린 닫기가 먼저 닫힌 것처럼 기록돼, 집계가 closed_at 순서로 읽을 때 어긋난다.
+# 잠금을 기다린 닫기가 먼저 닫힌 것처럼 기록된다(기록용 시각이 실제 닫은 순서와 어긋난다).
 # 행 잠금 대기로는 확인할 수 없다: UPDATE는 새 값을 먼저 계산하고 행 잠금을 기다리며, 행이 바뀌지
 # 않았으면 다시 계산하지 않는다. 그래서 잠금을 별도 문장으로 먼저 거는 것이 의미가 있다.
 async def test_closed_at_after_lock_wait(

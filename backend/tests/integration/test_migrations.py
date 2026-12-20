@@ -79,6 +79,9 @@ def test_usage_segment_constraints(pg_schema: None) -> None:
             "size", [size.value for size in WorkspaceSize]
         ),
         "ck_usage_segments_unit_price": "CHECK ((unit_price >= 0))",
+        "ck_usage_segments_aggregated_closed": (
+            "CHECK (((aggregated_at IS NULL) OR (ended_at IS NOT NULL)))"
+        ),
         "ex_usage_segments_no_overlap": (
             "EXCLUDE USING gist (workspace_uid WITH =, "
             "tstzrange(started_at, ended_at, '[)'::text) WITH &&)"
@@ -103,13 +106,45 @@ def test_usage_segment_indexes(pg_schema: None) -> None:
             unique="", name="ix_usage_segments_workspace_uid"
         )
         + "btree (workspace_uid, ended_at)",
-        "ix_usage_segments_closed_at": prefix.format(
-            unique="", name="ix_usage_segments_closed_at"
+        "ix_usage_segments_unaggregated": prefix.format(
+            unique="", name="ix_usage_segments_unaggregated"
         )
-        + "btree (closed_at)",
+        + "btree (id) WHERE ((ended_at IS NOT NULL) AND (aggregated_at IS NULL))",
         # 배타 제약이 만드는 gist 인덱스.
         "ex_usage_segments_no_overlap": prefix.format(
             unique="", name="ex_usage_segments_no_overlap"
         )
         + "gist (workspace_uid, tstzrange(started_at, ended_at, '[)'::text))",
+    }
+
+
+# --- Alembic 비교가 보지 못하는 정의(daily_usage) ---
+
+
+# 기본 키와 CHECK 둘이 SPEC과 같다.
+def test_daily_usage_constraints(pg_schema: None) -> None:
+    constraints = _definitions(
+        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = 'daily_usage'::regclass"
+    )
+    assert constraints == {
+        "pk_daily_usage": "PRIMARY KEY (workspace_uid, usage_date)",
+        "ck_daily_usage_usage_ms": "CHECK ((usage_ms > 0))",
+        "ck_daily_usage_price_ms": "CHECK ((price_ms >= 0))",
+    }
+
+
+# 유저·기간 조회 인덱스가 SPEC과 같다.
+def test_daily_usage_indexes(pg_schema: None) -> None:
+    indexes = _definitions(
+        "SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'daily_usage'"
+    )
+    prefix = "CREATE {unique}INDEX {name} ON public.daily_usage USING "
+    assert indexes == {
+        "pk_daily_usage": prefix.format(unique="UNIQUE ", name="pk_daily_usage")
+        + "btree (workspace_uid, usage_date)",
+        "ix_daily_usage_owner_id_usage_date": prefix.format(
+            unique="", name="ix_daily_usage_owner_id_usage_date"
+        )
+        + "btree (owner_id, usage_date)",
     }
