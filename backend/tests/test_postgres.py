@@ -7,7 +7,7 @@ from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from src.core.db import postgres
 
 
-# 앱 엔진은 끊긴 연결 확인과 두 타임아웃(연결·쿼리)을 켠다. 연결은 만들지 않는다.
+# 앱 엔진은 끊긴 연결 확인, 쿼리 값 숨김, 두 타임아웃(연결·쿼리)을 켠다. 연결은 만들지 않는다.
 # connect_args는 엔진의 공개 속성으로 남지 않아 create_async_engine에 넘어간 인자를 본다.
 def test_create_db_engine_settings(monkeypatch: pytest.MonkeyPatch) -> None:
     calls: list[tuple[str, dict[str, Any]]] = []
@@ -27,6 +27,7 @@ def test_create_db_engine_settings(monkeypatch: pytest.MonkeyPatch) -> None:
             "postgresql+psycopg://u:p@db:5432/x",
             {
                 "pool_pre_ping": True,
+                "hide_parameters": True,
                 "connect_args": {
                     "connect_timeout": 7,
                     "options": "-c statement_timeout=1234",

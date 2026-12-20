@@ -13,7 +13,7 @@
 
 ## 고유 모듈
 (경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)
-- `src/core/db/postgres.py`: PostgreSQL 엔진(`DATABASE_URL`, `DATABASE_CONNECT_TIMEOUT_S`, `DATABASE_STATEMENT_TIMEOUT_MS`). 앱(async)과 Alembic(sync)이 같은 접속 정보를 쓴다. 테스트는 `create_db_engine(url)`로 URL만 바꾼다(기본 인자는 정의 시점에 정해진다). 다시 하면 될 수 있는 DB 오류는 `is_transient_db_error`로 가른다(로그 수준용. API는 이것과 상관없이 500)
+- `src/core/db/postgres.py`: PostgreSQL 엔진(`DATABASE_URL`, `DATABASE_CONNECT_TIMEOUT_S`, `DATABASE_STATEMENT_TIMEOUT_MS`). 앱(async)과 Alembic(sync)이 같은 접속 정보를 쓴다. 테스트는 `create_db_engine(url)`로 URL만 바꾼다(기본 인자는 정의 시점에 정해진다). 다시 하면 될 수 있는 DB 오류는 `is_transient_db_error`로 가른다(로그 수준용. API는 이것과 상관없이 500). 앱 엔진은 `hide_parameters=True`라 DB 에러 문자열에 쿼리 값이 없다(빼면 로그에 이메일·해시가 실린다, `tests/integration/test_postgres_errors.py`가 잡는다). PostgreSQL 메시지 자체에 값이 드는 에러는 숨겨지지 않는다(형 변환 실패는 입력 검증, `users` 유니크 위반 DETAIL은 예외 변환으로 막는다)
 - `src/models/db_tables.py`: PostgreSQL 테이블 정의(SQLAlchemy Core)와 `metadata`(제약·인덱스 이름 규칙). 테이블은 모두 여기에 둔다. 마이그레이션 파일은 이 모듈을 import하지 않는다. CHECK·부분 인덱스 WHERE·배타 제약은 Alembic 비교가 보지 않아 DB 정의의 기준은 마이그레이션이고, `test_migrations.py`가 정의 문자열로 비교한다. 마이그레이션의 CHECK 이름은 `op.f()`로 감싼다(이름 규칙이 접두사를 한 번 더 붙인다). 통합 테스트가 새 테이블을 쓰면 `tests/integration/conftest.py`의 `TRUNCATE`에도 더한다
 - `alembic.ini`, `migrations/`: 스키마 변경은 마이그레이션으로만. API 기동과 따로 `uv run alembic upgrade head`로 실행한다. 새 리비전은 `--rev-id 0002`처럼 번호를 직접 준다. 컬럼·제약을 바꾸면 `db_tables.py`와 새 리비전을 함께 고친다(`tests/integration/test_migrations.py`가 차이를 잡는다)
 - `src/core/dependencies.py`: 실제 객체 조립(DB → 저장소 → 서비스). PostgreSQL 엔진은 `app.state.engine`(유저), 쿠버네티스 클라이언트는 `app.state.k8s_api_client`(CR 저장소)에 `main.py` lifespan이 둔다. lifespan은 엔진의 연결만 확인하고 스키마는 만들지 않는다. 해시 풀(`build_hash_executor`, `PASSWORD_HASH_CONCURRENCY`)도 lifespan이 만들어 `app.state.hash_executor`에 두고 종료 때 닫는다

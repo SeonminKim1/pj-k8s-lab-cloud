@@ -31,10 +31,15 @@ def create_db_engine(url: str = DATABASE_URL) -> AsyncEngine:
     """앱의 async 엔진. 연결은 첫 사용 때 맺는다.
 
     `pool_pre_ping`: DB가 재시작된 뒤 풀에 남은 끊긴 연결로 요청이 실패하지 않게 꺼낼 때 확인한다.
+    `hide_parameters`: DB 에러 문자열에 쿼리 값(`[parameters: ...]`)을 싣지 않는다. 에러는 로그(operator 경고의 `%s`,
+    500 traceback)로 나가므로, 실으면 이메일·비밀번호 해시·유저 ID가 남는다. PostgreSQL 메시지 자체에 든 값(형 변환 실패 등)은 숨기지 못한다.
     테스트는 같은 설정으로 URL만 바꿔 만든다(기본 인자는 정의 시점에 정해지므로 `DATABASE_URL`을 바꿔도 소용없다).
     """
     return create_async_engine(
-        url, pool_pre_ping=True, connect_args=connect_args(statement_timeout=True)
+        url,
+        pool_pre_ping=True,
+        hide_parameters=True,
+        connect_args=connect_args(statement_timeout=True),
     )
 
 

@@ -83,3 +83,8 @@
 - [x] README(환경 변수, 실행 순서), `backend/CLAUDE.md` 고유 모듈, `docs/overview.md`, `docs/design-notes.md` 갱신
 - [x] API가 바뀌지 않아 README API 표와 `/redoc` example은 그대로다
 - [x] task.md 체크리스트(T7~T11) 모두 완료
+
+## 변경: DB 에러 로그의 쿼리 값 (버그)
+- 문제: SQLAlchemy 에러 문자열에 `[parameters: ...]`가 붙어, 쿼리가 실패하면(타임아웃 등) 이메일·비밀번호 해시·유저 ID가 500 traceback(uvicorn)과 operator 경고에 실린다. `component-billing-daily` 코드 리뷰에서 찾았다.
+- 수정: `create_db_engine`에 `hide_parameters=True`. PostgreSQL 메시지 자체에 든 값(형 변환 실패, 유니크 위반 DETAIL)은 숨겨지지 않음을 실측했다(형 변환 실패는 입력 검증, `users` 유니크 위반은 예외 변환이 막는다. 사용 구간 배타 제약 위반 DETAIL은 랜덤 ID와 시각뿐이라 두었다).
+- 확인: 통합 테스트 `test_postgres_errors.py`(값과 상관없이 실패하는 쿼리의 에러 문자열·repr에 값이 없음)가 수정 전 실패, 수정 후 통과. 단위 884·통합 51 통과.
