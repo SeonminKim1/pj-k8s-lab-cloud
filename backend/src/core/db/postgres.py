@@ -4,6 +4,8 @@ import os
 from typing import Any
 
 from sqlalchemy import text
+from sqlalchemy.exc import InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
 # 접속 URL(SQLAlchemy 형식). 기본값은 로컬 개발용 컨테이너(README).
@@ -40,3 +42,13 @@ async def check_connection(engine: AsyncEngine) -> None:
     """`SELECT 1`로 DB에 닿는지 확인한다. 실패하면 예외가 올라가 기동이 실패한다."""
     async with engine.connect() as connection:
         await connection.execute(text("SELECT 1"))
+
+
+def is_transient_db_error(error: BaseException) -> bool:
+    """다시 하면 될 수 있는 DB 오류인지(연결 실패·끊김, 타임아웃). DB 예외의 분류 기준은 여기 하나다.
+
+    psycopg의 연결 실패·쿼리 취소(statement_timeout)는 SQLAlchemy가 `OperationalError`로 감싼다.
+    풀에서 연결을 기다리다 넘긴 시간(`sqlalchemy.exc.TimeoutError`)은 어느 쪽의 하위 클래스도 아니라 따로 본다.
+    제약 위반(`IntegrityError`) 같은 것은 다시 해도 같으므로 False다.
+    """
+    return isinstance(error, OperationalError | InterfaceError | PoolTimeoutError)

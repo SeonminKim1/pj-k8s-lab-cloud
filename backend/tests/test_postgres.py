@@ -1,6 +1,8 @@
 from typing import Any
 
 import pytest
+from sqlalchemy.exc import IntegrityError, InterfaceError, OperationalError
+from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 
 from src.core.db import postgres
 
@@ -39,3 +41,19 @@ def test_connect_args_without_statement_timeout() -> None:
     assert postgres.connect_args(statement_timeout=False) == {
         "connect_timeout": postgres.DATABASE_CONNECT_TIMEOUT_S
     }
+
+
+# 연결 실패·끊김·타임아웃(SQLAlchemy가 감싼 OperationalError·InterfaceError)만 일시적 오류다.
+# 제약 위반이나 그 밖의 예외는 다시 해도 같으므로 아니다.
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (OperationalError("SELECT 1", {}, Exception("connection refused")), True),
+        (InterfaceError("SELECT 1", {}, Exception("connection closed")), True),
+        (PoolTimeoutError("QueuePool limit reached"), True),
+        (IntegrityError("INSERT", {}, Exception("duplicate key")), False),
+        (ValueError("bug"), False),
+    ],
+)
+def test_is_transient_db_error(error: BaseException, expected: bool) -> None:
+    assert postgres.is_transient_db_error(error) is expected

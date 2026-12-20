@@ -1,11 +1,13 @@
 """Workspace 반영·삭제 판단: `docs/011-component-operator-workspace/spec.md` "처리 흐름"·"삭제 흐름"·"에러/재시도 처리"."""
 
+import asyncio
 import base64
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
 
 import pytest
+from sqlalchemy.exc import OperationalError
 
 from src.core.operator_settings import OperatorSettings
 from src.models.tenant_models import TenantPhase
@@ -31,6 +33,7 @@ from src.services.workspace_access import (
     workspace_host,
     workspace_url,
 )
+from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import (
     ReconcileOutcome,
     WorkspaceReconcileService,
@@ -174,9 +177,33 @@ class FakeWorkspaces:
         return self.exists
 
 
+class FakeMetering:
+    """`WorkspaceMeteringService` 대역. 부른 인자를 기록하고, 정한 예외를 던진다."""
+
+    def __init__(self) -> None:
+        self.recorded: list[dict[str, Any]] = []
+        self.deleted: list[Workspace] = []
+        self.error: BaseException | None = None
+
+    async def record(self, **kwargs: Any) -> None:
+        self.recorded.append(kwargs)
+        if self.error is not None:
+            raise self.error
+
+    async def close_deleted(self, workspace: Workspace) -> None:
+        self.deleted.append(workspace)
+        if self.error is not None:
+            raise self.error
+
+
 @pytest.fixture
 def k8s() -> FakeK8s:
     return FakeK8s()
+
+
+@pytest.fixture
+def metering() -> FakeMetering:
+    return FakeMetering()
 
 
 @pytest.fixture
@@ -193,12 +220,16 @@ def tenants() -> FakeTenantRepository:
 
 @pytest.fixture
 def service(
-    k8s: FakeK8s, workspaces: FakeWorkspaces, tenants: FakeTenantRepository
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    tenants: FakeTenantRepository,
+    metering: FakeMetering,
 ) -> WorkspaceReconcileService:
     return WorkspaceReconcileService(
         k8s=cast(K8sService, k8s),
         workspaces=cast(WorkspaceRepository, workspaces),
         tenants=cast(TenantRepository, tenants),
+        metering=cast(WorkspaceMeteringService, metering),
         clock=FakeClock(NOW),
         settings=_SETTINGS,
     )
@@ -727,6 +758,7 @@ async def test_url_from_settings(
         k8s=cast(K8sService, k8s),
         workspaces=cast(WorkspaceRepository, workspaces),
         tenants=cast(TenantRepository, tenants),
+        metering=cast(WorkspaceMeteringService, FakeMetering()),
         clock=FakeClock(NOW),
         settings=settings,
     )
@@ -749,3 +781,128 @@ async def test_stop_after_rejection_uses_fixed_annotation(
         template = k8s.manifests["Deployment"]["spec"]["template"]
         hashes.add(template["metadata"]["annotations"][TOKEN_HASH_ANNOTATION])
     assert hashes == {""}
+
+
+# --- 사용 구간 기록(docs/016-component-metering) ---
+
+
+# status를 쓴 뒤 사용 구간을 맞춘다. 이전 phase는 반영 시작 때의 CR 값, 관찰 시각은 상태 계산과 같은 값,
+# Pod는 관찰한 것 전부(지워지는 중인 것은 metering이 거른다)다.
+async def test_records_usage_after_status(
+    service: WorkspaceReconcileService, k8s: FakeK8s, metering: FakeMetering
+) -> None:
+    k8s.pods = [_READY_POD]
+    workspace = _workspace(status={"phase": "Pending"})
+
+    assert await service.reconcile(workspace) is ReconcileOutcome.SETTLED
+
+    assert metering.recorded == [
+        {
+            "workspace": workspace,
+            "previous_phase": WorkspacePhase.PENDING,
+            "phase": WorkspacePhase.RUNNING,
+            "tenant_found": True,
+            "pods": (_READY_POD,),
+            "now": NOW,
+        }
+    ]
+
+
+# Tenant가 없으면 Pod를 관찰하지 않았다는 것을 넘긴다(끝 시각을 "지금"으로 정하는 근거).
+async def test_records_usage_tenant_not_found(
+    service: WorkspaceReconcileService,
+    tenants: FakeTenantRepository,
+    metering: FakeMetering,
+) -> None:
+    tenants.tenants.clear()
+    await service.reconcile(_workspace())
+    [call] = metering.recorded
+    assert (call["phase"], call["tenant_found"], call["pods"]) == (
+        WorkspacePhase.FAILED,
+        False,
+        (),
+    )
+
+
+# 지워지는 중이거나 status를 쓸 때 CR이 이미 없으면(GONE) 구간을 건드리지 않는다.
+async def test_no_usage_when_gone(
+    service: WorkspaceReconcileService, metering: FakeMetering
+) -> None:
+    gone = WorkspaceReconcileService(
+        k8s=cast(K8sService, FakeK8s()),
+        workspaces=cast(WorkspaceRepository, FakeWorkspaces(exists=False)),
+        tenants=service._tenants,
+        metering=cast(WorkspaceMeteringService, metering),
+        clock=FakeClock(NOW),
+        settings=_SETTINGS,
+    )
+    assert await gone.reconcile(_workspace()) is ReconcileOutcome.GONE
+    assert await service.reconcile(_workspace(deleting=True)) is ReconcileOutcome.GONE
+    assert metering.recorded == []
+
+
+# 구간 기록이 실패해도 하위 리소스 반영과 status 쓰기는 끝나 있다. 일시적 DB 오류는 경고 한 줄이고
+# PENDING(곧 다시 맞춘다), 그 밖은 스택을 담은 에러 로그이고 원래 주기(다시 해도 같은 실패를 2초마다 되풀이하지 않게).
+@pytest.mark.parametrize(
+    ("error", "level", "outcome"),
+    [
+        (
+            OperationalError("SELECT", {}, Exception("connection refused")),
+            "WARNING",
+            ReconcileOutcome.PENDING,
+        ),
+        (RuntimeError("bug"), "ERROR", ReconcileOutcome.SETTLED),
+    ],
+)
+async def test_usage_failure_does_not_block(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    metering: FakeMetering,
+    caplog: pytest.LogCaptureFixture,
+    error: BaseException,
+    level: str,
+    outcome: ReconcileOutcome,
+) -> None:
+    k8s.pods = [_READY_POD]
+    metering.error = error
+
+    assert await service.reconcile(_workspace()) is outcome
+
+    assert k8s.applied == _ALL_KINDS
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.RUNNING))]
+    [record] = [r for r in caplog.records if "사용 구간" in r.getMessage()]
+    assert record.levelname == level
+    assert (record.exc_info is not None) is (level == "ERROR")
+
+
+# 취소는 잡지 않는다(daemon 종료가 막히지 않게).
+async def test_usage_cancellation_propagates(
+    service: WorkspaceReconcileService, metering: FakeMetering
+) -> None:
+    metering.error = asyncio.CancelledError()
+    with pytest.raises(asyncio.CancelledError):
+        await service.reconcile(_workspace())
+
+
+# 삭제: 하위 리소스가 하나도 남지 않은 것을 확인한 반영에서만 구간을 닫는다(deletionTimestamp는 metering이 쓴다).
+async def test_cleanup_closes_usage_when_done(
+    service: WorkspaceReconcileService, k8s: FakeK8s, metering: FakeMetering
+) -> None:
+    workspace = _workspace(deleting=True)
+    k8s.owned = {"Deployment": _owned("deploy-uid")}
+    assert await service.cleanup(workspace) is False
+    assert metering.deleted == []
+
+    k8s.owned = {}
+    assert await service.cleanup(workspace) is True
+    assert metering.deleted == [workspace]
+
+
+# 삭제 닫기가 실패하면 올린다(handler가 재시도하고 finalizer가 남는다).
+async def test_cleanup_raises_when_usage_close_fails(
+    service: WorkspaceReconcileService, metering: FakeMetering
+) -> None:
+    metering.error = OperationalError("UPDATE", {}, Exception("connection refused"))
+    with pytest.raises(OperationalError):
+        await service.cleanup(_workspace(deleting=True))

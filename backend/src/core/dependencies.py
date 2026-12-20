@@ -21,6 +21,7 @@ from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
 from src.models.user_models import User
 from src.repository.tenant_repository import TenantRepository
+from src.repository.usage_segment_repository import UsageSegmentRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
@@ -29,6 +30,7 @@ from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
+from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
 
@@ -39,6 +41,11 @@ PASSWORD_HASH_CONCURRENCY = int(os.getenv("PASSWORD_HASH_CONCURRENCY", "4"))
 def build_user_repository(engine: AsyncEngine) -> UserRepository:
     """user 저장소(PostgreSQL)를 만든다."""
     return UserRepository(engine)
+
+
+def build_usage_segment_repository(engine: AsyncEngine) -> UsageSegmentRepository:
+    """사용 구간 저장소(PostgreSQL)를 만든다. operator만 쓴다."""
+    return UsageSegmentRepository(engine)
 
 
 def build_tenant_repository(
@@ -87,14 +94,30 @@ def build_tenant_service(
     )
 
 
+def build_workspace_metering_service(
+    *, engine: AsyncEngine, api_client: ApiClient, settings: OperatorSettings
+) -> WorkspaceMeteringService:
+    """operator의 사용 구간 기록 서비스를 만든다(반영 서비스와 고아 구간 훑기가 함께 쓴다)."""
+    return WorkspaceMeteringService(
+        segments=build_usage_segment_repository(engine),
+        workspaces=build_workspace_repository(api_client, settings.request_timeout_s),
+        clock=SystemClock(),
+        settings=settings,
+    )
+
+
 def build_workspace_reconcile_service(
-    api_client: ApiClient, settings: OperatorSettings
+    *,
+    api_client: ApiClient,
+    settings: OperatorSettings,
+    metering: WorkspaceMeteringService,
 ) -> WorkspaceReconcileService:
     """operator의 Workspace 반영 서비스를 만든다. operator startup이 한 번 부른다."""
     return WorkspaceReconcileService(
         k8s=build_k8s_service(api_client, settings),
         workspaces=build_workspace_repository(api_client, settings.request_timeout_s),
         tenants=build_tenant_repository(api_client, settings.request_timeout_s),
+        metering=metering,
         clock=SystemClock(),
         settings=settings,
     )

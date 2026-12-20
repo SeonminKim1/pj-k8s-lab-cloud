@@ -56,6 +56,7 @@ def test_from_k8s() -> None:
     assert workspace.generation == 2
     assert workspace.created_at == datetime(2026, 12, 17, 1, 2, 3, tzinfo=UTC)
     assert workspace.deleting is False
+    assert workspace.deletion_timestamp is None
     assert workspace.spec == WorkspaceSpec(
         type=WorkspaceType.NOTEBOOK,
         size=WorkspaceSize.SMALL,
@@ -82,7 +83,10 @@ def test_status_dump_includes_url() -> None:
 # deletionTimestamp가 있으면 정리 중이다.
 def test_from_k8s_deleting() -> None:
     obj = _k8s_object(deletionTimestamp="2026-12-17T01:05:00Z")
-    assert Workspace.from_k8s(obj).deleting is True
+    workspace = Workspace.from_k8s(obj)
+    assert workspace.deleting is True
+    # 삭제로 닫는 사용 구간의 끝 시각이다(UTC aware).
+    assert workspace.deletion_timestamp == datetime(2026, 12, 17, 1, 5, tzinfo=UTC)
 
 
 # operator가 아직 status를 쓰지 않았으면(없음·null) 모든 status 값이 None이다.

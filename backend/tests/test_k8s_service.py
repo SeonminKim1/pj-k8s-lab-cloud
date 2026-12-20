@@ -514,14 +514,16 @@ def _container(waiting: str | None) -> SimpleNamespace:
     return SimpleNamespace(state=state)
 
 
-# Pod 관찰: 라벨 selector로 조회하고 Ready·종료 중·대기 사유·배치 실패 시각을 읽는다.
+# Pod 관찰: 라벨 selector로 조회하고 Ready·종료 중·대기 사유·배치 실패 시각, Ready 전환 시각·생성 시각을 읽는다.
 async def test_list_pods(core: FakeTypedApi, service: K8sService) -> None:
     since = datetime(2026, 12, 18, tzinfo=UTC)
+    ready_at = datetime(2026, 12, 18, 0, 1, tzinfo=UTC)
+    created = datetime(2026, 12, 17, 23, 59, tzinfo=UTC)
     pods = [
         SimpleNamespace(
-            metadata=_meta(),
+            metadata=_meta(creation_timestamp=created),
             status=SimpleNamespace(
-                conditions=[_condition("Ready", "True")],
+                conditions=[_condition("Ready", "True", since=ready_at)],
                 init_container_statuses=None,
                 container_statuses=[_container(None)],
             ),
@@ -530,7 +532,7 @@ async def test_list_pods(core: FakeTypedApi, service: K8sService) -> None:
             metadata=_meta(deletion_timestamp=since),
             status=SimpleNamespace(
                 conditions=[
-                    _condition("Ready", "False"),
+                    _condition("Ready", "False", since=since),
                     _condition(
                         "PodScheduled", "False", reason="Unschedulable", since=since
                     ),
@@ -551,13 +553,19 @@ async def test_list_pods(core: FakeTypedApi, service: K8sService) -> None:
     assert core.calls[0][1]["label_selector"] == "k8slab.io/workspace=nb"
     assert states == [
         PodState(
-            terminating=False, ready=True, waiting_reasons=(), unschedulable_since=None
+            terminating=False,
+            ready=True,
+            waiting_reasons=(),
+            unschedulable_since=None,
+            ready_changed_at=ready_at,
+            created_at=created,
         ),
         PodState(
             terminating=True,
             ready=False,
             waiting_reasons=("PodInitializing", "ImagePullBackOff"),
             unschedulable_since=since,
+            ready_changed_at=since,
         ),
         PodState(
             terminating=False, ready=False, waiting_reasons=(), unschedulable_since=None

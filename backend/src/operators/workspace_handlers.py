@@ -15,6 +15,7 @@ from typing import Any, Protocol
 
 import kopf
 
+from src.core.db.postgres import is_transient_db_error
 from src.core.operator_settings import OperatorSettings
 from src.models.workspace_models import (
     CRD_GROUP,
@@ -151,9 +152,9 @@ async def cleanup_workspace(
             if await service.cleanup(workspace):
                 return
         except Exception as error:
-            # 일시적 오류(래퍼의 K8sTransientError, 저장소가 그대로 올린 연결 실패·5xx)는 경고 한 줄,
-            # 그 밖(거절, status 쓰기 실패 등)은 설정 오류나 버그일 수 있어 스택을 담은 에러다.
-            if is_transient_error(error):
+            # 일시적 오류(래퍼의 K8sTransientError, 저장소가 그대로 올린 연결 실패·5xx, 사용 구간 닫기의
+            # DB 연결 실패·타임아웃)는 경고 한 줄, 그 밖(거절 등)은 설정 오류나 버그일 수 있어 스택을 담은 에러다.
+            if is_transient_error(error) or is_transient_db_error(error):
                 logger.warning(
                     "일시적 오류, %s초 뒤 재시도: %s", settings.retry_s, error
                 )

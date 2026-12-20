@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 from sqlalchemy import text
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from src.core.clock import truncate_to_millis
 from src.models.usage_segment_models import UsageEndReason, UsageSegment
@@ -35,7 +35,7 @@ def repo(engine: AsyncEngine) -> UsageSegmentRepository:
 
 def _open(
     repo: UsageSegmentRepository, started_at: datetime
-) -> Awaitable[UsageSegment]:
+) -> Awaitable[UsageSegment | None]:
     return repo.open(
         workspace_uid=_UID,
         owner_id="u3f9c2a1b7d0e",
@@ -88,7 +88,8 @@ async def test_concurrent_open(
         await holder.commit()  # 잠금을 푼다
         results = await asyncio.gather(*tasks)
 
-    assert len({segment.id for segment in results}) == 1
+    assert len({segment.id for segment in results if segment is not None}) == 1
+    assert None not in results
     assert len(await repo.list_open()) == 1
 
 
@@ -99,6 +100,7 @@ async def test_open_waits_for_close(
     repo: UsageSegmentRepository, engine: AsyncEngine
 ) -> None:
     first = await _open(repo, _T0)
+    assert first is not None
     async with engine.connect() as holder:
         # 행 잠금을 쥐어 닫기를 UPDATE에서 멈춘다(닫기는 이미 workspace 잠금을 얻은 상태).
         await holder.execute(
@@ -131,6 +133,7 @@ async def test_open_waits_for_close(
 
     assert closed is not None
     assert closed.ended_at == _T0 + 10 * _MINUTE
+    assert reopened is not None
     assert reopened.id != first.id
     assert reopened.is_open
     assert reopened.started_at == _T0 + 10 * _MINUTE
@@ -167,3 +170,75 @@ async def test_closed_at_after_lock_wait(
     assert closed is not None
     assert closed.closed_at is not None
     assert closed.closed_at >= truncate_to_millis(released_at.astimezone(UTC))
+
+
+async def _hold_workspace_lock(holder: AsyncConnection) -> None:
+    """테스트 연결이 workspace 잠금을 쥔다(커밋하면 풀린다)."""
+    await holder.execute(
+        text("SELECT pg_advisory_xact_lock(hashtextextended(:uid, 0))"), {"uid": _UID}
+    )
+
+
+def _close_deleted(repo: UsageSegmentRepository) -> Awaitable[UsageSegment | None]:
+    return repo.close(
+        workspace_uid=_UID, reason=UsageEndReason.DELETED, ended_at=_T0 + 10 * _MINUTE
+    )
+
+
+# 삭제 닫기가 먼저 잠금을 얻으면, 그 뒤에 온 열기(삭제와 겹쳐 돌던 반영)는 닫기의 커밋을 보고 열지 않는다.
+# 잠금을 기다리는 순서는 PostgreSQL 잠금 큐의 도착 순서다(앞 요청이 잠금을 기다리는 것을 확인한 뒤 다음을 띄운다).
+async def test_open_after_delete_close_in_flight(
+    repo: UsageSegmentRepository, engine: AsyncEngine
+) -> None:
+    await _open(repo, _T0)
+    async with engine.connect() as holder:
+        await _hold_workspace_lock(holder)
+        closing = asyncio.create_task(_close_deleted(repo))
+
+        async def close_waiting() -> bool:
+            return await _waiting_locks(engine, advisory_only=True) >= 1
+
+        await _wait_until(close_waiting, "닫기가 잠금을 기다리지 않았다")
+        opening = asyncio.create_task(_open(repo, _T0 + 5 * _MINUTE))
+
+        async def both_waiting() -> bool:
+            return await _waiting_locks(engine, advisory_only=True) >= 2
+
+        await _wait_until(both_waiting, "열기가 잠금을 기다리지 않았다")
+        await holder.commit()
+        closed = await closing
+        reopened = await opening
+
+    assert closed is not None
+    assert closed.end_reason is UsageEndReason.DELETED
+    assert reopened is None
+    assert await repo.get_open(_UID) is None
+
+
+# 열기가 먼저 잠금을 얻으면 구간을 열고, 뒤의 삭제 닫기가 그 구간을 닫는다. 어느 순서든 열린 구간이 남지 않는다.
+async def test_delete_close_after_open_in_flight(
+    repo: UsageSegmentRepository, engine: AsyncEngine
+) -> None:
+    async with engine.connect() as holder:
+        await _hold_workspace_lock(holder)
+        opening = asyncio.create_task(_open(repo, _T0))
+
+        async def open_waiting() -> bool:
+            return await _waiting_locks(engine, advisory_only=True) >= 1
+
+        await _wait_until(open_waiting, "열기가 잠금을 기다리지 않았다")
+        closing = asyncio.create_task(_close_deleted(repo))
+
+        async def both_waiting() -> bool:
+            return await _waiting_locks(engine, advisory_only=True) >= 2
+
+        await _wait_until(both_waiting, "닫기가 잠금을 기다리지 않았다")
+        await holder.commit()
+        opened = await opening
+        closed = await closing
+
+    assert opened is not None
+    assert closed is not None
+    assert closed.id == opened.id
+    assert closed.end_reason is UsageEndReason.DELETED
+    assert await repo.get_open(_UID) is None

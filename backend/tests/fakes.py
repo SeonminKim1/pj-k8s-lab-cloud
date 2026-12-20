@@ -12,11 +12,13 @@ from src.models.tenant_models import (
     TenantPhase,
     TenantStatus,
 )
+from src.models.usage_segment_models import UNIT_PRICES, UsageEndReason, UsageSegment
 from src.models.user_models import User
 from src.models.workspace_models import (
     Workspace,
     WorkspaceDesiredState,
     WorkspacePhase,
+    WorkspaceSize,
     WorkspaceSpec,
     WorkspaceStatus,
 )
@@ -293,3 +295,156 @@ class FakeSecretService:
         if self.error is not None:
             raise self.error
         return self.tokens.get((namespace, name, owner_uid))
+
+
+class FakeUsageSegmentRepository:
+    """메모리 `usage_segments` 저장소. 실제 저장소의 규칙(열린 구간 하나, 열기 규칙, 멱등 닫기)을 흉내 낸다.
+
+    - `open`: 이 uid에 `deleted`가 있으면 None, 열려 있으면 그것, 시작이 마지막 끝보다 이르면 max(관찰, 마지막 끝).
+    - `close(ended_at=None)`: 마지막 확인으로 닫는다. 끝이 시작보다 이르면 시작.
+    - `error`: 모든 호출이 이 예외를 던진다(DB 장애). `close_errors`: 그 uid의 닫기만 던진다.
+    시각은 밀리초 맞춤을 하지 않는다(테스트가 정한 값 그대로).
+    """
+
+    def __init__(self) -> None:
+        self.segments: list[UsageSegment] = []
+        self.calls: list[tuple[str, dict[str, object]]] = []
+        self.error: BaseException | None = None
+        self.close_errors: dict[str, BaseException] = {}
+
+    def put(
+        self,
+        *,
+        workspace_uid: str,
+        started_at: datetime,
+        last_seen_at: datetime | None = None,
+        owner_id: str = "u1",
+        workspace_name: str = "nb",
+        ended_at: datetime | None = None,
+        end_reason: UsageEndReason | None = None,
+    ) -> UsageSegment:
+        """테스트가 구간을 직접 넣는다(닫힌 구간이면 ended_at·end_reason을 함께 준다)."""
+        segment = UsageSegment(
+            id=len(self.segments) + 1,
+            workspace_uid=workspace_uid,
+            owner_id=owner_id,
+            workspace_name=workspace_name,
+            size=WorkspaceSize.SMALL,
+            unit_price=UNIT_PRICES[WorkspaceSize.SMALL],
+            started_at=started_at,
+            last_seen_at=last_seen_at or started_at,
+            ended_at=ended_at,
+            end_reason=end_reason,
+            closed_at=ended_at,
+        )
+        self.segments.append(segment)
+        return segment
+
+    def names(self) -> list[str]:
+        """불린 메서드 이름들(순서대로)."""
+        return [name for name, _ in self.calls]
+
+    async def open(
+        self,
+        *,
+        workspace_uid: str,
+        owner_id: str,
+        workspace_name: str,
+        size: WorkspaceSize,
+        started_at: datetime,
+        observed_at: datetime,
+    ) -> UsageSegment | None:
+        self._call(
+            "open",
+            workspace_uid=workspace_uid,
+            started_at=started_at,
+            observed_at=observed_at,
+        )
+        mine = [s for s in self.segments if s.workspace_uid == workspace_uid]
+        if any(s.end_reason is UsageEndReason.DELETED for s in mine):
+            return None
+        existing = next((s for s in mine if s.is_open), None)
+        if existing is not None:
+            return existing
+        ends = [s.ended_at for s in mine if s.ended_at is not None]
+        start = started_at
+        if ends and start < max(ends):
+            start = max(observed_at, max(ends))
+        segment = UsageSegment(
+            id=len(self.segments) + 1,
+            workspace_uid=workspace_uid,
+            owner_id=owner_id,
+            workspace_name=workspace_name,
+            size=size,
+            unit_price=UNIT_PRICES[size],
+            started_at=start,
+            last_seen_at=max(observed_at, start),
+            ended_at=None,
+            end_reason=None,
+            closed_at=None,
+        )
+        self.segments.append(segment)
+        return segment
+
+    async def touch(self, *, workspace_uid: str, seen_at: datetime) -> bool:
+        self._call("touch", workspace_uid=workspace_uid, seen_at=seen_at)
+        index = self._open_index(workspace_uid)
+        if index is None:
+            return False
+        current = self.segments[index]
+        self.segments[index] = current.model_copy(
+            update={"last_seen_at": max(current.last_seen_at, seen_at)}
+        )
+        return True
+
+    async def close(
+        self,
+        *,
+        workspace_uid: str,
+        reason: UsageEndReason,
+        ended_at: datetime | None,
+    ) -> UsageSegment | None:
+        self._call(
+            "close", workspace_uid=workspace_uid, reason=reason, ended_at=ended_at
+        )
+        if workspace_uid in self.close_errors:
+            raise self.close_errors[workspace_uid]
+        index = self._open_index(workspace_uid)
+        if index is None:
+            return None
+        current = self.segments[index]
+        end = current.last_seen_at if ended_at is None else ended_at
+        end = max(end, current.started_at)
+        closed = current.model_copy(
+            update={"ended_at": end, "end_reason": reason, "closed_at": end}
+        )
+        self.segments[index] = closed
+        return closed
+
+    async def get_open(self, workspace_uid: str) -> UsageSegment | None:
+        self._call("get_open", workspace_uid=workspace_uid)
+        index = self._open_index(workspace_uid)
+        return None if index is None else self.segments[index]
+
+    async def list_open(self) -> list[UsageSegment]:
+        self._call("list_open")
+        return [s for s in self.segments if s.is_open]
+
+    def _call(self, name: str, **kwargs: object) -> None:
+        self.calls.append((name, kwargs))
+        # 실제 저장소처럼 시간대 없는 시각을 받지 않는다(부르는 쪽의 버그를 단위 테스트가 잡게).
+        for value in kwargs.values():
+            if isinstance(value, datetime) and value.tzinfo is None:
+                raise ValueError("시간대가 없는 시각은 받지 않습니다.")
+        if self.error is not None:
+            raise self.error
+
+    def _open_index(self, workspace_uid: str) -> int | None:
+        return next(
+            (
+                i
+                for i, s in enumerate(self.segments)
+                if s.workspace_uid == workspace_uid and s.is_open
+            ),
+            None,
+        )
