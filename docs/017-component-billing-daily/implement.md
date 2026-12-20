@@ -16,18 +16,21 @@
 - ▶ 4단계 T6 시작 — operator 진입점.
 - ✔ T6 완료 — `operators/billing_handlers.py`(`run_daily_usage_aggregation`), `main.py`(백그라운드 태스크 목록 `MEMO_BACKGROUND_TASKS`, cleanup이 모두 취소·대기 후 엔진 닫기). 단위 922 통과, 클러스터 `test_workspace_metering.py` 5 통과. 직접 확인: operator 재시작 뒤 테스트 DB의 닫힌 구간 7개 중 6개가 반영되고 `daily_usage` 합이 구간 길이와 밀리초까지 같다(1개는 마지막 시작 뒤 닫혀 다음 주기 몫).
 - ■ 4단계 완료 — 다음: 5단계 T7 (문서)
+- ▶ 5단계 T7 시작 — 문서.
+- ✔ T7 완료 — `backend/CLAUDE.md`(새 모듈 셋, `models/` 순수 함수 예외, operator·설정·`db_tables`·구간 저장소 줄), README 환경 변수, `docs/design-notes.md` 18절과 이력서 요약, `docs/roadmap.md`. 컬럼은 SPEC 그대로라 `docs/overview.md`는 고치지 않았다. task의 "새 모듈 넷" 중 `billing_handlers.py`는 별도 항목이 아니라 기존 operator 줄에 합쳤다.
+- ■ 5단계 완료 — 모든 작업 완료
 
 ## spec과 달라진 점
 - **길이 0 구간도 날짜 범위의 시작에 넣는다**(T3 리뷰에서 찾음): 처음 SPEC은 "날짜를 만들지 않는 구간은 범위에 넣지 않는다"였다. 그러면 잠정으로 들어갔던 열린 구간이 길이 0으로 닫힐 때 잠정 행이 남는다. 시작에는 넣고 끝에는 넣지 않도록 `recompute_range`와 SPEC "날짜 범위"를 고쳤다. 단위·통합 테스트를 더했다.
 - SPEC "동시성" 표에 "닫힌 구간 조회와 열린 구간 조회 사이의 닫기" 행을 더했다(동작 변경 없음).
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
-- [ ] 레이어 규칙 준수(`models/` 순수 함수 예외는 `backend/CLAUDE.md`에 기록)
-- [ ] operator를 띄워 `daily_usage`에 행이 생기는지 직접 확인
-- [ ] `uv run pytest`, `uv run pytest -m integration` 통과, 기존 `tests/k8s/test_workspace_metering.py` 통과
-- [ ] README 환경 변수 표, `backend/CLAUDE.md`, `docs/design-notes.md`, `docs/roadmap.md` 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙 준수(`models/` 순수 함수 예외는 `backend/CLAUDE.md`에 기록)
+- [x] operator를 띄워 `daily_usage`에 행이 생기는지 직접 확인
+- [x] `uv run pytest`, `uv run pytest -m integration` 통과, 기존 `tests/k8s/test_workspace_metering.py` 통과
+- [x] README 환경 변수 표, `backend/CLAUDE.md`, `docs/design-notes.md`, `docs/roadmap.md` 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - 통합 테스트는 테스트 DB 하나를 함께 쓴다. 두 pytest를 동시에 돌리면(예: 독립 리뷰어와 작성자가 함께) 스키마 준비가 서로를 지워 `relation does not exist`·유니크 위반으로 엉뚱하게 실패한다. T4에서 한 번 겪었고, 단독으로는 10회 연속 통과했다. 리뷰가 도는 동안에는 통합 테스트를 돌리지 않는다.

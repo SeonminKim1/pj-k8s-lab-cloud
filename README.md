@@ -80,6 +80,7 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`, `Running`·`Stopped`·`Failed`인 `Workspace`를 다시 맞추는 주기(초). `Workspace`의 spec 변경은 주기를 기다리지 않는다 |
 | `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초). `Workspace` 삭제 중 하위 리소스가 사라졌는지 다시 보는 간격이기도 하다 |
 | `OPERATOR_USAGE_SWEEP_INTERVAL_S` | `300` | operator. CR이 사라진 열린 사용 구간을 찾아 닫는 주기(초). 시작 때 한 번 바로 돈다. `OPERATOR_RECONCILE_INTERVAL_S`의 2배 이상이어야 한다 |
+| `OPERATOR_BILLING_INTERVAL_S` | `300` | operator. 사용 구간을 UTC 날짜별로 잘라 `daily_usage`에 반영하는 일 집계 주기(초). 시작 때 한 번 바로 돈다. 0보다 커야 한다 |
 | `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S` | `300` | operator. Pod가 노드에 배치되지 못한 채 이 시간(초)이 지나면 `Failed`(`unschedulable`). 0보다 커야 한다 |
 | `WORKSPACE_HOST_DOMAIN` | `127.0.0.1.sslip.io` | operator. 노트북 호스트 `w{16진수 16자}.{도메인}`의 뒤 부분(와일드카드 DNS). 소문자 DNS 이름, 200자 이하 |
 | `WORKSPACE_URL_SCHEME` | `http` | operator. `status.url`의 scheme(`http`·`https`). Ingress에 TLS를 넣지는 않는다 |
