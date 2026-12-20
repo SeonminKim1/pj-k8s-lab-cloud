@@ -72,7 +72,7 @@
 ### 6 billing
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `component-billing-daily` | 닫힌 구간을 UTC 날짜 경계로 잘라 daily_usage에 (유저, workspace, 날짜) 유니크 upsert. 재실행해도 결과가 같음 | 구동 방식(operator 안 주기 작업 / 별도 크론)은 PRD에서 결정 |
+| [ ] | `component-billing-daily` | 구간을 UTC 날짜 경계로 잘라 daily_usage에 (workspace, 날짜) 단위로 upsert. 열린 구간은 마지막 확인 시각까지 잠정. 재실행해도 결과가 같음 | operator 안 주기 태스크로 구동(PRD에서 결정) |
 | [ ] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | |
 
 ### 7 console

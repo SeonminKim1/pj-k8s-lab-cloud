@@ -114,7 +114,7 @@ API가 없어 `ErrorEnum`은 없다. 저장소는 아래처럼 처리하고, 그
 | 기능 | 지켜야 할 것 |
 |---|---|
 | `component-metering` | 시작 시각은 Pod Ready 전환 시각, `observed_at`은 관찰 시각을 넘긴다. 끝을 모르면 `close(ended_at=None)`. 열 때 당겨 올린 시작은 돌려받은 행에서 본다. DB 오류는 반영을 막지 않게 잡는다 |
-| `component-billing-daily` | 새로 닫힌 구간은 `closed_at`으로 찾는다(`ended_at`은 과거 값이 들어온다). 커밋 순서와 `closed_at` 순서가 조금 어긋날 수 있으므로 워터마크에 여유를 두고 다시 계산한다(집계는 멱등). 금액은 `unit_price × 초 / 3600`을 `Decimal`로 계산한다. 열린 구간은 집계하지 않는다 |
+| `component-billing-daily` | (017에서 바뀜, 아래 변경 섹션) 새로 닫힌 구간은 `closed_at`으로 찾는다(`ended_at`은 과거 값이 들어온다). 커밋 순서와 `closed_at` 순서가 조금 어긋날 수 있으므로 워터마크에 여유를 두고 다시 계산한다(집계는 멱등). 금액은 `unit_price × 초 / 3600`을 `Decimal`로 계산한다. 열린 구간은 집계하지 않는다 |
 | `component-idle-stop` | 먼저 `idle`로 닫고 `desiredState`를 바꾸면 그 사이 옛 spec으로 돌던 반영이 구간을 다시 열 수 있다. 중지 사유를 `desiredState`와 같은 patch에 남겨 metering이 `Stopped`를 닫을 때 쓰게 하는 방법을 idle-stop에서 정한다(`docs/016-component-metering/spec.md`) |
 | 배포 | DB 계정이 그 DB의 소유자(CREATE 권한)여야 마이그레이션이 `btree_gist`를 켠다 |
 
@@ -122,3 +122,10 @@ API가 없어 `ErrorEnum`은 없다. 저장소는 아래처럼 처리하고, 그
 `open`의 규칙을 바꾼다(`docs/016-component-metering/spec.md` "열기 규칙").
 - 이 uid에 `deleted`로 닫힌 구간이 있으면 열지 않고 None을 돌려준다(반환 타입 `UsageSegment | None`).
 - 시작이 마지막 끝 시각보다 이르면 마지막 끝이 아니라 `max(관찰 시각, 마지막 끝)`으로 둔다. 마지막 끝으로 당겨 올리면 `Failed`로 닫은 구간이 회복할 때 Failed 기간이 다시 청구된다.
+
+## 변경: component-billing-daily (017)
+집계 방식이 바뀌어 다음을 고친다(`docs/017-component-billing-daily/spec.md` "`usage_segments` 변경").
+- 컬럼 `aggregated_at`(`TIMESTAMPTZ(3)`, null)을 더한다. 집계가 닫힌 구간을 반영한 DB 시각이고 집계만 쓴다. CHECK `ck_usage_segments_aggregated_closed`로 닫힌 구간에만 둔다.
+- 새로 닫힌 구간은 `closed_at`이 아니라 `aggregated_at IS NULL`로 찾는다(부분 인덱스 `ix_usage_segments_unaggregated`). 워터마크 여유보다 늦은 커밋도 놓치지 않는다. 그래서 `ix_usage_segments_closed_at`을 지운다. `closed_at` 컬럼은 기록용으로 남긴다.
+- 열린 구간도 마지막 확인 시각까지 잠정으로 집계한다(`CLAUDE.md` "과금").
+- 금액은 `Decimal` 계산이 아니라 정수 `단가 × 밀리초` 합으로 저장한다(`CLAUDE.md` "과금").

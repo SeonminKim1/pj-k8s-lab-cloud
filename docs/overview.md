@@ -42,7 +42,7 @@
 | 삭제 | Foreground 삭제 + finalizer(사용 구간 닫기) + ownerReferences GC | 부분 삭제·같은 이름 충돌이 남지 않음 |
 | 권한 | API 서비스 계정은 `tenants`·`workspaces` CR과 Secret `get`(토큰 조회)만, operator는 하위 리소스까지 | 최소 권한 |
 | 과금 기준 | Ready 시각부터 | 이미지 pull 지연·실패 시간을 과금하지 않음 |
-| 금액 정밀도 | 단가는 정수(원/시간). 금액은 `Decimal`로 계산해 `NUMERIC`으로 저장하고, 저장·합산 단계에서는 반올림하지 않음. 표시할 때만 소수 둘째 자리 반올림(ROUND_HALF_UP) | float 오차가 없고, 재집계·기간 합계에서 반올림 오차가 쌓이지 않음 |
+| 금액 정밀도 | 단가는 정수(원/시간). 금액은 정수 원본(`단가 × 밀리초`의 합)으로 저장·합산하고, 표시할 때만 `Decimal`로 나눠 소수 둘째 자리 반올림(ROUND_HALF_UP) | float 오차가 없고, `단가 × 시간 / 1시간`이 무한소수여도 저장·기간 합계가 정확함 |
 | 중지 | replicas 0, 리소스 유지 | 재시작이 빠르고 중지 중엔 과금 없음 |
 | 스토리지 과금 | 하지 않음. 컴퓨트(Ready 구간)만 과금 | 구간·집계 모델을 단순하게. 대가: 중지된 workspace가 디스크를 계속 차지해도 비용이 없음. 개수 제한과 고정 용량으로 총량을 묶음 |
 | 인증 | API 안에 가입·로그인·JWT | 외부 인증 서비스 없이 최소 구현 |
@@ -75,7 +75,7 @@
 | 3 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
 | 4 | notebook | workspace별 URL(Traefik Ingress + sslip.io), operator가 만든 노트북 토큰 | 토큰은 본인에게만 |
 | 5 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재확인 때 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
-| 6 | billing | 닫힌 구간을 UTC 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
+| 6 | billing | 구간(열린 구간은 마지막 확인 시각까지 잠정)을 UTC 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
 | 7 | console | 로그인 / 환경 목록 / 만들기 / 열기·중지·시작·삭제 / 사용량 차트 | 생성 → 준비 중 → "열기" 기다림을 화면으로 |
 | 8 | 배포 | 엘리스 클라우드 C-4 + k3s | |
 
@@ -127,7 +127,7 @@
 | 테이블 | 주요 컬럼 | 제약 |
 |---|---|---|
 | `users` | id(유저 ID), email, password_hash, created_at | 기본 키 `pk_users`, email 유니크 `uq_users_email` |
-| `usage_segments` | id, workspace_uid, owner_id, workspace_name, size, unit_price, started_at, last_seen_at, ended_at, closed_at, end_reason(`stopped`/`idle`/`deleted`/`failed`/`interrupted`) | `uq_usage_segments_open`(`(workspace_uid) WHERE ended_at IS NULL` 부분 유니크) → 열린 구간은 workspace당 하나. `ex_usage_segments_no_overlap`(gist 배타 제약, `btree_gist`) → 같은 workspace의 구간끼리 겹치지 않음. CHECK로 끝 3필드 함께·끝 ≥ 시작·값 목록. 단가는 `UNIT_PRICES`(원/시간) 스냅샷 |
-| `daily_usage` | owner_id, workspace_uid, date, seconds, amount(`NUMERIC`) | `(owner_id, workspace_uid, date)` 유니크 → `ON CONFLICT` upsert |
+| `usage_segments` | id, workspace_uid, owner_id, workspace_name, size, unit_price, started_at, last_seen_at, ended_at, closed_at, end_reason(`stopped`/`idle`/`deleted`/`failed`/`interrupted`), aggregated_at | `uq_usage_segments_open`(`(workspace_uid) WHERE ended_at IS NULL` 부분 유니크) → 열린 구간은 workspace당 하나. `ex_usage_segments_no_overlap`(gist 배타 제약, `btree_gist`) → 같은 workspace의 구간끼리 겹치지 않음. CHECK로 끝 3필드 함께·끝 ≥ 시작·값 목록. 단가는 `UNIT_PRICES`(원/시간) 스냅샷 |
+| `daily_usage` | workspace_uid, usage_date, owner_id, workspace_name, usage_ms, price_ms | 기본 키 `(workspace_uid, usage_date)` → `ON CONFLICT` upsert. `(owner_id, usage_date)` 인덱스 → 유저·기간 조회. 금액 원본 `price_ms`(정수) |
 
 workspace 목록·상태는 DB에 복제하지 않는다. 컬럼·인덱스 확정은 기능 SPEC·PLAN에서 하고, 달라지면 이 표를 고친다.
