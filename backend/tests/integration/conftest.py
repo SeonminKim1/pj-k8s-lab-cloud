@@ -20,7 +20,7 @@ __all__ = ["DATABASE_TEST_URL", "alembic_config"]
 async def engine(pg_schema: None) -> AsyncIterator[AsyncEngine]:
     test_engine = postgres.create_db_engine(DATABASE_TEST_URL)
     async with test_engine.begin() as connection:
-        await connection.execute(text("TRUNCATE users, usage_segments"))
+        await connection.execute(text("TRUNCATE users, usage_segments, daily_usage"))
     yield test_engine
     await test_engine.dispose()
 

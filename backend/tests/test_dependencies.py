@@ -11,6 +11,7 @@ from src.core import dependencies
 from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.dependencies import (
+    build_daily_usage_service,
     build_hash_executor,
     build_tenant_service,
     build_usage_segment_repository,
@@ -32,11 +33,13 @@ from src.core.dependencies import (
     get_workspace_service,
 )
 from src.core.operator_settings import OperatorSettings
+from src.repository.daily_usage_repository import DailyUsageRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.usage_segment_repository import UsageSegmentRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
+from src.services.daily_usage_service import BATCH_SIZE, DailyUsageService
 from src.services.k8s_service import K8sSecretService, K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
@@ -228,6 +231,16 @@ def test_build_usage_segment_repository() -> None:
     repository = build_usage_segment_repository(engine)
     assert isinstance(repository, UsageSegmentRepository)
     assert repository._engine is engine
+
+
+# 일 집계 서비스: 엔진의 집계 저장소, 기본 배치 크기.
+def test_build_daily_usage_service() -> None:
+    engine = cast(AsyncEngine, object())
+    service = build_daily_usage_service(engine)
+    assert isinstance(service, DailyUsageService)
+    assert isinstance(service._repository, DailyUsageRepository)
+    assert service._repository._engine is engine
+    assert service._batch_size == BATCH_SIZE
 
 
 # 사용 구간 기록 서비스: 엔진의 구간 저장소, 같은 클라이언트·타임아웃의 Workspace 저장소, 실제 시계, 설정.
