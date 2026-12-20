@@ -97,6 +97,7 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | DELETE | `/api/v1/workspaces/{name}` | 내 workspace 삭제(Bearer 토큰 필요). CR을 Foreground로 지우고 본문 없이 204. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | POST | `/api/v1/workspaces/{name}/stop` | 내 workspace 중지(Bearer 토큰 필요). `desired_state`만 `stopped`로 바꾸고 200. Pod는 operator가 내리고 디스크는 남는다. 이미 `stopped`를 원하는 상태면 바꾸지 않고 200. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | POST | `/api/v1/workspaces/{name}/start` | 내 workspace 시작(Bearer 토큰 필요). `desired_state`만 `running`으로 바꾸고 200. Pod가 Ready가 되면 `running`. 그 밖은 중지와 같다 |
+| GET | `/api/v1/usage` | 내 사용량 조회(Bearer 토큰 필요). `month`(`YYYY-MM`, UTC, 생략하면 이번 달)의 일별(모든 날짜, 안 쓴 날은 0)·workspace별·월 합계. 금액은 원 단위 문자열(`"250.00"`), 합계마다 한 번만 반올림. 실행 중인 workspace의 최근 값은 몇 분 늦은 잠정 값 |
 
 (기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/fastapi.md`)
 

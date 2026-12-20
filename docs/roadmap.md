@@ -5,13 +5,13 @@
 ## 현재 상태 (2026-12-20)
 | 구분 | 완료 | 남음 |
 |---|---|---|
-| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering | 6 billing, 7 console, 8 배포 |
-| Tier 1 기능 | 19 / 24 (79%) | 5개 + 배포 작업 4개 |
+| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing | 7 console, 8 배포 |
+| Tier 1 기능 | 20 / 24 (83%) | 4개 + 배포 작업 4개 |
 | Tier 2 | 0 / 6 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정).
-- **안 된 것**: 사용량 API, 화면, 배포.
-- **다음**: `api-usage`.
+- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열).
+- **안 된 것**: 화면, 배포.
+- **다음**: `ui-login`.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -69,11 +69,11 @@
 | [x] | `domain-usage-segment` | PostgreSQL `usage_segments` 테이블·저장소·크기별 단가 상수. 열린 구간 하나(부분 유니크), 겹침 방지, 멱등 닫기, 끝 사유 `interrupted` 추가 | `component-metering`에서 나눔(저장 구조를 먼저 정한다) |
 | [x] | `component-metering` | operator가 Ready 시각에 사용 구간을 열고 중지·삭제(finalizer)·실패 시각에 닫는다. 단가는 구간 시작 시 스냅샷. 재시작 후 주기적 재확인에서 열린 구간을 실제 상태와 대조 | 구간은 CR `uid`로 잇는다. 시작·끝 시각 기준과 operator 중복 실행은 `docs/design-notes.md` 11.3·11.4 |
 
-### 6 billing
+### 6 billing — 완료
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [x] | `component-billing-daily` | 구간을 UTC 날짜 경계로 잘라 daily_usage에 (workspace, 날짜) 단위로 upsert. 열린 구간은 마지막 확인 시각까지 잠정. 재실행해도 결과가 같음 | operator 안 주기 태스크로 구동. 금액은 정수 원본 `price_ms`, 반영 여부는 `usage_segments.aggregated_at` |
-| [ ] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | |
+| [x] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | 월 선택(`month`, UTC), workspace별 합계(첫·마지막 날짜로 구분), 금액은 문자열 `Decimal`. 합계마다 한 번만 반올림 |
 
 ### 7 console
 | ✔ | feature-name | 시작 문장 | 비고 |
