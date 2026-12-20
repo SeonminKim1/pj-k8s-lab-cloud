@@ -63,3 +63,6 @@
 ## 리스크 / 확인할 것
 - **Decimal의 OpenAPI 표현**: 출력 schema가 `string`인 것은 FastAPI가 입력·출력 schema를 나누는 기본값에 기댄다. 확인됨(리뷰 실측), 테스트로 고정한다.
 - **검사 순서**: 토큰 없이 틀린 `month`는 401이다. 확인됨(리뷰 실측, `HTTPBearer(auto_error=False)`라 검증 에러가 쌓이지 않고 의존성이 먼저 풀린다), 테스트로 고정한다.
+
+## 변경: 2026-12-20 `summarize_month` 인자 (T3)
+- `summarize_month(rows, *, month, first_day, last_day)` 대신 `summarize_month(rows, *, year, month)`로 두고, 경계는 안에서 `month_bounds`로 구한다. 달과 경계가 어긋난 값으로 들어올 여지가 없다(T3 리뷰).
