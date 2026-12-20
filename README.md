@@ -42,7 +42,7 @@ cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두
 ```sh
 deploy/k3d/install.sh                      # 클러스터 k8s-lab이 없으면 만들고 설치. 여러 번 실행해도 된다
 kubectl get k8slab -A                      # Tenant·Workspace 함께 보기
-cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한, operator, NetworkPolicy)
+cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한, operator, NetworkPolicy, 사용 구간)
 ```
 
 - CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 노트북 이미지(약 580MB)도 모든 노드에 미리 받는다(처음 약 3분). 이미 설치돼 있으면 몇 초면 끝난다.
@@ -50,8 +50,9 @@ cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 
 - 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다.
 - 클러스터 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다. NetworkPolicy 테스트는 처음 한 번 `busybox` 이미지를 받는다.
 - operator 테스트는 operator를 직접 띄운다. 로컬 operator를 켜 둔 채 돌리지 않는다(operator가 둘이 된다).
+- operator가 PostgreSQL 테스트 DB(`DATABASE_TEST_URL`, 통합 테스트와 같은 DB)에 붙으므로 클러스터 테스트에도 PostgreSQL이 떠 있어야 한다.
 
-**operator**: `Tenant`를 보고 유저 네임스페이스와 그 안의 Quota·LimitRange·NetworkPolicy·RoleBinding을 맞춘다. `Workspace`를 보고 PVC·Deployment·Service를 맞추고(`desiredState=Stopped`면 replicas 0) 상태(`Pending`/`Running`/`Stopped`/`Failed`)를 쓴다. API와 별도 프로세스이고 하나만 실행한다. 지금은 로컬에서 kubeconfig의 현재 컨텍스트로 돈다.
+**operator**: `Tenant`를 보고 유저 네임스페이스와 그 안의 Quota·LimitRange·NetworkPolicy·RoleBinding을 맞춘다. `Workspace`를 보고 PVC·Deployment·Service를 맞추고(`desiredState=Stopped`면 replicas 0) 상태(`Pending`/`Running`/`Stopped`/`Failed`)를 쓴다. 반영 결과로 PostgreSQL에 사용 구간(과금)을 열고 닫는다. API와 별도 프로세스이고 하나만 실행한다. 지금은 로컬에서 kubeconfig의 현재 컨텍스트로 돈다.
 
 ```sh
 cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.operators.main
@@ -63,7 +64,7 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
-| `DATABASE_URL` | `postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab` | PostgreSQL 접속 URL(SQLAlchemy 형식). API와 `alembic`이 함께 쓴다 |
+| `DATABASE_URL` | `postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab` | PostgreSQL 접속 URL(SQLAlchemy 형식). API·operator·`alembic`이 함께 쓴다. operator는 시작할 때 연결을 확인하고 실패하면 끝난다 |
 | `DATABASE_CONNECT_TIMEOUT_S` | `5` | PostgreSQL 연결을 맺는 최대 대기 시간(초, 2 미만은 2). 넘으면 기동·요청 실패 |
 | `DATABASE_STATEMENT_TIMEOUT_MS` | `5000` | API 쿼리 하나의 최대 실행 시간(ms). 넘으면 500. 마이그레이션에는 걸지 않는다 |
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
@@ -78,6 +79,7 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | `INGRESS_POD_LABEL` | `app.kubernetes.io/name=traefik` | operator. Ingress 컨트롤러 Pod 라벨(`키=값` 하나) |
 | `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`, `Running`·`Stopped`·`Failed`인 `Workspace`를 다시 맞추는 주기(초). `Workspace`의 spec 변경은 주기를 기다리지 않는다 |
 | `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초). `Workspace` 삭제 중 하위 리소스가 사라졌는지 다시 보는 간격이기도 하다 |
+| `OPERATOR_USAGE_SWEEP_INTERVAL_S` | `300` | operator. CR이 사라진 열린 사용 구간을 찾아 닫는 주기(초). 시작 때 한 번 바로 돈다. `OPERATOR_RECONCILE_INTERVAL_S`의 2배 이상이어야 한다 |
 | `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S` | `300` | operator. Pod가 노드에 배치되지 못한 채 이 시간(초)이 지나면 `Failed`(`unschedulable`). 0보다 커야 한다 |
 | `WORKSPACE_HOST_DOMAIN` | `127.0.0.1.sslip.io` | operator. 노트북 호스트 `w{16진수 16자}.{도메인}`의 뒤 부분(와일드카드 DNS). 소문자 DNS 이름, 200자 이하 |
 | `WORKSPACE_URL_SCHEME` | `http` | operator. `status.url`의 scheme(`http`·`https`). Ingress에 TLS를 넣지는 않는다 |
