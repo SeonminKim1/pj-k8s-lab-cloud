@@ -3,12 +3,13 @@
 회귀 시나리오(며칠째 열린 구간, 배치 경계, 임의 시나리오)는 `test_daily_usage_scenarios.py`.
 """
 
+import asyncio
 from collections.abc import AsyncIterator
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from sqlalchemy import func, insert, select, text, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 
 from src.core.db.postgres import connect_args
 from src.models.daily_usage_models import DailyUsageBatch
@@ -198,34 +199,50 @@ async def test_close_committed_after_read_is_picked_up(
     assert await _aggregated_ids(engine) == {segment}
 
 
-# 밀린 구간은 작은 배치를 여러 번 돌려 모두 반영된다. 열린 구간은 마지막 배치에서만 계산한다.
+# 밀린 닫힌 구간을 작은 배치로 나눠 반영한다(workspace가 다르면 배치로 나뉜다). 열린 구간은 마지막 배치에서만 본다.
 async def test_backlog_in_small_batches(
     engine: AsyncEngine, repo: DailyUsageRepository
 ) -> None:
-    ids = []
-    for hour in range(5):
-        ids.append(
-            await insert_segment(
-                engine, uid=_UID, started_at=_at(_D1, hour), end_at=_at(_D1, hour, 30)
-            )
+    uids = [f"0b8e3f1a-0000-4000-8000-00000000010{i}" for i in range(5)]
+    ids = [
+        await insert_segment(
+            engine, uid=uid, started_at=_at(_D1, hour), end_at=_at(_D1, hour, 30)
         )
+        for hour, uid in enumerate(uids)
+    ]
     open_id = await insert_segment(
         engine, uid=_UID2, started_at=_at(_D1, 1), end_at=_at(_D1, 2), closed=False
     )
 
     first = await repo.aggregate_batch(batch_size=2)
-    assert first == DailyUsageBatch(segments_aggregated=2, workspaces=1, rows_written=1)
-    assert [row[0] for row in await read_rows(engine)] == [_UID]  # 열린 구간은 아직
+    assert first == DailyUsageBatch(segments_aggregated=2, workspaces=2, rows_written=2)
+    assert [row[0] for row in await read_rows(engine)] == uids[:2]  # 열린 구간은 아직
 
     assert await aggregate_all(repo, batch_size=2) == 2  # 2개 → 1개(마지막)
     assert await _aggregated_ids(engine) == set(ids)
     assert open_id not in await _aggregated_ids(engine)
     rows = await read_rows(engine)
-    assert rows == [
-        (_UID, _D1.date(), 5 * 30 * 60_000, 100 * 5 * 30 * 60_000),
-        (_UID2, _D1.date(), _HOUR_MS, 100 * _HOUR_MS),
-    ]
+    assert rows == sorted(
+        [(uid, _D1.date(), 30 * 60_000, 100 * 30 * 60_000) for uid in uids]
+        + [(_UID2, _D1.date(), _HOUR_MS, 100 * _HOUR_MS)]
+    )
     assert await rebuild(engine, repo) == rows
+
+
+# 같은 workspace의 밀린 닫힌 구간은 배치 크기와 상관없이 한 배치에 모두 반영한다(잠금 뒤 다시 읽음).
+# 배치 크기를 넘었으므로 마지막 배치가 아니다(열린 구간은 다음 배치).
+async def test_same_workspace_backlog_in_one_batch(
+    engine: AsyncEngine, repo: DailyUsageRepository
+) -> None:
+    for hour in range(5):
+        await insert_segment(
+            engine, uid=_UID, started_at=_at(_D1, hour), end_at=_at(_D1, hour, 30)
+        )
+    first = await repo.aggregate_batch(batch_size=2)
+    assert first == DailyUsageBatch(segments_aggregated=5, workspaces=1, rows_written=1)
+    assert await read_rows(engine) == [
+        (_UID, _D1.date(), 5 * 30 * 60_000, 100 * 5 * 30 * 60_000)
+    ]
 
 
 # 길이 0인 닫힌 구간(자정에 시작)은 날짜를 만들지 않고 표시만 한다.
@@ -289,3 +306,79 @@ async def test_uses_utc_dates_regardless_of_session_timezone(
         (_UID, _D1.date(), _HOUR_MS, 100 * _HOUR_MS),
         (_UID, _D2.date(), _HOUR_MS, 100 * _HOUR_MS),
     ]
+
+
+# 집계가 대상을 고른 뒤 metering이 열린 S1을 마지막 확인보다 이른 시각으로 닫고 S2를 열면(커밋 전),
+# 집계는 workspace 잠금을 기다렸다가 커밋된 구간으로 계산한다. 잠금이 없으면 열린 S1로 기존 마지막 날짜부터만
+# 계산해, 사이 날짜(day4)에 S1의 잠정 값만 남은 채 커밋된다(SPEC "workspace 잠금을 거는 이유").
+async def test_waits_for_workspace_close_and_open(
+    engine: AsyncEngine, repo: DailyUsageRepository
+) -> None:
+    day = [_D1 + timedelta(days=i) for i in range(6)]
+    s1 = await insert_segment(
+        engine,
+        uid=_UID,
+        started_at=_at(day[0], 10),
+        end_at=_at(day[5], 1),
+        closed=False,
+    )
+    await repo.aggregate_batch(batch_size=500)
+    assert len(await read_rows(engine)) == 6  # day0~day5 잠정
+
+    async with engine.connect() as holder:
+        transaction = await holder.begin()
+        await holder.execute(
+            text("SELECT pg_advisory_xact_lock(hashtextextended(:uid, 0))"),
+            {"uid": _UID},
+        )
+        await holder.execute(
+            update(usage_segments)
+            .where(usage_segments.c.id == s1)
+            .values(
+                ended_at=_at(day[3], 12),
+                closed_at=func.clock_timestamp(),
+                end_reason="interrupted",
+            )
+        )
+        await holder.execute(
+            insert(usage_segments).values(
+                workspace_uid=_UID,
+                owner_id=OWNER,
+                workspace_name="ml-practice",
+                size="small",
+                unit_price=100,
+                started_at=_at(day[4], 2),
+                last_seen_at=_at(day[5], 6),
+            )
+        )
+        task = asyncio.create_task(repo.aggregate_batch(batch_size=500))
+        await _wait_for_advisory_waiter(holder)
+        assert not task.done()
+        await transaction.commit()
+        assert await task is not None
+
+    rows = await read_rows(engine)
+    assert rows == await rebuild(engine, repo)
+    assert [row[1] for row in rows] == [d.date() for d in day]
+
+
+async def _wait_for_advisory_waiter(holder: AsyncConnection) -> None:
+    """다른 연결이 holder가 쥔 advisory 잠금을 기다리기 시작할 때까지 본다(최대 2초).
+
+    테스트 DB를 함께 쓰는 다른 대기자에 속지 않게 holder가 쥔 키로 거른다.
+    """
+    for _ in range(200):
+        result = await holder.execute(
+            text(
+                "SELECT count(*) FROM pg_locks AS w"
+                " JOIN pg_locks AS h ON (w.classid, w.objid, w.objsubid)"
+                " = (h.classid, h.objid, h.objsubid)"
+                " WHERE w.locktype = 'advisory' AND NOT w.granted"
+                " AND h.locktype = 'advisory' AND h.granted"
+                " AND h.pid = pg_backend_pid()"
+            )
+        )
+        if result.scalar_one() > 0:
+            return
+        await asyncio.sleep(0.01)
+    raise AssertionError("집계가 workspace 잠금을 기다리지 않았다")

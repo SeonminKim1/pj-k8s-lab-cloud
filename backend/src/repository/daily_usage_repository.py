@@ -1,7 +1,7 @@
 """PostgreSQL `daily_usage` 집계: 사용 구간을 UTC 날짜로 잘라 (workspace, 날짜)마다 다시 계산해 덮어쓴다.
 
 규칙은 `docs/017-component-billing-daily/spec.md` "집계 한 번"이다. 배치 하나가 트랜잭션 하나이고
-잠금 → 대상 읽기 → 다시 계산 → upsert·삭제 → 반영 표시를 그 안에서 한다. 판단(날짜 자르기, 날짜 범위)은
+집계 잠금 → 대상 workspace 고르기 → workspace 잠금 → 대상 다시 읽기 → 다시 계산 → upsert·삭제 → 반영 표시를 그 안에서 한다. 판단(날짜 자르기, 날짜 범위)은
 `models/daily_usage_models.py`의 순수 함수다. `usage_segments`에서는 `aggregated_at`만 쓴다(나머지는 metering 저장소).
 """
 
@@ -21,6 +21,7 @@ from src.models.daily_usage_models import (
     sum_days,
 )
 from src.models.db_tables import daily_usage, usage_segments
+from src.repository.usage_segment_repository import lock_workspace
 
 # 집계 잠금 키. 정수 두 개 형식은 workspace 잠금(`hashtextextended(uid, 0)`, bigint 하나)과 키 공간이 겹치지 않는다.
 # 다른 잠금을 더할 때 같은 첫 번째 키를 쓰지 않는다.
@@ -70,7 +71,9 @@ async def _try_lock(connection: AsyncConnection) -> bool:
 async def _select_targets(
     connection: AsyncConnection, batch_size: int
 ) -> tuple[list[UsageSpan], list[UsageSpan]]:
-    """대상 구간: 반영 안 된 닫힌 구간(`id` 순서, 최대 batch_size)과, 마지막 배치면 열린 구간 전부.
+    """대상 workspace를 고를 구간: 반영 안 된 닫힌 구간(`id` 순서, 최대 batch_size)과, 마지막 배치면 열린 구간 전부.
+
+    잠금 없이 읽으므로 workspace를 고르는 데만 쓴다. 계산할 구간은 workspace 잠금 뒤 `_reselect_targets`로 다시 읽는다.
 
     열린 구간을 마지막 배치에서만 보는 이유: 같은 workspace의 반영 안 된 닫힌 구간이 뒤 배치에 남아 있으면
     열린 구간의 범위(기존 행 최대 날짜부터)가 그 사이 날짜를 틀리게 커밋한다(SPEC "집계 한 번").
@@ -91,6 +94,32 @@ async def _select_targets(
         select(*_SPAN_COLUMNS).where(usage_segments.c.ended_at.is_(None))
     )
     return closed, [_to_span(row) for row in open_rows]
+
+
+async def _reselect_targets(
+    connection: AsyncConnection, *, workspace_uids: list[str], include_open: bool
+) -> tuple[list[UsageSpan], list[UsageSpan]]:
+    """workspace 잠금을 쥔 뒤 그 workspace들의 대상 구간을 다시 읽는다(반영 안 된 닫힌 구간 전부, 마지막 배치면 열린 구간).
+
+    잠금 안이라 커밋까지 이 workspace들의 구간은 바뀌지 않는다. 닫힌 구간은 처음 고른 것을 모두 포함한다
+    (집계 잠금이 하나라 그 사이 표시되지 않는다). 그 뒤 닫힌 구간이 더해져 배치 크기를 넘을 수 있다.
+    """
+    unaggregated = and_(
+        usage_segments.c.ended_at.is_not(None),
+        usage_segments.c.aggregated_at.is_(None),
+    )
+    condition = (
+        unaggregated | usage_segments.c.ended_at.is_(None)
+        if include_open
+        else unaggregated
+    )
+    result = await connection.execute(
+        select(*_SPAN_COLUMNS)
+        .where(usage_segments.c.workspace_uid.in_(workspace_uids), condition)
+        .order_by(usage_segments.c.id)
+    )
+    spans = [_to_span(row) for row in result]
+    return [s for s in spans if s.closed], [s for s in spans if not s.closed]
 
 
 async def _existing_last_dates(
@@ -165,7 +194,23 @@ class DailyUsageRepository:
         async with self._engine.begin() as connection:
             if not await _try_lock(connection):
                 return None
-            closed, opened = await _select_targets(connection, batch_size)
+            picked_closed, picked_open = await _select_targets(connection, batch_size)
+            uids = sorted(
+                {span.workspace_uid for span in [*picked_closed, *picked_open]}
+            )
+            # uid 순서로 건다(교착 없음: metering은 workspace 잠금 하나만, 집계 잠금은 쥐지 않는다).
+            # 진행 중인 열기·닫기는 커밋까지 기다리고, 잠금 뒤에는 그 workspace의 구간이 바뀌지 않는다.
+            for uid in uids:
+                await lock_workspace(connection, uid)
+            closed, opened = (
+                await _reselect_targets(
+                    connection,
+                    workspace_uids=uids,
+                    include_open=len(picked_closed) < batch_size,
+                )
+                if uids
+                else ([], [])
+            )
             by_workspace: dict[str, list[UsageSpan]] = defaultdict(list)
             for span in [*closed, *opened]:
                 by_workspace[span.workspace_uid].append(span)

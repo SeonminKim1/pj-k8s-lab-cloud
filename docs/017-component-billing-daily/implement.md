@@ -19,10 +19,13 @@
 - ▶ 5단계 T7 시작 — 문서.
 - ✔ T7 완료 — `backend/CLAUDE.md`(새 모듈 셋, `models/` 순수 함수 예외, operator·설정·`db_tables`·구간 저장소 줄), README 환경 변수, `docs/design-notes.md` 18절과 이력서 요약, `docs/roadmap.md`. 컬럼은 SPEC 그대로라 `docs/overview.md`는 고치지 않았다. task의 "새 모듈 넷" 중 `billing_handlers.py`는 별도 항목이 아니라 기존 operator 줄에 합쳤다.
 - ■ 5단계 완료 — 모든 작업 완료
+- ▶ T8 시작 — 코드 리뷰: 집계와 metering 닫기·열기의 경합.
+- ✔ T8 완료 — 집계가 대상 workspace 잠금(`lock_workspace`)을 uid 순서로 건 뒤 대상 구간을 다시 읽는다. 결정적 경합 테스트와 같은 workspace 밀린 구간 테스트 추가, 밀린 구간 테스트는 여러 workspace로 바꿈(같은 workspace는 한 배치에 모두 반영). 변형 둘(잠금 빼기, 잠금 뒤 다시 읽기 빼기)이 실패함을 확인. 단위 922·통합 72·클러스터 metering 5 통과.
 
 ## spec과 달라진 점
 - **길이 0 구간도 날짜 범위의 시작에 넣는다**(T3 리뷰에서 찾음): 처음 SPEC은 "날짜를 만들지 않는 구간은 범위에 넣지 않는다"였다. 그러면 잠정으로 들어갔던 열린 구간이 길이 0으로 닫힐 때 잠정 행이 남는다. 시작에는 넣고 끝에는 넣지 않도록 `recompute_range`와 SPEC "날짜 범위"를 고쳤다. 단위·통합 테스트를 더했다.
 - SPEC "동시성" 표에 "닫힌 구간 조회와 열린 구간 조회 사이의 닫기" 행을 더했다(동작 변경 없음).
+- 코드 리뷰(T8): 집계가 대상 workspace 잠금을 건 뒤 다시 읽는다(SPEC "집계 한 번" 3·4단계, 동시성 표). 같은 workspace의 밀린 닫힌 구간은 배치 크기를 넘어도 한 배치에 반영한다.
 
 ## 완료 체크리스트
 - [x] `uv run ruff check .`, `uv run ruff format .` 통과

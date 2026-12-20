@@ -51,8 +51,8 @@ def _to_millis(value: datetime) -> datetime:
     return truncate_to_millis(value.astimezone(UTC))
 
 
-async def _lock(connection: AsyncConnection, workspace_uid: str) -> None:
-    """이 트랜잭션이 끝날 때까지 같은 workspace의 열기·닫기를 줄 세운다.
+async def lock_workspace(connection: AsyncConnection, workspace_uid: str) -> None:
+    """이 트랜잭션이 끝날 때까지 같은 workspace의 열기·닫기(와 일 집계의 그 workspace 계산)를 줄 세운다.
 
     별도 문장으로 먼저 건다. READ COMMITTED는 문장마다 스냅샷을 새로 잡으므로, 잠금을 얻은 뒤의
     조회는 앞서 잠금을 쥐었던 트랜잭션이 커밋한 결과를 본다.
@@ -109,7 +109,7 @@ class UsageSegmentRepository:
         unit_price = UNIT_PRICES[size]
         try:
             async with self._engine.begin() as connection:
-                await _lock(connection, workspace_uid)
+                await lock_workspace(connection, workspace_uid)
                 existing = await _select_open(connection, workspace_uid)
                 if existing is not None:
                     return existing
@@ -198,7 +198,7 @@ class UsageSegmentRepository:
             else func.greatest(cast(literal(ended), _TS), usage_segments.c.started_at)
         )
         async with self._engine.begin() as connection:
-            await _lock(connection, workspace_uid)
+            await lock_workspace(connection, workspace_uid)
             result = await connection.execute(
                 update(usage_segments)
                 .where(

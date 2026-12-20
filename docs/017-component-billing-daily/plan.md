@@ -64,3 +64,10 @@
 - **밀리초 계산은 정수로만**: `timedelta // timedelta(milliseconds=1)`를 쓴다. 저장소가 밀리초로 맞춘 값이라 나머지가 없다. `total_seconds()`(float)는 쓰지 않는다.
 - **배치당 쿼리 수**: workspace마다 범위 조회·upsert·삭제가 있어 배치 하나가 workspace 수에 비례한다. 문장 하나는 짧아 문장 타임아웃에는 걸리지 않는다. 밀린 구간이 많을 때만 느리고, 평소에는 열린 구간 수(실행 한도)만큼이다.
 - **cleanup 순서**: 집계 태스크도 엔진을 닫기 전에 취소를 기다린다. 훑기와 같은 코드로 묶는다.
+
+## 변경: 코드 리뷰 (workspace 잠금)
+| 레이어 | 변경 |
+|---|---|
+| `repository/usage_segment_repository.py` | workspace 잠금 함수를 공개 이름 `lock_workspace`로 바꾼다(키 식을 한 곳에 둔다) |
+| `repository/daily_usage_repository.py` | `aggregate_batch`: 대상 workspace를 고른 뒤 uid 순서로 `lock_workspace`, 잠금 안에서 그 workspace들의 대상 구간을 다시 읽어 계산·표시한다 |
+| `tests/integration/test_daily_usage_repository.py` | 결정적 경합 테스트: 테스트 연결이 workspace 잠금을 쥐고 S1 닫기·S2 열기를 커밋 전 상태로 둔 채 집계를 띄운다. `pg_locks`로 집계가 기다리는 것을 확인하고 커밋한 뒤, 결과가 처음부터 다시 만든 결과와 같은지 본다(잠금을 빼면 집계가 기다리지 않아 실패) |
