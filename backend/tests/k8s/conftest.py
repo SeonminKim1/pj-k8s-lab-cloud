@@ -9,6 +9,7 @@ operator를 쓰는 테스트(`operator_process`)는 operator를 하위 프로세
 Tenant를 반영하므로, 로컬 API로 가입해 생긴 `u*` Tenant에도 kopf finalizer가 남는다(테스트 뒤 정리는 `t*`만).
 """
 
+import contextlib
 import os
 import re
 import secrets
@@ -261,53 +262,51 @@ def remove_leftover_test_tenants(custom_api: client.CustomObjectsApi) -> None:
                 raise
 
 
-@pytest.fixture(scope="module")
-def operator_process(
-    request: pytest.FixtureRequest,
-    api_client: client.ApiClient,
-    custom_api: client.CustomObjectsApi,
-    pg_schema: None,
+def _operator_env(kubeconfig: Path, overrides: dict[str, str]) -> dict[str, str]:
+    """operator 하위 프로세스의 환경 변수. 개발자 셸의 operator 설정·in-cluster 표시는 빼서 기본값과 SA kubeconfig로만 돈다."""
+    env = {
+        key: value
+        for key, value in os.environ.items()
+        if key not in _OPERATOR_ENV_NAMES and key != "KUBERNETES_SERVICE_HOST"
+    }
+    return env | {"KUBECONFIG": str(kubeconfig), **OPERATOR_TEST_ENV, **overrides}
+
+
+def _operator_command(liveness: str) -> list[str]:
+    """실제 실행 명령(README·배포와 같다)."""
+    return [
+        sys.executable,
+        "-m",
+        "kopf",
+        "run",
+        "--standalone",
+        "--all-namespaces",
+        f"--liveness={liveness}",
+        "-m",
+        "src.operators.main",
+    ]
+
+
+@contextlib.contextmanager
+def run_operator(
+    api_client: client.ApiClient, overrides: dict[str, str]
 ) -> Iterator[Path]:
-    """operator를 operator 서비스 계정 권한으로 하위 프로세스로 띄운다. 준비(liveness)될 때까지 기다린다.
+    """operator를 operator 서비스 계정 권한으로 하위 프로세스로 띄우고, 블록이 끝나면 멈춘다.
 
-    operator 로그 파일 경로를 돌려준다(실행 중에 읽어 내용을 확인할 수 있다).
-    operator는 테스트 DB에 붙는다. `pg_schema`가 먼저 스키마를 만든다(세션에 한 번이라 앞 모듈의 구간이 남는다.
-    구간을 확인하는 테스트는 CR uid로 거른다).
-
-    실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다. 모듈의 `OPERATOR_ENV_OVERRIDES`
-    (없으면 빈 dict)를 `OPERATOR_TEST_ENV` 위에 덮는다(모듈마다 operator 설정이 다를 수 있어 모듈마다 띄운다). 출력은 임시 파일로 받아
-    (파이프가 차서 멈추지 않게) 끝날 때 마지막 부분을 출력한다(테스트가 실패하면 보인다).
+    준비(liveness)될 때까지 기다린 뒤 로그 파일 경로를 돌려준다(실행 중에 읽어 내용을 확인할 수 있다).
+    overrides는 `OPERATOR_TEST_ENV` 위에 덮는다. 출력은 임시 파일로 받아(파이프가 차서 멈추지 않게) 끝날 때
+    마지막 부분을 출력한다(테스트가 실패하면 보인다). 테스트 중간에 operator를 껐다 켜야 하는 시나리오가 직접 쓴다.
     """
     with tempfile.TemporaryDirectory() as tmp:
         kubeconfig = Path(tmp) / "kubeconfig"
         _operator_kubeconfig(api_client, kubeconfig)
         log_path = Path(tmp) / "operator.log"
         liveness = f"http://127.0.0.1:{_free_port()}/healthz"
-        # 개발자 셸의 operator 설정·in-cluster 표시는 빼서 기본값과 SA kubeconfig로만 돈다.
-        env = {
-            key: value
-            for key, value in os.environ.items()
-            if key not in _OPERATOR_ENV_NAMES and key != "KUBERNETES_SERVICE_HOST"
-        }
-        overrides: dict[str, str] = getattr(
-            request.module, "OPERATOR_ENV_OVERRIDES", {}
-        )
-        env |= {"KUBECONFIG": str(kubeconfig), **OPERATOR_TEST_ENV, **overrides}
         with log_path.open("w") as log:
             process = subprocess.Popen(
-                [
-                    sys.executable,
-                    "-m",
-                    "kopf",
-                    "run",
-                    "--standalone",
-                    "--all-namespaces",
-                    f"--liveness={liveness}",
-                    "-m",
-                    "src.operators.main",
-                ],
+                _operator_command(liveness),
                 cwd=BACKEND_ROOT,
-                env=env,
+                env=_operator_env(kubeconfig, overrides),
                 stdout=log,
                 stderr=subprocess.STDOUT,
             )
@@ -332,13 +331,61 @@ def operator_process(
                 process.wait()
             output = log_path.read_text()
             print(f"--- operator 로그(끝부분) ---\n{output[-4000:]}")
-            remove_leftover_test_workspaces(custom_api)
-            remove_leftover_test_tenants(custom_api)
         # kopf는 일부 권한 거절(watch·list 등)을 경고로만 남기고 계속 돈다. 권한 누락을 놓치지 않게 막는다.
         denied = [line for line in output.splitlines() if _DENIED.search(line)]
         assert not denied, (
             f"operator 로그에 권한 거절이 있다:\n{chr(10).join(denied[:10])}"
         )
+
+
+def operator_exit_code(
+    api_client: client.ApiClient, overrides: dict[str, str], *, timeout_s: float
+) -> tuple[int | None, str]:
+    """operator를 띄워 timeout_s 안에 스스로 끝나는지 본다. (종료 코드 또는 None, 로그)를 돌려준다.
+
+    끝나지 않으면 멈추고 None이다. 시작하면 안 되는 설정(예: DB에 닿지 않음)을 확인할 때 쓴다.
+    """
+    with tempfile.TemporaryDirectory() as tmp:
+        kubeconfig = Path(tmp) / "kubeconfig"
+        _operator_kubeconfig(api_client, kubeconfig)
+        process = subprocess.Popen(
+            _operator_command(f"http://127.0.0.1:{_free_port()}/healthz"),
+            cwd=BACKEND_ROOT,
+            env=_operator_env(kubeconfig, overrides),
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+        )
+        try:
+            output, _ = process.communicate(timeout=timeout_s)
+            return process.returncode, output
+        except subprocess.TimeoutExpired:
+            process.kill()
+            output, _ = process.communicate()
+            return None, output
+
+
+@pytest.fixture(scope="module")
+def operator_process(
+    request: pytest.FixtureRequest,
+    api_client: client.ApiClient,
+    custom_api: client.CustomObjectsApi,
+    pg_schema: None,
+) -> Iterator[Path]:
+    """모듈 동안 operator를 띄운다(`run_operator`). 로그 파일 경로를 돌려준다.
+
+    operator는 테스트 DB에 붙는다. `pg_schema`가 먼저 스키마를 만든다(세션에 한 번이라 앞 모듈의 구간이 남는다.
+    구간을 확인하는 테스트는 CR uid로 거른다). 실제 실행 명령과 권한(`deploy/rbac/operator.yaml`)을 함께 확인한다.
+    모듈의 `OPERATOR_ENV_OVERRIDES`(없으면 빈 dict)를 `OPERATOR_TEST_ENV` 위에 덮는다(모듈마다 operator 설정이
+    다를 수 있어 모듈마다 띄운다). 끝나면 operator 없이 남은 테스트 Workspace·Tenant의 finalizer를 뗀다.
+    """
+    overrides: dict[str, str] = getattr(request.module, "OPERATOR_ENV_OVERRIDES", {})
+    try:
+        with run_operator(api_client, overrides) as log_path:
+            yield log_path
+    finally:
+        remove_leftover_test_workspaces(custom_api)
+        remove_leftover_test_tenants(custom_api)
 
 
 def delete_tenant(custom_api: client.CustomObjectsApi, name: str) -> None:
