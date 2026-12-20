@@ -53,6 +53,7 @@ _OPERATOR_ENV_NAMES = frozenset(
         "K8S_REQUEST_TIMEOUT_S",
         "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
         "OPERATOR_USAGE_SWEEP_INTERVAL_S",
+        "OPERATOR_BILLING_INTERVAL_S",
     }
 )
 # 권한 거절 줄. 상태 코드는 괄호로 감싼 `(403)`만 본다(ApiException·`K8sRejectedError` 표기).

@@ -20,11 +20,13 @@ from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
 from src.models.user_models import User
+from src.repository.daily_usage_repository import DailyUsageRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.usage_segment_repository import UsageSegmentRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
+from src.services.daily_usage_service import DailyUsageService
 from src.services.k8s_service import K8sSecretService, K8sService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
@@ -46,6 +48,11 @@ def build_user_repository(engine: AsyncEngine) -> UserRepository:
 def build_usage_segment_repository(engine: AsyncEngine) -> UsageSegmentRepository:
     """사용 구간 저장소(PostgreSQL)를 만든다. operator만 쓴다."""
     return UsageSegmentRepository(engine)
+
+
+def build_daily_usage_service(engine: AsyncEngine) -> DailyUsageService:
+    """일 집계 서비스(PostgreSQL 집계 저장소)를 만든다. operator만 쓴다."""
+    return DailyUsageService(DailyUsageRepository(engine))
 
 
 def build_tenant_repository(
