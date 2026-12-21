@@ -45,3 +45,21 @@ export type WorkspaceAction = 'open' | 'stop' | 'start' | 'delete';
 
 /** 버튼 하나의 상태. */
 export type ActionAvailability = 'hidden' | 'disabled' | 'enabled';
+
+/** 크기 프리셋 하나(`GET /workspace-sizes`의 항목). 값은 서버가 준 정수 기본 단위 그대로다. */
+export type WorkspaceSizeOption = {
+  /** 생성 요청의 `size`에 넣는 값. 서버 값 그대로(모르는 이름도 그린다). */
+  size: string;
+  cpuMillicores: number;
+  memoryBytes: number;
+  /** 디스크(PVC) 용량. 과금하지 않는다. */
+  storageBytes: number;
+  /** 지금 적용되는 단가(정수 원/시간). */
+  pricePerHour: number;
+};
+
+/** 크기 목록 응답. `defaultSize`는 `items`의 `size` 중 하나다(repository가 확인한다). */
+export type WorkspaceSizeList = {
+  items: readonly WorkspaceSizeOption[];
+  defaultSize: string;
+};
