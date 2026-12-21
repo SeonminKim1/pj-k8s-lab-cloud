@@ -1,0 +1,85 @@
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border: 1px solid #e1e4e8;
+  border-radius: 10px;
+  background: #fff;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.name {
+  min-width: 0;
+  margin: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 20px;
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.meta div {
+  display: flex;
+  gap: 6px;
+}
+
+.meta dt {
+  color: #5b6472;
+}
+
+.meta dd {
+  margin: 0;
+}
+
+.failure {
+  margin: 0;
+  color: #8e1c1c;
+  font-size: 0.875rem;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button,
+.danger {
+  padding: 6px 14px;
+  border: 1px solid #c8cdd5;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.danger {
+  border-color: #f3c2c2;
+  color: #8e1c1c;
+}
+
+.button:disabled,
+.danger:disabled {
+  border-color: #e1e4e8;
+  color: #9aa1ab;
+  cursor: not-allowed;
+}
+
+.button:focus-visible,
+.danger:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}

@@ -9,6 +9,8 @@
 - ✔ T3 완료 — `lib/workspaceStatus.ts`, `lib/notebookUrl.ts`, `lib/dateFormat.ts`, `lib/workspaceListReducer.ts`와 테스트. 확인 명령 통과(전체 316개). 리뷰: 고칠 것 없음. spec에 없던 결정 네 개를 spec에 적었다(아래 "spec과 달라진 점").
 - ▶ T4 시작 — 목록 불러오기·폴링·탭 숨김·401·정리.
 - ✔ T4 완료 — `hooks/usePageVisible.ts`, `hooks/useWorkspaceList.ts`(목록·폴링 부분), `hooks/useWorkspaceList.test.ts`. 확인 명령 통과(전체 334개). 리뷰: 고칠 것 없음. `renderHook`의 wrapper에 `<StrictMode>`를 넣으면 effect가 두 번 돌지 않아, StrictMode 테스트는 `reactStrictMode: true` 옵션을 쓴다(직접 확인).
+- ▶ T5 시작 — 공통 머리글, 카드·배지·알림 컴포넌트, 레이아웃 page.
+- ✔ T5 완료 — `components/AppHeader`·`WorkspaceCard`·`StatusBadge`·`NoticeBar`(+CSS Module), `pages/ConsoleLayoutPage`, 테스트 `ConsoleLayoutPage.test.tsx`·`NoticeBar.test.tsx`. 확인 명령 통과(전체 341개). 리뷰: 고칠 것 없음. 권고 반영: `NoticeBar`의 `role="status"` 영역은 항상 그리고 내용만 바꾼다(새로 붙인 live region은 화면 읽기 도구가 읽지 않는 일이 많다), 닫기 버튼은 영역 밖. 카드는 `aria-labelledby`로 h2를 가리킨다(이름 중복 읽기 방지).
 
 ## spec과 달라진 점
 spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
@@ -28,6 +30,9 @@ spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
 | 타이머가 부르는 refresh | `refresh`(useCallback) | `refreshRef`. 타이머 콜백이 `refresh`를 직접 참조하면 oxlint `react(immutability)` 경고 |
 | `authFailureRef` 갱신 | 렌더마다 | `handleAuthFailure`가 바뀔 때 effect에서(렌더 중 ref 쓰기를 피한다). 다른 effect보다 먼저 선언 |
 | 다시 보일 때 부르는 조건 | `ready`일 때 | `hasLoadedRef`(같은 뜻, 응답 콜백과 같은 기준) |
+| 머리글 "다시 시도" | 버튼 이름 "다시 시도" | 보이는 글자는 "다시 시도", `aria-label`은 "내 정보 다시 시도"(목록 실패의 "다시 시도"와 한 화면에 함께 나올 수 있다) |
+| `NoticeBar` | 알림이 있을 때 그린다 | 항상 그리고 `message: string \| null`. page는 조건부로 붙이지 않는다 |
+| 컴포넌트 테스트 | `ConsoleLayoutPage.test.tsx`만 | `NoticeBar.test.tsx` 추가(영역 유지·닫기 버튼 위치) |
 | 버튼 상태 타입 | `availableActions`의 반환에 `'hidden' \| 'disabled' \| 'enabled'`를 직접 적음 | `types/workspace.ts`의 `ActionAvailability`. lib·component가 함께 쓴다 |
 
 ## 완료 체크리스트

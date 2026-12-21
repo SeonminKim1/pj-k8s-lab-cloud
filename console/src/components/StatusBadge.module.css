@@ -1,0 +1,42 @@
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.running {
+  border-color: #b5e0c3;
+  background: #e8f6ed;
+  color: #17622f;
+}
+
+.pending,
+.starting,
+.stopping {
+  border-color: #f0dca4;
+  background: #fdf6e3;
+  color: #6f5100;
+}
+
+.stopped {
+  border-color: #d3d7de;
+  background: #f1f3f5;
+  color: #444c58;
+}
+
+.failed {
+  border-color: #f3c2c2;
+  background: #fdecec;
+  color: #8e1c1c;
+}
+
+.deleting,
+.unknown {
+  border-color: #d3d7de;
+  background: #fff;
+  color: #5b6472;
+}
