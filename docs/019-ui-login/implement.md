@@ -14,7 +14,29 @@
 - ✔ T5 완료 — `hooks/useAuthForm.ts`(공통), `hooks/useLoginForm.ts`, `hooks/useSignupForm.ts`, 테스트 도우미 `test/routerHarness.ts`, `errors/AppError.ts`에 `toErrorDetail`(첫 화면 hook과 함께 씀). 테스트 2개(전체 172개 통과). 리뷰 반영: 제출 때 최신 입력값을 `valuesRef`로 읽고(입력과 제출이 한 작업 안에서 일어나는 경우), 테스트 셋(그 경우, 자동 로그인 중 언마운트, AppError가 아닌 예외)을 더했다(175개). PLAN에 변경 섹션을 추가했다.
 - ■ 4단계 완료 — 다음: 5단계 T6 (컴포넌트·화면)
 - ▶ 5단계 T6 시작 — 표시 전용 컴포넌트 4개와 화면 3개를 만들어, hook이 넘긴 상태를 SPEC의 화면 상태대로 그린다.
-- ✔ T6 완료 — `components/`(`AuthLayout`, `TextField`, `FormAlert`, `SubmitButton`과 CSS Module), `pages/`(`LoginPage`, `SignupPage`, `HomePage`), 화면 테스트 3개(전체 190개 통과). 첫 화면이 내 정보를 요청하게 되어 `App.test.tsx` 스모크 테스트가 저장소를 가짜로 두게 했다(T7에서 다시 쓴다).
+- ✔ T6 완료 — `components/`(`AuthLayout`, `TextField`, `FormAlert`, `SubmitButton`과 CSS Module), `pages/`(`LoginPage`, `SignupPage`, `HomePage`), 화면 테스트 3개(전체 190개 통과). 첫 화면이 내 정보를 요청하게 되어 `App.test.tsx` 스모크 테스트가 저장소를 가짜로 두게 했다(T7에서 다시 쓴다). 리뷰 반영: 첫 화면 h1을 spec대로 "K8s Lab Console"로 맞추고(브랜드 줄은 숨김), 처리 중 Enter 테스트를 더했다.
+- ■ 5단계 완료 — 다음: 6단계 T7 (라우트 연결과 브라우저 확인)
+- ▶ 6단계 T7 시작 — `App.tsx`에 라우트와 접근 제한을 연결하고, 백엔드를 띄운 브라우저에서 SPEC의 흐름을 직접 확인한다.
+- ✔ T7 완료 — `App.tsx`(`RequireAuth`·`RequireGuest`, 모르는 경로는 `/`), `App.test.tsx`(접근 제한, 원래 경로 복귀 통합), `index.html` 빈 아이콘(`/favicon.ico` 404 제거). 전체 196개 통과. 브라우저 확인은 아래 표.
+
+## 브라우저 확인 (2026-12-21)
+Chrome 확장을 쓸 수 없어 헤드리스 Chromium(playwright-core)으로 `npm run dev`와 실제 백엔드(`JWT_EXPIRE_MINUTES=1`, 로컬 PostgreSQL·k3d)를 확인했다. 확인 스크립트의 검사 25개가 모두 통과했고, 아래 표는 그것을 묶은 것이다.
+
+| 항목 | 결과 |
+|---|---|
+| 로그인 전 `/` → `/login`(안내 없음), 로그인 상태로 `/login` → `/` | 통과 |
+| 가입 콘솔 검증(빈 이메일 초점, 길이, 확인 다름) | 통과 |
+| 가입 → 첫 화면에 이메일, 토큰 저장 형식(`expiresAt` ≈ 지금 + 60초) | 통과 |
+| 새로고침 유지, 로그아웃(토큰 삭제, 뒤로가기로 못 돌아감) | 통과 |
+| 틀린 비밀번호(문구, 비밀번호 비움, 초점) | 통과 |
+| 중복 이메일(대소문자만 다름) → 문구와 로그인 링크 | 통과 |
+| 망가진 토큰 → 401 → 세션 만료 안내, 토큰 삭제, 새로고침하면 안내 사라짐 | 통과 |
+| 로컬 만료 토큰 → `/login`(안내 없음, 키 삭제) | 통과 |
+| 요청 차단 → `NETWORK_ERROR`(입력 유지), 502 → `NETWORK_ERROR` | 통과 |
+| 백엔드를 끄면 Vite 프록시가 502를 돌려준다 → `NETWORK_ERROR` | 통과 |
+| 360px 가로 넘침 없음, 키보드만으로 로그인 | 통과 |
+| `npm run preview`: SPA 경로, 프록시, 화면 | 통과 |
+| 브라우저 콘솔 | 앱 경고·에러 없음. 일부러 낸 401·400·502·연결 끊김의 리소스 로그만 남는다 |
 
 ## spec과 달라진 점
 - PLAN과 다름: reducer의 `clearPassword`를 따로 두지 않고 `failed` 액션의 옵션으로 합쳤다. 로그인 실패는 늘 에러 표시와 비밀번호 비우기가 함께라 한 번에 전이한다. `edit`이 아니므로 폼 에러는 지워지지 않는다.
