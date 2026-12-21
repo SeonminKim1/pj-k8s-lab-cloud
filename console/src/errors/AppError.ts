@@ -101,3 +101,10 @@ export class AppError extends Error {
 export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError;
 }
+
+/** catch한 값을 화면에 보일 에러 항목으로 바꾼다. AppError가 아니면 `UNKNOWN_ERROR`. */
+export function toErrorDetail(error: unknown): ErrorDetail {
+  return isAppError(error)
+    ? { code: error.code, message: error.message }
+    : ErrorCode.UNKNOWN_ERROR;
+}

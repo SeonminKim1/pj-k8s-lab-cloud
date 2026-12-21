@@ -10,10 +10,13 @@
 - ■ 3단계 완료 — 다음: 4단계(병렬) T4, T5 (세션 hook, 폼 hook)
 - ▶ 4단계(병렬) T4 시작 — 세션 읽기·로그아웃·인증 실패 처리와 첫 화면의 내 정보 조회 hook. 다음 화면들이 이 hook을 그대로 쓴다.
 - ✔ T4 완료 — `hooks/useSession.ts`, `hooks/useAuthFailure.ts`, `hooks/useCurrentUser.ts`(`useEffectEvent`로 경로가 바뀌어도 다시 요청하지 않음), 테스트 1개(전체 142개 통과). oxlint 경고 세 개(렌더 중 `Date.now`, effect 안 동기 setState, 테스트의 바깥 변수 재할당)를 고쳤다. 리뷰 반영: 렌더 중 `Date.now`는 의도라 `oxlint-disable-next-line react/purity`와 이유를 적었고, `useSession`이 `useLocation()`을 구독해 레이아웃 라우트도 경로 이동마다 세션을 다시 읽게 했다. StrictMode 테스트를 더했다(143개).
+- ▶ 4단계(병렬) T5 시작 — 로그인·가입 폼 hook. 검증·연타 막기·취소·초점·들어올 때 받은 안내 처리를 공통 hook에 모은다.
+- ✔ T5 완료 — `hooks/useAuthForm.ts`(공통), `hooks/useLoginForm.ts`, `hooks/useSignupForm.ts`, 테스트 도우미 `test/routerHarness.ts`, `errors/AppError.ts`에 `toErrorDetail`(첫 화면 hook과 함께 씀). 테스트 2개(전체 172개 통과). 리뷰 반영: 제출 때 최신 입력값을 `valuesRef`로 읽고(입력과 제출이 한 작업 안에서 일어나는 경우), 테스트 셋(그 경우, 자동 로그인 중 언마운트, AppError가 아닌 예외)을 더했다(175개). PLAN에 변경 섹션을 추가했다.
 
 ## spec과 달라진 점
 - PLAN과 다름: reducer의 `clearPassword`를 따로 두지 않고 `failed` 액션의 옵션으로 합쳤다. 로그인 실패는 늘 에러 표시와 비밀번호 비우기가 함께라 한 번에 전이한다. `edit`이 아니므로 폼 에러는 지워지지 않는다.
 - PLAN에 없던 것: reducer 상태에 초점 요청 `focus { field, seq }`를 두었다. 같은 필드를 다시 요청해도 effect가 돌게 `seq`를 올린다. `redirect`는 `/\host`도 거른다(브라우저가 `//host`로 읽는다).
 - PLAN에 없던 것: `localStorage` 쓰기가 실패하면 메모리에 두면서 이전 로그인의 값을 지운다. 남겨 두면 새로고침 뒤 옛 세션으로 돌아간다. 저장소는 `createSessionRepository(getStorage)` 팩토리로 만들어 가짜 저장소로 테스트한다.
+- PLAN에 없던 것: 두 폼 hook의 공통 흐름(연타·취소·초점·실패 처리)을 `hooks/useAuthForm.ts` 하나에 두었다. 가입 hook은 중복 이메일일 때의 `showLoginLink`를 더 돌려준다(page가 code를 비교하지 않게).
 
 ## 메모

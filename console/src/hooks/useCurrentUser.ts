@@ -5,7 +5,7 @@ import { sessionRepository } from '../data/sessionRepository';
 import {
   AppError,
   ErrorCode,
-  isAppError,
+  toErrorDetail,
   type ErrorDetail,
 } from '../errors/AppError';
 import type { CurrentUser } from '../types/auth';
@@ -25,12 +25,6 @@ export type CurrentUserHandle = {
   retry: () => void;
   logout: () => void;
 };
-
-function toErrorDetail(error: unknown): ErrorDetail {
-  return isAppError(error)
-    ? { code: error.code, message: error.message }
-    : ErrorCode.UNKNOWN_ERROR;
-}
 
 /**
  * 내 정보를 가져온다. 토큰이 없거나 만료됐으면 요청하지 않고, 401과 함께 인증 실패로 처리한다.

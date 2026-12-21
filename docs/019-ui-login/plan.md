@@ -107,3 +107,15 @@
 - **StrictMode의 effect 두 번 실행**: 개발 모드에서 `useCurrentUser`가 요청을 두 번 보내고 첫 번째를 취소한다. 취소된 결과를 버리는지 브라우저 Network 탭에서 확인한다.
 - **history state 지우기**: `navigate(pathname, { replace: true, state: null })`이 다시 렌더를 일으켜 안내가 사라지지 않게, 화면 상태로 먼저 옮긴 뒤 지운다(hook 테스트로 확인).
 - **react-router 8.5.3**: 설치본 타입에서 `Navigate`·`Outlet`·`useLocation`·`useNavigate`와 `NavigateOptions`의 `replace`·`state`를 확인했다(리뷰). location state 타입이 `any`라 `parseLoginState`로 좁힌다.
+
+## 변경: 2026-12-21 구현 중 달라진 점 (T2~T5)
+| 항목 | 위 계획 | 구현 |
+|---|---|---|
+| reducer 액션 | `clearPassword`를 따로 둔다 | `failed` 액션의 `clearPassword` 옵션. 로그인 실패는 에러 표시와 비밀번호 비우기가 늘 함께다 |
+| 초점 | 폼 hook의 `focusField` 상태 | reducer 상태 `focus { field, seq }`. 같은 필드도 다시 초점을 준다 |
+| 폼 hook 공통 흐름 | 두 hook에 각각 | `hooks/useAuthForm.ts` 하나(연타, 취소, 초점, 실패 처리). 두 hook은 요청과 성공 처리만 넘긴다 |
+| 취소된 결과 버리기 | mounted 플래그 | 제출마다 만든 `AbortController`의 `signal.aborted`로 판정한다. 플래그는 두지 않는다 |
+| 제출할 때 입력값 | 렌더의 `values` | `valuesRef`(고치기·비밀번호 비우기 때 함께 갱신). 입력과 제출이 한 작업 안에서 일어나도(자동완성 확장 등) 최신 값으로 검증한다 |
+| 가입 중복 링크 | page가 판단 | 가입 hook이 `showLoginLink`를 돌려준다 |
+| `toErrorDetail` | 없음 | `errors/AppError.ts`. 첫 화면 hook과 폼 hook이 함께 쓴다 |
+| `useSession` | `read(Date.now())` | 같다. `useLocation()`을 명시적으로 구독해 레이아웃 라우트도 경로 이동마다 다시 읽는다. 렌더 중 `Date.now`는 `oxlint-disable-next-line react/purity`와 이유를 적었다 |
