@@ -6,6 +6,9 @@
 - ■ 1단계 완료 — 다음: 2단계 T2, T3 (API 호출, 순수 로직)
 - ▶ 2단계 (병렬) T2 시작 — 크기 목록·생성 API 호출과 응답 좁히기.
 - ✔ T2 완료 — `workspaceRepository.ts`에 `listWorkspaceSizes`(0 이상 정수만, 빈 `items`·`default_size`가 `items`에 없음 → `UNKNOWN_ERROR`, 모르는 크기 이름은 그대로)와 `createWorkspace`(`type: 'notebook'` 고정, `readBody: false`, 이름은 고치지 않음). 테스트 16개 추가. 리뷰 반영: 0 경계 테스트. 중복 `size`는 서버 enum이 막으므로 검사하지 않는다.
+- ▶ 2단계 (병렬) T3 시작 — 크기 표시 형식과 대화상자 reducer.
+- ✔ T3 완료 — `lib/workspaceSizeFormat.ts`(vCPU, GiB·MiB 반올림, `Intl.NumberFormat('ko-KR')` 쉼표), `lib/workspaceCreateReducer.ts`(크기 상태 구분 합, `findNameError`, `isNameError`, `alertOf`, `canSubmit`). 테스트 53개 추가. 리뷰 반영: 처음 `focusNameSeq`를 1로 두어 "열면 이름 칸 초점"을 reducer 요청으로 통일, 1 GiB 바로 아래가 "1024 MiB"인 것을 테스트로 고정(서버 값은 MiB·GiB 정수라 받아들임).
+- ■ 2단계 완료 — 다음: 3단계 T4, T5 (흐름 hook, components)
 
 ## spec과 달라진 점
 - 없음
