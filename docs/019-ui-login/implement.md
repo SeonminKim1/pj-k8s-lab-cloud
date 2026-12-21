@@ -6,7 +6,10 @@
 - ▶ 2단계 T2 시작 — 세션 판정·입력 검증·리다이렉트 검사·라우터 state 좁히기·폼 reducer를 순수 함수로 만들어 hook 없이 규칙을 테스트한다.
 - ✔ T2 완료 — `lib/` 5개 파일과 테스트 5개(전체 87개 통과). 리뷰 반영으로 `redirect`가 제어 문자가 섞인 경로도 거른다(89개).
 - ▶ 3단계 T3 시작 — `fetch`와 `localStorage`를 감싸는 데이터 접근 계층을 만들어, 응답을 `ErrorCode`와 모델로 바꾸는 규칙을 한 곳에 둔다.
-- ✔ T3 완료 — `data/apiClient.ts`(`requestJson`, `isAbortError`), `data/authRepository.ts`, `data/sessionRepository.ts`(`createSessionRepository` 팩토리), `vite.config.ts` 프록시. 테스트 3개(전체 132개 통과).
+- ✔ T3 완료 — `data/apiClient.ts`(`requestJson`, `isAbortError`), `data/authRepository.ts`, `data/sessionRepository.ts`(`createSessionRepository` 팩토리), `vite.config.ts` 프록시. 테스트 3개(전체 132개 통과). 리뷰 반영으로 사유를 넘긴 취소(`abort(reason)`)도 그대로 넘긴다(133개).
+- ■ 3단계 완료 — 다음: 4단계(병렬) T4, T5 (세션 hook, 폼 hook)
+- ▶ 4단계(병렬) T4 시작 — 세션 읽기·로그아웃·인증 실패 처리와 첫 화면의 내 정보 조회 hook. 다음 화면들이 이 hook을 그대로 쓴다.
+- ✔ T4 완료 — `hooks/useSession.ts`, `hooks/useAuthFailure.ts`, `hooks/useCurrentUser.ts`(`useEffectEvent`로 경로가 바뀌어도 다시 요청하지 않음), 테스트 1개(전체 142개 통과). oxlint 경고 세 개(렌더 중 `Date.now`, effect 안 동기 setState, 테스트의 바깥 변수 재할당)를 고쳤다. 리뷰 반영: 렌더 중 `Date.now`는 의도라 `oxlint-disable-next-line react/purity`와 이유를 적었고, `useSession`이 `useLocation()`을 구독해 레이아웃 라우트도 경로 이동마다 세션을 다시 읽게 했다. StrictMode 테스트를 더했다(143개).
 
 ## spec과 달라진 점
 - PLAN과 다름: reducer의 `clearPassword`를 따로 두지 않고 `failed` 액션의 옵션으로 합쳤다. 로그인 실패는 늘 에러 표시와 비밀번호 비우기가 함께라 한 번에 전이한다. `edit`이 아니므로 폼 에러는 지워지지 않는다.
