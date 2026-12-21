@@ -43,7 +43,8 @@ class WorkspaceSizeListResponse(BaseModel):
     )
 
 
-# `/docs` 응답 example. 문서용이라 상수에서 만들지 않는다(모양은 테스트가 응답 모델로 검증한다).
+# `/docs` 응답 example. 값을 적어 둔다(만들려면 schemas가 services의 변환을 불러야 한다). 상수를 바꾸면
+# 이 example도 함께 고친다. 실제 응답과 다르면 `test_example_matches_real_response`가 실패한다.
 WORKSPACE_SIZE_LIST_EXAMPLE: dict[str, Any] = {
     "items": [
         {

@@ -21,13 +21,12 @@ from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
 from src.models.usage_segment_models import UNIT_PRICES
 from src.models.user_models import User
-from src.models.workspace_models import SIZE_PRESETS
+from src.models.workspace_models import DEFAULT_WORKSPACE_SIZE, SIZE_PRESETS
 from src.repository.daily_usage_repository import DailyUsageRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.usage_segment_repository import UsageSegmentRepository
 from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
-from src.schemas.workspace_request import CreateWorkspaceRequest
 from src.services.auth_service import AuthService
 from src.services.daily_usage_service import DailyUsageService
 from src.services.k8s_service import K8sSecretService, K8sService
@@ -184,11 +183,11 @@ def get_usage_service(
 
 
 def get_workspace_size_service() -> WorkspaceSizeService:
-    """크기 프리셋 목록 서비스. 값은 상수에서, 기본 크기는 생성 요청의 `size` 기본값에서 읽는다."""
+    """크기 프리셋 목록 서비스. 값과 기본 크기는 모두 상수에서 읽는다(생성 요청 모델도 같은 기본 크기 상수를 쓴다)."""
     return WorkspaceSizeService(
         presets=SIZE_PRESETS,
         prices=UNIT_PRICES,
-        default_size=CreateWorkspaceRequest.model_fields["size"].default,
+        default_size=DEFAULT_WORKSPACE_SIZE,
     )
 
 

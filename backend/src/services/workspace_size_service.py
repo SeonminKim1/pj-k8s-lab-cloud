@@ -20,8 +20,12 @@ _MILLI_PER_CORE = 1000
 
 
 def _to_positive_int(value: Decimal, quantity: str) -> int:
-    """0보다 큰 정수인 `Decimal`만 int로 바꾼다. `Decimal('1610612736.0')`도 정수다."""
-    if value != value.to_integral_value() or value <= 0:
+    """0보다 큰 유한한 정수인 `Decimal`만 int로 바꾼다. `Decimal('1610612736.0')`도 정수다.
+
+    `parse_quantity`는 `inf`를 `Decimal('Infinity')`로 받으므로 먼저 거른다(그대로 두면 `int()`에서
+    OverflowError가 나 ValueError 계약이 깨진다).
+    """
+    if not value.is_finite() or value != value.to_integral_value() or value <= 0:
         raise ValueError(f"0보다 큰 정수 단위로 바꿀 수 없는 수량: {quantity}")
     return int(value)
 

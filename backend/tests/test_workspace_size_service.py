@@ -3,7 +3,12 @@
 import pytest
 
 from src.models.usage_segment_models import UNIT_PRICES
-from src.models.workspace_models import SIZE_PRESETS, SizePreset, WorkspaceSize
+from src.models.workspace_models import (
+    DEFAULT_WORKSPACE_SIZE,
+    SIZE_PRESETS,
+    SizePreset,
+    WorkspaceSize,
+)
 from src.schemas.workspace_size_response import (
     WORKSPACE_SIZE_LIST_EXAMPLE,
     WorkspaceSizeListResponse,
@@ -17,12 +22,11 @@ from src.services.workspace_size_service import (
 
 def _real_service() -> WorkspaceSizeService:
     return WorkspaceSizeService(
-        presets=SIZE_PRESETS, prices=UNIT_PRICES, default_size=WorkspaceSize.SMALL
+        presets=SIZE_PRESETS, prices=UNIT_PRICES, default_size=DEFAULT_WORKSPACE_SIZE
     )
 
 
-# 실제 상수의 값이 그대로 나온다(PRD 완료 기준). example과 비교하지 않는다: example은 문서용이라
-# 상수를 바꿔도 example까지 고칠 필요가 없게 한다(plan "schemas").
+# 실제 상수의 값이 그대로 나온다(PRD 완료 기준).
 def test_real_constants_are_returned() -> None:
     result = _real_service().list_sizes()
 
@@ -99,9 +103,14 @@ def test_real_presets_convert_to_positive_ints(size: WorkspaceSize) -> None:
     assert to_bytes(preset.storage) > 0
 
 
-# 응답 example은 응답 모델로 검증된다(스택 규칙 "어긋남을 막는다").
-def test_example_validates() -> None:
+# 응답 example은 응답 모델로 검증되고, 실제 응답과 같다. 상수를 바꾸고 example을 그대로 두면 `/docs`에
+# 옛 단가가 남으므로 여기서 실패한다(코드 리뷰 반영).
+def test_example_matches_real_response() -> None:
     WorkspaceSizeListResponse.model_validate(WORKSPACE_SIZE_LIST_EXAMPLE)
+
+    real = _real_service().list_sizes().model_dump(mode="json")
+
+    assert real == WORKSPACE_SIZE_LIST_EXAMPLE
 
 
 @pytest.mark.parametrize(
@@ -127,14 +136,15 @@ def test_to_bytes(quantity: str, expected: int) -> None:
 
 
 # 밀리코어 아래가 남는 CPU, 0은 거절한다.
-@pytest.mark.parametrize("quantity", ["0.5m", "0", "0m"])
+# `inf`는 parse_quantity가 `Decimal('Infinity')`로 받는다. OverflowError가 아니라 ValueError여야 한다.
+@pytest.mark.parametrize("quantity", ["0.5m", "0", "0m", "inf"])
 def test_to_millicores_rejects(quantity: str) -> None:
     with pytest.raises(ValueError, match="정수 단위"):
         to_millicores(quantity)
 
 
 # 바이트가 정수가 아닌 값, 0은 거절한다.
-@pytest.mark.parametrize("quantity", ["0.5", "1500m", "0", "0Gi"])
+@pytest.mark.parametrize("quantity", ["0.5", "1500m", "0", "0Gi", "Infinity"])
 def test_to_bytes_rejects(quantity: str) -> None:
     with pytest.raises(ValueError, match="정수 단위"):
         to_bytes(quantity)

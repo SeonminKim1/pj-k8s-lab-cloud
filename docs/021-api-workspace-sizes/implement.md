@@ -11,6 +11,9 @@
 - ✔ 로컬 직접 호출(2026-12-22, uvicorn + 개발 PostgreSQL + k3d) — 가입 201, 토큰 있음 200(세 크기·`default_size: small`, SPEC 예와 같은 값), 토큰 없음 401 `auth_invalid_token`, `/workspaces/sizes` 404 `workspace_not_found`(이름 자리 그대로), `/docs`·`/redoc` 200, OpenAPI 응답 코드 200·401·500과 example
 - ■ 모든 작업 완료 — 다음: 완료 체크리스트, `/code-review`
 
+## 변경: 2026-12-22 코드 리뷰 반영
+- `/code-review` 결과 버그 없음, nit 세 개를 모두 반영했다(`plan.md` 변경 섹션). 전체 pytest 1017개 통과
+
 ## spec과 달라진 점
 - spec 변경 없음. plan에 없던 결정 하나: 라우터는 유저 값을 받지 않고 `dependencies=[Depends(get_current_user)]`로 인증만 건다(서비스가 유저를 쓰지 않는다). 규칙을 `backend/CLAUDE.md` `dependencies.py` 항목에 더했다
 

@@ -20,7 +20,7 @@ from src.core.dependencies import (
 )
 from src.main import app
 from src.models.usage_segment_models import UNIT_PRICES
-from src.models.workspace_models import WorkspaceSize
+from src.models.workspace_models import DEFAULT_WORKSPACE_SIZE, WorkspaceSize
 from src.repository.user_repository import UserRepository
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 from src.schemas.workspace_request import CreateWorkspaceRequest
@@ -100,12 +100,12 @@ def test_list_sizes(api: _App) -> None:
     }
 
 
-# 실제 조립의 기본 크기는 생성 요청 모델의 `size` 기본값이다(값을 두 곳에 적지 않는다).
+# 실제 조립의 기본 크기는 생성 요청 모델의 `size` 기본값과 같은 상수다(값을 두 곳에 적지 않는다).
 def test_default_size_is_create_request_default(api: _App) -> None:
     response = api.client.get(_SIZES, headers=api.login())
 
-    expected = CreateWorkspaceRequest.model_fields["size"].default
-    assert response.json()["default_size"] == expected.value
+    assert response.json()["default_size"] == DEFAULT_WORKSPACE_SIZE.value
+    assert CreateWorkspaceRequest.model_fields["size"].default is DEFAULT_WORKSPACE_SIZE
 
 
 def test_unknown_query_is_ignored(api: _App) -> None:

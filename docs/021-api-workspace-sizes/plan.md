@@ -68,3 +68,8 @@
 ## 리스크 / 확인할 것
 - **`parse_quantity`의 정밀도**: `Decimal`이라 `0.5 × 1000`이 정확히 500이다. `int()`로 바꾸기 전에 정수인지(`value == value.to_integral_value()`) 확인한다.
 - **경로 충돌 없음 확인**: 라우터 테스트가 앱 전체 OpenAPI에 `/api/v1/workspace-sizes`가 있고 `/api/v1/workspaces/sizes`는 없는지 본다(이름 자리를 가로채는 경로가 생기지 않게).
+
+## 변경: 2026-12-22 코드 리뷰 반영
+- **기본 크기 상수**: `CreateWorkspaceRequest.model_fields["size"].default`를 읽던 것을 `models/workspace_models.py`의 `DEFAULT_WORKSPACE_SIZE` 하나로 바꿨다. 요청 모델과 `dependencies.py`가 함께 쓴다. 필드를 `default_factory`나 필수로 바꾸면 `.default`가 `PydanticUndefined`가 되어 이 API가 매번 500이 되기 때문이다.
+- **example과 실제 응답 비교**: "example은 문서용이라 모양만 맞으면 된다"를 버렸다. 상수를 바꾸고 example을 두면 `/docs`에 옛 단가가 소리 없이 남는다. 서비스 테스트가 example과 실제 응답을 비교한다(`test_example_matches_real_response`). example을 상수에서 만들지는 않는다(schemas가 services의 변환을 불러야 한다).
+- **무한대 거절**: `parse_quantity`가 `inf`를 `Decimal('Infinity')`로 받아 `int()`에서 OverflowError가 났다. `is_finite()` 검사를 먼저 해 ValueError로 맞췄다(거절 테스트에 `inf`·`Infinity`).
