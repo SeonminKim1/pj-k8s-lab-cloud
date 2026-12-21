@@ -7,6 +7,7 @@ import {
   findNameError,
   initialWorkspaceCreateState,
   isNameError,
+  isResultUnknown,
   workspaceCreateReducer as reduce,
   type WorkspaceCreateState,
 } from './workspaceCreateReducer';
@@ -67,6 +68,26 @@ describe('isNameError', () => {
     ErrorCode.UNKNOWN_ERROR,
   ])('$code는 대화상자', (detail) => {
     expect(isNameError(detail.code)).toBe(false);
+  });
+});
+
+describe('isResultUnknown', () => {
+  it.each([ErrorCode.NETWORK_ERROR, ErrorCode.UNKNOWN_ERROR])(
+    '$code는 결과를 모른다',
+    (detail) => {
+      expect(isResultUnknown(detail.code)).toBe(true);
+    },
+  );
+
+  it.each([
+    ErrorCode.WORKSPACE_INVALID_NAME,
+    ErrorCode.WORKSPACE_NAME_DUPLICATED,
+    ErrorCode.WORKSPACE_NAME_DELETING,
+    ErrorCode.WORKSPACE_LIMIT_EXCEEDED,
+    ErrorCode.TENANT_NOT_READY,
+    ErrorCode.AUTH_INVALID_TOKEN,
+  ])('서버가 거절한 $code는 결과를 안다', (detail) => {
+    expect(isResultUnknown(detail.code)).toBe(false);
   });
 });
 

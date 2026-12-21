@@ -37,6 +37,7 @@ function renderPage(patch: Partial<WorkspaceListState>): WorkspaceListHandle {
     state: { ...initialWorkspaceListState, ...patch },
     retry: vi.fn(),
     dismissNotice: vi.fn(),
+    reload: vi.fn(),
     stop: vi.fn(),
     start: vi.fn(),
     remove: vi.fn(),

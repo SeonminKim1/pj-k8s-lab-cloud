@@ -62,6 +62,18 @@ export function isNameError(code: string): boolean {
   return NAME_ERROR_CODES.has(code);
 }
 
+/**
+ * 만들기 실패 뒤 서버에서 만들어졌는지 알 수 없는지 본다(네트워크 오류, 500·모르는 응답). 그때는
+ * 목록을 다시 읽어 결과를 보인다(SPEC "결과를 모르면 목록을 다시 읽는다"). 400 code는 서버가
+ * 거절했다는 뜻이라 해당하지 않는다.
+ */
+export function isResultUnknown(code: string): boolean {
+  return (
+    code === ErrorCode.NETWORK_ERROR.code ||
+    code === ErrorCode.UNKNOWN_ERROR.code
+  );
+}
+
 /** 이름의 콘솔 검증. 빈 값·공백뿐만 막는다(형식은 서버가 판정한다). 통과하면 null. */
 export function findNameError(name: string): ErrorDetail | null {
   return name.trim() === '' ? ErrorCode.WORKSPACE_NAME_REQUIRED : null;

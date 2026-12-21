@@ -9,6 +9,8 @@
 - ▶ 2단계 (병렬) T3 시작 — 크기 표시 형식과 대화상자 reducer.
 - ✔ T3 완료 — `lib/workspaceSizeFormat.ts`(vCPU, GiB·MiB 반올림, `Intl.NumberFormat('ko-KR')` 쉼표), `lib/workspaceCreateReducer.ts`(크기 상태 구분 합, `findNameError`, `isNameError`, `alertOf`, `canSubmit`). 테스트 53개 추가. 리뷰 반영: 처음 `focusNameSeq`를 1로 두어 "열면 이름 칸 초점"을 reducer 요청으로 통일, 1 GiB 바로 아래가 "1024 MiB"인 것을 테스트로 고정(서버 값은 MiB·GiB 정수라 받아들임).
 - ■ 2단계 완료 — 다음: 3단계 T4, T5 (흐름 hook, components)
+- ▶ 3단계 (병렬) T4 시작 — 대화상자 흐름 hook과 목록 `reload`.
+- ✔ T4 완료 — `hooks/useWorkspaceCreate.ts`(크기 불러오기·다시 시도, 제출, 세션 없음·401, 201이면 처리 중을 먼저 풀고 `onCreated`, 결과 모름이면 `onResultUnknown`, 처리 중 언마운트면 abort와 `onResultUnknown`, 이름 칸 초점 effect. 제출 때 읽을 최신 상태는 같은 reducer로 맞춘 `latestRef`), `useWorkspaceList.ts`에 `reload`(처음 불러오기 전에는 무시), `lib/workspaceCreateReducer.ts`에 `isResultUnknown`(PLAN에는 hook에 두었던 판단을 순수 함수로 뺌). 테스트 38개 추가(515개 통과). 리뷰 반영: 결과 모름 실패 뒤 닫기의 콜백 한 번 테스트, 의미 없는 단언 제거, "닫으면 언마운트" 전제를 주석으로. 우리가 취소하지 않은 AbortError는 `useAuthForm`과 달리 결과 모름(`UNKNOWN_ERROR`)으로 본다(만들기는 서버가 처리했을 수 있다).
 
 ## spec과 달라진 점
 - 없음
