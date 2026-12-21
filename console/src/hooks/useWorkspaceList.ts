@@ -84,7 +84,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
   const actionControllersRef = useRef(new Set<AbortController>());
   const pendingTabsRef = useRef(new Set<Window>());
   // 예약된 타이머가 부를 refresh. useCallback 안에서 자기 자신을 참조하지 않게 ref로 둔다.
-  const refreshRef = useRef<() => void>(() => {});
+  const refreshRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   // 아래 effect들보다 먼저 선언해 같은 커밋에서 먼저 갱신되게 한다.
   useEffect(() => {
@@ -100,9 +100,11 @@ export function useWorkspaceList(): WorkspaceListHandle {
   /**
    * 목록을 부른다. 진행 중인 요청과 예약을 지우고 새로 시작한다. 이벤트 핸들러(동작 성공 등)에서도
    * 부른다. `ready` 여부는 보지 않으므로 동작처럼 목록이 보인 뒤에만 생기는 곳에서 부른다.
+   * 돌려준 promise는 이 요청의 결과를 반영한 뒤(취소면 그때) 끝난다. 동작은 이것을 기다려
+   * 새 목록이 그려질 때 처리 중을 함께 푼다(옛 상태로 버튼이 다시 켜지지 않게).
    */
-  const refresh = useCallback((): void => {
-    if (!mountedRef.current) return;
+  const refresh = useCallback((): Promise<void> => {
+    if (!mountedRef.current) return Promise.resolve();
     listControllerRef.current?.abort();
     listControllerRef.current = null;
     clearTimer();
@@ -110,7 +112,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
     const session = sessionRepository.read(Date.now());
     if (session === null) {
       authFailureRef.current(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
-      return;
+      return Promise.resolve();
     }
     const controller = new AbortController();
     listControllerRef.current = controller;
@@ -122,11 +124,11 @@ export function useWorkspaceList(): WorkspaceListHandle {
       if (!hasLoadedRef.current || !visibleRef.current) return;
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
-        refreshRef.current();
+        void refreshRef.current();
       }, nextPollDelayMs(items));
     };
 
-    listWorkspaces(session.accessToken, controller.signal).then(
+    return listWorkspaces(session.accessToken, controller.signal).then(
       (items) => {
         if (controller.signal.aborted) return;
         hasLoadedRef.current = true;
@@ -158,7 +160,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
     const actionControllers = actionControllersRef.current;
     const pendingTabs = pendingTabsRef.current;
     const busy = busyRef.current;
-    refresh();
+    void refresh();
     return () => {
       mountedRef.current = false;
       clearTimer();
@@ -181,14 +183,14 @@ export function useWorkspaceList(): WorkspaceListHandle {
     }
     // 이미 불러온 뒤 다시 마운트되면(Fast Refresh 등) 마운트 effect와 겹쳐 두 번 부르지만,
     // 첫 요청은 곧바로 취소되고 타이머도 하나만 남는다.
-    if (hasLoadedRef.current) refresh();
+    if (hasLoadedRef.current) void refresh();
   }, [visible, refresh, clearTimer]);
 
   const retry = useCallback(() => {
     // 처음 불러오기 실패 화면에서만 의미가 있다. 진행 중이면 겹쳐 보내지 않는다.
     if (hasLoadedRef.current || listControllerRef.current !== null) return;
     dispatch({ type: 'retry' });
-    refresh();
+    void refresh();
   }, [refresh]);
 
   const dismissNotice = useCallback(() => {
@@ -237,11 +239,11 @@ export function useWorkspaceList(): WorkspaceListHandle {
 
   /** 동작 실패 처리(SPEC "에러 케이스"). 취소면 아무것도 하지 않는다. */
   const handleActionError = useCallback(
-    (error: unknown, signal: AbortSignal): void => {
+    async (error: unknown, signal: AbortSignal): Promise<void> => {
       if (signal.aborted || isAbortError(error)) return;
       if (authFailureRef.current(error)) return;
       dispatch({ type: 'notify', error: toErrorDetail(error) });
-      if (isNotFound(error)) refresh();
+      if (isNotFound(error)) await refresh();
     },
     [refresh],
   );
@@ -256,10 +258,11 @@ export function useWorkspaceList(): WorkspaceListHandle {
         try {
           await call(request);
         } catch (error) {
-          handleActionError(error, request.signal);
+          await handleActionError(error, request.signal);
           return;
         }
-        if (!request.signal.aborted) refresh();
+        // 새 목록이 올 때까지 처리 중으로 둔다(옛 상태에서 같은 동작을 다시 누르지 않게).
+        if (!request.signal.aborted) await refresh();
       }),
     [beginAction, handleActionError, refresh],
   );
@@ -308,6 +311,8 @@ export function useWorkspaceList(): WorkspaceListHandle {
           const detail = await getWorkspace(request);
           if (request.signal.aborted) return;
           const url = buildNotebookUrl(detail);
+          // 기다리는 사이 유저가 빈 탭을 닫았으면 이동도 알림도 하지 않는다.
+          if (tab.closed) return;
           if (url !== null) {
             pendingTabsRef.current.delete(tab);
             tab.location.href = url;
@@ -319,14 +324,14 @@ export function useWorkspaceList(): WorkspaceListHandle {
               type: 'notify',
               error: ErrorCode.WORKSPACE_ACCESS_NOT_READY,
             });
-            refresh();
+            await refresh();
           } else {
             dispatch({ type: 'notify', error: ErrorCode.UNKNOWN_ERROR });
           }
         } catch (error) {
           // 취소(언마운트)면 cleanup이 이미 닫았다. 그 밖에는 여기서 닫는다.
           if (!request.signal.aborted) tab.close();
-          handleActionError(error, request.signal);
+          await handleActionError(error, request.signal);
         } finally {
           pendingTabsRef.current.delete(tab);
         }

@@ -19,6 +19,7 @@
 - ✔ T8 완료 — `App.tsx`(`RequireAuth` → `ConsoleLayoutPage` → `/` `WorkspaceListPage`), `HomePage` 3개 파일 삭제, `App.test.tsx`(첫 화면을 목록 기준으로). 브라우저 확인은 아래 표. 리뷰 반영: 열기 검사가 토큰 없는 `/lab`도 통과시켜 첫 이동 요청을 잡아 다시 확인했고, 미뤄 둔 키보드 삭제 뒤 초점을 확인하다 초점 유실을 찾아 고쳤다(카드 제목·목록 제목으로 이동, 테스트 추가). 초점 수정 리뷰 반영: 목록 제목으로 옮기는 것은 초점이 마지막으로 들어 있던 카드가 사라질 때만, `preventScroll`로(폴링으로 다른 항목이 사라질 때 마우스 사용자의 스크롤을 건드리지 않게). 전체 397개 통과.
 - ▶ T9 시작 — 문서 갱신.
 - ✔ T9 완료 — `README.md` 화면 표(공통 머리글, `/`), `console/CLAUDE.md` 고유 모듈(`workspaceRepository`, `lib/workspaceStatus.ts`, `useWorkspaceList`, `ConsoleLayoutPage`, `NoticeBar`, `RequireAuth` 행 갱신), `docs/design-notes.md` 21절(폴링 주기, 열기 순서와 쿼리 토큰, 초점)과 이력서 요약 3줄, 11.2 대가에 연결, `docs/roadmap.md`(체크, 현재 상태, 다음 `ui-workspace-create`). 리뷰 반영: spec "상태 갱신"의 주기 근거("operator가 60초 주기로 관찰")가 코드와 달라(`Pending` 동안은 `OPERATOR_RETRY_S` 2초마다) spec과 design-notes를 고쳤다. 주기는 그대로. 21절의 표현을 로그에 맞게 좁혔다.
+- ✔ 코드 리뷰(`/code-review`) 반영 — 지적 5건 중 4건을 고쳤다. (1) 동작 성공 뒤 다시 불러온 목록이 올 때까지 처리 중 유지(연타 방지), (2) 상세를 기다리는 사이 유저가 빈 탭을 닫았으면 이동·알림 없음(`tab.closed`), (3) 카드에 있던 초점이 빈 곳으로 빠져나가면 기록을 지운다(나중에 카드가 사라져도 제목으로 튀지 않게), (4) 새 동작을 시작하면 이전 알림을 지운다(spec에 한 줄 추가). 나머지 1건(배지에 `undefined` 클래스)은 CSS가 묶음 선택자로 8개 상태를 모두 정의해 해당 없음. 테스트 7개 추가(전체 404개), 초점 브라우저 확인 다시 8/8(Chrome이 지우는 요소에 blur를 보내도 회귀 없음).
 
 ## 브라우저 확인 (2026-12-21)
 헤드리스 Chromium(playwright-core, ui-login과 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d(로컬 PostgreSQL)를 확인했다. 스크립트 세 번(본 확인, 보충, 초점)과 API 직접 조회 한 번을 돌렸다. 스크립트와 로그는 저장소 밖(`/tmp/k8slab-browser/`)에 두었다.
@@ -67,6 +68,7 @@ spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
 | 컴포넌트 테스트 | `ConsoleLayoutPage.test.tsx`만 | `NoticeBar.test.tsx` 추가(영역 유지·닫기 버튼 위치) |
 | 목록 제목 | 없음 | h1 "내 workspace"(`tabIndex=-1`, 다시 시도 뒤 초점 자리) |
 | 실패 사유 판단 | page에서 `failureMessage` | `lib/workspaceStatus.ts`의 `failureTextOf(ws)`(표시 상태가 실패일 때만) |
+| 처리 중 해제 시점 | 동작 성공 직후(`actionFinished` → 그 뒤 `refresh`) | 다시 불러온 목록을 반영한 뒤(`refresh`가 promise를 돌려주고 동작이 기다린다) |
 | 동작 함수 반환 | `void` | `stop`·`start`·`remove`·`open`이 시작했는지 `boolean`. 카드가 true면 제목으로 초점을 옮긴다 |
 | 버튼 상태 타입 | `availableActions`의 반환에 `'hidden' \| 'disabled' \| 'enabled'`를 직접 적음 | `types/workspace.ts`의 `ActionAvailability`. lib·component가 함께 쓴다 |
 
@@ -81,5 +83,5 @@ spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
 
 ## 메모
 - 브라우저 확인 중 개발 DB(`k8s_lab`)에 테스트 유저 1명(`ui-list-…@example.com`)과 그 `Tenant` CR이 생겼다. workspace는 모두 지웠다. 개발 환경이라 그대로 두었다.
-- **처리 중은 성공 직후 풀린다**(PLAN대로): 동작이 성공하면 목록을 다시 부르고 바로 처리 중을 푼다. 새 목록이 오기 전(요청 한 번) 옛 상태로 버튼이 켜질 수 있다. 중지·시작은 서버가 멱등이고, 삭제를 다시 누르면 확인 창 뒤 404 알림, 중지 직후 열기는 "접속 준비 중" 안내로 끝난다. 해가 없어 받아들인다.
+- **처리 중은 다시 불러온 목록이 올 때까지 이어진다**(코드 리뷰 반영, PLAN과 다름): T6에서는 성공 직후 풀어 옛 상태로 버튼이 잠깐 켜지는 대가를 받아들였으나, `console/CLAUDE.md` "처리 중에는 같은 대상의 버튼을 끈다"와 spec "연타로 요청이 두 번 가지 않는다"에 어긋나 고쳤다. `refresh`가 promise를 돌려주고 동작이 그것을 기다린다.
 - **state를 유지한 채 effect만 다시 도는 재마운트는 지원하지 않는다**(Fast Refresh, 나중의 `<Activity>`): cleanup은 `busyRef`만 비우고 reducer의 `busy`는 두므로, 취소된 동작의 버튼이 꺼진 채 남을 수 있다. 지금은 개발 중에만 생긴다. `<Activity>`를 도입하면 cleanup에서 busy를 비우는 액션을 더한다.

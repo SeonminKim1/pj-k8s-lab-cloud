@@ -97,11 +97,14 @@ export function WorkspaceListPage(): ReactElement {
                   focusedCardRef.current = ws.name;
                 }}
                 onBlur={(event) => {
-                  // 다른 요소로 옮겨 갈 때만 지운다. 카드가 지워지며 잃는 초점은 이벤트가 오지 않는다.
+                  // 카드 밖으로 나가면 지운다. 다른 요소가 없어도(빈 곳 클릭) 카드가 아직 화면에 있으면
+                  // 유저가 떠난 것이다. 카드가 지워지며 잃는 초점은 남겨 둔다.
                   const next = event.relatedTarget;
-                  if (next !== null && !event.currentTarget.contains(next)) {
-                    focusedCardRef.current = null;
-                  }
+                  const left =
+                    next === null
+                      ? event.currentTarget.isConnected
+                      : !event.currentTarget.contains(next);
+                  if (left) focusedCardRef.current = null;
                 }}
               >
                 <WorkspaceCard

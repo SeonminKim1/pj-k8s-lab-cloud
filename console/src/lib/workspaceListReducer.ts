@@ -47,6 +47,7 @@ export const initialWorkspaceListState: WorkspaceListState = {
  * 목록 화면 상태 전이.
  * - 성공하면 목록을 바꾸고 갱신 실패 안내를 지운다.
  * - 처음 불러오기가 끝난 뒤에는 처음 실패 화면으로 돌아가지 않고, 갱신 실패는 목록을 지우지 않는다.
+ * - 알림은 새 알림·닫기·새 동작 시작으로만 바뀐다(목록 갱신은 지우지 않는다).
  */
 export function workspaceListReducer(
   state: WorkspaceListState,
@@ -72,7 +73,8 @@ export function workspaceListReducer(
       return { ...state, load: 'loading', loadError: null };
     case 'actionStarted':
       if (state.busy.includes(action.name)) return state;
-      return { ...state, busy: [...state.busy, action.name] };
+      // 새 동작을 시작하면 이전 동작의 알림은 지난 일이다.
+      return { ...state, busy: [...state.busy, action.name], notice: null };
     case 'actionFinished':
       if (!state.busy.includes(action.name)) return state;
       return {

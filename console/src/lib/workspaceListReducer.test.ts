@@ -158,6 +158,17 @@ describe('알림', () => {
     expect(run([{ type: 'dismissNotice' }], second).notice).toBeNull();
   });
 
+  it('새 동작을 시작하면 알림을 지운다', () => {
+    const state = run(
+      [
+        { type: 'notify', error: ErrorCode.POPUP_BLOCKED },
+        { type: 'actionStarted', name: 'a' },
+      ],
+      ready,
+    );
+    expect(state.notice).toBeNull();
+  });
+
   it('목록 갱신은 알림을 지우지 않는다', () => {
     const state = run(
       [

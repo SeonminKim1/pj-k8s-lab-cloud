@@ -276,6 +276,20 @@ describe('초점', () => {
     expect(document.activeElement).toBe(document.body);
   });
 
+  it('카드에 있던 초점이 빈 곳으로 빠져나간 뒤에는 카드가 사라져도 옮기지 않는다', () => {
+    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    const heading = screen.getByRole('heading', { level: 2, name: 'lab1' });
+    heading.focus();
+    heading.blur();
+    expect(document.activeElement).toBe(document.body);
+    useWorkspaceListMock.mockReturnValue({
+      ...handle,
+      state: { ...handle.state, items: [] },
+    });
+    renderResult.rerender(<WorkspaceListPage />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
   it('초점이 다른 곳에 있으면 카드가 사라져도 옮기지 않는다', () => {
     const handle = renderPage({
       load: 'ready',

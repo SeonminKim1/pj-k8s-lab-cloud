@@ -437,6 +437,50 @@ describe('중지·시작·삭제', () => {
     },
   );
 
+  it('성공 뒤 다시 불러온 목록이 올 때까지 처리 중으로 둔다', async () => {
+    stopMock.mockResolvedValue(undefined);
+    const { result } = await renderReady();
+    const list = deferred<Workspace[]>();
+    listMock.mockReturnValueOnce(list.promise);
+
+    act(() => result.current.stop('a'));
+    await advance(0);
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(result.current.state.busy).toEqual(['a']);
+    // 옛 상태에서 다시 눌러도 요청이 가지 않는다.
+    act(() => result.current.stop('a'));
+    expect(stopMock).toHaveBeenCalledTimes(1);
+
+    list.resolve([{ ...ws('a'), desiredState: 'stopped' }]);
+    await advance(0);
+    expect(result.current.state.busy).toEqual([]);
+    expect(result.current.state.items[0].desiredState).toBe('stopped');
+  });
+
+  it('다시 불러오기가 실패해도 처리 중은 풀린다', async () => {
+    stopMock.mockResolvedValue(undefined);
+    const { result } = await renderReady();
+    listMock.mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR));
+    act(() => result.current.stop('a'));
+    await advance(0);
+    expect(result.current.state.busy).toEqual([]);
+    expect(result.current.state.refreshFailed).toBe(true);
+  });
+
+  it('새 동작을 시작하면 이전 알림을 지운다', async () => {
+    stopMock
+      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
+      .mockReturnValue(deferred<void>().promise);
+    const { result } = await renderReady();
+    act(() => result.current.stop('a'));
+    await advance(0);
+    expect(result.current.state.notice?.code).toBe(
+      ErrorCode.NETWORK_ERROR.code,
+    );
+    act(() => result.current.stop('a'));
+    expect(result.current.state.notice).toBeNull();
+  });
+
   it('연타해도 요청은 한 번이고, 처리 중에는 같은 항목의 다른 동작도 무시한다', async () => {
     stopMock.mockReturnValue(deferred<void>().promise);
     const { result } = await renderReady();
@@ -724,6 +768,33 @@ describe('열기', () => {
     await advance(0);
     expect(result.current.state.busy).toEqual([]);
     expect(result.current.state.notice).toEqual(ErrorCode.UNKNOWN_ERROR);
+  });
+
+  it('기다리는 사이 유저가 빈 탭을 닫았으면 이동도 알림도 하지 않는다', async () => {
+    const tab = { ...fakeTab(), closed: false };
+    spyOpen(tab);
+    const detail = deferred<WorkspaceDetail>();
+    getMock.mockReturnValue(detail.promise);
+    const { result } = await renderReady();
+    act(() => result.current.open('a'));
+    tab.closed = true;
+    detail.resolve(readyDetail);
+    await advance(0);
+    expect(tab.location.href).toBe('about:blank');
+    expect(result.current.state.notice).toBeNull();
+    expect(result.current.state.busy).toEqual([]);
+  });
+
+  it('팝업 차단 알림은 다음 열기가 시작되면 사라진다', async () => {
+    getMock.mockReturnValue(deferred<WorkspaceDetail>().promise);
+    const { result } = await renderReady();
+    spyOpen(null);
+    act(() => result.current.open('a'));
+    expect(result.current.state.notice).toBe(ErrorCode.POPUP_BLOCKED);
+    vi.restoreAllMocks();
+    spyOpen(fakeTab());
+    act(() => result.current.open('a'));
+    expect(result.current.state.notice).toBeNull();
   });
 
   it('연타해도 탭은 하나만 연다', async () => {
