@@ -18,6 +18,7 @@
 - `alembic.ini`, `migrations/`: 스키마 변경은 마이그레이션으로만. API 기동과 따로 `uv run alembic upgrade head`로 실행한다. 새 리비전은 `--rev-id 0002`처럼 번호를 직접 준다. 컬럼·제약을 바꾸면 `db_tables.py`와 새 리비전을 함께 고친다(`tests/integration/test_migrations.py`가 차이를 잡는다)
 - `src/core/dependencies.py`: 실제 객체 조립(DB → 저장소 → 서비스). PostgreSQL 엔진은 `app.state.engine`(유저), 쿠버네티스 클라이언트는 `app.state.k8s_api_client`(CR 저장소)에 `main.py` lifespan이 둔다. lifespan은 엔진의 연결만 확인하고 스키마는 만들지 않는다. 해시 풀(`build_hash_executor`, `PASSWORD_HASH_CONCURRENCY`)도 lifespan이 만들어 `app.state.hash_executor`에 두고 종료 때 닫는다
   - 현재 유저 의존성 `CurrentUser`(`get_current_user`)도 여기 있다. 보호된 라우터는 `user: CurrentUser`로 받는다
+  - 서비스가 유저를 쓰지 않는 보호된 라우터는 `dependencies=[Depends(get_current_user)]`로 인증만 건다(받기만 하고 넘길 곳 없는 인자를 두지 않는다. `workspace_size_router.py`)
   - 현재 유저 의존성(`get_current_user` → `get_auth_service`)에는 쿠버네티스 의존을 붙이지 않는다. 붙이면 보호된 API 전체가 클러스터 클라이언트를 끌어온다(가입이 `SignupService`로 나뉜 이유)
   - **레이어 규칙의 예외**: 라우터는 `CurrentUser`(`models.User`)를 받되 읽거나 반환하지 않고 서비스에 그대로 넘긴다
 - `src/core/auth_settings.py`: JWT 설정(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`). lifespan 맨 앞에서 읽어 `app.state.auth_settings`에 둔다. 잘못되면 기동 실패
