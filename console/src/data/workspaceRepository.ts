@@ -177,8 +177,8 @@ export async function deleteWorkspace({
 }
 
 /**
- * 크기 프리셋 목록(서버 순서 그대로: 작은 것부터). `items`가 비었거나 `default_size`가 `items`에
- * 없으면 고를 수 없으므로 `UNKNOWN_ERROR`다.
+ * 크기 프리셋 목록(서버 순서 그대로: 작은 것부터). `items`가 비었거나, 같은 `size`가 두 번
+ * 나오거나, `default_size`가 `items`에 없으면 고를 수 없으므로 `UNKNOWN_ERROR`다.
  */
 export async function listWorkspaceSizes({
   token,
@@ -199,6 +199,9 @@ export async function listWorkspaceSizes({
     throw unknownResponse();
   }
   const items = body.items.map(toSizeOption);
+  if (new Set(items.map((option) => option.size)).size !== items.length) {
+    throw unknownResponse();
+  }
   const defaultSize = requireString(body.default_size);
   if (!items.some((option) => option.size === defaultSize)) {
     throw unknownResponse();

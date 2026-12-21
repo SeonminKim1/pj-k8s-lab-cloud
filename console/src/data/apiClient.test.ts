@@ -83,7 +83,7 @@ describe('requestJson', () => {
     [400, 'user_email_duplicated', ErrorCode.USER_EMAIL_DUPLICATED.code],
     [401, 'user_invalid_credentials', ErrorCode.USER_INVALID_CREDENTIALS.code],
     [401, 'auth_invalid_token', ErrorCode.AUTH_INVALID_TOKEN.code],
-    [400, 'invalid_parameter', ErrorCode.UNKNOWN_ERROR.code],
+    [400, 'invalid_parameter', ErrorCode.INVALID_PARAMETER.code],
     [500, 'unknown_error', ErrorCode.UNKNOWN_ERROR.code],
     [404, 'something_new', ErrorCode.UNKNOWN_ERROR.code],
   ])('%i {code: %s}이면 %s', async (status, code, expected) => {

@@ -74,7 +74,10 @@ export function isResultUnknown(code: string): boolean {
   );
 }
 
-/** 이름의 콘솔 검증. 빈 값·공백뿐만 막는다(형식은 서버가 판정한다). 통과하면 null. */
+/**
+ * 이름의 콘솔 검증. 빈 값·공백뿐만 막는다(형식은 서버가 판정한다). 통과하면 null.
+ * 보낼 때는 앞뒤 공백을 지운다(`useWorkspaceCreate`). 공백은 이름 규칙에 없어 다른 이름이 되지 않는다.
+ */
 export function findNameError(name: string): ErrorDetail | null {
   return name.trim() === '' ? ErrorCode.WORKSPACE_NAME_REQUIRED : null;
 }

@@ -28,8 +28,10 @@ describe('formatBytes', () => {
     [5 * GIB, '5 GiB'],
     [20 * GIB, '20 GiB'],
     [GIB - MIB, '1023 MiB'],
-    // 1 GiB 바로 아래는 MiB로 반올림돼 1024 MiB다. 서버 값은 MiB·GiB 정수라 받아들인다.
-    [GIB - 1, '1024 MiB'],
+    // 1 GiB 바로 아래는 MiB로 반올림하면 1024라 GiB로 보인다.
+    [GIB - 1, '1 GiB'],
+    [GIB - 0.04 * MIB, '1 GiB'],
+    [GIB - 0.1 * MIB, '1023.9 MiB'],
     [1.46 * GIB, '1.5 GiB'],
     [1.44 * GIB, '1.4 GiB'],
     [1.25 * GIB, '1.3 GiB'],

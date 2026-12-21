@@ -177,7 +177,8 @@ export function useWorkspaceCreate(
       return true;
     };
     createWorkspace({
-      name: current.name,
+      // 모바일 키보드가 붙이는 끝 공백 때문에 형식 에러가 나지 않게 앞뒤 공백을 지워 보낸다.
+      name: current.name.trim(),
       size: current.sizes.selected,
       token: session.accessToken,
       signal: controller.signal,

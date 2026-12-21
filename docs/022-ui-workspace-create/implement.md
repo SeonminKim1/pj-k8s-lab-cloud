@@ -61,3 +61,16 @@
 
 ## 메모
 - PLAN 테스트 표의 `WorkspaceCreatePage.test.tsx` 행 중 "처음 선택 `default_size`", "열면 이름 칸 초점", "이름 칸 에러 때 초점"은 hook 테스트(`useWorkspaceCreate.test.ts`)가 확인한다. page 테스트는 hook을 mock하므로 `nameRef`가 이름 칸에 붙는지만 본다. 실제 hook과 component를 함께 놓은 초점 순서(자식 `showModal` effect가 먼저)는 T7 브라우저에서 확인한다.
+
+## 코드 리뷰 반영 (2026-12-22)
+`/code-review` 6건 중 4건을 반영했다. 검사: lint·format·typecheck·build 통과, 테스트 552개 통과.
+
+| 지적 | 처리 |
+|---|---|
+| 만들기의 `invalid_parameter`가 "알 수 없는 오류" + 목록 다시 읽기가 됨 | 공통 `ErrorCode.INVALID_PARAMETER` 추가. 결과를 아는 실패라 목록을 다시 읽지 않는다. SPEC 에러 표·019 SPEC 메모 수정 |
+| 이름 끝 공백이 형식 에러가 됨 | 보낼 때 앞뒤 공백을 지운다(SPEC 이름 행 수정) |
+| `formatBytes`가 1 GiB 바로 아래를 "1024 MiB"로 보임 | MiB로 반올림한 값으로 단위를 고른다 |
+| 크기 목록의 같은 `size` 중복 | `UNKNOWN_ERROR`로 거절(SPEC 에러 표) |
+| 401 뒤 처리 중 상태가 남음 | 고치지 않음. `useAuthFailure`가 바로 이동해 대화상자가 언마운트된다 |
+| page가 다른 page를 그림(레이어 규칙) | 고치지 않음. PLAN에서 정한 구조다(design-notes 23.1) |
+

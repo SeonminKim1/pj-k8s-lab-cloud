@@ -247,7 +247,7 @@ describe('만들기', () => {
     );
   });
 
-  it('고른 크기와 입력한 이름 그대로 보낸다. 같은 작업 안의 입력도 반영한다', async () => {
+  it('고른 크기와 입력한 이름을 보낸다. 같은 작업 안의 입력도 반영한다', async () => {
     createMock.mockReturnValue(new Promise(() => {}));
     const { result } = await renderReady();
     act(() => {
@@ -262,6 +262,18 @@ describe('만들기', () => {
       signal: expect.any(AbortSignal),
     });
     expect(result.current.state.submitting).toBe(true);
+  });
+
+  it('이름의 앞뒤 공백은 지워 보낸다', async () => {
+    createMock.mockReturnValue(new Promise(() => {}));
+    const { result } = await renderReady();
+    act(() => {
+      result.current.editName(' lab-1 ');
+      result.current.submit();
+    });
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'lab-1' }),
+    );
   });
 
   it('연타해도 요청은 하나다', async () => {
@@ -309,6 +321,7 @@ describe('만들기', () => {
   it.each([
     ['workspace_limit_exceeded', ErrorCode.WORKSPACE_LIMIT_EXCEEDED],
     ['tenant_not_ready', ErrorCode.TENANT_NOT_READY],
+    ['invalid_parameter', ErrorCode.INVALID_PARAMETER],
   ])('%s는 대화상자 에러, 목록을 다시 읽지 않는다', async (_code, detail) => {
     createMock.mockRejectedValue(new AppError(detail));
     const { result } = await renderReady();

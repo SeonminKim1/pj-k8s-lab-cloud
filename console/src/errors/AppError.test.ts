@@ -20,11 +20,12 @@ describe('errorDetailFromCode', () => {
     ['workspace_name_deleting', ErrorCode.WORKSPACE_NAME_DELETING],
     ['workspace_limit_exceeded', ErrorCode.WORKSPACE_LIMIT_EXCEEDED],
     ['tenant_not_ready', ErrorCode.TENANT_NOT_READY],
+    ['invalid_parameter', ErrorCode.INVALID_PARAMETER],
   ])('서버 code %s를 같은 항목으로 바꾼다', (code, expected) => {
     expect(errorDetailFromCode(code)).toBe(expected);
   });
 
-  it.each(['invalid_parameter', '', 'USER_INVALID_EMAIL'])(
+  it.each(['something_new', '', 'USER_INVALID_EMAIL'])(
     '모르는 code %s는 UNKNOWN_ERROR',
     (code) => {
       expect(errorDetailFromCode(code)).toBe(ErrorCode.UNKNOWN_ERROR);

@@ -86,6 +86,7 @@ describe('isResultUnknown', () => {
     ErrorCode.WORKSPACE_LIMIT_EXCEEDED,
     ErrorCode.TENANT_NOT_READY,
     ErrorCode.AUTH_INVALID_TOKEN,
+    ErrorCode.INVALID_PARAMETER,
   ])('서버가 거절한 $code는 결과를 안다', (detail) => {
     expect(isResultUnknown(detail.code)).toBe(false);
   });

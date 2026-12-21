@@ -13,11 +13,13 @@ export function formatCpu(millicores: number): string {
   return `${millicores / 1000} vCPU`;
 }
 
-/** 바이트를 1 GiB 이상이면 GiB, 아니면 MiB로 보인다("512 MiB", "1.5 GiB"). */
+/**
+ * 바이트를 MiB로 반올림해 1024 이상이면 GiB, 아니면 MiB로 보인다("512 MiB", "1.5 GiB").
+ * 반올림한 값으로 단위를 골라 1 GiB 바로 아래가 "1024 MiB"가 되지 않게 한다.
+ */
 export function formatBytes(bytes: number): string {
-  return bytes >= GIB
-    ? `${oneDecimal(bytes / GIB)} GiB`
-    : `${oneDecimal(bytes / MIB)} MiB`;
+  const mib = oneDecimal(bytes / MIB);
+  return Number(mib) >= 1024 ? `${oneDecimal(bytes / GIB)} GiB` : `${mib} MiB`;
 }
 
 /** 시간당 단가(정수 원)를 천 단위 쉼표와 함께 보인다(1200 → "시간당 1,200원"). */

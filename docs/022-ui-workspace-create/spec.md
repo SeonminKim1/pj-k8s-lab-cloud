@@ -41,7 +41,7 @@ PRD: `docs/022-ui-workspace-create/prd.md`. API 계약은 `docs/010-api-workspac
 ### 입력
 | 칸 | 규칙 |
 |---|---|
-| 이름 | 빈칸에서 시작한다. 칸 아래 안내: "영소문자로 시작하고 영소문자·숫자·'-'만, 30자 이하. 영소문자나 숫자로 끝나야 해요." 입력값은 고치지 않고 그대로 보낸다(앞뒤 공백도 그대로) |
+| 이름 | 빈칸에서 시작한다. 칸 아래 안내: "영소문자로 시작하고 영소문자·숫자·'-'만, 30자 이하. 영소문자나 숫자로 끝나야 해요." 앞뒤 공백만 지워 보낸다(모바일 키보드가 끝에 붙이는 공백. 공백은 이름 규칙에 없어 다른 이름이 되지 않는다) |
 | 크기 | 라디오 버튼 묶음. 처음 선택은 `default_size` |
 | 타입 | 칸이 없다. 요청은 항상 `type: "notebook"` |
 
@@ -78,14 +78,15 @@ PRD: `docs/022-ui-workspace-create/prd.md`. API 계약은 `docs/010-api-workspac
 | 개수 한도 초과 | `WORKSPACE_LIMIT_EXCEEDED`(서버 `workspace_limit_exceeded`) | 대화상자 "만들 수 있는 workspace 개수를 넘었어요. 쓰지 않는 workspace를 지워 주세요. 방금 지웠다면 잠시 후 다시 시도해 주세요." |
 | `Tenant` 준비 중 | `TENANT_NOT_READY`(서버 `tenant_not_ready`) | 대화상자 "계정을 준비하고 있어요. 잠시 후 다시 시도해 주세요." |
 | 만들기: 네트워크, 502·503·504 | `NETWORK_ERROR` | 대화상자 + 목록 다시 불러오기 |
-| 만들기: 500, 모르는 code(`invalid_parameter` 포함) | `UNKNOWN_ERROR` | 대화상자 + 목록 다시 불러오기 |
+| 만들기: `invalid_parameter`(400) | `INVALID_PARAMETER` | 대화상자 "요청 값이 올바르지 않아요. 새로고침한 뒤 다시 시도해 주세요." (목록은 다시 읽지 않는다) |
+| 만들기: 500, 모르는 code | `UNKNOWN_ERROR` | 대화상자 + 목록 다시 불러오기 |
 | 크기 목록: 네트워크, 502·503·504 / 500 | `NETWORK_ERROR` / `UNKNOWN_ERROR` | 크기 불러오기 실패(다시 시도) |
-| 크기 목록 응답 모양이 계약과 다름(필드 누락·타입 다름·정수 아님, `items`가 빔, `default_size`가 `items`에 없음) | `UNKNOWN_ERROR` | 크기 불러오기 실패(다시 시도) |
+| 크기 목록 응답 모양이 계약과 다름(필드 누락·타입 다름·정수 아님, `items`가 빔, 같은 `size`가 두 번, `default_size`가 `items`에 없음) | `UNKNOWN_ERROR` | 크기 불러오기 실패(다시 시도) |
 | 어느 요청이든 401 `auth_invalid_token` | `AUTH_INVALID_TOKEN` | 토큰을 지우고 원래 경로·세션 만료 안내와 함께 `/login`(`useAuthFailure`) |
 
 - **이름에 관한 서버 에러는 이름 칸에 보인다**: 유저가 고칠 곳이 이름 칸이기 때문이다. 010 넘김 규칙은 `workspace_invalid_name`만 정했고, 중복·정리 중도 같은 이유로 이름 칸에 둔다(PRD "하는 일 > 실패"도 이에 맞춰 고쳤다).
 - 이름 칸 에러가 나면 초점을 이름 칸으로 옮긴다. 대화상자 에러는 대화상자 위쪽 알림 영역에 보이고 초점은 그대로 둔다. 알림 영역은 항상 그려 두고 문구만 바꾼다(`NoticeBar`와 같은 이유: 새로 붙인 live region은 잘 읽히지 않는다). 크기 불러오기 실패 문구도 이 영역에 보인다.
-- 콘솔은 `type`과 `size`를 서버가 준 값으로만 보내므로 `invalid_parameter`는 정상적으로 나지 않는다. 오면 `UNKNOWN_ERROR`다(020과 같은 처리).
+- 콘솔은 `type`과 `size`를 서버가 준 값으로만 보내므로 `invalid_parameter`는 대화상자를 열어 둔 사이 서버의 크기 목록이 바뀐 경우에 난다. 서버가 거절한 것이라 결과를 아는 실패로 보고, 공통 `ErrorCode` 항목으로 둔다(다른 화면에서도 `UNKNOWN_ERROR` 대신 이 문구가 보인다).
 - 문구의 "10개" 같은 한도 값은 적지 않는다. 한도는 서버 설정이다.
 
 ### 동시성·반복

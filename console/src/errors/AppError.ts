@@ -20,6 +20,13 @@ export const ErrorCode = {
       '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.',
   },
 
+  // 서버 code: 요청 검증 실패 중 필드 전용 code가 없는 것(type·size 등). 콘솔은 서버가 준 값만
+  // 보내므로, 열어 둔 화면의 선택지가 그사이 서버에서 바뀐 경우다.
+  INVALID_PARAMETER: {
+    code: 'invalid_parameter',
+    message: '요청 값이 올바르지 않아요. 새로고침한 뒤 다시 시도해 주세요.',
+  },
+
   // 서버 code (docs/003-api-auth/spec.md)
   AUTH_INVALID_TOKEN: {
     code: 'auth_invalid_token',
@@ -116,6 +123,7 @@ export const ErrorCode = {
  */
 const SERVER_ERRORS: readonly ErrorDetail[] = [
   ErrorCode.UNKNOWN_ERROR,
+  ErrorCode.INVALID_PARAMETER,
   ErrorCode.AUTH_INVALID_TOKEN,
   ErrorCode.USER_INVALID_CREDENTIALS,
   ErrorCode.USER_INVALID_EMAIL,

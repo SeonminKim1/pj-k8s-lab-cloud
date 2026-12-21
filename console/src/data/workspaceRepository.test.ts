@@ -267,6 +267,7 @@ describe('listWorkspaceSizes', () => {
     ['본문이 객체가 아님', []],
     ['items 없음', { default_size: 'small' }],
     ['items가 빔', { items: [], default_size: 'small' }],
+    ['size 중복', { items: [sizeItem, sizeItem], default_size: 'small' }],
     ['default_size 없음', { items: [sizeItem] }],
     [
       'default_size가 items에 없음',
