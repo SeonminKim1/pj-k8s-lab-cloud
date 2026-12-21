@@ -739,6 +739,58 @@ describe('열기', () => {
   });
 });
 
+describe('동작의 반환값(시작했는지)', () => {
+  it('시작하면 true, 처리 중이면 false', async () => {
+    stopMock.mockReturnValue(deferred<void>().promise);
+    const { result } = await renderReady();
+    let first = false;
+    let second = true;
+    act(() => {
+      first = result.current.stop('a');
+      second = result.current.start('a');
+    });
+    expect([first, second]).toEqual([true, false]);
+  });
+
+  it('삭제 취소면 false, 확인이면 true', async () => {
+    deleteMock.mockReturnValue(deferred<void>().promise);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
+    const { result } = await renderReady();
+    let canceled = true;
+    act(() => {
+      canceled = result.current.remove('a');
+    });
+    confirm.mockReturnValueOnce(true);
+    let confirmed = false;
+    act(() => {
+      confirmed = result.current.remove('a');
+    });
+    expect([canceled, confirmed]).toEqual([false, true]);
+  });
+
+  it('열기: 정상이면 true, 팝업이 막히면 false, 세션이 없으면 false', async () => {
+    getMock.mockReturnValue(deferred<WorkspaceDetail>().promise);
+    const { result } = await renderReady();
+    spyOpen(null);
+    let blocked = true;
+    act(() => {
+      blocked = result.current.open('a');
+    });
+    vi.restoreAllMocks();
+    spyOpen(fakeTab());
+    let opened = false;
+    act(() => {
+      opened = result.current.open('a');
+    });
+    readMock.mockReturnValue(null);
+    let noSession = true;
+    act(() => {
+      noSession = result.current.open('b');
+    });
+    expect([blocked, opened, noSession]).toEqual([false, true, false]);
+  });
+});
+
 describe('동작 중 언마운트', () => {
   it('열기 도중 떠나면 요청을 취소하고 빈 탭을 닫는다', async () => {
     const tab = fakeTab();

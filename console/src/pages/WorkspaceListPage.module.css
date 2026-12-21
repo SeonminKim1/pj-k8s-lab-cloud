@@ -8,9 +8,14 @@
   font-size: 1.25rem;
 }
 
-/* 프로그램으로 옮긴 초점(tabIndex=-1)에는 테두리를 그리지 않는다. */
+/* 프로그램으로 옮긴 초점(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
 .title:focus {
   outline: none;
+}
+
+.title:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
 }
 
 .text {

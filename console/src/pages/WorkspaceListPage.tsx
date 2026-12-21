@@ -1,4 +1,4 @@
-import { useRef, type ReactElement } from 'react';
+import { useEffect, useRef, type ReactElement } from 'react';
 import { FormAlert } from '../components/FormAlert';
 import { NoticeBar } from '../components/NoticeBar';
 import { WorkspaceCard } from '../components/WorkspaceCard';
@@ -17,6 +17,21 @@ export function WorkspaceListPage(): ReactElement {
   const { state, retry, dismissNotice, stop, start, remove, open } =
     useWorkspaceList();
   const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // 초점이 들어 있던 카드가 목록에서 사라지면(삭제) 초점이 페이지 처음으로 사라진다. 그때만 목록
+  // 제목으로 옮겨 키보드·화면 읽기 사용자가 위치를 잃지 않게 한다. 마우스 사용자의 스크롤을
+  // 건드리지 않도록 스크롤하지 않는다.
+  const focusedCardRef = useRef<string | null>(null);
+  useEffect(() => {
+    const focused = focusedCardRef.current;
+    if (focused === null || state.items.some((ws) => ws.name === focused)) {
+      return;
+    }
+    focusedCardRef.current = null;
+    if (document.activeElement === document.body) {
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [state.items]);
 
   // 다시 시도를 누르면 버튼이 사라지므로 초점을 제목으로 옮겨 탭 순서를 잃지 않게 한다.
   const handleRetry = (): void => {
@@ -76,7 +91,19 @@ export function WorkspaceListPage(): ReactElement {
           {state.items.map((ws) => {
             const status = toDisplayStatus(ws);
             return (
-              <li key={ws.name}>
+              <li
+                key={ws.name}
+                onFocus={() => {
+                  focusedCardRef.current = ws.name;
+                }}
+                onBlur={(event) => {
+                  // 다른 요소로 옮겨 갈 때만 지운다. 카드가 지워지며 잃는 초점은 이벤트가 오지 않는다.
+                  const next = event.relatedTarget;
+                  if (next !== null && !event.currentTarget.contains(next)) {
+                    focusedCardRef.current = null;
+                  }
+                }}
+              >
                 <WorkspaceCard
                   name={ws.name}
                   size={ws.size}

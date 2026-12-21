@@ -32,15 +32,19 @@ export type WorkspaceListHandle = {
   /** 처음 불러오기 실패에서 다시 부른다. */
   retry: () => void;
   dismissNotice: () => void;
-  stop: (name: string) => void;
-  start: (name: string) => void;
+  /**
+   * 아래 동작은 시작했으면 true를 돌려준다(그 항목의 버튼이 처리 중으로 꺼진다). 화면이 초점을
+   * 옮길지 정하는 데 쓴다. 처리 중·세션 없음·삭제 취소·팝업 차단이면 false.
+   */
+  stop: (name: string) => boolean;
+  start: (name: string) => boolean;
   /** 확인 창에서 확인하면 삭제한다. */
-  remove: (name: string) => void;
+  remove: (name: string) => boolean;
   /**
    * 노트북을 새 탭으로 연다. 클릭 핸들러에서 await 없이 불러야 한다(빈 탭을 동기로 열어야
    * 팝업 차단에 걸리지 않는다).
    */
-  open: (name: string) => void;
+  open: (name: string) => boolean;
 };
 
 /** 삭제 전 확인 문구(SPEC "사용자 동작"). */
@@ -193,7 +197,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
 
   /**
    * 동작 하나의 공통 흐름. 처리 중이면 무시하고, 세션이 없으면 인증 실패로 보낸다. 아니면 처리 중으로
-   * 표시하고 `run`을 시작한다. `run`이 끝나면(취소 제외) 처리 중을 푼다.
+   * 표시하고 `run`을 시작한다. `run`이 끝나면(취소 제외) 처리 중을 푼다. 시작했으면 true.
    */
   const beginAction = useCallback(
     (
@@ -201,12 +205,12 @@ export function useWorkspaceList(): WorkspaceListHandle {
       run: (
         request: WorkspaceRequest & { signal: AbortSignal },
       ) => Promise<void>,
-    ): void => {
-      if (!mountedRef.current || busyRef.current.has(name)) return;
+    ): boolean => {
+      if (!mountedRef.current || busyRef.current.has(name)) return false;
       const session = sessionRepository.read(Date.now());
       if (session === null) {
         authFailureRef.current(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
-        return;
+        return false;
       }
       const controller = new AbortController();
       busyRef.current.add(name);
@@ -226,6 +230,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
           busyRef.current.delete(name);
           dispatch({ type: 'actionFinished', name });
         });
+      return true;
     },
     [],
   );
@@ -246,7 +251,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
     (
       name: string,
       call: (request: WorkspaceRequest) => Promise<void>,
-    ): void => {
+    ): boolean =>
       beginAction(name, async (request) => {
         try {
           await call(request);
@@ -255,8 +260,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
           return;
         }
         if (!request.signal.aborted) refresh();
-      });
-    },
+      }),
     [beginAction, handleActionError, refresh],
   );
 
@@ -270,9 +274,9 @@ export function useWorkspaceList(): WorkspaceListHandle {
   );
   const remove = useCallback(
     (name: string) => {
-      if (busyRef.current.has(name)) return;
-      if (!window.confirm(deleteConfirmMessage(name))) return;
-      mutate(name, deleteWorkspace);
+      if (busyRef.current.has(name)) return false;
+      if (!window.confirm(deleteConfirmMessage(name))) return false;
+      return mutate(name, deleteWorkspace);
     },
     [mutate],
   );
@@ -282,24 +286,24 @@ export function useWorkspaceList(): WorkspaceListHandle {
    * 상세와 노트북 토큰은 이 함수의 지역 변수로만 다룬다.
    */
   const open = useCallback(
-    (name: string) => {
-      if (!mountedRef.current || busyRef.current.has(name)) return;
+    (name: string): boolean => {
+      if (!mountedRef.current || busyRef.current.has(name)) return false;
       // 세션이 없으면 빈 탭을 열지 않는다. beginAction도 다시 보지만 그 전에 탭을 열면 안 된다.
       if (sessionRepository.read(Date.now()) === null) {
         authFailureRef.current(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
-        return;
+        return false;
       }
       // await 전에 연다. 기능 문자열(noopener)을 주면 null이 와서 막혔는지도, 이동도 할 수 없다.
       const tab = window.open('about:blank', '_blank');
       if (tab === null) {
         dispatch({ type: 'notify', error: ErrorCode.POPUP_BLOCKED });
-        return;
+        return false;
       }
       // 같은 출처의 빈 탭이라 대입된다. 노트북 페이지가 콘솔 탭을 조작하지 못하게 한다.
       tab.opener = null;
       pendingTabsRef.current.add(tab);
 
-      beginAction(name, async (request) => {
+      const started = beginAction(name, async (request) => {
         try {
           const detail = await getWorkspace(request);
           if (request.signal.aborted) return;
@@ -328,10 +332,11 @@ export function useWorkspaceList(): WorkspaceListHandle {
         }
       });
       // 세션이 그 사이 사라져 beginAction이 시작하지 않았으면 빈 탭을 남기지 않는다.
-      if (!busyRef.current.has(name)) {
+      if (!started) {
         pendingTabsRef.current.delete(tab);
         tab.close();
       }
+      return started;
     },
     [beginAction, handleActionError, refresh],
   );

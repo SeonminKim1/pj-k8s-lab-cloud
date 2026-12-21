@@ -1,4 +1,4 @@
-import { useId, type ReactElement } from 'react';
+import { useId, useRef, type ReactElement } from 'react';
 import type {
   ActionAvailability,
   DisplayStatus,
@@ -16,23 +16,28 @@ export type WorkspaceCardProps = {
   /** 만든 시각(이미 보일 형식으로). */
   createdAtText: string;
   actions: Record<WorkspaceAction, ActionAvailability>;
-  onOpen: () => void;
-  onStop: () => void;
-  onStart: () => void;
-  onDelete: () => void;
+  /**
+   * 버튼 콜백. 동작이 시작됐으면 true를 돌려준다. 그러면 처리 중으로 이 카드의 버튼이 모두 꺼지므로
+   * 초점을 카드 제목으로 옮긴다(꺼진 버튼에 있던 초점이 페이지 처음으로 사라지지 않게).
+   */
+  onOpen: () => boolean;
+  onStop: () => boolean;
+  onStart: () => boolean;
+  onDelete: () => boolean;
 };
 
 type ButtonSpec = {
   action: WorkspaceAction;
   label: string;
   ariaLabel: string;
-  onClick: () => void;
+  onClick: () => boolean;
 };
 
 /** workspace 한 항목. 버튼 상태는 받은 그대로 그리고, 누르면 콜백으로 올린다. */
 export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
   const { name, size, status, failureText, createdAtText, actions } = props;
   const nameId = useId();
+  const headingRef = useRef<HTMLHeadingElement>(null);
   const buttons: ButtonSpec[] = [
     {
       action: 'open',
@@ -63,7 +68,7 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
   return (
     <article className={styles.card} aria-labelledby={nameId}>
       <div className={styles.head}>
-        <h2 id={nameId} className={styles.name}>
+        <h2 id={nameId} ref={headingRef} tabIndex={-1} className={styles.name}>
           {name}
         </h2>
         <StatusBadge status={status} />
@@ -91,7 +96,9 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
               }
               aria-label={button.ariaLabel}
               disabled={actions[button.action] === 'disabled'}
-              onClick={button.onClick}
+              onClick={() => {
+                if (button.onClick()) headingRef.current?.focus();
+              }}
             >
               {button.label}
             </button>

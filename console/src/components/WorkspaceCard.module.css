@@ -22,6 +22,16 @@
   overflow-wrap: anywhere;
 }
 
+/* 동작을 시작하면 초점이 제목으로 온다(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
+.name:focus {
+  outline: none;
+}
+
+.name:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}
+
 .meta {
   display: flex;
   flex-wrap: wrap;

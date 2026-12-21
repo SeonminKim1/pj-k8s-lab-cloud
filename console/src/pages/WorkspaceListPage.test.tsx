@@ -30,6 +30,8 @@ function ws(patch: Partial<Workspace> & { name: string }): Workspace {
   };
 }
 
+let renderResult: ReturnType<typeof render>;
+
 function renderPage(patch: Partial<WorkspaceListState>): WorkspaceListHandle {
   const handle: WorkspaceListHandle = {
     state: { ...initialWorkspaceListState, ...patch },
@@ -41,7 +43,7 @@ function renderPage(patch: Partial<WorkspaceListState>): WorkspaceListHandle {
     open: vi.fn(),
   };
   useWorkspaceListMock.mockReturnValue(handle);
-  render(<WorkspaceListPage />);
+  renderResult = render(<WorkspaceListPage />);
   return handle;
 }
 
@@ -226,6 +228,67 @@ describe('카드', () => {
     expect(handle.stop).toHaveBeenCalledWith('lab1');
     expect(handle.start).toHaveBeenCalledWith('lab2');
     expect(handle.remove).toHaveBeenCalledWith('lab2');
+  });
+});
+
+describe('초점', () => {
+  it('동작이 시작되면 꺼질 버튼 대신 카드 제목으로 초점을 옮긴다', async () => {
+    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    vi.mocked(handle.stop).mockReturnValue(true);
+    await userEvent.click(screen.getByRole('button', { name: 'lab1 중지' }));
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'lab1' }),
+    ).toHaveFocus();
+  });
+
+  it('동작이 시작되지 않으면(삭제 취소 등) 초점을 그대로 둔다', async () => {
+    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    vi.mocked(handle.remove).mockReturnValue(false);
+    const button = screen.getByRole('button', { name: 'lab1 삭제' });
+    await userEvent.click(button);
+    expect(button).toHaveFocus();
+  });
+
+  it('초점이 있던 카드가 사라지면 목록 제목으로 옮긴다', () => {
+    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    screen.getByRole('heading', { level: 2, name: 'lab1' }).focus();
+    useWorkspaceListMock.mockReturnValue({
+      ...handle,
+      state: { ...handle.state, items: [] },
+    });
+    renderResult.rerender(<WorkspaceListPage />);
+    expect(
+      screen.getByRole('heading', { level: 1, name: '내 workspace' }),
+    ).toHaveFocus();
+  });
+
+  it('초점이 카드에 들어간 적 없이 body에 있으면 카드가 사라져도 옮기지 않는다', () => {
+    const handle = renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
+    });
+    expect(document.activeElement).toBe(document.body);
+    useWorkspaceListMock.mockReturnValue({
+      ...handle,
+      state: { ...handle.state, items: [ws({ name: 'lab2' })] },
+    });
+    renderResult.rerender(<WorkspaceListPage />);
+    expect(document.activeElement).toBe(document.body);
+  });
+
+  it('초점이 다른 곳에 있으면 카드가 사라져도 옮기지 않는다', () => {
+    const handle = renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
+    });
+    const other = screen.getByRole('button', { name: 'lab2 중지' });
+    other.focus();
+    useWorkspaceListMock.mockReturnValue({
+      ...handle,
+      state: { ...handle.state, items: [ws({ name: 'lab2' })] },
+    });
+    renderResult.rerender(<WorkspaceListPage />);
+    expect(other).toHaveFocus();
   });
 });
 
