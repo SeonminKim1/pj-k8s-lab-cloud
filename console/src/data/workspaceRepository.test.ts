@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { requestJson } from './apiClient';
 import {
+  createWorkspace,
   deleteWorkspace,
   getWorkspace,
+  listWorkspaceSizes,
   listWorkspaces,
   startWorkspace,
   stopWorkspace,
@@ -196,5 +198,142 @@ describe('중지·시작·삭제', () => {
     await expect(stopWorkspace({ name: 'a', token: 'tok' })).rejects.toBe(
       error,
     );
+  });
+});
+
+const sizeItem = {
+  size: 'small',
+  cpu_millicores: 500,
+  memory_bytes: 1073741824,
+  storage_bytes: 5368709120,
+  price_per_hour: 100,
+};
+
+describe('listWorkspaceSizes', () => {
+  it('토큰을 실어 부르고 항목을 순서대로 좁힌다', async () => {
+    requestMock.mockResolvedValue({
+      items: [sizeItem, { ...sizeItem, size: 'medium', price_per_hour: 200 }],
+      default_size: 'small',
+    });
+    const signal = new AbortController().signal;
+    await expect(listWorkspaceSizes({ token: 'tok', signal })).resolves.toEqual(
+      {
+        items: [
+          {
+            size: 'small',
+            cpuMillicores: 500,
+            memoryBytes: 1073741824,
+            storageBytes: 5368709120,
+            pricePerHour: 100,
+          },
+          {
+            size: 'medium',
+            cpuMillicores: 500,
+            memoryBytes: 1073741824,
+            storageBytes: 5368709120,
+            pricePerHour: 200,
+          },
+        ],
+        defaultSize: 'small',
+      },
+    );
+    expect(requestMock).toHaveBeenCalledWith({
+      method: 'GET',
+      path: '/workspace-sizes',
+      token: 'tok',
+      signal,
+    });
+  });
+
+  it('모르는 크기 이름도 그대로 옮긴다', async () => {
+    requestMock.mockResolvedValue({
+      items: [{ ...sizeItem, size: 'gpu-small' }],
+      default_size: 'gpu-small',
+    });
+    const list = await listWorkspaceSizes({ token: 'tok' });
+    expect(list.items[0]?.size).toBe('gpu-small');
+  });
+
+  it('0은 받는다(무료 크기 같은 경계)', async () => {
+    requestMock.mockResolvedValue({
+      items: [{ ...sizeItem, price_per_hour: 0 }],
+      default_size: 'small',
+    });
+    const list = await listWorkspaceSizes({ token: 'tok' });
+    expect(list.items[0]?.pricePerHour).toBe(0);
+  });
+
+  it.each([
+    ['본문이 객체가 아님', []],
+    ['items 없음', { default_size: 'small' }],
+    ['items가 빔', { items: [], default_size: 'small' }],
+    ['default_size 없음', { items: [sizeItem] }],
+    [
+      'default_size가 items에 없음',
+      { items: [sizeItem], default_size: 'large' },
+    ],
+    [
+      'size가 문자열이 아님',
+      { items: [{ ...sizeItem, size: 1 }], default_size: 'small' },
+    ],
+    [
+      '정수가 아님',
+      { items: [{ ...sizeItem, cpu_millicores: 0.5 }], default_size: 'small' },
+    ],
+    [
+      '음수',
+      { items: [{ ...sizeItem, memory_bytes: -1 }], default_size: 'small' },
+    ],
+    [
+      '숫자 문자열',
+      {
+        items: [{ ...sizeItem, price_per_hour: '100' }],
+        default_size: 'small',
+      },
+    ],
+    [
+      '필드 누락',
+      {
+        items: [{ size: 'small', cpu_millicores: 500 }],
+        default_size: 'small',
+      },
+    ],
+  ])('%s면 UNKNOWN_ERROR', async (_label, body) => {
+    requestMock.mockResolvedValue(body);
+    await expectUnknown(listWorkspaceSizes({ token: 'tok' }));
+  });
+});
+
+describe('createWorkspace', () => {
+  it('notebook 타입으로 보내고 본문은 읽지 않는다', async () => {
+    requestMock.mockResolvedValue(undefined);
+    const signal = new AbortController().signal;
+    await expect(
+      createWorkspace({ name: 'lab1', size: 'medium', token: 'tok', signal }),
+    ).resolves.toBeUndefined();
+    expect(requestMock).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/workspaces',
+      body: { name: 'lab1', type: 'notebook', size: 'medium' },
+      token: 'tok',
+      signal,
+      readBody: false,
+    });
+  });
+
+  it('입력한 이름을 고치지 않고 보낸다', async () => {
+    requestMock.mockResolvedValue(undefined);
+    await createWorkspace({ name: ' Lab1 ', size: 'small', token: 'tok' });
+    expect(requestMock.mock.calls[0]?.[0]).toMatchObject({
+      body: { name: ' Lab1 ' },
+    });
+  });
+
+  it('서버 에러를 그대로 올린다', async () => {
+    const error = new AppError(ErrorCode.WORKSPACE_NAME_DUPLICATED);
+    requestMock.mockRejectedValue(error);
+    await expect(
+      createWorkspace({ name: 'lab1', size: 'small', token: 'tok' }),
+    ).rejects.toBe(error);
   });
 });
