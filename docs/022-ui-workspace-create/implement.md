@@ -19,6 +19,9 @@
 - ■ 4단계 완료 — 다음: 5단계 T7 (브라우저 확인)
 - ▶ 5단계 (순차) T7 시작 — 실제 백엔드·operator·k3d에서 대화상자 확인.
 - ✔ T7 완료 — 아래 "브라우저 확인". 39/39 통과, preview 확인. 코드 변경 없음.
+- ■ 5단계 완료 — 다음: 6단계 T8 (문서)
+- ▶ 6단계 (순차) T8 시작 — README·`console/CLAUDE.md`·design-notes·roadmap·완료 체크리스트.
+- ✔ T8 완료 — `README.md` 화면 표(만들기 대화상자 행), `console/CLAUDE.md` 고유 모듈(`workspaceRepository`·`useWorkspaceList`·`NoticeBar` 행 갱신, `WorkspaceCreatePage`·`useWorkspaceCreate` 행과 `test/setup.ts` 행 추가), `docs/design-notes.md` 23절(23.1 처리 중 닫기와 결과 모름, 23.2 모달 초점)과 이력서 요약 2줄, `docs/roadmap.md`(체크, 현재 상태 24/25, 다음 `ui-usage`), `task.md` 체크. 리뷰 반영: 고유 모듈의 크기 목록 거절 조건을 코드대로, 이력서 요약 두 줄의 부정확한 표현(cleanup이 맡는 범위, 39개가 가리키는 대상), 23.1에서 주제가 다른 이름 판정 문장 제거, 이름 안내 문구의 파일 경로 추가.
 
 ## 브라우저 확인 (2026-12-22)
 헤드리스 Chromium(playwright-core, ui-workspace-list와 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d(로컬 PostgreSQL)를 확인했다. 스크립트와 로그·스크린숏은 저장소 밖(`/tmp/k8slab-browser/create.mjs`, `create-run2.log`, `create-*.png`)에 두었다. 첫 실행의 실패 2건은 스크립트 문제였다: 생성 요청을 서버에 보내기 전에 늦춰서 페이지가 취소하면 요청이 아예 가지 않았고(서버에 먼저 보내고 응답만 늦추게 고침), Playwright가 `aria-disabled` 버튼을 누르기를 기다렸다(`force`로 고침).
@@ -48,13 +51,13 @@
 - 크기 불러오기 실패의 버튼 문구를 "크기 다시 시도"로 정했다(spec도 고침). 목록 화면의 "다시 시도"와 구분된다.
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙(Page → Hook → Lib / Data)·`ErrorCode` 에러 표현 준수
-- [ ] spec의 정상·에러 케이스를 `npm run dev` 브라우저에서 확인
-- [ ] `npm run typecheck`, `npm test`, `npm run build` 통과
-- [ ] `npm run preview` 확인, 360px·데스크톱 레이아웃, 브라우저 콘솔 에러·경고 없음
-- [ ] README 화면 표, `console/CLAUDE.md` 고유 모듈, `docs/design-notes.md`, `docs/roadmap.md` 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `npm run lint`, `npm run format` 통과(종료 코드로 확인)
+- [x] 레이어 규칙(Page → Hook → Lib / Data)·`ErrorCode` 에러 표현 준수. 대화상자는 열 때만 마운트하는 별도 page(hook 하나)
+- [x] spec의 정상·에러 케이스를 `npm run dev` 브라우저에서 확인(T7, 39/39). 예외: `tenant_not_ready`·`workspace_limit_exceeded`는 테스트로 대신, Safari는 미확인
+- [x] `npm run typecheck`, `npm test`(545개), `npm run build` 통과
+- [x] `npm run preview` 확인, 360px·데스크톱 레이아웃, 브라우저 콘솔 에러·경고 없음
+- [x] README 화면 표, `console/CLAUDE.md` 고유 모듈, `docs/design-notes.md`, `docs/roadmap.md` 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - PLAN 테스트 표의 `WorkspaceCreatePage.test.tsx` 행 중 "처음 선택 `default_size`", "열면 이름 칸 초점", "이름 칸 에러 때 초점"은 hook 테스트(`useWorkspaceCreate.test.ts`)가 확인한다. page 테스트는 hook을 mock하므로 `nameRef`가 이름 칸에 붙는지만 본다. 실제 hook과 component를 함께 놓은 초점 순서(자식 `showModal` effect가 먼저)는 T7 브라우저에서 확인한다.
