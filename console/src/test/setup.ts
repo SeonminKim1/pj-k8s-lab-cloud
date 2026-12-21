@@ -6,3 +6,23 @@ import { afterEach } from 'vitest';
 afterEach(() => {
   cleanup();
 });
+
+// jsdom에는 <dialog>의 showModal·close가 없다(`open` getter만 있다). 열림 속성만 바꾸는 최소 대체를
+// 둔다. 이미 열린 대화상자에 showModal을 부르면 브라우저처럼 InvalidStateError를 던져, StrictMode
+// 대비 처리(`open`이면 부르지 않기)가 빠지면 테스트가 잡게 한다. 모달의 inert·Esc·초점 이동은
+// 흉내 내지 않는다(Esc는 테스트에서 cancel 이벤트를 직접 보낸다).
+if (!('showModal' in HTMLDialogElement.prototype)) {
+  Object.assign(HTMLDialogElement.prototype, {
+    showModal(this: HTMLDialogElement): void {
+      if (this.open) {
+        throw new DOMException('이미 열린 dialog', 'InvalidStateError');
+      }
+      this.setAttribute('open', '');
+    },
+    close(this: HTMLDialogElement): void {
+      if (!this.open) return;
+      this.removeAttribute('open');
+      this.dispatchEvent(new Event('close'));
+    },
+  });
+}

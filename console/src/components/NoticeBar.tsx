@@ -6,6 +6,8 @@ export type NoticeBarProps = {
   message: string | null;
   /** 있고 문구가 있으면 닫기 버튼을 보인다. */
   onDismiss?: () => void;
+  /** `error`는 붉은 색으로 보인다(기본 `info`). */
+  tone?: 'info' | 'error';
 };
 
 /**
@@ -16,9 +18,12 @@ export type NoticeBarProps = {
 export function NoticeBar({
   message,
   onDismiss,
+  tone = 'info',
 }: NoticeBarProps): ReactElement {
   return (
-    <div className={message === null ? undefined : styles.bar}>
+    <div
+      className={message === null ? undefined : `${styles.bar} ${styles[tone]}`}
+    >
       <div role="status" className={styles.message}>
         {message}
       </div>

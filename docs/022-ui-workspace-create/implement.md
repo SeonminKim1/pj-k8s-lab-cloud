@@ -11,9 +11,11 @@
 - ■ 2단계 완료 — 다음: 3단계 T4, T5 (흐름 hook, components)
 - ▶ 3단계 (병렬) T4 시작 — 대화상자 흐름 hook과 목록 `reload`.
 - ✔ T4 완료 — `hooks/useWorkspaceCreate.ts`(크기 불러오기·다시 시도, 제출, 세션 없음·401, 201이면 처리 중을 먼저 풀고 `onCreated`, 결과 모름이면 `onResultUnknown`, 처리 중 언마운트면 abort와 `onResultUnknown`, 이름 칸 초점 effect. 제출 때 읽을 최신 상태는 같은 reducer로 맞춘 `latestRef`), `useWorkspaceList.ts`에 `reload`(처음 불러오기 전에는 무시), `lib/workspaceCreateReducer.ts`에 `isResultUnknown`(PLAN에는 hook에 두었던 판단을 순수 함수로 뺌). 테스트 38개 추가(515개 통과). 리뷰 반영: 결과 모름 실패 뒤 닫기의 콜백 한 번 테스트, 의미 없는 단언 제거, "닫으면 언마운트" 전제를 주석으로. 우리가 취소하지 않은 AbortError는 `useAuthForm`과 달리 결과 모름(`UNKNOWN_ERROR`)으로 본다(만들기는 서버가 처리했을 수 있다).
+- ▶ 3단계 (병렬) T5 시작 — 대화상자 표시 component, 기존 입력·버튼·알림 확장, 테스트용 `<dialog>` 대체.
+- ✔ T5 완료 — `components/WorkspaceCreateDialog.tsx`·`.module.css`(마운트 때 `open`이 아니면 `showModal`, `cancel`은 `preventDefault` 뒤 `onClose`, `close`도 `onClose`, 알림 영역은 항상 그림, 라디오는 제어 + `aria-disabled`), `TextField`(`text`, `autoCapitalize`·`autoCorrect`·`spellCheck`), `SubmitButton`(`locked`), `NoticeBar`(`tone`, PLAN에 없던 작은 확장: 대화상자 에러를 붉게), `test/setup.ts`(jsdom용 `showModal`·`close` 대체). 테스트 파일은 없고 T6 page 테스트에서 검증한다. 리뷰 반영: 라디오 이름의 span 사이 공백(붙어 읽혔다), 기본 `dialog:modal` `max-width`가 360px 폭을 좁혀 `max-width: none`, SPEC의 "다시 시도" 문구를 "크기 다시 시도"로 맞춤.
 
 ## spec과 달라진 점
-- 없음
+- 크기 불러오기 실패의 버튼 문구를 "크기 다시 시도"로 정했다(spec도 고침). 목록 화면의 "다시 시도"와 구분된다.
 
 ## 완료 체크리스트
 - [ ] `npm run lint`, `npm run format` 통과

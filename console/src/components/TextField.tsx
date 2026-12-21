@@ -4,7 +4,7 @@ import styles from './TextField.module.css';
 
 export type TextFieldProps = {
   label: string;
-  type: 'email' | 'password';
+  type: 'text' | 'email' | 'password';
   value: string;
   onChange: (value: string) => void;
   autoComplete: string;
@@ -14,6 +14,11 @@ export type TextFieldProps = {
   /** 입력란 아래의 안내(예: "8~128자"). */
   hint?: string;
   inputRef: RefObject<HTMLInputElement | null>;
+  /** 모바일 키보드의 자동 대문자(`none`이면 끈다). */
+  autoCapitalize?: string;
+  /** iOS Safari의 자동 고침(`off`면 끈다). */
+  autoCorrect?: string;
+  spellCheck?: boolean;
 };
 
 /** label·입력란·필드 에러. 에러와 안내는 `aria-describedby`로 입력란에 잇는다. */
@@ -27,6 +32,9 @@ export function TextField({
   error,
   hint,
   inputRef,
+  autoCapitalize,
+  autoCorrect,
+  spellCheck,
 }: TextFieldProps): ReactElement {
   const id = useId();
   const hintId = `${id}-hint`;
@@ -49,6 +57,9 @@ export function TextField({
         value={value}
         onChange={(event) => onChange(event.target.value)}
         autoComplete={autoComplete}
+        autoCapitalize={autoCapitalize}
+        autoCorrect={autoCorrect}
+        spellCheck={spellCheck}
         readOnly={readOnly}
         aria-invalid={error !== null}
         aria-describedby={describedBy}
