@@ -33,6 +33,10 @@ class WorkspaceSize(StrEnum):
     LARGE = "large"
 
 
+# 생성 요청에서 `size`를 생략하면 쓰는 크기. 요청 모델과 크기 목록 API가 함께 쓴다.
+DEFAULT_WORKSPACE_SIZE = WorkspaceSize.SMALL
+
+
 class WorkspaceDesiredState(StrEnum):
     """유저가 원하는 상태(쿠버네티스 표기). API 응답에서는 소문자로 바꿔 보여 준다."""
 

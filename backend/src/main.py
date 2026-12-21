@@ -13,7 +13,13 @@ from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.core.exception.validation import error_for_validation
 from src.core.k8s import build_k8s_api_client, load_k8s_request_timeout
 from src.core.openapi import build_openapi
-from src.routers import auth_router, usage_router, user_router, workspace_router
+from src.routers import (
+    auth_router,
+    usage_router,
+    user_router,
+    workspace_router,
+    workspace_size_router,
+)
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
@@ -61,6 +67,7 @@ app.include_router(auth_router.router, prefix="/api/v1")
 app.include_router(user_router.router, prefix="/api/v1")
 app.include_router(workspace_router.router, prefix="/api/v1")
 app.include_router(usage_router.router, prefix="/api/v1")
+app.include_router(workspace_size_router.router, prefix="/api/v1")
 # 422를 400으로 바꿔 응답하므로 문서에서도 422를 지운다.
 app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
 

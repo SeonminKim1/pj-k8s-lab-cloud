@@ -19,7 +19,9 @@ from sqlalchemy.ext.asyncio import AsyncEngine
 from src.core.auth_settings import AuthSettings
 from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
+from src.models.usage_segment_models import UNIT_PRICES
 from src.models.user_models import User
+from src.models.workspace_models import DEFAULT_WORKSPACE_SIZE, SIZE_PRESETS
 from src.repository.daily_usage_repository import DailyUsageRepository
 from src.repository.tenant_repository import TenantRepository
 from src.repository.usage_segment_repository import UsageSegmentRepository
@@ -36,6 +38,7 @@ from src.services.user_service import UserService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
+from src.services.workspace_size_service import WorkspaceSizeService
 
 # 동시에 도는 비밀번호 해시·검증 수의 상한. argon2 한 번이 메모리 64MiB를 쓰므로 묶어 둔다.
 PASSWORD_HASH_CONCURRENCY = int(os.getenv("PASSWORD_HASH_CONCURRENCY", "4"))
@@ -177,6 +180,15 @@ def get_usage_service(
 ) -> UsageService:
     """사용량 조회 서비스(실제 시계). 쿠버네티스에 의존하지 않는다."""
     return UsageService(repository=repository, clock=SystemClock())
+
+
+def get_workspace_size_service() -> WorkspaceSizeService:
+    """크기 프리셋 목록 서비스. 값과 기본 크기는 모두 상수에서 읽는다(생성 요청 모델도 같은 기본 크기 상수를 쓴다)."""
+    return WorkspaceSizeService(
+        presets=SIZE_PRESETS,
+        prices=UNIT_PRICES,
+        default_size=DEFAULT_WORKSPACE_SIZE,
+    )
 
 
 def get_k8s_api_client(request: Request) -> ApiClient:

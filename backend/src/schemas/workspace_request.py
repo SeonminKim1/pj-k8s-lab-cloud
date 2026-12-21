@@ -6,7 +6,11 @@ from fastapi import Path, Query
 from pydantic import BaseModel, Field
 
 from src.models.k8s_names import WORKSPACE_NAME_RULE, WorkspaceName
-from src.models.workspace_models import WorkspaceSize, WorkspaceType
+from src.models.workspace_models import (
+    DEFAULT_WORKSPACE_SIZE,
+    WorkspaceSize,
+    WorkspaceType,
+)
 from src.schemas.workspace_response import WorkspaceStatusValue
 
 
@@ -27,7 +31,7 @@ class CreateWorkspaceRequest(BaseModel):
         description="workspace 타입. 지금은 `notebook`만"
     )
     size: WorkspaceSize = Field(
-        default=WorkspaceSize.SMALL,
+        default=DEFAULT_WORKSPACE_SIZE,
         description="크기 프리셋(`small`, `medium`, `large`). 생략하면 `small`",
     )
 
