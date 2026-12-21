@@ -20,6 +20,13 @@ export const ErrorCode = {
       '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.',
   },
 
+  // 서버 code: 요청 검증 실패 중 필드 전용 code가 없는 것(type·size 등). 콘솔은 서버가 준 값만
+  // 보내므로, 열어 둔 화면의 선택지가 그사이 서버에서 바뀐 경우다.
+  INVALID_PARAMETER: {
+    code: 'invalid_parameter',
+    message: '요청 값이 올바르지 않아요. 새로고침한 뒤 다시 시도해 주세요.',
+  },
+
   // 서버 code (docs/003-api-auth/spec.md)
   AUTH_INVALID_TOKEN: {
     code: 'auth_invalid_token',
@@ -46,6 +53,29 @@ export const ErrorCode = {
   WORKSPACE_NOT_FOUND: {
     code: 'workspace_not_found',
     message: '이미 삭제됐거나 찾을 수 없는 workspace예요.',
+  },
+  WORKSPACE_INVALID_NAME: {
+    code: 'workspace_invalid_name',
+    message: '이름 형식이 올바르지 않아요. 이름 규칙을 확인해 주세요.',
+  },
+  WORKSPACE_NAME_DUPLICATED: {
+    code: 'workspace_name_duplicated',
+    message: '같은 이름의 workspace가 이미 있어요.',
+  },
+  WORKSPACE_NAME_DELETING: {
+    code: 'workspace_name_deleting',
+    message:
+      '같은 이름의 workspace를 지우고 있어요. 잠시 후 다시 시도하거나 다른 이름을 써 주세요.',
+  },
+  // 한도 값(10개)은 서버 설정이라 문구에 적지 않는다.
+  WORKSPACE_LIMIT_EXCEEDED: {
+    code: 'workspace_limit_exceeded',
+    message:
+      '만들 수 있는 workspace 개수를 넘었어요. 쓰지 않는 workspace를 지워 주세요. 방금 지웠다면 잠시 후 다시 시도해 주세요.',
+  },
+  TENANT_NOT_READY: {
+    code: 'tenant_not_ready',
+    message: '계정을 준비하고 있어요. 잠시 후 다시 시도해 주세요.',
   },
 
   // 콘솔에서만 생기는 code
@@ -81,6 +111,10 @@ export const ErrorCode = {
     code: 'workspace_access_not_ready',
     message: '접속 준비 중이에요. 잠시 후 다시 열어 주세요.',
   },
+  WORKSPACE_NAME_REQUIRED: {
+    code: 'workspace_name_required',
+    message: '이름을 입력해 주세요.',
+  },
 } as const satisfies Record<string, ErrorDetail>;
 
 /**
@@ -89,12 +123,18 @@ export const ErrorCode = {
  */
 const SERVER_ERRORS: readonly ErrorDetail[] = [
   ErrorCode.UNKNOWN_ERROR,
+  ErrorCode.INVALID_PARAMETER,
   ErrorCode.AUTH_INVALID_TOKEN,
   ErrorCode.USER_INVALID_CREDENTIALS,
   ErrorCode.USER_INVALID_EMAIL,
   ErrorCode.USER_INVALID_PASSWORD,
   ErrorCode.USER_EMAIL_DUPLICATED,
   ErrorCode.WORKSPACE_NOT_FOUND,
+  ErrorCode.WORKSPACE_INVALID_NAME,
+  ErrorCode.WORKSPACE_NAME_DUPLICATED,
+  ErrorCode.WORKSPACE_NAME_DELETING,
+  ErrorCode.WORKSPACE_LIMIT_EXCEEDED,
+  ErrorCode.TENANT_NOT_READY,
 ];
 
 /** 서버 에러 응답의 code를 콘솔 에러 항목으로 바꾼다. 모르는 code는 `UNKNOWN_ERROR`. */

@@ -33,6 +33,11 @@ export type WorkspaceListHandle = {
   retry: () => void;
   dismissNotice: () => void;
   /**
+   * 목록을 바로 다시 부른다(만들기 뒤, 결과를 모를 때). 처음 불러오기가 끝나기 전이면 무시한다.
+   * 진행 중인 목록 요청은 취소된다.
+   */
+  reload: () => void;
+  /**
    * 아래 동작은 시작했으면 true를 돌려준다(그 항목의 버튼이 처리 중으로 꺼진다). 화면이 초점을
    * 옮길지 정하는 데 쓴다. 처리 중·세션 없음·삭제 취소·팝업 차단이면 false.
    */
@@ -193,6 +198,13 @@ export function useWorkspaceList(): WorkspaceListHandle {
     void refresh();
   }, [refresh]);
 
+  const reload = useCallback(() => {
+    // 동작이 새 목록을 기다리는 중이면 그 기다림이 취소돼 처리 중이 조금 먼저 풀린다.
+    // 탭이 다시 보일 때의 refresh와 같은 성질이라 받아들인다(PLAN).
+    if (!hasLoadedRef.current) return;
+    void refresh();
+  }, [refresh]);
+
   const dismissNotice = useCallback(() => {
     dispatch({ type: 'dismissNotice' });
   }, []);
@@ -346,5 +358,5 @@ export function useWorkspaceList(): WorkspaceListHandle {
     [beginAction, handleActionError, refresh],
   );
 
-  return { state, retry, dismissNotice, stop, start, remove, open };
+  return { state, retry, dismissNotice, reload, stop, start, remove, open };
 }

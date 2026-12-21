@@ -411,6 +411,34 @@ async function renderReady() {
   return view;
 }
 
+describe('reload', () => {
+  it('바로 다시 부르고 진행 중인 목록 요청을 취소한다. 바뀌는 중이면 5초 주기로 이어진다', async () => {
+    const { result } = await renderReady();
+    const pending = deferred<Workspace[]>();
+    listMock.mockReturnValueOnce(pending.promise);
+    listMock.mockResolvedValueOnce([ws('new', 'pending'), ws('a')]);
+    act(() => result.current.reload());
+    act(() => result.current.reload());
+    expect(listMock).toHaveBeenCalledTimes(2);
+    expect(signalOf(0).aborted).toBe(true);
+
+    await advance(0);
+    expect(result.current.state.items.map((w) => w.name)).toEqual(['new', 'a']);
+    listMock.mockResolvedValue([ws('new'), ws('a')]);
+    await advance(5_000);
+    expect(listMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('처음 불러오기가 끝나기 전에는 무시한다', async () => {
+    const pending = deferred<Workspace[]>();
+    listMock.mockReturnValueOnce(pending.promise);
+    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
+    act(() => result.current.reload());
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(signalOf(0).aborted).toBe(false);
+  });
+});
+
 describe('중지·시작·삭제', () => {
   it.each([
     ['stop', stopMock],

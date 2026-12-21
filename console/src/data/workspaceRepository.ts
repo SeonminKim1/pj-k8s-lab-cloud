@@ -3,6 +3,8 @@ import type {
   DesiredState,
   Workspace,
   WorkspaceDetail,
+  WorkspaceSizeList,
+  WorkspaceSizeOption,
   WorkspaceStatus,
 } from '../types/workspace';
 import { requestJson } from './apiClient';
@@ -64,6 +66,25 @@ function toWorkspace(value: unknown): Workspace {
     reason: requireNullableString(item.reason),
     url: requireNullableString(item.url),
     createdAt,
+  };
+}
+
+/** 0 이상의 정수(사양·단가). 소수·음수·문자열은 계약 위반이다. */
+function requireCount(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
+    throw unknownResponse();
+  }
+  return value;
+}
+
+function toSizeOption(value: unknown): WorkspaceSizeOption {
+  const item = asRecord(value);
+  return {
+    size: requireString(item.size),
+    cpuMillicores: requireCount(item.cpu_millicores),
+    memoryBytes: requireCount(item.memory_bytes),
+    storageBytes: requireCount(item.storage_bytes),
+    pricePerHour: requireCount(item.price_per_hour),
   };
 }
 
@@ -149,6 +170,67 @@ export async function deleteWorkspace({
   await requestJson({
     method: 'DELETE',
     path: workspacePath(name),
+    token,
+    signal,
+    readBody: false,
+  });
+}
+
+/**
+ * 크기 프리셋 목록(서버 순서 그대로: 작은 것부터). `items`가 비었거나, 같은 `size`가 두 번
+ * 나오거나, `default_size`가 `items`에 없으면 고를 수 없으므로 `UNKNOWN_ERROR`다.
+ */
+export async function listWorkspaceSizes({
+  token,
+  signal,
+}: {
+  token: string;
+  signal?: AbortSignal;
+}): Promise<WorkspaceSizeList> {
+  const body = asRecord(
+    await requestJson({
+      method: 'GET',
+      path: '/workspace-sizes',
+      token,
+      signal,
+    }),
+  );
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    throw unknownResponse();
+  }
+  const items = body.items.map(toSizeOption);
+  if (new Set(items.map((option) => option.size)).size !== items.length) {
+    throw unknownResponse();
+  }
+  const defaultSize = requireString(body.default_size);
+  if (!items.some((option) => option.size === defaultSize)) {
+    throw unknownResponse();
+  }
+  return { items, defaultSize };
+}
+
+/** 생성 요청. 이름과 크기가 둘 다 문자열이라 순서 실수를 막으려고 객체로 받는다. */
+export type CreateWorkspaceRequest = {
+  name: string;
+  size: string;
+  token: string;
+  signal?: AbortSignal;
+};
+
+/**
+ * notebook workspace 생성(201). 타입은 지금 `notebook` 하나라 고정한다. 응답 본문은 쓰지 않는다
+ * (화면은 목록을 다시 읽어 그린다. 본문을 읽다 끊겨도 만들어진 것은 성공이다).
+ */
+export async function createWorkspace({
+  name,
+  size,
+  token,
+  signal,
+}: CreateWorkspaceRequest): Promise<void> {
+  await requestJson({
+    method: 'POST',
+    path: '/workspaces',
+    body: { name, type: 'notebook', size },
     token,
     signal,
     readBody: false,

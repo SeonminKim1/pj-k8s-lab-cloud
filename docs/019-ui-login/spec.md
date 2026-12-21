@@ -180,7 +180,7 @@
 | `SIGNUP_LOGIN_FAILED` | `signup_login_failed` | 가입되었어요. 로그인해 주세요. |
 
 - 서버 code와 같은 이름의 항목은 서버 code를 그대로 쓴다. 나머지는 콘솔에서만 생기는 code다.
-- `invalid_parameter`(400)는 콘솔이 보내는 요청에서는 생기지 않으므로 따로 두지 않고 `UNKNOWN_ERROR`로 본다.
+- `invalid_parameter`(400)는 콘솔이 보내는 요청에서는 생기지 않으므로 따로 처리하지 않는다. 022부터 공통 `INVALID_PARAMETER` 항목이 있어 오면 그 문구가 보인다.
 
 ## 다른 기능에 넘기는 규칙
 | 기능 | 지켜야 할 것 |
