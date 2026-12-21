@@ -1,0 +1,18 @@
+.alert {
+  margin-bottom: 16px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+}
+
+.error {
+  border: 1px solid #f3c2c2;
+  background: #fdecec;
+  color: #8e1c1c;
+}
+
+.info {
+  border: 1px solid #c5d6f7;
+  background: #edf3fe;
+  color: #1d3f86;
+}

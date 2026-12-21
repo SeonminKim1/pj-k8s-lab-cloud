@@ -106,7 +106,7 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 
 ```sh
 cd console && npm install
-cd console && npm run dev   # → http://localhost:5173
+cd console && npm run dev   # → http://localhost:5173 (/api는 http://localhost:8000 백엔드로 넘긴다)
 cd console && npm run lint && npm run format && npm run typecheck && npm test
 cd console && npm run build && npm run preview
 ```
@@ -116,7 +116,12 @@ cd console && npm run build && npm run preview
 
 (`VITE_` 접두사만 브라우저에 노출된다. 비밀 값은 넣지 않는다)
 
+- 콘솔과 API는 같은 출처다. 개발 서버(`npm run dev`, `npm run preview`)는 `/api`를 `http://localhost:8000`으로 넘기므로 백엔드를 먼저 띄운다. 백엔드가 꺼져 있으면 네트워크 오류 문구가 보인다.
+
 | 경로 | 설명 |
 |---|---|
+| `/login` | 로그인. 로그인 상태면 `/`로 보낸다. 로그인이 필요한 화면에서 왔으면 로그인 뒤 그 화면으로 돌아간다 |
+| `/signup` | 가입(이메일, 비밀번호 8~128자, 비밀번호 확인). 가입하면 바로 로그인해 `/`로 간다 |
+| `/` | 첫 화면(로그인 필요). 내 이메일과 로그아웃. 토큰이 만료·거절되면 로그인 화면으로 보낸다 |
 
 (기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/react.md`. 배포: 미정, 빌드 `npm run build` → `dist`)

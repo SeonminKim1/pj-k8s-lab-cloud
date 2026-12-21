@@ -1,0 +1,45 @@
+.field {
+  margin-bottom: 16px;
+}
+
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #c8cdd5;
+  border-radius: 8px;
+  font: inherit;
+}
+
+.input:focus {
+  border-color: #2f6fed;
+  outline: 2px solid #bcd0fb;
+}
+
+.input[aria-invalid='true'] {
+  border-color: #c62828;
+}
+
+.input:read-only {
+  background: #f5f6f8;
+}
+
+.hint,
+.error {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+.hint {
+  color: #5b6472;
+}
+
+.error {
+  color: #c62828;
+}

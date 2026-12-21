@@ -4,6 +4,10 @@ import { defineConfig } from 'vitest/config';
 // Vite 설정. vitest/config의 defineConfig를 써서 테스트 설정도 같은 파일에 둔다.
 export default defineConfig({
   plugins: [react()],
+  // 콘솔과 API는 같은 출처다(console/CLAUDE.md "API 출처"). 개발 서버는 /api를 백엔드로 넘긴다.
+  server: {
+    proxy: { '/api': 'http://localhost:8000' },
+  },
   test: {
     environment: 'jsdom',
     setupFiles: ['./src/test/setup.ts'],

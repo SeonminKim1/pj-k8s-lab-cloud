@@ -6,6 +6,7 @@ export type ErrorDetail = {
 
 /**
  * 예상한 에러 목록. 기능 spec의 에러 케이스마다 항목을 추가한다.
+ * 서버 에러와 같은 항목은 서버 code를 그대로 쓰고, 문구는 콘솔 것을 쓴다.
  * (`erasableSyntaxOnly` 설정 때문에 enum 대신 `as const` 객체를 쓴다)
  */
 export const ErrorCode = {
@@ -13,7 +14,77 @@ export const ErrorCode = {
     code: 'unknown_error',
     message: '알 수 없는 오류가 발생했어요. 잠시 후 다시 시도해 주세요.',
   },
+  NETWORK_ERROR: {
+    code: 'network_error',
+    message:
+      '서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.',
+  },
+
+  // 서버 code (docs/003-api-auth/spec.md)
+  AUTH_INVALID_TOKEN: {
+    code: 'auth_invalid_token',
+    message: '로그인이 만료됐어요. 다시 로그인해 주세요.',
+  },
+  USER_INVALID_CREDENTIALS: {
+    code: 'user_invalid_credentials',
+    message: '이메일 또는 비밀번호가 올바르지 않아요.',
+  },
+  USER_INVALID_EMAIL: {
+    code: 'user_invalid_email',
+    message: '이메일 형식이 올바르지 않아요.',
+  },
+  USER_INVALID_PASSWORD: {
+    code: 'user_invalid_password',
+    message: '비밀번호 형식이 올바르지 않아요.',
+  },
+  USER_EMAIL_DUPLICATED: {
+    code: 'user_email_duplicated',
+    message: '이미 가입된 이메일이에요. 방금 가입했다면 로그인해 주세요.',
+  },
+
+  // 콘솔에서만 생기는 code
+  EMAIL_REQUIRED: {
+    code: 'email_required',
+    message: '이메일을 입력해 주세요.',
+  },
+  PASSWORD_REQUIRED: {
+    code: 'password_required',
+    message: '비밀번호를 입력해 주세요.',
+  },
+  PASSWORD_LENGTH: {
+    code: 'password_length',
+    message: '비밀번호는 8~128자로 입력해 주세요.',
+  },
+  PASSWORD_MISMATCH: {
+    code: 'password_mismatch',
+    message: '비밀번호가 서로 달라요.',
+  },
+  SIGNUP_LOGIN_FAILED: {
+    code: 'signup_login_failed',
+    message: '가입되었어요. 로그인해 주세요.',
+  },
 } as const satisfies Record<string, ErrorDetail>;
+
+/**
+ * 서버 응답으로 올 수 있는 code. 콘솔 전용 code는 서버 응답으로 매핑하지 않는다.
+ * 서버 code 항목을 `ErrorCode`에 더하면 여기에도 더한다(빠뜨리면 `UNKNOWN_ERROR`가 된다).
+ */
+const SERVER_ERRORS: readonly ErrorDetail[] = [
+  ErrorCode.UNKNOWN_ERROR,
+  ErrorCode.AUTH_INVALID_TOKEN,
+  ErrorCode.USER_INVALID_CREDENTIALS,
+  ErrorCode.USER_INVALID_EMAIL,
+  ErrorCode.USER_INVALID_PASSWORD,
+  ErrorCode.USER_EMAIL_DUPLICATED,
+];
+
+/** 서버 에러 응답의 code를 콘솔 에러 항목으로 바꾼다. 모르는 code는 `UNKNOWN_ERROR`. */
+export function errorDetailFromCode(code: string): ErrorDetail {
+  return (
+    SERVER_ERRORS.find((detail) => detail.code === code) ??
+    ErrorCode.UNKNOWN_ERROR
+  );
+}
 
 /** 예상한 에러. `throw new AppError(ErrorCode.XXX)`로 던진다. */
 export class AppError extends Error {
@@ -29,4 +100,11 @@ export class AppError extends Error {
 /** 값이 AppError인지 확인한다(hook에서 catch한 값을 좁힐 때 쓴다). */
 export function isAppError(value: unknown): value is AppError {
   return value instanceof AppError;
+}
+
+/** catch한 값을 화면에 보일 에러 항목으로 바꾼다. AppError가 아니면 `UNKNOWN_ERROR`. */
+export function toErrorDetail(error: unknown): ErrorDetail {
+  return isAppError(error)
+    ? { code: error.code, message: error.message }
+    : ErrorCode.UNKNOWN_ERROR;
 }

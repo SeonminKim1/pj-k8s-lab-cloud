@@ -1,0 +1,16 @@
+.footer {
+  margin: 20px 0 0;
+  color: #5b6472;
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.link {
+  color: #2f6fed;
+  font-weight: 600;
+}
+
+.link:focus-visible {
+  outline: 2px solid #bcd0fb;
+  outline-offset: 2px;
+}
