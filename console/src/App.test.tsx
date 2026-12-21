@@ -1,9 +1,10 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { getMe, login } from './data/authRepository';
 import { sessionRepository } from './data/sessionRepository';
+import { listWorkspaces } from './data/workspaceRepository';
 
 // 실제 네트워크·저장소에 붙지 않는다.
 vi.mock('./data/sessionRepository', () => ({
@@ -14,9 +15,17 @@ vi.mock('./data/authRepository', () => ({
   login: vi.fn(),
   signup: vi.fn(),
 }));
+vi.mock('./data/workspaceRepository', () => ({
+  listWorkspaces: vi.fn(),
+  getWorkspace: vi.fn(),
+  stopWorkspace: vi.fn(),
+  startWorkspace: vi.fn(),
+  deleteWorkspace: vi.fn(),
+}));
 
 const readMock = vi.mocked(sessionRepository.read);
 const getMeMock = vi.mocked(getMe);
+const listMock = vi.mocked(listWorkspaces);
 const session = { accessToken: 'tok', expiresAt: Date.now() + 60_000 };
 
 function renderAt(path: string): void {
@@ -24,9 +33,18 @@ function renderAt(path: string): void {
   render(<App />);
 }
 
+beforeEach(() => {
+  listMock.mockReturnValue(new Promise(() => {}));
+});
+
 afterEach(() => {
   vi.resetAllMocks();
 });
+
+/** 로그인 뒤 첫 화면(머리글 + workspace 목록). */
+function listHeading(): HTMLElement {
+  return screen.getByRole('heading', { level: 1, name: '내 workspace' });
+}
 
 describe('App 라우트 접근 제한', () => {
   it('로그인 안 했으면 /에서 안내 없이 /login으로 간다', () => {
@@ -52,16 +70,22 @@ describe('App 라우트 접근 제한', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'password1');
     await userEvent.click(screen.getByRole('button', { name: '로그인' }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: 'K8s Lab Console' }),
+      await screen.findByRole('heading', { level: 1, name: '내 workspace' }),
     ).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/?x=1');
   });
 
-  it('로그인했으면 /에서 첫 화면을 보인다', async () => {
+  it('로그인했으면 /에서 머리글과 workspace 목록을 보인다', async () => {
     readMock.mockReturnValue(session);
     getMeMock.mockResolvedValue({ id: 'u1', email: 'a@example.com' });
+    listMock.mockResolvedValue([]);
     renderAt('/');
     expect(await screen.findByText('a@example.com')).toBeInTheDocument();
+    expect(listHeading()).toBeInTheDocument();
+    expect(
+      await screen.findByText('아직 workspace가 없어요.'),
+    ).toBeInTheDocument();
+    expect(listMock).toHaveBeenCalledWith('tok', expect.any(AbortSignal));
   });
 
   it.each(['/login', '/signup'])(
@@ -70,9 +94,7 @@ describe('App 라우트 접근 제한', () => {
       readMock.mockReturnValue(session);
       getMeMock.mockReturnValue(new Promise(() => {}));
       renderAt(path);
-      expect(
-        screen.getByRole('heading', { level: 1, name: 'K8s Lab Console' }),
-      ).toBeInTheDocument();
+      expect(listHeading()).toBeInTheDocument();
       expect(window.location.pathname).toBe('/');
     },
   );

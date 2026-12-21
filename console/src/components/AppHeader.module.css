@@ -1,0 +1,45 @@
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #e1e4e8;
+  background: #fff;
+}
+
+.brand {
+  margin: 0;
+  font-weight: 700;
+}
+
+.account {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  min-width: 0;
+}
+
+.email {
+  min-width: 0;
+  color: #444c58;
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.button {
+  padding: 6px 12px;
+  border: 1px solid #c8cdd5;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}

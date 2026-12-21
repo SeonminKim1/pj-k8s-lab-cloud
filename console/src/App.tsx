@@ -9,14 +9,15 @@ import {
 } from 'react-router';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { useSession } from './hooks/useSession';
-import { HomePage } from './pages/HomePage';
+import { ConsoleLayoutPage } from './pages/ConsoleLayoutPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
+import { WorkspaceListPage } from './pages/WorkspaceListPage';
 import type { LoginLocationState } from './types/auth';
 
 /**
  * 로그인한 유저만 들어오는 라우트. 아니면 원래 경로를 넘겨 로그인 화면으로 보낸다(안내 없음).
- * 다음 화면들도 이 아래에 둔다.
+ * 다음 화면들도 이 아래의 `ConsoleLayoutPage`(공통 머리글) 안에 둔다.
  */
 function RequireAuth(): ReactElement {
   const { session } = useSession();
@@ -44,7 +45,9 @@ export function App(): ReactElement {
       <BrowserRouter>
         <Routes>
           <Route element={<RequireAuth />}>
-            <Route path="/" element={<HomePage />} />
+            <Route element={<ConsoleLayoutPage />}>
+              <Route path="/" element={<WorkspaceListPage />} />
+            </Route>
           </Route>
           <Route element={<RequireGuest />}>
             <Route path="/login" element={<LoginPage />} />

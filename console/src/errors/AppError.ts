@@ -42,6 +42,12 @@ export const ErrorCode = {
     message: '이미 가입된 이메일이에요. 방금 가입했다면 로그인해 주세요.',
   },
 
+  // 서버 code (docs/010-api-workspace/spec.md)
+  WORKSPACE_NOT_FOUND: {
+    code: 'workspace_not_found',
+    message: '이미 삭제됐거나 찾을 수 없는 workspace예요.',
+  },
+
   // 콘솔에서만 생기는 code
   EMAIL_REQUIRED: {
     code: 'email_required',
@@ -63,6 +69,18 @@ export const ErrorCode = {
     code: 'signup_login_failed',
     message: '가입되었어요. 로그인해 주세요.',
   },
+  WORKSPACE_REFRESH_FAILED: {
+    code: 'workspace_refresh_failed',
+    message: '최신 상태를 불러오지 못했어요. 자동으로 다시 시도해요.',
+  },
+  POPUP_BLOCKED: {
+    code: 'popup_blocked',
+    message: '새 탭을 열지 못했어요. 팝업 차단을 해제해 주세요.',
+  },
+  WORKSPACE_ACCESS_NOT_READY: {
+    code: 'workspace_access_not_ready',
+    message: '접속 준비 중이에요. 잠시 후 다시 열어 주세요.',
+  },
 } as const satisfies Record<string, ErrorDetail>;
 
 /**
@@ -76,6 +94,7 @@ const SERVER_ERRORS: readonly ErrorDetail[] = [
   ErrorCode.USER_INVALID_EMAIL,
   ErrorCode.USER_INVALID_PASSWORD,
   ErrorCode.USER_EMAIL_DUPLICATED,
+  ErrorCode.WORKSPACE_NOT_FOUND,
 ];
 
 /** 서버 에러 응답의 code를 콘솔 에러 항목으로 바꾼다. 모르는 code는 `UNKNOWN_ERROR`. */
