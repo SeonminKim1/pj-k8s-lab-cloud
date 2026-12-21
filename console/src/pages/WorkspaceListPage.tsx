@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactElement } from 'react';
+import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { FormAlert } from '../components/FormAlert';
 import { NoticeBar } from '../components/NoticeBar';
 import { WorkspaceCard } from '../components/WorkspaceCard';
@@ -10,13 +10,33 @@ import {
   failureTextOf,
   toDisplayStatus,
 } from '../lib/workspaceStatus';
+import { WorkspaceCreatePage } from './WorkspaceCreatePage';
 import styles from './WorkspaceListPage.module.css';
 
 /** workspace 목록 화면(`/`). 판단은 lib·hook이 하고 여기서는 결과를 그린다. */
 export function WorkspaceListPage(): ReactElement {
-  const { state, retry, dismissNotice, stop, start, remove, open } =
+  const { state, retry, dismissNotice, reload, stop, start, remove, open } =
     useWorkspaceList();
   const titleRef = useRef<HTMLHeadingElement>(null);
+
+  // 만들기 대화상자. 열려 있는 동안만 마운트한다(닫으면 처음 상태, 요청 정리).
+  const [creating, setCreating] = useState(false);
+  const createButtonRef = useRef<HTMLButtonElement>(null);
+  const wasCreatingRef = useRef(false);
+  // 닫은 뒤 만들기 버튼에 초점을 준다. 대화상자가 DOM에서 빠진 뒤라(inert가 풀림) 초점이 들어간다.
+  // 브라우저의 자동 복귀는 Safari와 DOM 제거에서 일어나지 않는다(SPEC "초점은 직접 옮긴다").
+  useEffect(() => {
+    if (wasCreatingRef.current && !creating) {
+      createButtonRef.current?.focus();
+    }
+    wasCreatingRef.current = creating;
+  }, [creating]);
+  // Esc 반복에서 두 번 불릴 수 있어 멱등이다.
+  const closeCreate = (): void => setCreating(false);
+  const handleCreated = (): void => {
+    setCreating(false);
+    reload();
+  };
 
   // 초점이 들어 있던 카드가 목록에서 사라지면(삭제) 초점이 페이지 처음으로 사라진다. 그때만 목록
   // 제목으로 옮겨 키보드·화면 읽기 사용자가 위치를 잃지 않게 한다. 마우스 사용자의 스크롤을
@@ -41,14 +61,27 @@ export function WorkspaceListPage(): ReactElement {
 
   return (
     <section className={styles.page} aria-labelledby="workspace-list-title">
-      <h1
-        id="workspace-list-title"
-        ref={titleRef}
-        tabIndex={-1}
-        className={styles.title}
-      >
-        내 workspace
-      </h1>
+      <div className={styles.head}>
+        <h1
+          id="workspace-list-title"
+          ref={titleRef}
+          tabIndex={-1}
+          className={styles.title}
+        >
+          내 workspace
+        </h1>
+        {/* 목록을 모르는 채 만들면 결과를 보일 곳이 없어, 처음 불러오기가 성공한 뒤에만 보인다. */}
+        {state.load === 'ready' && (
+          <button
+            ref={createButtonRef}
+            type="button"
+            className={styles.create}
+            onClick={() => setCreating(true)}
+          >
+            만들기
+          </button>
+        )}
+      </div>
 
       {/* 알림 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}
       <NoticeBar
@@ -83,7 +116,9 @@ export function WorkspaceListPage(): ReactElement {
       )}
 
       {state.load === 'ready' && state.items.length === 0 && (
-        <p className={styles.text}>아직 workspace가 없어요.</p>
+        <p className={styles.text}>
+          아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.
+        </p>
       )}
 
       {state.load === 'ready' && state.items.length > 0 && (
@@ -124,6 +159,14 @@ export function WorkspaceListPage(): ReactElement {
             );
           })}
         </ul>
+      )}
+
+      {creating && (
+        <WorkspaceCreatePage
+          onClose={closeCreate}
+          onCreated={handleCreated}
+          onResultUnknown={reload}
+        />
       )}
     </section>
   );

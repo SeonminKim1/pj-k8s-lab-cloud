@@ -21,6 +21,8 @@ vi.mock('./data/workspaceRepository', () => ({
   stopWorkspace: vi.fn(),
   startWorkspace: vi.fn(),
   deleteWorkspace: vi.fn(),
+  listWorkspaceSizes: vi.fn(),
+  createWorkspace: vi.fn(),
 }));
 
 const readMock = vi.mocked(sessionRepository.read);
@@ -83,7 +85,9 @@ describe('App 라우트 접근 제한', () => {
     expect(await screen.findByText('a@example.com')).toBeInTheDocument();
     expect(listHeading()).toBeInTheDocument();
     expect(
-      await screen.findByText('아직 workspace가 없어요.'),
+      await screen.findByText(
+        '아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.',
+      ),
     ).toBeInTheDocument();
     expect(listMock).toHaveBeenCalledWith('tok', expect.any(AbortSignal));
   });

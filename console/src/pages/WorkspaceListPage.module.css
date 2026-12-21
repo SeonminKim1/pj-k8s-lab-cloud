@@ -3,9 +3,34 @@
   flex-direction: column;
 }
 
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
 .title {
-  margin: 0 0 16px;
+  margin: 0;
   font-size: 1.25rem;
+}
+
+.create {
+  flex: none;
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  background: #2f6fed;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.create:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
 }
 
 /* 프로그램으로 옮긴 초점(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */

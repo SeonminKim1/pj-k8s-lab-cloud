@@ -1,4 +1,5 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
+import { useEffect } from 'react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
@@ -11,10 +12,32 @@ import {
   type WorkspaceListState,
 } from '../lib/workspaceListReducer';
 import type { Workspace } from '../types/workspace';
+import {
+  WorkspaceCreatePage,
+  type WorkspaceCreatePageProps,
+} from './WorkspaceCreatePage';
 import { WorkspaceListPage } from './WorkspaceListPage';
 
 vi.mock('../hooks/useWorkspaceList', () => ({ useWorkspaceList: vi.fn() }));
 const useWorkspaceListMock = vi.mocked(useWorkspaceList);
+
+// 대화상자는 따로 테스트한다(WorkspaceCreatePage.test). 여기서는 열림과 콜백 연결만 본다.
+vi.mock('./WorkspaceCreatePage', () => ({ WorkspaceCreatePage: vi.fn() }));
+const createPageMock = vi.mocked(WorkspaceCreatePage);
+let createMounts = 0;
+function FakeCreatePage() {
+  useEffect(() => {
+    createMounts += 1;
+  }, []);
+  return <div role="dialog" aria-label="만들기 대화상자" />;
+}
+createPageMock.mockImplementation(FakeCreatePage);
+/** 마지막으로 그린 대화상자 page의 props(콜백을 직접 부른다). */
+function createProps(): WorkspaceCreatePageProps {
+  const props = createPageMock.mock.lastCall?.[0];
+  if (props === undefined) throw new Error('대화상자가 그려지지 않았다');
+  return props;
+}
 
 function ws(patch: Partial<Workspace> & { name: string }): Workspace {
   return {
@@ -54,6 +77,7 @@ function card(name: string): HTMLElement {
 
 afterEach(() => {
   vi.clearAllMocks();
+  createMounts = 0;
 });
 
 describe('화면 상태', () => {
@@ -85,7 +109,11 @@ describe('화면 상태', () => {
 
   it('빈 목록', () => {
     renderPage({ load: 'ready', items: [] });
-    expect(screen.getByText('아직 workspace가 없어요.')).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        '아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.',
+      ),
+    ).toBeInTheDocument();
     expect(screen.queryByRole('list')).not.toBeInTheDocument();
   });
 
@@ -328,5 +356,77 @@ describe('알림', () => {
     expect(
       screen.queryByRole('button', { name: '알림 닫기' }),
     ).not.toBeInTheDocument();
+  });
+});
+
+describe('만들기', () => {
+  function createButton(): HTMLElement {
+    return screen.getByRole('button', { name: '만들기' });
+  }
+
+  it.each([
+    ['처음 불러오는 중', {}],
+    [
+      '처음 불러오기 실패',
+      { load: 'failed', loadError: ErrorCode.NETWORK_ERROR },
+    ],
+  ] as const)('%s에는 만들기 버튼이 없다', (_label, patch) => {
+    renderPage(patch);
+    expect(
+      screen.queryByRole('button', { name: '만들기' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('빈 목록과 목록에는 만들기 버튼이 있고, 처음에는 대화상자가 없다. 초점도 옮기지 않는다', () => {
+    renderPage({ load: 'ready', items: [] });
+    expect(createButton()).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(createButton()).not.toHaveFocus();
+  });
+
+  it('누르면 대화상자를 연다', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    await userEvent.click(createButton());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  it('만들기 성공: 닫고 목록을 다시 읽고, 만들기 버튼에 초점', async () => {
+    const handle = renderPage({ load: 'ready', items: [] });
+    await userEvent.click(createButton());
+    createButton().blur();
+    act(() => createProps().onCreated());
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(handle.reload).toHaveBeenCalledTimes(1);
+    expect(createButton()).toHaveFocus();
+  });
+
+  it('닫기: 목록을 다시 읽지 않고 만들기 버튼에 초점. 두 번 불려도 같다', async () => {
+    const handle = renderPage({ load: 'ready', items: [] });
+    await userEvent.click(createButton());
+    createButton().blur();
+    act(() => {
+      createProps().onClose();
+      createProps().onClose();
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(handle.reload).not.toHaveBeenCalled();
+    expect(createButton()).toHaveFocus();
+  });
+
+  it('결과 모름: 대화상자는 열어 둔 채 목록을 다시 읽는다', async () => {
+    const handle = renderPage({ load: 'ready', items: [] });
+    await userEvent.click(createButton());
+    act(() => createProps().onResultUnknown());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(handle.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('다시 열면 새로 마운트한다(처음 상태)', async () => {
+    renderPage({ load: 'ready', items: [] });
+    await userEvent.click(createButton());
+    act(() => createProps().onClose());
+    await userEvent.click(createButton());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(createMounts).toBe(2);
   });
 });
