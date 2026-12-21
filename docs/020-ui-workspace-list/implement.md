@@ -7,6 +7,8 @@
 - ✔ T2 완료 — `data/workspaceRepository.ts`, `data/workspaceRepository.test.ts`. 확인 명령 통과. 리뷰 반영: 이름·토큰을 받는 네 함수를 객체 인자로 바꿈(둘 다 문자열이라 순서가 바뀌면 JWT가 경로에 실린다), 상세 `token`이 빈 문자열이면 `UNKNOWN_ERROR`.
 - ▶ T3 시작 — 표시 상태·버튼·실패 사유·폴링 주기, 노트북 URL, 시각 표시, 목록 reducer.
 - ✔ T3 완료 — `lib/workspaceStatus.ts`, `lib/notebookUrl.ts`, `lib/dateFormat.ts`, `lib/workspaceListReducer.ts`와 테스트. 확인 명령 통과(전체 316개). 리뷰: 고칠 것 없음. spec에 없던 결정 네 개를 spec에 적었다(아래 "spec과 달라진 점").
+- ▶ T4 시작 — 목록 불러오기·폴링·탭 숨김·401·정리.
+- ✔ T4 완료 — `hooks/usePageVisible.ts`, `hooks/useWorkspaceList.ts`(목록·폴링 부분), `hooks/useWorkspaceList.test.ts`. 확인 명령 통과(전체 334개). 리뷰: 고칠 것 없음. `renderHook`의 wrapper에 `<StrictMode>`를 넣으면 effect가 두 번 돌지 않아, StrictMode 테스트는 `reactStrictMode: true` 옵션을 쓴다(직접 확인).
 
 ## spec과 달라진 점
 spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
@@ -22,6 +24,10 @@ spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
 | 상세 `token` 빈 문자열 | 다루지 않음 | `UNKNOWN_ERROR`(`login`의 빈 `access_token`과 같은 기준) |
 | repository 테스트 방식 | 가짜 `fetch` | `requestJson`을 `vi.mock`(`authRepository.test.ts`와 같다). fetch·상태 코드는 `apiClient.test.ts`가 맡고, `readBody: false`를 호출 인자로 바로 확인한다 |
 | reducer `loadFailed` | 처음 불러오기 실패 | 이미 `ready`면 갱신 실패로 처리(처음 실패 화면으로 돌아가지 않음을 reducer에서도 지킨다) |
+| 탭 보임 구독 | `visibilitychange` 구독·해제 | `useSyncExternalStore`(구독·해제를 React가 맡는다) |
+| 타이머가 부르는 refresh | `refresh`(useCallback) | `refreshRef`. 타이머 콜백이 `refresh`를 직접 참조하면 oxlint `react(immutability)` 경고 |
+| `authFailureRef` 갱신 | 렌더마다 | `handleAuthFailure`가 바뀔 때 effect에서(렌더 중 ref 쓰기를 피한다). 다른 effect보다 먼저 선언 |
+| 다시 보일 때 부르는 조건 | `ready`일 때 | `hasLoadedRef`(같은 뜻, 응답 콜백과 같은 기준) |
 | 버튼 상태 타입 | `availableActions`의 반환에 `'hidden' \| 'disabled' \| 'enabled'`를 직접 적음 | `types/workspace.ts`의 `ActionAvailability`. lib·component가 함께 쓴다 |
 
 ## 완료 체크리스트
