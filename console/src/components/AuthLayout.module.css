@@ -1,0 +1,39 @@
+.page {
+  display: flex;
+  justify-content: center;
+  min-height: 100vh;
+  padding: 48px 16px;
+  background: #f5f6f8;
+}
+
+.card {
+  width: 100%;
+  max-width: 400px;
+  height: fit-content;
+  padding: 32px 24px;
+  border: 1px solid #e2e5ea;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.brand {
+  margin: 0 0 4px;
+  color: #5b6472;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.title {
+  margin: 0 0 24px;
+  font-size: 1.5rem;
+}
+
+@media (max-width: 400px) {
+  .page {
+    padding: 24px 12px;
+  }
+
+  .card {
+    padding: 24px 16px;
+  }
+}

@@ -12,6 +12,9 @@
 - ✔ T4 완료 — `hooks/useSession.ts`, `hooks/useAuthFailure.ts`, `hooks/useCurrentUser.ts`(`useEffectEvent`로 경로가 바뀌어도 다시 요청하지 않음), 테스트 1개(전체 142개 통과). oxlint 경고 세 개(렌더 중 `Date.now`, effect 안 동기 setState, 테스트의 바깥 변수 재할당)를 고쳤다. 리뷰 반영: 렌더 중 `Date.now`는 의도라 `oxlint-disable-next-line react/purity`와 이유를 적었고, `useSession`이 `useLocation()`을 구독해 레이아웃 라우트도 경로 이동마다 세션을 다시 읽게 했다. StrictMode 테스트를 더했다(143개).
 - ▶ 4단계(병렬) T5 시작 — 로그인·가입 폼 hook. 검증·연타 막기·취소·초점·들어올 때 받은 안내 처리를 공통 hook에 모은다.
 - ✔ T5 완료 — `hooks/useAuthForm.ts`(공통), `hooks/useLoginForm.ts`, `hooks/useSignupForm.ts`, 테스트 도우미 `test/routerHarness.ts`, `errors/AppError.ts`에 `toErrorDetail`(첫 화면 hook과 함께 씀). 테스트 2개(전체 172개 통과). 리뷰 반영: 제출 때 최신 입력값을 `valuesRef`로 읽고(입력과 제출이 한 작업 안에서 일어나는 경우), 테스트 셋(그 경우, 자동 로그인 중 언마운트, AppError가 아닌 예외)을 더했다(175개). PLAN에 변경 섹션을 추가했다.
+- ■ 4단계 완료 — 다음: 5단계 T6 (컴포넌트·화면)
+- ▶ 5단계 T6 시작 — 표시 전용 컴포넌트 4개와 화면 3개를 만들어, hook이 넘긴 상태를 SPEC의 화면 상태대로 그린다.
+- ✔ T6 완료 — `components/`(`AuthLayout`, `TextField`, `FormAlert`, `SubmitButton`과 CSS Module), `pages/`(`LoginPage`, `SignupPage`, `HomePage`), 화면 테스트 3개(전체 190개 통과). 첫 화면이 내 정보를 요청하게 되어 `App.test.tsx` 스모크 테스트가 저장소를 가짜로 두게 했다(T7에서 다시 쓴다).
 
 ## spec과 달라진 점
 - PLAN과 다름: reducer의 `clearPassword`를 따로 두지 않고 `failed` 액션의 옵션으로 합쳤다. 로그인 실패는 늘 에러 표시와 비밀번호 비우기가 함께라 한 번에 전이한다. `edit`이 아니므로 폼 에러는 지워지지 않는다.

@@ -1,0 +1,26 @@
+import type { ReactElement, ReactNode } from 'react';
+import styles from './AuthLayout.module.css';
+
+export type AuthLayoutProps = {
+  title: string;
+  /** 제목 위 브랜드 줄. 제목이 이미 서비스 이름이면 끈다. */
+  showBrand?: boolean;
+  children: ReactNode;
+};
+
+/** 가운데 한 열 카드. 가입·로그인·첫 화면이 함께 쓴다. */
+export function AuthLayout({
+  title,
+  showBrand = true,
+  children,
+}: AuthLayoutProps): ReactElement {
+  return (
+    <main className={styles.page}>
+      <div className={styles.card}>
+        {showBrand && <p className={styles.brand}>K8s Lab Console</p>}
+        <h1 className={styles.title}>{title}</h1>
+        {children}
+      </div>
+    </main>
+  );
+}

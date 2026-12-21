@@ -1,0 +1,21 @@
+.button {
+  width: 100%;
+  padding: 11px 12px;
+  border: none;
+  border-radius: 8px;
+  background: #2f6fed;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.button:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}
+
+.button[aria-disabled='true'] {
+  background: #8aa9e8;
+  cursor: progress;
+}
