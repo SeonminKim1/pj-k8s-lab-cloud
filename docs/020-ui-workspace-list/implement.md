@@ -17,6 +17,8 @@
 - ✔ T7 완료 — `pages/WorkspaceListPage.tsx`·`.module.css`·`.test.tsx`, `lib/workspaceStatus.ts`에 `failureTextOf`. 확인 명령 통과(전체 392개). 리뷰: 고칠 것 없음. 권고 반영: "다시 시도"를 누르면 초점을 h1(`tabIndex=-1`)로 옮긴다, 목록 쪽 버튼 `aria-label`은 "목록 다시 시도"(머리글과 구분), "실패일 때만 사유" 판단을 lib(`failureTextOf`)로 옮겼다. 카드가 삭제돼 사라질 때 초점이 body로 가는 것은 받아들인다(T8 키보드 확인에서 본다).
 - ▶ T8 시작 — 라우트 연결, `HomePage` 삭제, 실제 백엔드·operator·k3d에서 브라우저 확인.
 - ✔ T8 완료 — `App.tsx`(`RequireAuth` → `ConsoleLayoutPage` → `/` `WorkspaceListPage`), `HomePage` 3개 파일 삭제, `App.test.tsx`(첫 화면을 목록 기준으로). 브라우저 확인은 아래 표. 리뷰 반영: 열기 검사가 토큰 없는 `/lab`도 통과시켜 첫 이동 요청을 잡아 다시 확인했고, 미뤄 둔 키보드 삭제 뒤 초점을 확인하다 초점 유실을 찾아 고쳤다(카드 제목·목록 제목으로 이동, 테스트 추가). 초점 수정 리뷰 반영: 목록 제목으로 옮기는 것은 초점이 마지막으로 들어 있던 카드가 사라질 때만, `preventScroll`로(폴링으로 다른 항목이 사라질 때 마우스 사용자의 스크롤을 건드리지 않게). 전체 397개 통과.
+- ▶ T9 시작 — 문서 갱신.
+- ✔ T9 완료 — `README.md` 화면 표(공통 머리글, `/`), `console/CLAUDE.md` 고유 모듈(`workspaceRepository`, `lib/workspaceStatus.ts`, `useWorkspaceList`, `ConsoleLayoutPage`, `NoticeBar`, `RequireAuth` 행 갱신), `docs/design-notes.md` 21절(폴링 주기, 열기 순서와 쿼리 토큰, 초점)과 이력서 요약 3줄, 11.2 대가에 연결, `docs/roadmap.md`(체크, 현재 상태, 다음 `ui-workspace-create`). 리뷰 반영: spec "상태 갱신"의 주기 근거("operator가 60초 주기로 관찰")가 코드와 달라(`Pending` 동안은 `OPERATOR_RETRY_S` 2초마다) spec과 design-notes를 고쳤다. 주기는 그대로. 21절의 표현을 로그에 맞게 좁혔다.
 
 ## 브라우저 확인 (2026-12-21)
 헤드리스 Chromium(playwright-core, ui-login과 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d(로컬 PostgreSQL)를 확인했다. 스크립트 세 번(본 확인, 보충, 초점)과 API 직접 조회 한 번을 돌렸다. 스크립트와 로그는 저장소 밖(`/tmp/k8slab-browser/`)에 두었다.
@@ -69,13 +71,13 @@ spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
 | 버튼 상태 타입 | `availableActions`의 반환에 `'hidden' \| 'disabled' \| 'enabled'`를 직접 적음 | `types/workspace.ts`의 `ActionAvailability`. lib·component가 함께 쓴다 |
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙·에러 표현(`ErrorCode`) 준수
+- [x] `npm run lint`, `npm run format` 통과
+- [x] 레이어 규칙·에러 표현(`ErrorCode`) 준수
 - [x] SPEC의 화면 상태·사용자 동작·에러 케이스를 브라우저에서 확인(T8). 예외: "준비 중" 배지는 폴링 사이에 지나가 화면에서 못 봤고 테스트로 대신 확인
-- [ ] `npm run typecheck`, `npm test`, `npm run build` 통과
+- [x] `npm run typecheck`, `npm test`, `npm run build` 통과
 - [x] `npm run preview`, 360px·데스크톱 레이아웃, 브라우저 콘솔 에러·경고 없음
-- [ ] README 화면 표, `console/CLAUDE.md` 고유 모듈, design-notes, roadmap 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] README 화면 표, `console/CLAUDE.md` 고유 모듈, design-notes, roadmap 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - 브라우저 확인 중 개발 DB(`k8s_lab`)에 테스트 유저 1명(`ui-list-…@example.com`)과 그 `Tenant` CR이 생겼다. workspace는 모두 지웠다. 개발 환경이라 그대로 두었다.
