@@ -11,6 +11,8 @@
 - ✔ T4 완료 — `hooks/usePageVisible.ts`, `hooks/useWorkspaceList.ts`(목록·폴링 부분), `hooks/useWorkspaceList.test.ts`. 확인 명령 통과(전체 334개). 리뷰: 고칠 것 없음. `renderHook`의 wrapper에 `<StrictMode>`를 넣으면 effect가 두 번 돌지 않아, StrictMode 테스트는 `reactStrictMode: true` 옵션을 쓴다(직접 확인).
 - ▶ T5 시작 — 공통 머리글, 카드·배지·알림 컴포넌트, 레이아웃 page.
 - ✔ T5 완료 — `components/AppHeader`·`WorkspaceCard`·`StatusBadge`·`NoticeBar`(+CSS Module), `pages/ConsoleLayoutPage`, 테스트 `ConsoleLayoutPage.test.tsx`·`NoticeBar.test.tsx`. 확인 명령 통과(전체 341개). 리뷰: 고칠 것 없음. 권고 반영: `NoticeBar`의 `role="status"` 영역은 항상 그리고 내용만 바꾼다(새로 붙인 live region은 화면 읽기 도구가 읽지 않는 일이 많다), 닫기 버튼은 영역 밖. 카드는 `aria-labelledby`로 h2를 가리킨다(이름 중복 읽기 방지).
+- ▶ T6 시작 — 중지·시작·삭제·열기, 알림 닫기.
+- ✔ T6 완료 — `hooks/useWorkspaceList.ts`(동작·열기·정리), 테스트 추가(전체 372개). 확인 명령 통과. 리뷰: 고칠 것 없음. 권고 반영: 동작 중 예상 못 한 예외도 `UNKNOWN_ERROR` 알림으로 보인다(삼키지 않음, 에러 내용은 싣지 않음), 열기 직후 세션이 사라진 경로 테스트 추가.
 
 ## spec과 달라진 점
 spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
@@ -45,3 +47,5 @@ spec이 정하지 않은 경우를 구현하며 정해 `spec.md`에 더했다.
 - [ ] task.md 체크리스트 모두 완료
 
 ## 메모
+- **처리 중은 성공 직후 풀린다**(PLAN대로): 동작이 성공하면 목록을 다시 부르고 바로 처리 중을 푼다. 새 목록이 오기 전(요청 한 번) 옛 상태로 버튼이 켜질 수 있다. 중지·시작은 서버가 멱등이고, 삭제를 다시 누르면 확인 창 뒤 404 알림, 중지 직후 열기는 "접속 준비 중" 안내로 끝난다. 해가 없어 받아들인다.
+- **state를 유지한 채 effect만 다시 도는 재마운트는 지원하지 않는다**(Fast Refresh, 나중의 `<Activity>`): cleanup은 `busyRef`만 비우고 reducer의 `busy`는 두므로, 취소된 동작의 버튼이 꺼진 채 남을 수 있다. 지금은 개발 중에만 생긴다. `<Activity>`를 도입하면 cleanup에서 busy를 비우는 액션을 더한다.
