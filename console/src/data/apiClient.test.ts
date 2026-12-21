@@ -152,6 +152,34 @@ describe('requestJson', () => {
     expect(error).toBe('leave');
   });
 
+  it('readBody가 false면 2xx 본문을 읽지 않는다(본문을 읽다 끊겨도 성공)', async () => {
+    const response = new Response('{"id":"u1"}', { status: 201 });
+    vi.spyOn(response, 'text').mockRejectedValue(new TypeError('network'));
+    fetchMock.mockResolvedValue(response);
+    await expect(
+      requestJson({ method: 'POST', path: '/x', readBody: false }),
+    ).resolves.toBeUndefined();
+    expect(response.text).not.toHaveBeenCalled();
+  });
+
+  it('readBody가 false여도 실패 응답은 본문의 code로 판정한다', async () => {
+    respond(400, JSON.stringify({ code: 'user_email_duplicated' }));
+    await expectAppError(
+      requestJson({ method: 'POST', path: '/x', readBody: false }),
+      ErrorCode.USER_EMAIL_DUPLICATED.code,
+    );
+  });
+
+  it('2xx 본문을 읽다 끊기면 NETWORK_ERROR(본문이 필요한 요청)', async () => {
+    const response = new Response('{"id":"u1"}', { status: 200 });
+    vi.spyOn(response, 'text').mockRejectedValue(new TypeError('network'));
+    fetchMock.mockResolvedValue(response);
+    await expectAppError(
+      requestJson({ method: 'GET', path: '/x' }),
+      ErrorCode.NETWORK_ERROR.code,
+    );
+  });
+
   it('signal을 fetch에 넘긴다', async () => {
     respond(200, '{}');
     const controller = new AbortController();

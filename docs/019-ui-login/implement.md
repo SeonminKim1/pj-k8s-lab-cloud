@@ -41,6 +41,8 @@ Chrome 확장을 쓸 수 없어 헤드리스 Chromium(playwright-core)으로 `np
 | `npm run preview`: SPA 경로, 프록시, 화면 | 통과 |
 | 브라우저 콘솔 | 앱 경고·에러 없음. 일부러 낸 401·400·502·연결 끊김의 리소스 로그만 남는다 |
 
+- ✔ 코드 리뷰 반영 — 가입 201의 본문을 읽다 연결이 끊기면 `NETWORK_ERROR`가 되어, 가입은 됐는데 실패 문구가 보이고 자동 로그인도 하지 않던 버그를 고쳤다. `requestJson`에 `readBody: false` 옵션을 두고 가입이 쓴다(spec "가입은 2xx면 본문을 보지 않고 성공"). 테스트 3개 추가(전체 200개 통과).
+
 ## spec과 달라진 점
 - PLAN과 다름: reducer의 `clearPassword`를 따로 두지 않고 `failed` 액션의 옵션으로 합쳤다. 로그인 실패는 늘 에러 표시와 비밀번호 비우기가 함께라 한 번에 전이한다. `edit`이 아니므로 폼 에러는 지워지지 않는다.
 - PLAN에 없던 것: reducer 상태에 초점 요청 `focus { field, seq }`를 두었다. 같은 필드를 다시 요청해도 effect가 돌게 `seq`를 올린다. `redirect`는 `/\host`도 거른다(브라우저가 `//host`로 읽는다).

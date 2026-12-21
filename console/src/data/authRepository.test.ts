@@ -28,6 +28,7 @@ describe('signup', () => {
       path: '/auth/signup',
       body: credentials,
       signal: undefined,
+      readBody: false,
     });
   });
 });

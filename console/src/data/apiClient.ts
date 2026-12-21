@@ -8,6 +8,11 @@ export type ApiRequest = {
   /** 있으면 `Authorization: Bearer <token>`을 붙인다. */
   token?: string;
   signal?: AbortSignal;
+  /**
+   * false면 2xx 본문을 읽지 않고 `undefined`를 돌려준다. 본문을 읽다 연결이 끊겨도
+   * 성공으로 끝난다(가입처럼 2xx 자체가 결과인 요청).
+   */
+  readBody?: boolean;
 };
 
 const API_BASE = '/api/v1';
@@ -65,7 +70,9 @@ export async function requestJson(request: ApiRequest): Promise<unknown> {
         request.body === undefined ? undefined : JSON.stringify(request.body),
       signal: request.signal,
     });
-    if (response.ok) return await readJson(response);
+    if (response.ok) {
+      return request.readBody === false ? undefined : await readJson(response);
+    }
     if (GATEWAY_STATUSES.has(response.status))
       throw new AppError(ErrorCode.NETWORK_ERROR);
     throw errorFromBody(await readJson(response));

@@ -19,6 +19,8 @@ export async function signup(
     path: '/auth/signup',
     body: credentials,
     signal,
+    // 본문을 읽다 연결이 끊겨도 가입은 이미 끝났으므로 성공으로 본다.
+    readBody: false,
   });
 }
 
