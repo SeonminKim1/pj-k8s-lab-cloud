@@ -9,6 +9,7 @@ import {
   SLOW_POLL_MS,
   availableActions,
   failureMessage,
+  failureTextOf,
   isTransitioning,
   nextPollDelayMs,
   toDisplayStatus,
@@ -187,6 +188,29 @@ describe('failureMessage', () => {
       expect(failureMessage(reason)).toBe('알 수 없는 이유로 실패했어요.');
     },
   );
+});
+
+describe('failureTextOf', () => {
+  it('표시 상태가 실패면 사유 문구', () => {
+    expect(
+      failureTextOf({
+        status: 'failed',
+        desiredState: 'running',
+        reason: 'crash_loop',
+      }),
+    ).toBe('노트북이 계속 종료되고 있어요. 중지했다가 다시 시작해 보세요.');
+  });
+
+  it.each<[WorkspaceStatus, DesiredState]>([
+    ['running', 'running'],
+    ['deleting', 'running'],
+    // 원하는 상태를 모르면 표시 상태가 알 수 없음이라 사유를 숨긴다.
+    ['failed', 'unknown'],
+  ])('status %s + desired %s → null', (status, desiredState) => {
+    expect(
+      failureTextOf({ status, desiredState, reason: 'crash_loop' }),
+    ).toBeNull();
+  });
 });
 
 describe('nextPollDelayMs', () => {

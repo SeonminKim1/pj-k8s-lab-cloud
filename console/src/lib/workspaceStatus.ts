@@ -85,6 +85,13 @@ export function failureMessage(reason: string | null): string {
   return FAILURE_MESSAGES[reason];
 }
 
+/** 카드에 보일 실패 사유. 표시 상태가 실패일 때만 문구, 아니면 null(SPEC "표시 데이터"). */
+export function failureTextOf(
+  ws: Pick<Workspace, 'status' | 'desiredState' | 'reason'>,
+): string | null {
+  return toDisplayStatus(ws) === 'failed' ? failureMessage(ws.reason) : null;
+}
+
 /** 다음 목록 요청까지의 시간. 바뀌는 중인 항목이 하나라도 있으면 5초, 아니면 30초. */
 export function nextPollDelayMs(
   items: readonly Pick<Workspace, 'status' | 'desiredState'>[],
