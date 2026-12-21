@@ -16,6 +16,33 @@
 - ■ 3단계 완료 — 다음: 4단계 T6 (page 연결)
 - ▶ 4단계 (순차) T6 시작 — 대화상자 page와 목록 화면 연결.
 - ✔ T6 완료 — `pages/WorkspaceCreatePage.tsx`(hook 하나 → 대화상자), `pages/WorkspaceListPage.tsx`·`.module.css`(제목 옆 만들기 버튼은 `load === 'ready'`일 때만, `creating` 상태로 마운트, true → false일 때만 만들기 버튼 초점, `onCreated` → 닫고 `reload`, `onResultUnknown` → `reload`, 빈 목록 새 문구). 테스트 `WorkspaceCreatePage.test.tsx`(hook mock, 21개), `WorkspaceListPage.test.tsx`(대화상자 page mock, 9개 추가), `App.test.tsx`(새 문구, repository mock). 545개 통과. 리뷰 반영: 가짜 page의 렌더 중 바깥 변수 대입이 lint 경고라 `mock.lastCall`로 props를 읽게 고침.
+- ■ 4단계 완료 — 다음: 5단계 T7 (브라우저 확인)
+- ▶ 5단계 (순차) T7 시작 — 실제 백엔드·operator·k3d에서 대화상자 확인.
+- ✔ T7 완료 — 아래 "브라우저 확인". 39/39 통과, preview 확인. 코드 변경 없음.
+
+## 브라우저 확인 (2026-12-22)
+헤드리스 Chromium(playwright-core, ui-workspace-list와 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d(로컬 PostgreSQL)를 확인했다. 스크립트와 로그·스크린숏은 저장소 밖(`/tmp/k8slab-browser/create.mjs`, `create-run2.log`, `create-*.png`)에 두었다. 첫 실행의 실패 2건은 스크립트 문제였다: 생성 요청을 서버에 보내기 전에 늦춰서 페이지가 취소하면 요청이 아예 가지 않았고(서버에 먼저 보내고 응답만 늦추게 고침), Playwright가 `aria-disabled` 버튼을 누르기를 기다렸다(`force`로 고침).
+
+| 확인 | 결과 |
+|---|---|
+| 빈 목록 | 새 문구와 제목 옆 만들기 버튼 |
+| 열기 | `:modal`로 열리고 초점이 이름 칸(닫기 버튼이 아님). 실제 hook과 component를 함께 놓은 effect 순서가 맞다 |
+| 크기 선택지 | API 응답 순서·사양·가격과 같다(small·medium·large, 시간당 100·200·400원), 처음 선택 `small`(`default_size`), 과금 안내 |
+| 닫기 | 바깥 클릭은 닫지 않음, Esc·취소로 닫힘, 닫힌 뒤 초점이 만들기 버튼, 다시 열면 빈 이름 |
+| 빈 이름·잘못된 이름 | 공백뿐이면 요청 없이 이름 칸 "이름을 입력해 주세요.", `Lab1`은 서버 `workspace_invalid_name`이 이름 칸에. 둘 다 이름 칸 초점, 입력 유지, 이름을 고치면 에러가 지워짐 |
+| 만들기 | medium으로 201 → 대화상자 닫힘 → 목록에 바로 보임 → 준비 중 → 실행 중 → 열기 켜짐 |
+| 중복·정리 중 이름 | 같은 이름은 이름 칸 "같은 이름의 workspace가 이미 있어요.", API로 지운 직후 같은 이름은 이름 칸 정리 중 문구. 둘 다 이름 칸 초점 |
+| 처리 중 닫기 | 응답을 5초 늦춘 채 "만드는 중…"·이름 `readonly`·버튼 잠금을 보고 Esc로 닫음 → 서버가 이미 만든 항목이 바로 목록에 보임 |
+| 크기 불러오기 실패 | 502로 막으면 알림 영역에 네트워크 문구, "크기 다시 시도", 만들기 잠금(눌러도 그대로). 다시 시도하면 선택지가 보이고 알림이 지워지며 이름은 남음 |
+| 키보드만 | 만들기 버튼 Enter → 이름 칸 초점 → 입력 → Tab으로 라디오 → 화살표로 고름 → 라디오에서 Enter로 만들어짐 |
+| 360px·데스크톱 | 360px에서 대화상자 폭 328px(화면 폭 - 32px), 가로 스크롤 없음, 선택지가 세로로 쌓임. 데스크톱 폭 480px. 스크린숏으로 확인 |
+| 브라우저 콘솔 | 앱 에러·경고 없음. 일부러 낸 400·502 리소스 로그만 남는다 |
+| `npm run preview` | 빌드 결과에서 로그인 → 목록 → 대화상자(선택지 3개) → Esc, 콘솔 이슈 0 |
+
+확인하지 못한 것:
+- **Safari**: 이 환경에는 Chromium만 있다. Safari의 초점 복귀 문제를 피하려고 초점을 직접 옮겼으므로(SPEC) 같은 코드 경로지만, 실제 Safari 확인은 하지 못했다.
+- **`tenant_not_ready`**: 가입 직후에도 첫 만들기 전에 `Tenant`가 이미 `Ready`였다. 대화상자 알림 위치와 입력 유지는 hook·page 테스트로 대신 확인한다.
+- **`workspace_limit_exceeded`**: 10개를 실제로 띄우는 부담이 커서 hook·page 테스트로 대신 확인한다(TASK에 적은 대로).
 
 ## spec과 달라진 점
 - 크기 불러오기 실패의 버튼 문구를 "크기 다시 시도"로 정했다(spec도 고침). 목록 화면의 "다시 시도"와 구분된다.
