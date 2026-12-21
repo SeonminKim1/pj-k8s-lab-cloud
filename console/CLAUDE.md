@@ -17,3 +17,13 @@
 ## 고유 모듈
 
 (경로 + 역할 한 줄 + 함께 고쳐야 하는 곳. 기능을 구현하며 채운다)
+
+| 경로                                       | 역할                                                                                                                        | 함께 고칠 곳                                                                       |
+| ------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- |
+| `src/data/apiClient.ts`                    | 같은 출처 `/api/v1` JSON 호출. 응답을 `ErrorCode`로 바꾼다(502·503·504와 응답 없음은 `NETWORK_ERROR`). 취소는 그대로 넘긴다 | 서버 에러 code를 더하면 `errors/AppError.ts`의 `ErrorCode`와 `SERVER_ERRORS` 둘 다 |
+| `src/data/sessionRepository.ts`            | 토큰 보관(`localStorage` 키 `k8slab.auth.v1`, 쓰기 실패 때만 메모리)                                                        | 형식을 바꾸면 키 버전을 올린다. 파싱·만료는 `lib/session.ts`                       |
+| `src/hooks/useAuthFailure.ts`              | 401 `auth_invalid_token`이면 토큰을 지우고 원래 경로·세션 만료 안내와 함께 `/login`으로                                     | 인증 API를 부르는 hook은 catch에서 먼저 부른다(`useCurrentUser` 참고)              |
+| `src/hooks/useSession.ts`                  | 렌더마다 저장소에서 세션을 읽는다(Context 없음). location을 구독해 경로 이동마다 다시 읽는다                                |                                                                                    |
+| `src/App.tsx` `RequireAuth`·`RequireGuest` | 로그인 필요 화면과 로그인 전 화면의 접근 제한                                                                               | 새 화면은 `RequireAuth` 아래에 `<Route>`로 둔다                                    |
+| `src/hooks/useAuthForm.ts`                 | 폼 제출 흐름(연타는 ref로, 취소는 `signal.aborted`로, 초점, 실패 처리)의 예시. 지금은 가입·로그인 전용                      | 다른 폼이 같은 흐름이 필요하면 일반화를 먼저 검토한다                              |
+| `src/lib/redirect.ts`                      | 로그인 뒤 돌아갈 경로 검사(열린 리다이렉트 방지)                                                                            |                                                                                    |

@@ -18,6 +18,9 @@
 - ■ 5단계 완료 — 다음: 6단계 T7 (라우트 연결과 브라우저 확인)
 - ▶ 6단계 T7 시작 — `App.tsx`에 라우트와 접근 제한을 연결하고, 백엔드를 띄운 브라우저에서 SPEC의 흐름을 직접 확인한다.
 - ✔ T7 완료 — `App.tsx`(`RequireAuth`·`RequireGuest`, 모르는 경로는 `/`), `App.test.tsx`(접근 제한, 원래 경로 복귀 통합), `index.html` 빈 아이콘(`/favicon.ico` 404 제거). 전체 196개 통과. 브라우저 확인은 아래 표.
+- ■ 6단계 완료 — 다음: 7단계 T8 (문서). 리뷰 반영으로 로그인 상태의 모르는 경로 테스트를 더하고 mock 초기화를 `vi.resetAllMocks()`로 바꿨다(197개).
+- ▶ 7단계 T8 시작 — README·`console/CLAUDE.md`·설계 기록·로드맵을 갱신하고 완료 체크리스트를 채운다.
+- ✔ T8 완료 — README 콘솔 절(화면 표, 개발 프록시), `console/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 20장과 이력서 요약 "콘솔", `docs/roadmap.md`(`ui-login` 체크, 현재 상태), `task.md` 체크.
 
 ## 브라우저 확인 (2026-12-21)
 Chrome 확장을 쓸 수 없어 헤드리스 Chromium(playwright-core)으로 `npm run dev`와 실제 백엔드(`JWT_EXPIRE_MINUTES=1`, 로컬 PostgreSQL·k3d)를 확인했다. 확인 스크립트의 검사 25개가 모두 통과했고, 아래 표는 그것을 묶은 것이다.
@@ -44,4 +47,17 @@ Chrome 확장을 쓸 수 없어 헤드리스 Chromium(playwright-core)으로 `np
 - PLAN에 없던 것: `localStorage` 쓰기가 실패하면 메모리에 두면서 이전 로그인의 값을 지운다. 남겨 두면 새로고침 뒤 옛 세션으로 돌아간다. 저장소는 `createSessionRepository(getStorage)` 팩토리로 만들어 가짜 저장소로 테스트한다.
 - PLAN에 없던 것: 두 폼 hook의 공통 흐름(연타·취소·초점·실패 처리)을 `hooks/useAuthForm.ts` 하나에 두었다. 가입 hook은 중복 이메일일 때의 `showLoginLink`를 더 돌려준다(page가 code를 비교하지 않게).
 
+## 완료 체크리스트
+- [x] `npm run lint`(경고 0), `npm run format` 통과
+- [x] 레이어 규칙(page는 hook 하나, components는 표시 전용, lib은 브라우저 API 없음, data는 hooks·components를 import하지 않음)과 `ErrorCode` 에러 표현 준수
+- [x] spec의 정상·에러 케이스를 실제 백엔드와 브라우저에서 확인(위 "브라우저 확인")
+- [x] `npm run typecheck`, `npm test`(197개), `npm run build` 통과. spec 에러 케이스 표의 행마다 테스트가 있다
+- [x] 스택 추가 완료 항목: `npm run preview` 확인, 360px·데스크톱 레이아웃, 브라우저 콘솔에 앱 에러·경고 없음
+- [x] README 화면 표, `console/CLAUDE.md` 고유 모듈, 설계 기록, 로드맵 갱신
+- [x] task.md 체크리스트 모두 완료
+
 ## 메모
+- spec과 화면 동작은 같다. 위 "spec과 달라진 점"은 PLAN과 달라진 구현 방식이고, `plan.md` 변경 섹션에도 남겼다.
+- 브라우저 확인 중 개발 DB(`k8s_lab`)에 테스트 유저 1명(`ui-login-…@example.com`)과 그 `Tenant` CR이 생겼다. 개발 환경이라 그대로 두었다.
+- 다음 화면(`ui-workspace-list`)은 `/` 첫 화면을 목록으로 바꾸고, 이메일·로그아웃을 공통 머리글로 옮긴다(spec "다른 기능에 넘기는 규칙"). `AuthLayout` 이름도 그때 정리한다.
+- `useSession`의 `useLocation()` 구독(레이아웃 라우트가 자식 경로 이동 때 세션을 다시 읽게 하는 것)은 지금 자식 경로가 `/` 하나라 회귀 테스트가 없다. `ui-workspace-list`에서 자식 경로가 둘 이상 생기면 "자식 경로로 옮길 때 세션을 다시 읽는다" 테스트를 더한다.
