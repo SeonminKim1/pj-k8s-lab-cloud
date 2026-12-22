@@ -13,6 +13,8 @@
 - T4 추가(유저 요청: 대화상자도 같은 방향으로) — 크기 선택지 안을 grid로 바꿔 이름·사양은 왼쪽, 가격은 오른쪽 끝에 맞춤(전에는 한 줄에 흘러 선택지마다 가격 위치가 달랐다). DOM 순서는 그대로라 라디오 접근 이름이 같다. 과금 안내를 옅은 상자로, 취소·만들기 줄 위에 구분선. spec.md 대화상자 행 갱신. 1280px·360px 스크린샷 확인, 테스트 734개 통과
 - ▶ T5 시작 — 사용량
 - ✔ T5 완료 — `UsageMonthNav`(버튼 3개 `Button` `secondary` `sm`, 제목 24px), `UsageDailyChart`(색 props 3곳 삭제, `:global(.recharts-…)` 선택자로 막대·격자·hover·축 색, 흰 카드), `UsageSummary`(숫자 24px·숫자 폭, 금액 브랜드 색), `UsageTable`(흰 카드 표, 머리 `bg-muted`, 400px 이하 칸 여백 줄임), `UsagePage`(다시 시도 `Button`). 사용량 화면에 `aria-hidden` 추가 없음. 확인 명령 통과(테스트 734개), 기존 테스트 수정 없음. 가짜 API로 1280px·360px 확인. 리뷰 반영: hover 배경의 회색 테두리 없앰(`stroke: none`), 표 머리 배경이 둥근 모서리 밖으로 나오지 않게 모퉁이 칸을 둥글게. 유저 요청: 표 머리가 페이지 배경과 같은 색이라 `bg-muted`로
+- ▶ T6 시작 — 색 검사
+- ✔ T6 완료 — `scripts/noHardcodedColors.test.ts`. 테스트 환경이 jsdom이라 `import.meta.url`이 file URL이 아니어서 `import.meta.dirname`으로 `src/`를 찾는다. 주석은 지우고 검사한다. 이름 색은 CSS 선언의 값 자리에서만, 앞뒤가 이름 글자·`-`가 아닐 때만 찾는다(`white-space`, `var(--color-red)`, class 이름 `.white`·`:hover .green` 제외). 색 함수는 `rgb`·`hsl` 외에 `hwb`·`lab`·`lch`·`oklab`·`oklch`·`color(`도 막는다. 일부러 넣어 실패 확인: `UsagePage.module.css`의 `#fff`·`white`, `UsagePage.tsx`의 `#fff`, 빈 `.module.css` — 각각 파일과 값을 보이며 실패, 되돌린 뒤 통과. 확인 명령 통과(테스트 737개). 리뷰 반영: 선택자 안 class 이름(`:hover .green`)을 이름 색으로 잡지 않게. 리뷰의 나머지 nit(TSX 이름 색, `.ts` 파일, 문자열 안 `/*`·`//`, `#add` 같은 16진수 모양 id)은 지금 코드에 해당하는 곳이 없고 계획 범위라 두었다
 
 ## spec과 달라진 점
 - 목록 카드의 배치를 SPEC보다 더 바꿨다(유저 요청, spec.md 목록 행 반영). 요소 순서와 동작은 그대로다.
