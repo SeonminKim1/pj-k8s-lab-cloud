@@ -4,7 +4,7 @@
 **대원칙: 모든 문서는 간결하게 핵심만 쓴다.** 결정·규칙·근거만 남기고, 배경 설명·반복·코드나 다른 문서로 알 수 있는 내용은 쓰지 않는다. 단, 기호로 압축하지 말고 소제목·표·짧은 완결 문장으로 나눠 따라가기 쉽게 쓴다.
 
 ## 프로젝트 개요
-유저가 콘솔에서 JupyterLab 실습 환경(workspace)을 만들어 브라우저로 바로 접속하고, 실제로 쓸 수 있었던 시간만큼 초 단위로 과금되며, 한동안 안 쓰면 자동으로 멈추는 멀티테넌트 플랫폼. 원하는 상태는 쿠버네티스 CR(`Tenant`, `Workspace`)에 두고, 별도 프로세스인 operator(kopf)가 클러스터를 그 상태로 맞춘다. DB(PostgreSQL)에는 유저와 과금 데이터만 둔다. 스택: 백엔드 FastAPI + PostgreSQL(SQLAlchemy, Alembic) + Kubernetes(k3s, CRD, kopf, 공식 `kubernetes` Python 클라이언트), 콘솔 React + TypeScript. 배포: 엘리스 클라우드 VM 한 대의 k3s, 로컬은 k3d.
+유저가 콘솔에서 JupyterLab 실습 환경(workspace)을 만들어 브라우저로 바로 접속하고, 실제로 쓸 수 있었던 시간만큼 초 단위로 과금되는 멀티테넌트 플랫폼(한동안 안 쓰면 자동으로 멈추는 기능은 Tier 2, 아직 없음). 원하는 상태는 쿠버네티스 CR(`Tenant`, `Workspace`)에 두고, 별도 프로세스인 operator(kopf)가 클러스터를 그 상태로 맞춘다. DB(PostgreSQL)에는 유저와 과금 데이터만 둔다. 스택: 백엔드 FastAPI + PostgreSQL(SQLAlchemy, Alembic) + Kubernetes(k3s, CRD, kopf, 공식 `kubernetes` Python 클라이언트), 콘솔 React + TypeScript. 배포: 엘리스 클라우드 VM 한 대의 k3s, 로컬은 k3d.
 
 상위 설계(주제, 기능 계획, 아키텍처, 데이터 모델): `docs/overview.md`. 기능 진행 순서: `docs/roadmap.md`.
 
@@ -19,7 +19,7 @@
 - **기능을 시작하기 전에 해당 폴더의 `CLAUDE.md`와 스택 파일을 먼저 읽는다**: `ui-*` 기능은 `console/CLAUDE.md`, 그 밖의 기능(`api-`·`component-`·`domain-`)은 `backend/CLAUDE.md`.
 - 스택 파일의 경로(`src/...`, `tests/...`)와 확인 명령(`uv run ...`, `npm run ...`)은 **그 하위 폴더 기준**이다. 예: `backend/src/routers/`, `cd backend && uv run pytest`.
 - 기능 문서·브랜치·커밋은 폴더와 상관없이 하나의 흐름이다. API와 화면을 함께 바꾸는 변경은 한 PR에 담을 수 있지만, 기능 문서는 접두사 규칙대로 나눈다.
-- **README는 소개용이다**: 서비스 소개·핵심 기능·아키텍처·데이터 모델·기술적 고민만 짧게 둔다. 실행 방법·환경 변수·API 표·화면 표는 `docs/development.md`에 둔다(SDD의 "README 갱신 대상"은 `docs/development.md`의 표를 고친다).
+- **README는 소개용이다**: 서비스 소개·핵심 기능·아키텍처·데이터 모델·기술적 고민만 짧게 둔다. 실행 방법·환경 변수·API 표·화면 표는 `docs/getting-started.md`에 둔다(SDD의 "README 갱신 대상"은 `docs/getting-started.md`의 표를 고친다).
 - 콘솔은 백엔드 API 계약(OpenAPI)을 따른다. 화면 작업 중 API를 바꿔야 하면 백엔드 기능을 먼저 고친다.
 
 ## 공통 모듈

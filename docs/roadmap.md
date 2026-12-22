@@ -23,7 +23,7 @@
 
 ## 0. 준비 (기능 아님)
 - [x] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
-- [x] `/sdd-init-fastapi`를 `backend/`에 — SDD 방식 `sdd-feat`, DB MongoDB, 외부 시스템 Kubernetes. 루트·`backend/` `CLAUDE.md`는 이미 있으므로 **덮어쓰지 말고 `backend/CLAUDE.md`의 "고유 모듈"만 채우게** 한다. `README.md`는 루트에 하나만 둔다
+- [x] `/sdd-init-fastapi`를 `backend/`에, `/sdd-init-react`를 `console/`에 — SDD 방식 `sdd-feat`, DB MongoDB, 외부 시스템 Kubernetes. 루트·`backend/` `CLAUDE.md`는 이미 있으므로 **덮어쓰지 말고 `backend/CLAUDE.md`의 "고유 모듈"만 채우게** 한다. `README.md`는 루트에 하나만 둔다
 - [x] GitHub 저장소 생성(기능마다 PR)
 - [ ] (선택) GitHub Project 생성 후 `CLAUDE.md` 이슈 트래커 블록 채우기. 안 쓰기로 하면 블록을 지운다
 
@@ -87,7 +87,7 @@
 ### 8 배포 (기능 아님)
 - [ ] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리. 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")
 - [ ] API·operator 배포 매니페스트. operator는 `replicas: 1`과 `strategy: Recreate`로 둘이 겹쳐 돌지 않게 한다(`docs/design-notes.md` 11.3)
-- [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(`docs/architecture/architecture.png`)은 반영됨. 구성이 바뀌면 `docs/architecture.py`로 다시 그린다
+- [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(관점별 `docs/architecture/01-overview.png`·`02-declarative-flow.png`)은 반영됨. 구성이 바뀌면 `docs/architecture.py`로 다시 그린다
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)
 
 ## Tier 2
@@ -98,7 +98,7 @@
 | [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
 | [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
 | [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 측정값만 기록. apiserver 지연을 넣었을 때 API 스레드 풀 포화(`docs/design-notes.md` 11.1)와 콘솔 폴링 부하(11.2)도 잰다 |
-| [ ] | 테스트·CI (기능 아님) | reconcile 시나리오 pytest, 콘솔 Vitest, GitHub Actions + k3d | |
+| [ ] | CI (기능 아님) | GitHub Actions에서 단위 테스트와 k3d 클러스터 테스트 실행 | 테스트(pytest·Vitest)는 이미 있다 |
 
 ## 결정됨
 - **콘솔 위치**: 같은 저장소의 `console/` (모노레포). 스택 import는 하위 폴더 `CLAUDE.md`마다 하나씩 둔다(루트 `CLAUDE.md` "저장소 구성"). 기획서·로드맵·기능 문서는 루트 `docs/` 한 곳.

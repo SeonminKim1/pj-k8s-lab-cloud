@@ -274,7 +274,7 @@ def _operator_env(kubeconfig: Path, overrides: dict[str, str]) -> dict[str, str]
 
 
 def _operator_command(liveness: str) -> list[str]:
-    """실제 실행 명령(`docs/development.md`·배포와 같다)."""
+    """실제 실행 명령(`docs/getting-started.md`·배포와 같다)."""
     return [
         sys.executable,
         "-m",

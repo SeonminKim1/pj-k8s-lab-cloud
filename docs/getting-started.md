@@ -1,4 +1,4 @@
-# 개발 가이드
+# 실행 방법 (Getting Started)
 
 로컬에서 백엔드(API·operator)·클러스터(k3d)·콘솔을 띄우고 테스트하는 방법이다. 프로젝트 소개는 `README.md`에 있다.
 
@@ -9,7 +9,7 @@ git submodule update --init   # .claude (ai-shared-dev-toolkit): SDD 프로세�
 - 개발 프로세스(SDD): `.claude/skills/sdd-feat/process.md`. 기능은 `/sdd-feat <기능 설명>`으로 진행한다.
 
 ## backend
-API + operator. Python 3.11+, uv, PostgreSQL(유저), Kubernetes(k3s, CRD `k8slab.io/v1alpha1`).
+API + operator. Python 3.11+, uv, PostgreSQL(유저·과금), Kubernetes(k3s, CRD `k8slab.io/v1alpha1`).
 
 ```sh
 # 처음 한 번: 로컬 DB 컨테이너
@@ -26,7 +26,7 @@ cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
 - API는 기동할 때 스키마를 만들지 않고 PostgreSQL 연결만 확인한다. 마이그레이션 없이 띄우면 유저 요청이 500으로 실패한다.
 - 새 마이그레이션: `uv run alembic revision --autogenerate --rev-id 0002 -m "설명"` → op 확인 → `uv run ruff check --fix . && uv run ruff format .`
 
-**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복), 마이그레이션, 가입·로그인 흐름은 실제 DB(위 PostgreSQL 컨테이너)로 확인한다. 기본 `pytest`에서는 빠진다.
+**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복), 마이그레이션, 가입·로그인 흐름, 과금 저장(사용 구간·일 집계)은 실제 DB(위 PostgreSQL 컨테이너)로 확인한다. 기본 `pytest`에서는 빠진다.
 
 ```sh
 cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두 제외된다
@@ -60,6 +60,9 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 - kopf가 `Tenant`·`Workspace`에 finalizer를 붙인다. operator가 꺼져 있으면 삭제가 operator가 돌아올 때까지 멈춘다. `Workspace`는 operator가 하위 리소스를 모두 지운 뒤에 사라진다.
 - 설정 값이 틀리면 시작하자마자 끝난다.
 
+### 환경 변수
+API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것은 operator만 쓴다.
+
 | 환경 변수 | 기본값 | 설명 |
 |---|---|---|
 | `DATABASE_URL` | `postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab` | PostgreSQL 접속 URL(SQLAlchemy 형식). API·operator·`alembic`이 함께 쓴다. operator는 시작할 때 연결을 확인하고 실패하면 끝난다 |
@@ -83,6 +86,8 @@ cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.ope
 | `WORKSPACE_HOST_DOMAIN` | `127.0.0.1.sslip.io` | operator. 노트북 호스트 `w{16진수 16자}.{도메인}`의 뒤 부분(와일드카드 DNS). 소문자 DNS 이름, 200자 이하 |
 | `WORKSPACE_URL_SCHEME` | `http` | operator. `status.url`의 scheme(`http`·`https`). Ingress에 TLS를 넣지는 않는다 |
 | `WORKSPACE_URL_PORT` | `8080` | operator. `status.url`의 포트. 기본 포트(80·443)면 빈 값으로 둔다(값을 주면 URL에 `:443`처럼 붙는다) |
+
+### API
 
 | Method | Path | 설명 |
 |---|---|---|
@@ -114,6 +119,7 @@ cd console && npm run build && npm run preview
 
 - 콘솔과 API는 같은 출처다. 개발 서버(`npm run dev`, `npm run preview`)는 `/api`를 `http://localhost:8000`으로 넘기므로 백엔드를 먼저 띄운다. 백엔드가 꺼져 있으면 네트워크 오류 문구가 보인다.
 
+### 화면
 화면을 더하면 이 표를 고친다.
 
 | 경로 | 설명 |
@@ -124,6 +130,5 @@ cd console && npm run build && npm run preview
 | `/` | 내 workspace 목록(로그인 필요). 상태 배지·실패 사유·만든 시각, 열기(새 탭으로 JupyterLab)·중지·시작·삭제. 바뀌는 중인 항목이 있으면 5초, 없으면 30초마다 다시 불러오고, 탭이 숨으면 멈춘다 |
 | (만들기 대화상자) | 목록 제목 옆 "만들기"로 연다(경로 없음). 이름과 크기(사양·시간당 가격은 크기 목록 API 값)를 골라 notebook workspace를 만든다. 이름 형식은 서버가 판정해 이름 칸에 보인다. 만들면 닫히고 목록에 "준비 중"으로 보인다 |
 | `/usage` | 내 사용량(로그인 필요). 한 달(UTC)의 월 합계, 일별 금액 막대 차트(툴팁에 시간·금액), 날짜별 값 표, workspace별 합계. `?month=YYYY-MM`으로 지난 달을 보고 이전·다음 달로 옮긴다(이번 달 뒤로는 못 감). 폴링하지 않고 새로 고침으로 다시 읽는다. 차트(recharts)는 이 화면에 들어갈 때만 받는다 |
-
 
 코드 규칙: `.claude/stacks/react.md`. 배포: 미정, 빌드 `npm run build` → `dist`.

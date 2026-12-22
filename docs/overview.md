@@ -3,18 +3,18 @@
 모든 기능 문서(`docs/NNN-<feature-name>/`)의 상위 문서. 서비스 규칙은 `CLAUDE.md` "서비스 요구사항", 기능별 진행은 `docs/roadmap.md`.
 
 ## 1. 주제
-유저가 콘솔에서 **JupyterLab 실습 환경**을 만들어 브라우저로 바로 접속하고, 쓴 만큼 **초 단위로 과금**되며, 한동안 안 쓰면 **자동으로 멈추는** 멀티테넌트 플랫폼.
+유저가 콘솔에서 **JupyterLab 실습 환경**을 만들어 브라우저로 바로 접속하고, 쓴 만큼 **초 단위로 과금**되는 멀티테넌트 플랫폼. 한동안 안 쓰면 **자동으로 멈추는** 기능은 Tier 2(아직 없음)다.
 
 | 영역 | 하는 것 |
 |---|---|
 | 실습 환경 | JupyterLab 노트북 템플릿, workspace별 접속 URL |
 | 과금 | Ready부터 멈출 때까지 초 단위 적재 → 일 단위 멱등 집계 |
 | 리소스 관리 | 유저별 네임스페이스·ResourceQuota·NetworkPolicy, 최소 권한 RBAC, operator가 CR에 맞춰 계속 맞춤 |
-| GPU | 확장 리소스로 GPU 프리셋·쿼터·단가 흐름 검증 |
+| GPU (Tier 2) | 확장 리소스로 GPU 프리셋·쿼터·단가 흐름 검증 |
 | 인증 | 가입·로그인·JWT, 노트북 토큰은 본인에게만 |
 | 화면 | React·TypeScript 콘솔: 생성 → 준비 중 → 열기까지 한 화면 |
 | 안정성 | 이벤트 유실·operator 재시작에도 결국 일치 |
-| 비용 | 유휴 자동 중지로 낭비되는 과금·자원 회수 |
+| 비용 (Tier 2) | 유휴 자동 중지로 낭비되는 과금·자원 회수 |
 
 ### 범위 원칙: 핵심 기능 최소화
 엘리스 클라우드의 핵심(API, 리소스 관리, 과금, 인증)에 대응하는 기능만 만든다. 엘리스에 있어도 핵심이 아니면 넣지 않는다(예: 요금제·플랜, 두 번째 workspace 타입). 확장(Tier 2·3)은 핵심이 끝난 뒤 선택한다.
@@ -36,7 +36,7 @@
 |---|---|---|
 | 제어 방식 | 선언형: API는 원하는 상태만 기록, operator가 클러스터를 맞춤 | 이벤트 유실·재시작에도 결국 일치. 부분 실패 롤백이 필요 없음 |
 | 원하는 상태 저장소 | CRD(`Tenant`, `Workspace`) | spec/status 분리, finalizer, ownerReferences GC, kubectl 가시성을 쿠버네티스가 제공. 버린 MongoDB 안은 `docs/design-notes.md` 1.2 |
-| DB | PostgreSQL — 유저, 사용 구간, 일 집계만 | etcd는 쿼리·집계·이력용이 아님. 과금은 부분 유니크 인덱스·`ON CONFLICT` upsert·`NUMERIC`이 맞음 |
+| DB | PostgreSQL — 유저, 사용 구간, 일 집계만 | etcd는 쿼리·집계·이력용이 아님. 과금은 부분 유니크 인덱스·배타 제약·`ON CONFLICT` upsert가 맞음 |
 | operator | Python kopf, API와 별도 프로세스, 하나만 | Watch 재연결·finalizer·객체별 반복 작업(daemon)을 프레임워크에 맡기고 reconcile 판단에 집중 |
 | 개수 제한 | 개수 전용 ResourceQuota `count/workspaces.<group>: 10` | API 서버가 원자적으로 막음. 앱 코드에 잠금이 없음. 실행 한도 Quota와 나눈다(design-notes 13.1) |
 | 삭제 | Foreground 삭제 + finalizer(사용 구간 닫기) + ownerReferences GC | 부분 삭제·같은 이름 충돌이 남지 않음 |
@@ -86,7 +86,7 @@
 | 로그인·가입 시도 제한(IP·이메일별) | 공개할 때 해시 풀 고갈·무차별 대입 방지 |
 | 부하 측정: k3d에서 50~100개 동시 생성 → Running까지 p50/p95 | 병목 확인 |
 | GPU 모사: 확장 리소스 등록, `gpu` 프리셋, GPU Quota·단가 | GPU 과금 흐름 |
-| 테스트·CI: reconcile 시나리오 pytest, 콘솔 Vitest, GitHub Actions + k3d | 회귀 방지 |
+| CI: GitHub Actions에서 단위 테스트와 k3d 클러스터 테스트 실행(테스트 자체는 이미 있음) | 회귀 방지 |
 | 관측: operator 지표 `/metrics` | 운영 상태 확인 |
 
 ### Tier 3 — 여유 있을 때
