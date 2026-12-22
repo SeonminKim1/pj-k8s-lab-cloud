@@ -1,0 +1,50 @@
+"""배포 매니페스트(`deploy/app/base/`)와 코드의 이름·라벨이 같은지 확인한다.
+
+매니페스트는 손으로 쓰므로, 코드의 operator 이름이나 시스템 네임스페이스를 바꾸고 매니페스트를 빠뜨리면
+유저 네임스페이스 NetworkPolicy가 operator를 막거나 권한이 붙지 않는다. 그런 어긋남을 여기서 잡는다.
+"""
+
+from pathlib import Path
+from typing import Any
+
+import yaml
+
+from src.services.tenant_manifests import (
+    API_SERVICE_ACCOUNT,
+    OPERATOR_POD_LABEL,
+    OPERATOR_SERVICE_ACCOUNT,
+    SYSTEM_NAMESPACE,
+)
+
+BASE_DIR = Path(__file__).resolve().parents[2] / "deploy" / "app" / "base"
+
+
+def _load(file_name: str, kind: str) -> dict[str, Any]:
+    """파일에서 `kind`인 문서 하나를 읽는다."""
+    docs = yaml.safe_load_all((BASE_DIR / file_name).read_text())
+    return next(doc for doc in docs if doc and doc["kind"] == kind)
+
+
+def test_kustomization_namespace_is_system_namespace() -> None:
+    kustomization = yaml.safe_load((BASE_DIR / "kustomization.yaml").read_text())
+    assert kustomization["namespace"] == SYSTEM_NAMESPACE
+
+
+def test_operator_pod_has_label_allowed_by_user_network_policy() -> None:
+    deployment = _load("operator.yaml", "Deployment")
+    key, value = OPERATOR_POD_LABEL
+    assert deployment["spec"]["template"]["metadata"]["labels"][key] == value
+
+
+def test_operator_runs_single_instance() -> None:
+    # kopf peering이 없어 둘이 겹쳐 돌면 안 된다(docs/design-notes.md 11.3).
+    spec = _load("operator.yaml", "Deployment")["spec"]
+    assert spec["replicas"] == 1
+    assert spec["strategy"]["type"] == "Recreate"
+
+
+def test_service_accounts_match_code() -> None:
+    operator = _load("operator.yaml", "Deployment")["spec"]["template"]["spec"]
+    api = _load("api.yaml", "Deployment")["spec"]["template"]["spec"]
+    assert operator["serviceAccountName"] == OPERATOR_SERVICE_ACCOUNT
+    assert api["serviceAccountName"] == API_SERVICE_ACCOUNT

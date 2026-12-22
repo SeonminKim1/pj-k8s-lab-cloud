@@ -1,0 +1,25 @@
+# 로컬 k3d 클러스터 k8s-lab-app 확인용. 이미지는 로컬에서 빌드해 넣는다(deploy/install.sh local). HTTP, 호스트 포트 8081.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: k8slab-backend
+    newName: k8slab-backend
+    newTag: dev
+  - name: k8slab-console
+    newName: k8slab-console
+    newTag: dev
+configMapGenerator:
+  - name: k8slab-operator
+    namespace: k8slab-system
+    envs:
+      - operator.env
+patches:
+  - target:
+      kind: Ingress
+      name: console
+    patch: |-
+      - op: replace
+        path: /spec/rules/0/host
+        value: k8slab.127.0.0.1.sslip.io

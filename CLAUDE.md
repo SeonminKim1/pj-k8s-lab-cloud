@@ -13,7 +13,7 @@
 |---|---|---|
 | `backend/` | API + operator (Python, uv) | `backend/CLAUDE.md` → `.claude/stacks/fastapi.md` |
 | `console/` | 웹 콘솔 (React, npm) | `console/CLAUDE.md` → `.claude/stacks/react.md` |
-| `deploy/` | 클러스터 설정: CRD(`crds/`), API·operator 권한(`rbac/api.yaml`·`rbac/operator.yaml`), 로컬 k3d 설치 스크립트(`k3d/install.sh`) | 코드와 값 목록이 같아야 한다(`backend/tests/test_crd_schema.py`) |
+| `deploy/` | 클러스터 설정: CRD(`crds/`), API·operator 권한(`rbac/api.yaml`·`rbac/operator.yaml`), 로컬 k3d 설치 스크립트(`k3d/install.sh`), 앱 배포 매니페스트(`app/`, kustomize)와 설치 스크립트(`install.sh`, 운영 VM은 `prod.sh`가 이미지 빌드·전송까지 묶는다, `docs/deploy.md`) | 코드와 값 목록이 같아야 한다(`backend/tests/test_crd_schema.py`·`test_deploy_manifests.py`) |
 | `docs/` | 공통 설계·로드맵과 **모든** 기능 문서(`docs/NNN-<feature-name>/`) | |
 
 - **기능을 시작하기 전에 해당 폴더의 `CLAUDE.md`와 스택 파일을 먼저 읽는다**: `ui-*` 기능은 `console/CLAUDE.md`, 그 밖의 기능(`api-`·`component-`·`domain-`)은 `backend/CLAUDE.md`.

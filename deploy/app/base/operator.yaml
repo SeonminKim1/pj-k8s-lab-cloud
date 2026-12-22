@@ -1,0 +1,88 @@
+# operator. 하나만 돌아야 한다(kopf peering 없음): replicas 1 + Recreate로 새 Pod가 옛 Pod가 끝난 뒤에 뜬다
+# (docs/design-notes.md 11.3). 유저 네임스페이스 NetworkPolicy가 라벨 app.kubernetes.io/name=k8slab-operator로
+# 이 Pod를 허용한다(backend/src/services/tenant_manifests.py OPERATOR_POD_LABEL).
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: operator
+  labels:
+    app.kubernetes.io/name: k8slab-operator
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: k8slab-operator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: k8slab-operator
+    spec:
+      serviceAccountName: k8slab-operator
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # PostgreSQL이 받을 때까지 기다린다. 없으면 처음 설치·VM 재부팅 때 DB보다 먼저 떠서 연결 확인에 실패해
+        # 끝나고, 재시작 백오프(최대 5분)만큼 늦게 뜬다.
+        - name: wait-db
+          image: postgres:17.9
+          command: [sh, -c, "until pg_isready -q -h postgres -p 5432; do sleep 2; done"]
+          resources:
+            requests:
+              cpu: 10m
+              memory: 16Mi
+            limits:
+              memory: 64Mi
+          securityContext:
+            runAsUser: 999 # 이미지 기본 유저가 root라 postgres 유저로 지정한다
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+      containers:
+        - name: operator
+          image: k8slab-backend
+          command:
+            - python
+            - -m
+            - kopf
+            - run
+            - --standalone
+            - --all-namespaces
+            - --liveness=http://0.0.0.0:8080/healthz
+            - -m
+            - src.operators.main
+          envFrom:
+            - secretRef:
+                name: k8slab-db
+            - configMapRef:
+                name: k8slab-operator
+          ports:
+            - name: health
+              containerPort: 8080
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: health
+            initialDelaySeconds: 30
+            periodSeconds: 30
+          resources:
+            requests:
+              cpu: 100m
+              memory: 256Mi
+            limits:
+              memory: 512Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir: {}

@@ -1,0 +1,17 @@
+# 플랫폼 앱(PostgreSQL, API, operator, 콘솔). 네임스페이스·서비스 계정·권한은 deploy/rbac/, CRD는 deploy/crds/에 있다.
+# Secret(k8slab-db, k8slab-api)은 저장소에 두지 않고 deploy/install.sh가 처음 한 번 만든다.
+# 환경마다 다른 값(이미지, 콘솔 호스트, operator 설정)은 overlays/에서 정한다.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: k8slab-system
+resources:
+  - postgres.yaml
+  - api.yaml
+  - operator.yaml
+  - console.yaml
+  - ingress.yaml
+  - network-policy.yaml
+  - backup.yaml
+images:
+  - name: k8slab-backend
+  - name: k8slab-console

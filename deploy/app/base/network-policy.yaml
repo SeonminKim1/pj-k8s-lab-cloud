@@ -1,0 +1,20 @@
+# PostgreSQL에는 API·operator·백업만 들어온다. 유저 Pod는 나가는 트래픽이 막혀 있지 않으므로
+# (유저 네임스페이스 NetworkPolicy는 들어오는 쪽만 막는다) DB를 비밀번호 하나로만 지키지 않게 한다.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: postgres
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchExpressions:
+              - key: app.kubernetes.io/name
+                operator: In
+                values: [k8slab-api, k8slab-operator, postgres-backup]
+      ports:
+        - port: 5432

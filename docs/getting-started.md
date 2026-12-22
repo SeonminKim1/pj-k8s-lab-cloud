@@ -1,6 +1,6 @@
 # 실행 방법 (Getting Started)
 
-로컬에서 백엔드(API·operator)·클러스터(k3d)·콘솔을 띄우고 테스트하는 방법이다. 프로젝트 소개는 `README.md`에 있다.
+로컬에서 백엔드(API·operator)·클러스터(k3d)·콘솔을 띄우고 테스트하는 방법이다. 프로젝트 소개는 `README.md`에 있다. 클러스터에 통째로 배포하는 방법(VM k3s, 로컬 확인용 k3d `k8s-lab-app`)은 `docs/deploy.md`에 있다.
 
 ```sh
 git submodule update --init   # .claude (ai-shared-dev-toolkit): SDD 프로세스·스택 규칙

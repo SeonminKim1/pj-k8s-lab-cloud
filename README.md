@@ -127,7 +127,7 @@ erDiagram
 ├── backend/                 # API + operator (같은 코드, 엔트리포인트만 다름)
 │   └── src/                 # routers · services · repository · models · operators(kopf)
 ├── console/                 # React 콘솔: pages → hooks → lib / data
-├── deploy/                  # CRD · RBAC · 로컬 k3d 설치 스크립트
+├── deploy/                  # CRD · RBAC · 배포 매니페스트(kustomize) · 설치 스크립트
 ├── docs/
 │   ├── overview.md          # 설계 개요: 범위, 핵심 결정과 이유, 아키텍처, 데이터 모델
 │   ├── roadmap.md           # 로드맵: 단계별 기능 순서와 진행
