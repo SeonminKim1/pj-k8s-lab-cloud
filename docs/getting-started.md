@@ -1,6 +1,6 @@
 # 실행 방법 (Getting Started)
 
-로컬에서 백엔드(API·operator)·클러스터(k3d)·콘솔을 띄우고 테스트하는 방법이다. 프로젝트 소개는 `README.md`에 있다.
+로컬에서 백엔드(API·operator)·클러스터(k3d)·콘솔을 띄우고 테스트하는 방법이다. 프로젝트 소개는 `README.md`에 있다. 클러스터에 통째로 배포하는 방법(VM k3s, 로컬 확인용 k3d `k8s-lab-app`)은 `docs/deploy.md`에 있다.
 
 ```sh
 git submodule update --init   # .claude (ai-shared-dev-toolkit): SDD 프로세스·스택 규칙
@@ -131,4 +131,4 @@ cd console && npm run build && npm run preview
 | (만들기 대화상자) | 목록 제목 옆 "만들기"로 연다(경로 없음). 이름과 크기(사양·시간당 가격은 크기 목록 API 값)를 골라 notebook workspace를 만든다. 이름 형식은 서버가 판정해 이름 칸에 보인다. 만들면 닫히고 목록에 "준비 중"으로 보인다 |
 | `/usage` | 내 사용량(로그인 필요). 한 달(UTC)의 월 합계, 일별 금액 막대 차트(툴팁에 시간·금액), 날짜별 값 표, workspace별 합계. `?month=YYYY-MM`으로 지난 달을 보고 이전·다음 달로 옮긴다(이번 달 뒤로는 못 감). 폴링하지 않고 새로 고침으로 다시 읽는다. 차트(recharts)는 이 화면에 들어갈 때만 받는다 |
 
-코드 규칙: `.claude/stacks/react.md`. 배포: 미정, 빌드 `npm run build` → `dist`.
+코드 규칙: `.claude/stacks/react.md`. 빌드 `npm run build` → `dist`. 배포: `docs/deploy.md`.

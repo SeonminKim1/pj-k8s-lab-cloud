@@ -58,6 +58,11 @@
 - 사용량 차트에 recharts를 쓰되 **번들을 실측해(막대 차트만 약 132KB gzip, 콘솔 전체 93KB보다 큼) 사용량 화면만 지연 로딩**했다. 첫 조각은 93.15KB에서 94.49KB로만 늘었고, preview에서 목록까지는 첫 조각만, 사용량으로 갈 때 사용량 조각(122.75KB)을 받는 것을 확인했다(24.1).
 - 고른 달을 URL에만 두고 요청을 (달, 시도 횟수) 키의 effect 하나로 보내면서, **URL이 바뀐 첫 렌더에 옛 달의 값이 새 제목 아래 그려지는 틈**을 키 비교로 막았다. 렌더마다 화면 상태를 모으는 hook 테스트를 넣고 키 비교를 빼면 실패함을 확인했으며, 실제 k3d에서 달 연타 때 옛 요청 2건이 취소되는 것을 봤다(24.2).
 
+### 배포
+- 노트북마다 다른 호스트에 operator를 고치지 않고 HTTPS를 붙였다. cert-manager 와일드카드 인증서를 Traefik 기본 인증서로 써서, 로컬 k3d에서 tls 절 없는 노트북 Ingress가 HTTPS 200·WebSocket 101을 내고 HTTP가 HTTPS로 넘어감을 확인했다(25.1).
+- 처음 설치에서 operator가 DB보다 먼저 떠 4번 재시작하는 것을 찾아 `pg_isready` initContainer로 막았다. 새 k3d 클러스터에 스크립트 하나로 9분에 설치하고 가입부터 삭제까지(생성 → 실행 중 9초) 확인했다(25.2).
+- 비밀번호 SSH만 되는 VM에 맥에서 명령 하나로 배포하게 했다. 첫 실행이 키·비밀번호 없는 sudo를 준비하고, 이미지는 레지스트리 없이 SSH로 VM의 containerd에 넣는다. 실제 VM에 설치해 Let's Encrypt 와일드카드 인증서 발급, HTTP→HTTPS 이동, 콘솔 200을 밖에서 확인했다(25.3).
+
 ### 개발 프로세스
 - 단계별 문서(PRD → SPEC → PLAN → TASK)와 작업마다 맥락 없는 리뷰어를 두는 SDD 프로세스를 운영해, 라이브러리의 실제 동작과 설계 가정이 어긋나는 문제를 구현 전에 잡았다(8.1).
 
@@ -776,3 +781,26 @@ MongoDB 시기의 기록이다. 응답 규칙은 `api-workspace`로 그대로 �
 - **대가**: 상태와 키 계산이 한 겹 더 있다. 렌더 중 시계를 읽지 못해(lint) "이번 달"은 마운트·새로 고침 때 정하므로, 화면을 연 채 UTC 달이 바뀌면 새로 고침 전까지 새 달로 가는 다음 달 버튼이 꺼져 있다. 불러오는 중에 새로 고침을 끄면 누른 버튼이 꺼지며 초점이 사라져(21.3과 같은 문제) 새로 고침은 늘 켜 둔다.
 - **검증**: 처음 쓴 hook 테스트는 `act`가 effect까지 돌린 뒤를 봐서 키 비교를 빼도 통과했다(작업 리뷰가 찾음). 렌더마다 화면 상태를 모아 이동 뒤 어느 렌더에도 옛 달 값이 없는지 보는 테스트로 바꾸고, 키 비교를 빼면 실패함을 확인했다. 실제 k3d에서 응답을 늦춘 채 이전 달을 세 번 누르면 마지막 달만 보이고 옛 요청 2건이 취소됐다.
 
+
+## 25. 배포 (`deploy/app/`, `docs/deploy.md`)
+
+### 25.1 operator가 만드는 노트북 호스트에 HTTPS를 어떻게 붙이나 — 구현(로컬, Let's Encrypt 발급은 VM에서)
+- **문제**: 노트북 호스트는 workspace마다 다르다(`w{16진수}.{도메인}`). operator가 만드는 Ingress에 tls 절을 넣으면 템플릿·권한(Secret)이 늘고, 호스트마다 인증서를 받으면 첫 접속이 늦고 발급 한도에 걸린다.
+- **선택지**: 호스트마다 HTTP-01 인증서(sslip.io로 도메인 없이 가능) / Traefik 자체 ACME(인증서 저장용 볼륨이 따로 필요) / cert-manager DNS-01 와일드카드 한 장을 Traefik 기본 인증서(TLSStore `default`)로.
+- **결정**: cert-manager 와일드카드 + Traefik 기본 인증서. 콘솔 호스트와 `*.{노트북 도메인}`을 한 인증서에 넣는다. operator 코드는 바꾸지 않고 URL 설정(`WORKSPACE_URL_SCHEME=https`, 포트 빈 값)만 바꾼다. HTTP는 k3s Traefik 차트 값(HelmChartConfig)으로 HTTPS로 넘긴다.
+- **대가**: 보유 도메인과 DNS API(Cloudflare 토큰)가 필요하다. cert-manager Pod 셋(약 60MiB)이 는다. 모든 노트북이 한 상위 도메인을 같이 써서 유저끼리의 cookie tossing은 남는다(`docs/deploy.md` "유저에게 열기 전에 남은 것").
+- **검증**: 로컬 k3d에서 발급자만 자체 서명으로 바꾼 같은 `tls.yaml`로, tls 절 없는 노트북 Ingress가 와일드카드 인증서로 HTTPS 200, 커널 WebSocket 101을 내고 콘솔 HTTP가 301로 HTTPS에 넘어감을 확인했다. Let's Encrypt 발급 자체는 VM에서 확인한다.
+
+### 25.2 DB보다 먼저 뜬 operator가 끝난다 — 구현
+- **문제**: 처음 설치하자 operator가 4번 재시작했다. 설계대로 시작할 때 DB 연결을 확인하고 실패하면 끝나는데, PostgreSQL보다 먼저 떴다. 스스로 회복하지만 재시작 백오프(최대 5분)만큼 늦고, VM 재부팅 때마다 되풀이된다. 백업 Job도 첫 시도가 1초 만에 거절됐다. 새 Pod의 IP가 NetworkPolicy 허용에 반영되기 전이었다.
+- **선택지**: 재시작에 맡김 / operator가 DB를 기다리며 다시 시도(설정 오류도 기다리게 됨) / initContainer가 `pg_isready`로 기다림.
+- **결정**: API·operator 앞에 `pg_isready` initContainer, 백업은 스크립트 처음에 같은 기다림과 실패 시 `.part` 파일 지우기. operator의 "연결 실패면 끝낸다"는 그대로 둔다(기다린 뒤에도 실패하면 설정 오류다).
+- **대가**: Pod마다 initContainer 하나(postgres 이미지, 이미 노드에 있다).
+- **검증**: PostgreSQL을 0으로 줄이고 API·operator를 다시 띄우면 둘 다 Init 단계에서 기다리고, PostgreSQL을 올리자 재시작 0으로 떴다. 백업 Job은 고친 뒤 재시도 0으로 끝났다.
+
+### 25.3 이미지를 VM에 어떻게 넣나: 레지스트리 없이 직접 — 구현
+- **문제**: 배포 대상은 VM 한 대다. 레지스트리(GHCR)를 쓰면 로그인, 패키지 공개 전환(비공개면 클러스터에 pull Secret), 저장 한도·요금을 따로 챙겨야 한다. 처음 VM은 비밀번호 SSH만 되어 스크립트가 접속·sudo를 할 수 없었다.
+- **선택지**: GHCR에 올리고 VM이 받기 / VM 안에서 직접 빌드(소스 복사, VM에 빌드 도구) / 맥에서 linux/amd64로 빌드해 `docker save | ssh | k3s ctr images import`.
+- **결정**: 맥에서 빌드해 SSH로 넣는다. 태그는 커밋 해시이고, VM에 같은 태그가 있으면 건너뛴다. `backend/`·`console/`에 커밋하지 않은 변경이 있으면 멈춰 태그와 커밋을 잇는다. 첫 실행(`deploy/prod.sh init`)이 SSH 키·별칭과 비밀번호 없는 sudo(`visudo`로 확인한 뒤 넣음)를 준비한다.
+- **대가**: 바뀐 층만이 아니라 이미지 전체(수백 MB)를 매번 보낸다. VM을 다시 만들면 레지스트리에서 받지 못하고 다시 배포해야 한다. 디스크가 차면 kubelet이 쓰지 않는 이미지를 지워, 그때는 다시 실행해야 한다. buildx 기본 provenance가 이미지 목록에 빠진 층을 남겨 `ctr import`가 실패할 수 있어 끈다.
+- **검증**: 로컬 k3d 노드(k3s containerd)에 같은 명령으로 넣고 이름 조회가 됨을 확인했다. 실제 VM에서 `deploy/prod.sh release` 한 번으로 설치가 끝났고, 밖에서 인증서(`k8slabs.cloud`, `*.ws.k8slabs.cloud`, Let's Encrypt), HTTP 308 → HTTPS, 콘솔 200, API 401을 확인했다. VM에서 가입부터 노트북 열기까지는 아직 확인하지 않았다.

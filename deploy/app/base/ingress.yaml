@@ -1,0 +1,26 @@
+# 콘솔과 API는 같은 호스트에서 경로로 나눈다(같은 출처, CORS 없음). 호스트는 overlay가 정한다.
+# tls 절은 두지 않는다: HTTPS는 Traefik 기본 인증서(TLSStore default)가 맡는다(overlays/prod/tls.yaml).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: console
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: CONSOLE_HOST
+      http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: api
+                port:
+                  name: http
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: console
+                port:
+                  name: http

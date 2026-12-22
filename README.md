@@ -14,7 +14,7 @@
 |:---:|---|
 | 기간 · 인원 | 2026.12.09 ~ 진행 중 · 1인 |
 | 담당 | 설계, 백엔드(API · operator), 프론트(콘솔), 클러스터 구성 전체 |
-| 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md)) · 클라우드 배포 진행 중 |
+| 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md)) · 엘리스 클라우드 VM(k3s)에 HTTPS로 배포([`deploy.md`](docs/deploy.md)) |
 | 개발 방식 | SDD(Spec-Driven Development): 기능마다 문서로 먼저 합의한 뒤 구현.<br>**직접 만들고 관리하는 Claude Code 스킬 모음**인 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을 `.claude/` 서브모듈로 붙여 진행.<br>이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영 |
 
 ## 🧭 개발 흐름과 문서
@@ -65,6 +65,12 @@ stateDiagram-v2
     Running --> Failed
     Failed --> Pending: 원인 해소
 ```
+
+### ④ 배포 구조
+엘리스 클라우드 VM 한 대의 k3s에 올립니다. 와일드카드 인증서(`*.ws.k8slabs.cloud`) 한 장으로<br>
+workspace마다 새로 생기는 노트북 주소를 operator 수정 없이 HTTPS로 엽니다. 배포는 맥에서 `deploy/prod.sh release` 하나입니다([`deploy.md`](docs/deploy.md)).
+
+![배포 구조](docs/architecture/06-deployment.png)
 
 ## 🗄 데이터 모델 (PostgreSQL)
 
@@ -127,7 +133,7 @@ erDiagram
 ├── backend/                 # API + operator (같은 코드, 엔트리포인트만 다름)
 │   └── src/                 # routers · services · repository · models · operators(kopf)
 ├── console/                 # React 콘솔: pages → hooks → lib / data
-├── deploy/                  # CRD · RBAC · 로컬 k3d 설치 스크립트
+├── deploy/                  # CRD · RBAC · 배포 매니페스트(kustomize) · 설치 스크립트
 ├── docs/
 │   ├── overview.md          # 설계 개요: 범위, 핵심 결정과 이유, 아키텍처, 데이터 모델
 │   ├── roadmap.md           # 로드맵: 단계별 기능 순서와 진행

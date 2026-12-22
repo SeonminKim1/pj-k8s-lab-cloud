@@ -1,0 +1,60 @@
+# HTTPS. cert-manager가 Let's Encrypt DNS-01(Cloudflare)로 콘솔 호스트와 노트북 와일드카드를 한 인증서로 받고,
+# Traefik이 그 인증서를 기본 인증서(TLSStore default)로 쓴다. 그래서 operator가 만드는 노트북 Ingress에
+# tls 절을 넣지 않아도 모든 호스트가 HTTPS로 열린다. HTTP는 HTTPS로 넘긴다.
+# Cloudflare API 토큰 Secret(cert-manager/cloudflare-api-token)은 deploy/install.sh가 만든다.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt
+spec:
+  acme:
+    server: https://acme-v02.api.letsencrypt.org/directory
+    email: yubi5050@naver.com
+    privateKeySecretRef:
+      name: letsencrypt-account
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: k8slab-tls
+  namespace: kube-system # Traefik과 같은 네임스페이스(TLSStore는 자기 네임스페이스의 Secret만 읽는다)
+spec:
+  secretName: k8slab-tls
+  issuerRef:
+    kind: ClusterIssuer
+    name: letsencrypt
+  dnsNames:
+    - k8slabs.cloud # 콘솔(Ingress 호스트와 같게)
+    - "*.ws.k8slabs.cloud" # 노트북(*.{WORKSPACE_HOST_DOMAIN})
+---
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: kube-system
+spec:
+  defaultCertificate:
+    secretName: k8slab-tls
+---
+# k3s가 설치한 Traefik 차트 값 덮어쓰기: HTTP(80) 요청을 HTTPS로 영구 이동.
+apiVersion: helm.cattle.io/v1
+kind: HelmChartConfig
+metadata:
+  name: traefik
+  namespace: kube-system
+spec:
+  valuesContent: |-
+    ports:
+      web:
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true
