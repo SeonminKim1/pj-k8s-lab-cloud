@@ -15,6 +15,8 @@
 - ✔ T5 완료 — `UsageMonthNav`(버튼 3개 `Button` `secondary` `sm`, 제목 24px), `UsageDailyChart`(색 props 3곳 삭제, `:global(.recharts-…)` 선택자로 막대·격자·hover·축 색, 흰 카드), `UsageSummary`(숫자 24px·숫자 폭, 금액 브랜드 색), `UsageTable`(흰 카드 표, 머리 `bg-muted`, 400px 이하 칸 여백 줄임), `UsagePage`(다시 시도 `Button`). 사용량 화면에 `aria-hidden` 추가 없음. 확인 명령 통과(테스트 734개), 기존 테스트 수정 없음. 가짜 API로 1280px·360px 확인. 리뷰 반영: hover 배경의 회색 테두리 없앰(`stroke: none`), 표 머리 배경이 둥근 모서리 밖으로 나오지 않게 모퉁이 칸을 둥글게. 유저 요청: 표 머리가 페이지 배경과 같은 색이라 `bg-muted`로
 - ▶ T6 시작 — 색 검사
 - ✔ T6 완료 — `scripts/noHardcodedColors.test.ts`. 테스트 환경이 jsdom이라 `import.meta.url`이 file URL이 아니어서 `import.meta.dirname`으로 `src/`를 찾는다. 주석은 지우고 검사한다. 이름 색은 CSS 선언의 값 자리에서만, 앞뒤가 이름 글자·`-`가 아닐 때만 찾는다(`white-space`, `var(--color-red)`, class 이름 `.white`·`:hover .green` 제외). 색 함수는 `rgb`·`hsl` 외에 `hwb`·`lab`·`lch`·`oklab`·`oklch`·`color(`도 막는다. 일부러 넣어 실패 확인: `UsagePage.module.css`의 `#fff`·`white`, `UsagePage.tsx`의 `#fff`, 빈 `.module.css` — 각각 파일과 값을 보이며 실패, 되돌린 뒤 통과. 확인 명령 통과(테스트 737개). 리뷰 반영: 선택자 안 class 이름(`:hover .green`)을 이름 색으로 잡지 않게. 리뷰의 나머지 nit(TSX 이름 색, `.ts` 파일, 문자열 안 `/*`·`//`, `#add` 같은 16진수 모양 id)은 지금 코드에 해당하는 곳이 없고 계획 범위라 두었다
+- ▶ T7 시작 — 브라우저 확인
+- ✔ T7 완료 — 아래 "브라우저 확인". 찾아서 고친 것: 지금 화면 메뉴에 마우스를 올리면 브랜드 색이 글자색으로 바뀌었다(`AppHeader.module.css`의 hover를 지금 화면이 아닌 링크에만). 확인 명령 통과(테스트 737개)
 
 ## spec과 달라진 점
 - 목록 카드의 배치를 SPEC보다 더 바꿨다(유저 요청, spec.md 목록 행 반영). 요소 순서와 동작은 그대로다.
@@ -35,3 +37,21 @@
 - 대화상자 닫기(×)는 `className`으로 Button의 크기(폭·높이·안쪽 여백·글자 크기)를 덮는 유일한 예외다. `.head .close`로 우선순위를 높여 CSS 묶음 순서에 기대지 않는다. 같은 경우가 또 생기면 Button에 아이콘 전용 크기를 둔다.
 - 알림 닫기 버튼은 `ghost`라 글자색이 알림 문구 색이 아니라 `--color-text-sub`다(두 알림 배경 위 대비 약 4.6). SPEC은 종류만 정해 그대로 둔다.
 - T1 뒤 T2 전까지 입력칸 글자가 14px이다(`TextField`가 `font: inherit`). T2에서 16px로 정한다.
+
+## 브라우저 확인
+
+헤드리스 Chromium(앞 기능과 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d·로컬 PostgreSQL을 확인했다. 스크립트와 스크린숏은 저장소 밖(`/tmp/shots/t7/`의 `t7.mjs`·`t7b.mjs`·`t7c.mjs`, `01`~`12-*.png`)에 두었다. 사용량 차트·표는 새 유저라 값이 없어, T5에서 가짜 API로 찍은 화면으로 확인했다.
+
+| 확인 | 결과 |
+|---|---|
+| 가입 빈 제출 | 이메일 칸 빨간 테두리와 에러 문구 |
+| 로그인 실패(360px) | 빨간 알림 상자, 초점은 비밀번호 칸(브랜드 초점 테두리) |
+| 목록 | 빈 목록 → 준비 중 → 실행 중(브랜드 테두리·왼쪽 선) → 중지 중(회전 표시, 열기 꺼짐) → 중지됨. 버튼 종류는 SPEC 표대로 |
+| 만들기 대화상자 | 잘못된 이름(`Bad_Name`)이면 서버 400 문구와 빨간 테두리, 크기 선택 카드, 정상 이름으로 만들어짐 |
+| 키보드 | Tab으로 카드 버튼에 브랜드 초점 테두리 |
+| 움직임 줄이기 | 중지 중 배지의 회전 애니메이션이 `reduce`에서 `none` |
+| 360px | 목록·대화상자·사용량·로그인이 가로 스크롤 없이 보임 |
+| 콘솔 | 에러·경고 없음(의도한 400 잘못된 이름, 401 틀린 비밀번호 요청 로그만) |
+| `npm run preview` | 로그인 화면에서 woff2 4개, 목록·사용량까지 10개(빌드의 92개 중 쓰는 글자만). 콘솔 에러 없음 |
+| 빌드 크기 | 첫 JS 298.47kB(gzip 94.94kB, T1 전과 같음), 첫 CSS 61.14kB(gzip 18.18kB, 대부분 `@font-face`) |
+
