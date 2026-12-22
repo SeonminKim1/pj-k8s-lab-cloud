@@ -17,6 +17,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-text` | `#17201e` | 본문 | 16.64 |
 | `--color-text-sub` | `#636d6a` | 보조 글자(설명, 표 머리, 안내) | 5.35 (`--color-bg-soft` 위 5.02) |
 | `--color-text-disabled` | `#9aa19e` | 꺼진 버튼 글자 | 대비 예외(꺼진 요소) |
+| `--color-text-on-brand` | `#ffffff` | 주 버튼·위험 버튼(채움) 글자 | 브랜드 위 6.41, 위험 위 6.54 |
 | `--color-bg` | `#ffffff` | 카드, 머리글, 입력칸 | |
 | `--color-bg-soft` | `#f7f8f6` | 페이지 배경, 표 머리 | |
 | `--color-bg-muted` | `#eef0ee` | 중지됨·삭제 중·알 수 없음 배지 배경 | |
@@ -34,8 +35,8 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 간격 | `--space-1` 4px, `--space-2` 8px, `--space-3` 12px, `--space-4` 16px, `--space-5` 24px, `--space-6` 32px |
 | 모서리 | `--radius-sm` 6px(배지, 작은 버튼), `--radius-md` 8px(버튼, 입력칸), `--radius-lg` 12px(카드, 대화상자), `--radius-full` 999px |
 | 글자 크기 | `--text-xs` 12px, `--text-sm` 13px, `--text-md` 14px(본문 기본), `--text-lg` 16px, `--text-xl` 20px, `--text-2xl` 24px(페이지 제목) |
-| 그림자 | `--shadow-overlay`(대화상자), `--shadow-card`(필요한 카드만, 아주 옅게) |
-| 초점 | `--focus-ring`: `2px solid var(--color-brand)`, 바깥 여백 2px |
+| 그림자 | `--shadow-overlay` `0 20px 50px`(대화상자), `--shadow-card` `0 1px 2px`(필요한 카드만). 색은 글자색 계열의 25%·4% 투명도 |
+| 초점 | `--focus-ring`: `2px solid var(--color-brand)`, `--focus-ring-offset`: 2px |
 | 글꼴 | `--font-sans`: Pretendard Variable → Pretendard → 시스템 글꼴 순서 |
 
 - 본문 기본 글자 크기는 14px다(지금은 브라우저 기본 16px). 콘솔은 정보가 많아 한 화면에 더 담는다. 입력칸 글자는 16px로 둔다(iOS Safari가 16px 미만 입력칸에 초점이 가면 화면을 확대한다).
