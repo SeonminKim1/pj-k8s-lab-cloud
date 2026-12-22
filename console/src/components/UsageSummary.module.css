@@ -1,0 +1,40 @@
+.summary {
+  margin-bottom: 20px;
+  padding: 16px;
+  border: 1px solid #e1e4e8;
+  border-radius: 12px;
+  background: #fff;
+}
+
+.heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+
+.values dt {
+  color: #444c58;
+  font-size: 0.875rem;
+}
+
+.values dd {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.amount {
+  font-variant-numeric: tabular-nums;
+}
+
+.note {
+  margin: 12px 0 0;
+  color: #57606a;
+  font-size: 0.8125rem;
+}

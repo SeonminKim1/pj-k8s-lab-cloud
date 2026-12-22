@@ -5,13 +5,13 @@
 ## 현재 상태 (2026-12-22)
 | 구분 | 완료 | 남음 |
 |---|---|---|
-| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing | 7 console, 8 배포 |
-| Tier 1 기능 | 24 / 25 (96%) | 1개 + 배포 작업 4개 |
+| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포 |
+| Tier 1 기능 | 25 / 25 (100%) | 배포 작업 4개 |
 | Tier 2 | 0 / 6 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(공통 머리글, 상태 폴링, 열기·중지·시작·삭제), 크기 프리셋 목록 API(사양·단가), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자).
-- **안 된 것**: 사용량 화면, 배포.
-- **다음**: `ui-usage`.
+- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(공통 머리글, 상태 폴링, 열기·중지·시작·삭제), 크기 프리셋 목록 API(사양·단가), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩).
+- **안 된 것**: 배포.
+- **다음**: 8 배포(`docs/deploy.md`, 매니페스트, README, 시연 동영상).
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -75,14 +75,14 @@
 | [x] | `component-billing-daily` | 구간을 UTC 날짜 경계로 잘라 daily_usage에 (workspace, 날짜) 단위로 upsert. 열린 구간은 마지막 확인 시각까지 잠정. 재실행해도 결과가 같음 | operator 안 주기 태스크로 구동. 금액은 정수 원본 `price_ms`, 반영 여부는 `usage_segments.aggregated_at` |
 | [x] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | 월 선택(`month`, UTC), workspace별 합계(첫·마지막 날짜로 구분), 금액은 문자열 `Decimal`. 합계마다 한 번만 반올림 |
 
-### 7 console
+### 7 console — 완료
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [x] | `ui-login` | 가입·로그인, 토큰 보관(`localStorage`), 401이면 원래 경로와 함께 로그인 화면, 로그인 필요 라우트 | 다음 화면은 `RequireAuth` 아래에 두고 `useAuthFailure`를 쓴다(`docs/019-ui-login/spec.md` "다른 기능에 넘기는 규칙") |
 | [x] | `ui-workspace-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | 폴링 주기가 곧 apiserver 부하다(`docs/design-notes.md` 11.2). 새 화면은 `ConsoleLayoutPage` 아래에 두고, 생성 뒤 목록 갱신은 `useWorkspaceList`의 폴링에 맡긴다 |
 | [x] | `api-workspace-sizes` | `GET /api/v1/workspace-sizes`. 크기별 사양(밀리코어·바이트 정수)과 시간당 단가, 기본 크기. 값은 `SIZE_PRESETS`·`UNIT_PRICES`를 그대로 읽는다 | `ui-workspace-create`가 가격을 보고 고르게 하려고 먼저 한다(2026-12-21 결정) |
 | [x] | `ui-workspace-create` | 노트북 만들기(크기 선택) → 준비 중 → "열기" 활성화 | 목록 화면의 "만들기" 버튼으로 여는 대화상자(열 때만 마운트하는 별도 page). 크기 선택지는 `api-workspace-sizes`로 그린다. 처리 중 닫기·결과 모름은 목록을 다시 읽는다 |
-| [ ] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | |
+| [x] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | 월 선택은 URL `?month=`(UTC). 차트는 recharts로 그리고 사용량 화면만 지연 로딩(`docs/design-notes.md` 24.1). 금액은 문자열 그대로 보인다 |
 
 ### 8 배포 (기능 아님)
 - [ ] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리. 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")

@@ -1,0 +1,61 @@
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 16px;
+}
+
+.title {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+/* 프로그램으로 옮긴 초점(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}
+
+/* 화면 읽기 도구에만 읽히는 영역(제목이 이미 보인다). */
+.announce {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.button {
+  padding: 6px 12px;
+  border: 1px solid #c8cdd5;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.button:disabled {
+  color: #8c959f;
+  cursor: not-allowed;
+}
+
+.button:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}

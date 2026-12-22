@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './App';
 import { getMe, login } from './data/authRepository';
 import { sessionRepository } from './data/sessionRepository';
+import { getUsage } from './data/usageRepository';
 import { listWorkspaces } from './data/workspaceRepository';
 
 // 실제 네트워크·저장소에 붙지 않는다.
@@ -25,7 +26,10 @@ vi.mock('./data/workspaceRepository', () => ({
   createWorkspace: vi.fn(),
 }));
 
+vi.mock('./data/usageRepository', () => ({ getUsage: vi.fn() }));
+
 const readMock = vi.mocked(sessionRepository.read);
+const getUsageMock = vi.mocked(getUsage);
 const getMeMock = vi.mocked(getMe);
 const listMock = vi.mocked(listWorkspaces);
 const session = { accessToken: 'tok', expiresAt: Date.now() + 60_000 };
@@ -124,5 +128,32 @@ describe('App 라우트 접근 제한', () => {
     renderAt('/nowhere');
     // /로 간 뒤 로그인 안 했으므로 다시 /login
     expect(window.location.pathname).toBe('/login');
+  });
+});
+
+describe('App 사용량 화면', () => {
+  it('머리글 링크로 /usage에 가면 지연 로딩한 사용량 화면을 보인다', async () => {
+    readMock.mockReturnValue(session);
+    getMeMock.mockReturnValue(new Promise(() => {}));
+    getUsageMock.mockReturnValue(new Promise(() => {}));
+    renderAt('/');
+    expect(listHeading()).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('link', { name: '사용량' }));
+    expect(window.location.pathname).toBe('/usage');
+    expect(
+      await screen.findByRole('heading', { level: 1, name: '사용량' }),
+    ).toBeInTheDocument();
+    expect(getUsageMock).toHaveBeenCalledWith(
+      expect.objectContaining({ token: 'tok', month: null }),
+    );
+    await userEvent.click(screen.getByRole('link', { name: 'Workspace' }));
+    expect(listHeading()).toBeInTheDocument();
+  });
+
+  it('로그인 안 했으면 /usage에서 원래 주소와 함께 /login으로 간다', () => {
+    readMock.mockReturnValue(null);
+    renderAt('/usage?month=2026-11');
+    expect(window.location.pathname).toBe('/login');
+    expect(getUsageMock).not.toHaveBeenCalled();
   });
 });

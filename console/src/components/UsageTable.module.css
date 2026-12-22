@@ -1,0 +1,57 @@
+.heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.details {
+  margin-bottom: 20px;
+}
+
+.summary {
+  margin-bottom: 8px;
+  color: #2f6fed;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.summary:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}
+
+/* 360px에서도 가로 스크롤 없이 칸 안에서 줄바꿈한다. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid #e1e4e8;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: #444c58;
+  font-weight: 600;
+}
+
+.table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* 짧은 이름이 한 글자씩 끊기지 않게 최소 폭을 두고, 긴 이름만 아무 데서나 끊는다. */
+.name {
+  min-width: 5em;
+  overflow-wrap: anywhere;
+}
+
+/* "12월 11일"이 "11"과 "일" 사이에서 끊기지 않게 한국어 낱말 단위로만 끊는다. */
+.period {
+  word-break: keep-all;
+}
