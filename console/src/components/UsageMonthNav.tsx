@@ -1,4 +1,5 @@
 import { useRef, type ReactElement, type Ref } from 'react';
+import { Button } from './Button';
 import { formatMonthTitle } from '../lib/usageMonth';
 import type { UsageMonth } from '../types/usage';
 import styles from './UsageMonthNav.module.css';
@@ -44,18 +45,11 @@ export function UsageMonthNav({
         {month === null ? '' : title}
       </p>
       <div className={styles.buttons}>
-        <button
-          ref={prevRef}
-          type="button"
-          className={styles.button}
-          onClick={onPrev}
-          disabled={!canGoPrev}
-        >
+        <Button ref={prevRef} size="sm" onClick={onPrev} disabled={!canGoPrev}>
           이전 달
-        </button>
-        <button
-          type="button"
-          className={styles.button}
+        </Button>
+        <Button
+          size="sm"
           onClick={() => {
             // 누를 때 정한다. 렌더 뒤 결과로 정하면 달이 바뀌지 않은 누름의 표시가 남는다.
             if (nextIsLast) prevRef.current?.focus();
@@ -64,10 +58,10 @@ export function UsageMonthNav({
           disabled={!canGoNext}
         >
           다음 달
-        </button>
-        <button type="button" className={styles.button} onClick={onReload}>
+        </Button>
+        <Button size="sm" onClick={onReload}>
           새로 고침
-        </button>
+        </Button>
       </div>
     </div>
   );

@@ -112,7 +112,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 알림(`NoticeBar`) | `info`는 `--color-brand-weak` 배경·`--color-brand-hover` 글자, `error`는 `--color-danger-bg` 배경·`--color-danger` 글자 |
 | 목록 | 제목 `--text-2xl`. 카드: 흰 배경, `--radius-lg`, 이름 굵게, 실패 사유 `--color-danger`, 만든 시각 숫자 폭 맞춤 |
 | 만들기 대화상자 | `--radius-lg`, `--shadow-overlay`, 뒤 배경 `--color-overlay`. 크기 선택지는 카드 모양 라디오: 고르면 테두리 `--color-brand`, 배경 `--color-brand-weak`. 선택지 안은 이름(위)·사양(아래)을 왼쪽, 가격(굵게)을 오른쪽 끝에 두어 선택지끼리 위치를 맞춘다. 과금 안내는 `--color-bg-soft` 상자, 취소·만들기 줄은 위에 구분선 |
-| 사용량 | 합계 카드 숫자 크게·숫자 폭 맞춤, 표 머리 `--color-bg-soft`, 차트 막대 `--color-brand`, 격자선 `--color-line`, 막대 hover 배경 `--color-brand-weak` |
+| 사용량 | 달 제목 24px. 합계 카드 숫자 크게(24px)·숫자 폭 맞춤, 금액은 `--color-brand`. 차트는 흰 카드 안: 막대 `--color-brand`, 격자선 `--color-line`, 막대 hover 배경 `--color-brand-weak`(색은 recharts props가 아니라 CSS로). 표는 흰 카드 모양, 머리 `--color-bg-muted`(페이지 배경 `bg-soft`와 구분), 이름 굵게, 400px 이하에서 칸 여백 줄임 |
 
 **사용량 화면의 장식**: 사용량 화면(달 이동 줄, 합계, 표, 버튼)에는 `aria-hidden` 장식을 더하지 않는다. 기존 테스트(`UsagePage.test.tsx`)가 `aria-hidden` 요소로 차트가 그려졌는지 판단한다. 머리글의 브랜드 표시는 사용량 page 밖(레이아웃)이라 해당하지 않는다.
 
