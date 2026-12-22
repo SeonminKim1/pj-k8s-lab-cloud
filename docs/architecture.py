@@ -1,97 +1,115 @@
-"""아키텍처 그림(docs/architecture/architecture.png)을 만든다.
+"""아키텍처 전체 그림(docs/architecture/architecture.png)을 가로형으로 그린다(Graphviz DOT, 아이콘은 diagrams 패키지).
 
-준비: graphviz(`brew install graphviz`), `pip install diagrams`, Jupyter 로고 PNG 한 장.
+준비: graphviz(`brew install graphviz`), `pip install diagrams`(아이콘만 씀), Jupyter 로고 PNG 한 장.
 실행: python docs/architecture.py docs/architecture/architecture <jupyter-logo.png>
+
+왼쪽에서 오른쪽으로: 유저 → ① 요청 → ② 원하는 상태(CR) → ③ 맞추기(operator) → ④ 유저 네임스페이스.
+위쪽은 제어 흐름, 아래쪽 줄(Traefik → Ingress)은 브라우저의 노트북 접속 경로다.
+색: 주황 = operator가 맞추는 흐름, 회색 = 요청·조회, 파랑 점선 = 노트북 접속.
 """
+import os
+import subprocess
 import sys
 
-from diagrams import Cluster, Diagram, Edge
-from diagrams.custom import Custom
-from diagrams.k8s.compute import Deploy
-from diagrams.k8s.controlplane import APIServer
-from diagrams.k8s.group import NS
-from diagrams.k8s.network import Ing, NetworkPolicy, SVC
-from diagrams.k8s.others import CRD
-from diagrams.k8s.podconfig import Secret
-
-from diagrams.k8s.rbac import RoleBinding
-from diagrams.k8s.storage import PVC
-from diagrams.k8s.clusterconfig import LimitRange, Quota
-from diagrams.onprem.client import Users
-from diagrams.onprem.database import PostgreSQL
-from diagrams.onprem.network import Traefik
-from diagrams.programming.framework import FastAPI, React
-from diagrams.programming.language import Python
+import diagrams
 
 OUT = sys.argv[1]
-JUPYTER = sys.argv[2]
+JUPYTER = os.path.abspath(sys.argv[2])
+RES = os.path.join(os.path.dirname(os.path.dirname(diagrams.__file__)), "resources")
 FONT = "Apple SD Gothic Neo"
-
-graph_attr = {"fontname": FONT, "fontsize": "22", "pad": "0.6", "nodesep": "0.7", "ranksep": "1.1", "splines": "spline"}
-node_attr = {"fontname": FONT, "fontsize": "13"}
-edge_attr = {"fontname": FONT, "fontsize": "11"}
-cluster = {"fontname": FONT, "fontsize": "14"}
-
-PLANNED = {"style": "dashed", "color": "gray50", "fontcolor": "gray40"}
+ORANGE, GRAY, BLUE = "#E8710A", "#5F6B7A", "#2F6FD6"
 
 
-def planned(label):
-    return Edge(label=label, **PLANNED)
+def node(name, label, path, size=56):
+    image = JUPYTER if path == "jupyter" else os.path.join(RES, path)
+    text = label.replace("\\n", "<BR/>")
+    return (f'{name} [shape=plaintext, label=<<TABLE BORDER="0" CELLSPACING="2" CELLPADDING="0">'
+            f'<TR><TD FIXEDSIZE="TRUE" WIDTH="{size}" HEIGHT="{size}"><IMG SRC="{image}" SCALE="TRUE"/></TD></TR>'
+            f'<TR><TD>{text}</TD></TR></TABLE>>];')
 
 
-with Diagram(
-    "k8s-lab-cloud — 멀티테넌트 JupyterLab 실습 플랫폼\n(실선: 구현 · 점선: 예정)",
-    filename=OUT, outformat="png", show=False, direction="LR",
-    graph_attr=graph_attr, node_attr=node_attr, edge_attr=edge_attr,
-):
-    users = Users("유저 (브라우저)")
+def cluster(name, label, color, body):
+    return (f'subgraph cluster_{name} {{ label="{label}"; style="rounded,filled"; fillcolor="{color}"; '
+            f'color="#C9D1DB"; margin=12; fontsize=15; labeljust=l;\n' + "\n".join(body) + "\n}")
 
-    with Cluster("엘리스 클라우드 VM 1대 · k3s  (로컬: k3d)", graph_attr={**cluster, "bgcolor": "#F7F9FC"}):
-        console = React("콘솔\nReact + TypeScript\n(예정)")
-        traefik = Traefik("Traefik Ingress")
 
-        with Cluster("API · 원하는 상태만 기록", graph_attr={**cluster, "bgcolor": "#EAF6F1"}):
-            api = FastAPI("FastAPI\nauth · workspace\nJWT · RBAC: CR + Secret get")
+def orange(extra=""):
+    return f'color="{ORANGE}", fontcolor="{ORANGE}", penwidth=2.2{extra}'
 
-        db = PostgreSQL("PostgreSQL\nusers\nusage_segments · daily_usage")
 
-        with Cluster("Control plane", graph_attr={**cluster, "bgcolor": "#EEF2FB"}):
-            apiserver = APIServer("kube-apiserver")
-            crd = CRD("CRD k8slab.io/v1alpha1\nTenant · Workspace")
+def blue(extra=""):
+    return f'color="{BLUE}", fontcolor="{BLUE}", style=dashed, penwidth=1.7{extra}'
 
-        with Cluster("operator · 클러스터를 원하는 상태로", graph_attr={**cluster, "bgcolor": "#FDF3E7"}):
-            operator = Python("operator (kopf)\n별도 프로세스 1개\nreconcile · daemon · finalizer")
 
-        with Cluster("namespace user-{유저 ID}  (Tenant마다)", graph_attr={**cluster, "bgcolor": "#FFFFFF"}):
-            with Cluster("Tenant 하위 리소스", graph_attr={**cluster, "bgcolor": "#F4F4F4"}):
-                ns = NS("Namespace")
-                quota = Quota("ResourceQuota\nCPU·메모리·개수 10")
-                limits = LimitRange("LimitRange")
-                netpol = NetworkPolicy("NetworkPolicy\nTraefik·operator만")
-                rb = RoleBinding("RoleBinding\nAPI: Secret get")
-            with Cluster("Workspace 하위 리소스 (ownerReferences)", graph_attr={**cluster, "bgcolor": "#F4F4F4"}):
-                pvc = PVC("PVC")
-                deploy = Deploy("Deployment\nreplicas 1 / 0")
-                svc = SVC("Service")
-                ing = Ing("Ingress\n(예정)")
-                secret = Secret("Secret\n노트북 토큰 (예정)")
-                nb = Custom("JupyterLab Pod", JUPYTER)
+lines = [
+    "digraph G {",
+    f'graph [rankdir=LR, fontname="{FONT}", fontsize=22, labelloc=t, pad=0.3, nodesep=0.3, ranksep=0.6, '
+    f'newrank=true, compound=true, splines=spline, label="k8s-lab-cloud — 멀티테넌트 JupyterLab 실습 플랫폼\\n "];',
+    f'node [fontname="{FONT}", fontsize=12];',
+    f'edge [fontname="{FONT}", fontsize=12, color="{GRAY}", fontcolor="{GRAY}", penwidth=1.5, arrowsize=0.8];',
+    node("users", "유저\\n(브라우저)", "onprem/client/users.png", 64),
+    cluster("k3s", "k3s 클러스터   (지금: 로컬 k3d · 클라우드 VM 배포 예정)", "#F7F9FC", [
+        cluster("req", "① 요청", "#FFFFFF", [
+            node("console", "콘솔\\nReact + TypeScript", "programming/framework/react.png"),
+            node("api", "API (FastAPI)\\nJWT 인증 · 입력 검증\\nCR만 쓰고 바로 응답", "programming/framework/fastapi.png"),
+        ]),
+        cluster("cr", "② 원하는 상태 (CR)", "#EEF2FB", [
+            node("apiserver", "kube-apiserver", "k8s/controlplane/api.png"),
+            node("crd", "Tenant · Workspace\\nspec / status", "k8s/others/crd.png"),
+        ]),
+        node("db", "PostgreSQL\\n유저 · 사용 구간 · 일 집계", "onprem/database/postgresql.png"),
+        cluster("op", "③ 맞추기", "#FDF3E7", [
+            node("operator", "operator (kopf)\\n별도 프로세스 1개\\nWatch + 60초 재확인", "programming/language/python.png"),
+        ]),
+        node("traefik", "Traefik\\nIngress 컨트롤러", "onprem/network/traefik.png"),
+        cluster("ns", "④ 유저 네임스페이스   user-{유저 ID}", "#FFFFFF", [
+            cluster("tn", "Tenant: 격리 (가입 시)", "#F2F4F7", [
+                node("quota", "ResourceQuota ×2\\n실행 한도 · 개수 10", "k8s/clusterconfig/quota.png"),
+                node("limits", "LimitRange", "k8s/clusterconfig/limits.png"),
+                node("netpol", "NetworkPolicy\\nTraefik · operator만", "k8s/network/netpol.png"),
+                node("rb", "RoleBinding\\nAPI: Secret get", "k8s/rbac/rb.png"),
+            ]),
+            cluster("ws", "Workspace: 실습 환경 (ownerReferences)", "#F2F4F7", [
+                node("ing", "Ingress\\nworkspace별 URL", "k8s/network/ing.png"),
+                node("svc", "Service", "k8s/network/svc.png"),
+                node("pod", "JupyterLab Pod\\nreplicas 1 / 0", "jupyter"),
+                node("pvc", "PVC\\n작업 파일", "k8s/storage/pvc.png"),
+                node("secret", "Secret\\n노트북 토큰", "k8s/podconfig/secret.png"),
+            ]),
+        ]),
+    ]),
+    # 열(rank) 고정: 유저 | 콘솔·API·Traefik | apiserver·CRD·DB | operator | 네임스페이스 2열
+    "{rank=same; console; api; traefik;}",
+    "{rank=same; apiserver; crd; db;}",
+    "{rank=same; quota; netpol; ing; svc; secret;}",
+    "{rank=same; limits; rb; pod; pvc;}",
+    # 위아래 순서와 열 순서를 잡는 보이지 않는 선
+    "apiserver -> crd -> db [style=invis];",
+    "operator -> quota [style=invis];",
+    "quota -> netpol [style=invis]; limits -> rb [style=invis];",
+    "quota -> limits [style=invis]; netpol -> rb [style=invis];",
+    # 요청
+    "users -> console;",
+    'console -> api [xlabel="REST  "];',
+    'api -> apiserver [label="CR 생성 · 변경 · 삭제"];',
+    'api -> db [label="유저 · 사용량 조회"];',
+    # operator가 맞추는 흐름
+    f'apiserver -> operator [label="Watch", {orange()}];',
+    f'operator -> quota [label="Tenant 반영", {orange(", lhead=cluster_tn")}];',
+    f'operator -> ing [label="Workspace 반영", {orange(", lhead=cluster_ws")}];',
+    f'operator -> db [label="사용 구간 · 일 집계", {orange(", constraint=false")}];',
+    # 하위 리소스
+    "svc -> ing [dir=back];",
+    "svc -> pod;",
+    "secret -> pod [label=\"참조\"];",
+    "pvc -> pod [dir=none];",
+    # 노트북 접속 (아래쪽 줄)
+    f'users -> traefik [label="노트북 접속 (URL + 토큰)", {blue()}];',
+    f'traefik -> ing [{blue()}];',
+    "}",
+]
 
-    users >> Edge(label="HTTPS") >> console
-    console >> Edge(label="REST /api/v1 (JWT)") >> api
-    api >> Edge(label="users") >> db
-    api >> Edge(label="CR 생성 · spec 변경 · 삭제") >> apiserver
-    apiserver - crd
-    apiserver >> Edge(label="Watch", color="darkorange") >> operator
-    operator >> Edge(label="server-side apply · scale\nstatus 갱신", color="darkorange") >> apiserver
-    operator >> Edge(label="Tenant 반영 (멱등)", color="darkorange") >> ns
-    ns >> Edge(style="invis") >> quota >> Edge(style="invis") >> limits
-    ns >> Edge(style="invis") >> netpol >> Edge(style="invis") >> rb
-    operator >> Edge(label="Workspace 반영\nPVC·Deployment·Service", color="darkorange") >> deploy
-    operator >> planned("") >> secret
-    operator >> planned("사용 구간 열기·닫기") >> db
-    deploy >> nb
-    pvc - nb
-    svc >> nb
-    users >> planned("workspace URL") >> traefik >> planned("") >> ing >> planned("") >> svc
-    operator >> planned("") >> ing
+with open(OUT + ".dot", "w") as f:
+    f.write("\n".join(lines))
+subprocess.run(["dot", "-Tpng", "-Gdpi=110", OUT + ".dot", "-o", OUT + ".png"], check=True)
+os.remove(OUT + ".dot")

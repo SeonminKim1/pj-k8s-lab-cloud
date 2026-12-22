@@ -1,131 +1,140 @@
-# pj-k8s-lab-cloud
-JupyterLab 실습 환경을 만들어 브라우저로 바로 접속하고, 쓴 만큼 초 단위로 과금되며, 안 쓰면 자동으로 멈추는 멀티테넌트 플랫폼.
+# k8s-lab-cloud
 
-![아키텍처](docs/architecture/architecture.png)
+웹 콘솔에서 JupyterLab 실습 환경(workspace)을 만들어 브라우저로 바로 접속하고,<br>
+**실제로 쓸 수 있었던 시간만큼 초 단위로 과금**됩니다.<br>
+원하는 상태는 쿠버네티스 CR에 두고, 별도 프로세스인 operator가 클러스터를 그 상태로 맞춥니다.
 
-- 설계: `docs/overview.md` / 진행: `docs/roadmap.md` / 설계 고민: `docs/design-notes.md`
-- 개발 프로세스(SDD): `.claude/skills/sdd-feat/process.md` — 기능은 `/sdd-feat <기능 설명>`으로 진행
+![Python](https://img.shields.io/badge/Python-3.11-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-009688?logo=fastapi&logoColor=white)
+![Kubernetes](https://img.shields.io/badge/Kubernetes-k3s%20·%20CRD%20·%20kopf-326CE5?logo=kubernetes&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
+![React](https://img.shields.io/badge/React-19%20·%20TypeScript-61DAFB?logo=react&logoColor=black)
 
-```sh
-git submodule update --init   # .claude (ai-shared-dev-toolkit)
-```
-
-## backend
-API + operator. Python 3.11+, uv, PostgreSQL(유저), Kubernetes(k3s, CRD `k8slab.io/v1alpha1`).
-
-```sh
-# 처음 한 번: 로컬 DB 컨테이너
-docker run -d --name k8s-lab-postgres -e POSTGRES_USER=k8s_lab -e POSTGRES_PASSWORD=k8s_lab \
-  -e POSTGRES_DB=k8s_lab -p 127.0.0.1:5432:5432 postgres:17
-
-cd backend && uv sync
-cd backend && uv run alembic upgrade head            # 스키마 마이그레이션. API 기동 전에, 스키마가 바뀔 때마다
-export JWT_SECRET_KEY=$(openssl rand -hex 32)       # 필수. 없거나 32바이트 미만이면 기동 실패
-cd backend && uv run uvicorn src.main:app --reload   # → http://localhost:8000/docs
-cd backend && uv run ruff check . && uv run ruff format . && uv run pytest
-```
-
-- API는 기동할 때 스키마를 만들지 않고 PostgreSQL 연결만 확인한다. 마이그레이션 없이 띄우면 유저 요청이 500으로 실패한다.
-- 새 마이그레이션: `uv run alembic revision --autogenerate --rev-id 0002 -m "설명"` → op 확인 → `uv run ruff check --fix . && uv run ruff format .`
-
-**통합 테스트**: 동시성 규칙(개수 제한, 이름·이메일 중복), 마이그레이션, 가입·로그인 흐름은 실제 DB(위 PostgreSQL 컨테이너)로 확인한다. 기본 `pytest`에서는 빠진다.
-
-```sh
-cd backend && uv run pytest -m integration   # -m 없이 경로만 주면 모두 제외된다
-```
-
-- 테스트 전용 DB `k8s_lab_test`(PostgreSQL)를 쓰고 테스트마다 비운다. PostgreSQL 테스트 DB는 없으면 만들고, 세션마다 스키마를 지운 뒤 마이그레이션을 적용한다. 개발 DB(`k8s_lab`)는 건드리지 않는다(이름이 같으면 테스트가 실패한다).
-- 다른 서버를 쓰려면 `DATABASE_TEST_URL`을 지정한다.
-
-**로컬 클러스터(k3d)**: CRD(`Tenant`·`Workspace`)와 API·operator 서비스 계정 권한을 설치한다. k3d·kubectl·Docker가 필요하다.
-
-```sh
-deploy/k3d/install.sh                      # 클러스터 k8s-lab이 없으면 만들고 설치. 여러 번 실행해도 된다
-kubectl get k8slab -A                      # Tenant·Workspace 함께 보기
-cd backend && uv run pytest -m k8s         # 클러스터 테스트(CRD 검증, 권한, Quota 개수 제한, operator, NetworkPolicy, 사용 구간)
-```
-
-- CRD를 처음 설치하면 Quota 컨트롤러가 새 리소스를 알아챌 때까지 기다리느라 5분쯤 걸린다(그 전에는 workspace 생성이 거절된다). 노트북 이미지(약 580MB)도 모든 노드에 미리 받는다(처음 약 3분). 이미 설치돼 있으면 몇 초면 끝난다.
-- 노트북 접속은 호스트 8080 포트(k3d 로드밸런서 → Traefik)로 연다. 스크립트는 클러스터가 없을 때만 포트를 달므로, 8080 매핑이 없는 옛 클러스터는 `k3d cluster delete k8s-lab` 후 다시 만든다.
-- 컨텍스트가 `k3d-k8s-lab`이 아니면 스크립트와 클러스터 테스트 모두 멈춘다.
-- 클러스터 테스트는 `user-t*`·`t*-client` 네임스페이스, `t*` Tenant, `kube-system`·`k8slab-system`의 `t*` Pod만 만들고 지운다. NetworkPolicy 테스트는 처음 한 번 `busybox` 이미지를 받는다.
-- operator 테스트는 operator를 직접 띄운다. 로컬 operator를 켜 둔 채 돌리지 않는다(operator가 둘이 된다).
-- operator가 PostgreSQL 테스트 DB(`DATABASE_TEST_URL`, 통합 테스트와 같은 DB)에 붙으므로 클러스터 테스트에도 PostgreSQL이 떠 있어야 한다.
-
-**operator**: `Tenant`를 보고 유저 네임스페이스와 그 안의 Quota·LimitRange·NetworkPolicy·RoleBinding을 맞춘다. `Workspace`를 보고 PVC·Deployment·Service를 맞추고(`desiredState=Stopped`면 replicas 0) 상태(`Pending`/`Running`/`Stopped`/`Failed`)를 쓴다. 반영 결과로 PostgreSQL에 사용 구간(과금)을 열고 닫는다. API와 별도 프로세스이고 하나만 실행한다. 지금은 로컬에서 kubeconfig의 현재 컨텍스트로 돈다.
-
-```sh
-cd backend && uv run python -m kopf run --standalone --all-namespaces -m src.operators.main
-```
-
-- `kopf` 명령 대신 `python -m kopf`로 띄운다(`src`를 찾으려면 현재 폴더가 경로에 있어야 한다).
-- kopf가 `Tenant`·`Workspace`에 finalizer를 붙인다. operator가 꺼져 있으면 삭제가 operator가 돌아올 때까지 멈춘다. `Workspace`는 operator가 하위 리소스를 모두 지운 뒤에 사라진다.
-- 설정 값이 틀리면 시작하자마자 끝난다.
-
-| 환경 변수 | 기본값 | 설명 |
-|---|---|---|
-| `DATABASE_URL` | `postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab` | PostgreSQL 접속 URL(SQLAlchemy 형식). API·operator·`alembic`이 함께 쓴다. operator는 시작할 때 연결을 확인하고 실패하면 끝난다 |
-| `DATABASE_CONNECT_TIMEOUT_S` | `5` | PostgreSQL 연결을 맺는 최대 대기 시간(초, 2 미만은 2). 넘으면 기동·요청 실패 |
-| `DATABASE_STATEMENT_TIMEOUT_MS` | `5000` | API 쿼리 하나의 최대 실행 시간(ms). 넘으면 500. 마이그레이션에는 걸지 않는다 |
-| `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
-| `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
-| `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
-| `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API·operator는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |
-| `TENANT_QUOTA_CPU` | `2` | operator. 유저당 동시 실행 CPU 한도(Quota `requests.cpu`·`limits.cpu`, 쿠버네티스 수량) |
-| `TENANT_QUOTA_MEMORY` | `4Gi` | operator. 유저당 메모리 한도(Quota `requests.memory`·`limits.memory`) |
-| `TENANT_QUOTA_STORAGE` | `100Gi` | operator. 유저당 PVC 용량 합계 한도(Quota `requests.storage`) |
-| `TENANT_QUOTA_PVC` | `10` | operator. 유저당 PVC 개수 한도 |
-| `INGRESS_NAMESPACE` | `kube-system` | operator. 유저 Pod로 들어오는 트래픽을 허용할 Ingress 컨트롤러의 네임스페이스 |
-| `INGRESS_POD_LABEL` | `app.kubernetes.io/name=traefik` | operator. Ingress 컨트롤러 Pod 라벨(`키=값` 하나) |
-| `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`, `Running`·`Stopped`·`Failed`인 `Workspace`를 다시 맞추는 주기(초). `Workspace`의 spec 변경은 주기를 기다리지 않는다 |
-| `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초). `Workspace` 삭제 중 하위 리소스가 사라졌는지 다시 보는 간격이기도 하다 |
-| `OPERATOR_USAGE_SWEEP_INTERVAL_S` | `300` | operator. CR이 사라진 열린 사용 구간을 찾아 닫는 주기(초). 시작 때 한 번 바로 돈다. `OPERATOR_RECONCILE_INTERVAL_S`의 2배 이상이어야 한다 |
-| `OPERATOR_BILLING_INTERVAL_S` | `300` | operator. 사용 구간을 UTC 날짜별로 잘라 `daily_usage`에 반영하는 일 집계 주기(초). 시작 때 한 번 바로 돈다. 0보다 커야 한다 |
-| `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S` | `300` | operator. Pod가 노드에 배치되지 못한 채 이 시간(초)이 지나면 `Failed`(`unschedulable`). 0보다 커야 한다 |
-| `WORKSPACE_HOST_DOMAIN` | `127.0.0.1.sslip.io` | operator. 노트북 호스트 `w{16진수 16자}.{도메인}`의 뒤 부분(와일드카드 DNS). 소문자 DNS 이름, 200자 이하 |
-| `WORKSPACE_URL_SCHEME` | `http` | operator. `status.url`의 scheme(`http`·`https`). Ingress에 TLS를 넣지는 않는다 |
-| `WORKSPACE_URL_PORT` | `8080` | operator. `status.url`의 포트. 기본 포트(80·443)면 빈 값으로 둔다(값을 주면 URL에 `:443`처럼 붙는다) |
-
-| Method | Path | 설명 |
-|---|---|---|
-| POST | `/api/v1/auth/signup` | 가입. 그 유저의 `Tenant`도 만든다(실패해도 가입은 성공). 유저 정보만 돌려주고 토큰은 주지 않는다 |
-| POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급 |
-| GET | `/api/v1/users/me` | 내 정보 조회(Bearer 토큰 필요) |
-| POST | `/api/v1/workspaces` | workspace 생성(Bearer 토큰 필요). `Workspace` CR을 만들고 `pending`으로 바로 응답. 계정(`Tenant`)이 준비 전이면 400 |
-| GET | `/api/v1/workspaces` | 내 workspace 목록(Bearer 토큰 필요). 정리 중(`deleting`)까지 최신순으로, `status`로 거르기. 접속 URL(`url`)을 싣고 노트북 토큰은 싣지 않는다 |
-| GET | `/api/v1/workspaces/{name}` | 내 workspace 상세(Bearer 토큰 필요). 접속 URL과 노트북 토큰(`token`, 아직 없으면 null)을 싣고 `{url}lab?token={token}`으로 연다. 캐시 금지(`no-store`). 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
-| DELETE | `/api/v1/workspaces/{name}` | 내 workspace 삭제(Bearer 토큰 필요). CR을 Foreground로 지우고 본문 없이 204. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
-| POST | `/api/v1/workspaces/{name}/stop` | 내 workspace 중지(Bearer 토큰 필요). `desired_state`만 `stopped`로 바꾸고 200. Pod는 operator가 내리고 디스크는 남는다. 이미 `stopped`를 원하는 상태면 바꾸지 않고 200. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
-| POST | `/api/v1/workspaces/{name}/start` | 내 workspace 시작(Bearer 토큰 필요). `desired_state`만 `running`으로 바꾸고 200. Pod가 Ready가 되면 `running`. 그 밖은 중지와 같다 |
-| GET | `/api/v1/usage` | 내 사용량 조회(Bearer 토큰 필요). `month`(`YYYY-MM`, UTC, 생략하면 이번 달)의 일별(모든 날짜, 안 쓴 날은 0)·workspace별·월 합계. 금액은 원 단위 문자열(`"250.00"`), 합계마다 한 번만 반올림. 실행 중인 workspace의 최근 값은 몇 분 늦은 잠정 값 |
-| GET | `/api/v1/workspace-sizes` | 크기 프리셋 목록(Bearer 토큰 필요). 크기마다 사양(밀리코어·바이트 정수)과 지금 기준 시간당 단가(원), 생성의 기본 크기. 스토리지는 과금하지 않는다 |
-
-(기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/fastapi.md`)
-
-## console
-웹 콘솔. Node.js 20.19+ (또는 22.12+), npm.
-
-```sh
-cd console && npm install
-cd console && npm run dev   # → http://localhost:5173 (/api는 http://localhost:8000 백엔드로 넘긴다)
-cd console && npm run lint && npm run format && npm run typecheck && npm test
-cd console && npm run build && npm run preview
-```
-
-| 환경 변수 | 기본값 | 설명 |
-|---|---|---|
-
-(`VITE_` 접두사만 브라우저에 노출된다. 비밀 값은 넣지 않는다)
-
-- 콘솔과 API는 같은 출처다. 개발 서버(`npm run dev`, `npm run preview`)는 `/api`를 `http://localhost:8000`으로 넘기므로 백엔드를 먼저 띄운다. 백엔드가 꺼져 있으면 네트워크 오류 문구가 보인다.
-
-| 경로 | 설명 |
+| 항목 | 내용 |
 |---|---|
-| `/login` | 로그인. 로그인 상태면 `/`로 보낸다. 로그인이 필요한 화면에서 왔으면 로그인 뒤 그 화면으로 돌아간다 |
-| `/signup` | 가입(이메일, 비밀번호 8~128자, 비밀번호 확인). 가입하면 바로 로그인해 `/`로 간다 |
-| (공통 머리글) | 로그인 필요 화면 위. 제품 이름, 화면 링크(Workspace·사용량), 내 이메일(실패하면 "다시 시도"), 로그아웃. 토큰이 만료·거절되면 로그인 화면으로 보낸다 |
-| `/` | 내 workspace 목록(로그인 필요). 상태 배지·실패 사유·만든 시각, 열기(새 탭으로 JupyterLab)·중지·시작·삭제. 바뀌는 중인 항목이 있으면 5초, 없으면 30초마다 다시 불러오고, 탭이 숨으면 멈춘다 |
-| (만들기 대화상자) | 목록 제목 옆 "만들기"로 연다(경로 없음). 이름과 크기(사양·시간당 가격은 크기 목록 API 값)를 골라 notebook workspace를 만든다. 이름 형식은 서버가 판정해 이름 칸에 보인다. 만들면 닫히고 목록에 "준비 중"으로 보인다 |
-| `/usage` | 내 사용량(로그인 필요). 한 달(UTC)의 월 합계, 일별 금액 막대 차트(툴팁에 시간·금액), 날짜별 값 표, workspace별 합계. `?month=YYYY-MM`으로 지난 달을 보고 이전·다음 달로 옮긴다(이번 달 뒤로는 못 감). 폴링하지 않고 새로 고침으로 다시 읽는다. 차트(recharts)는 이 화면에 들어갈 때만 받는다 |
+| 주제 | 쿠버네티스 Operator로 만든 멀티테넌트 JupyterLab 실습 환경 플랫폼 |
+| 기간 · 인원 | 2026년 12월 · 1인 (API · operator · 콘솔 · 클러스터) |
+| 진행 · 배포 | 핵심 기능 25개 완료, 로컬 k3d 클러스터에서 검증 · 클라우드 배포 준비 중 |
+| 실행 | [개발 가이드](docs/development.md): PostgreSQL → k3d 클러스터 → API → operator → 콘솔 |
+| 개발 방식 | 문서 기반 SDD(Spec-Driven Development). 흐름과 문서는 아래 표<br>[`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat): 직접 만든 Claude Code 스킬. 기능 하나를 PRD → SPEC → PLAN → TASK → IMPLEMENT로 진행하고, 단계마다 문서를 확인받은 뒤 넘어간다 |
 
-(기능을 구현할 때마다 추가. 코드 규칙: `.claude/stacks/react.md`. 배포: 미정, 빌드 `npm run build` → `dist`)
+### 개발 흐름과 문서
+
+| 순서 · 기간 | 한 일 | 문서 |
+|---|---|---|
+| 1. 설계<br>12/9 · 1일 | 주제 · 범위, 핵심 결정과 이유, 아키텍처 · 데이터 모델을 먼저 정함 | [설계 개요](docs/overview.md) |
+| 2. 규칙<br>12/9 · 1일, 이후 계속 보완 | 서비스 요구사항(인증 · 격리 · 상태 · 과금 · 에러 코드)을 한 곳에 정리.<br>사람과 AI가 같은 규칙을 보고 작업 | [CLAUDE.md](CLAUDE.md) |
+| 3. 로드맵<br>12/9 · 1일 | 전체를 단계(기반 → CRD 전환 → 중지·시작 → 노트북 접속 → 과금 → 콘솔 → 배포)와<br>기능 25개로 나누고 순서를 정함 | [로드맵](docs/roadmap.md) |
+| 4. 기능 구현<br>12/10 ~ 12/22 · 약 2주 | `/sdd-feat`로 기능마다 PRD → SPEC → PLAN → TASK를 쓰고, TASK 단위로 구현 · 커밋.<br>독립 리뷰어(AI 서브에이전트)가 문서와 코드를 검토.<br>중간(12/16)에 원하는 상태를 MongoDB에서 CRD로 옮기는 방향 전환을 한 번 거침 | [기능 문서 예시: 사용량 API](docs/018-api-usage/) |
+| 5. 설계 기록<br>기능마다 | 기능을 마칠 때 어려웠던 문제를<br>문제 → 선택지 → 결정 → 대가 → 검증 순서로 남김 | [설계 고민 기록](docs/design-notes.md) |
+
+## ✨ 핵심 기능
+
+| 기능 | 내용 |
+|---|---|
+| **선언형 제어** | API는 CR(`Tenant`, `Workspace`)에 원하는 상태만 쓰고 바로 응답합니다.<br>operator가 하위 리소스를 맞추므로, 이벤트를 놓치거나 재시작해도 결국 일치합니다 |
+| **멀티테넌트 격리** | 가입하면 유저 전용 네임스페이스에 Quota · LimitRange · NetworkPolicy · RoleBinding이 생깁니다.<br>API에는 Pod를 직접 만들 권한이 없습니다 |
+| **과금** | Pod가 Ready인 구간만 초 단위로 기록하고, UTC 일 단위로 멱등 집계합니다.<br>금액은 정수(`단가 × 밀리초`)로 저장해 float 오차가 없습니다 |
+| **workspace** | 만들기 · 열기 · 중지 · 시작 · 삭제. 크기 프리셋 3종, 중지하면 replicas 0(디스크 유지).<br>유저당 10개 제한은 ResourceQuota가 원자적으로 지킵니다 |
+| **노트북 접속** | workspace별 URL과 토큰.<br>토큰은 Secret에만 두고, 상세 API로 소유자에게만 보입니다 |
+| **콘솔** | 가입 · 로그인, workspace 목록(상태 폴링) · 만들기, 월 사용량 차트 |
+
+## 🏗 아키텍처
+
+### 전체 구성
+API는 **원하는 상태(CR)만 기록**하고, operator가 클러스터를 그 상태로 맞춥니다.<br>
+PostgreSQL에는 유저와 과금 기록만 두고, workspace 목록 · 상태는 CR이 원본입니다.
+
+![전체 구성](docs/architecture/01-overview.png)
+
+### workspace 생성 흐름
+API는 CR을 쓰고 바로 `pending`으로 응답합니다.<br>
+operator가 Watch(+ 60초 재확인)로 받아 하위 리소스를 server-side apply하고,<br>
+Pod가 Ready가 되면 status를 `Running`으로 바꿉니다.
+
+![선언형 제어](docs/architecture/02-declarative-flow.png)
+
+### workspace 상태
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> Pending: 생성
+    Pending --> Running: Pod Ready (과금 시작)
+    Running --> Stopped: 중지
+    Stopped --> Pending: 시작
+    Running --> Pending: Ready 잃음
+    Pending --> Failed: 한도 초과 등
+    Failed --> Pending: 원인 해소
+```
+
+## 🗄 데이터 모델 (PostgreSQL)
+
+```mermaid
+erDiagram
+    direction LR
+    users ||..o{ usage_segments : "owner_id"
+    usage_segments }o..o{ daily_usage : "일 집계"
+    users {
+        string id PK
+        string email UK
+        string password_hash
+    }
+    usage_segments {
+        bigint id PK
+        string workspace_uid
+        int unit_price "단가 스냅샷"
+        timestamp started_at "Ready 시각"
+        timestamp ended_at "열린 구간은 NULL"
+    }
+    daily_usage {
+        string workspace_uid PK
+        date usage_date PK
+        bigint usage_ms
+        bigint price_ms "정수 금액 원본"
+    }
+```
+
+## 💡 기술적 고민
+
+중요한 것부터 적었습니다. 전체는 [설계 고민 기록](docs/design-notes.md)에 있습니다.
+
+| 문제 | 해결 · 검증 |
+|---|---|
+| 개수 한도가 가끔 뚫려<br>11번째 생성이 통과 | 한 Quota의 개수가 PVC · Pod 삭제 때 낮게 다시 세어지는 것을 찾아 개수 전용 Quota로 분리.<br>재현 6번 중 4번 → 0번 |
+| `kubectl delete`에서 GC와 finalizer가<br>서로를 기다려 멈춤 | operator가 소유 uid와 precondition으로 직접 삭제.<br>두 삭제 방식 모두 클러스터 테스트로 확인 |
+| 과금 구간이 operator<br>관찰 주기만큼 어긋남 | 시작은 Pod의 Ready 전이 시각,<br>끝을 모르면 마지막 확인 시각으로 닫음(덜 청구하는 쪽) |
+| 가입(DB)과 `Tenant` CR 생성을<br>한 트랜잭션으로 묶을 수 없음 | 가입은 성공시키고, workspace 생성 때 멱등으로 보정.<br>클러스터가 닿지 않아도 가입이 1.07초에 끝남 |
+| 중지 요청이 operator<br>반복 주기(60초)를 기다림 | 객체별 daemon을 event handler가 깨우게 해<br>반영 0.2초 |
+
+## ✅ 테스트 및 검증
+
+백엔드 약 1,150개(실제 PostgreSQL · k3d 클러스터 통합 테스트 약 150개 포함), 콘솔(프론트엔드) 약 700개의 자동화 테스트를 구축했습니다.
+
+| 검증 대상 | 무엇을 확인했나 (검증 시나리오 → 방어 로직 확인) |
+|---|---|
+| **동시성** | 다수 요청이 동시에 리소스 생성 및 가입을 시도하는 경합(Race Condition) 상황 테스트<br>→ 생성 개수 한도 초과 차단 및 이름 · 이메일 중복 방지 정합성 확인 |
+| **권한 · 격리** | 서비스 계정(SA) 가장으로 API 호출, 출처 Pod별 인바운드/아웃바운드 패킷 전송 테스트<br>→ 타 사용자 Secret · Pod 접근 원천 차단 및 NetworkPolicy 격리 방어 로직 확인 |
+| **Operator** | 실제 Operator 구동 환경에서 생성 · 중지 · 삭제, 장애 복구, 수동 임의 변경(Drift) 유발<br>→ 미반영 상태 자동 복구(Self-healing) 및 선언된 스펙으로 강제 원복 확인 |
+| **과금 정산** | 구간 열기 · 닫기, 자정 등 날짜 경계 분할, 동일 데이터 중복 집계, 소수점 반올림 경계 테스트<br>→ 과금 누락 · 이중 청구 방지 및 멱등성(Idempotency) 보장 확인 |
+| **노트북 접속** | Traefik Ingress 경유 시 유효/무효 토큰 요청 및 내부 리소스 · 로그 전체 스캔<br>→ 비인가 트래픽 차단 및 CR · Pod · 로그 내 토큰 원문 유출 방지 확인 |
+| **콘솔 (UI)** | 비동기 상태 전이 · 폴링 · 요청 취소, 실제 API · k3d 연동 E2E(360px 모바일 뷰, 키보드 전용 조작)<br>→ 예외 상태에서의 UI 깨짐 방지 및 웹 접근성 · 반응형 동작 무결성 확인 |
+
+보안 · 동시성 테스트는 코드를 일부러 망가뜨려 **테스트가 실제로 실패하는지**(변이 검사)도 확인했습니다.
+
+## 📁 폴더 구조
+
+```
+├── backend/                 # API + operator (같은 코드, 엔트리포인트만 다름)
+│   └── src/                 # routers · services · repository · models · operators(kopf)
+├── console/                 # React 콘솔: pages → hooks → lib / data
+├── deploy/                  # CRD · RBAC · 로컬 k3d 설치 스크립트
+├── docs/
+│   ├── overview.md          # 설계 개요: 범위, 핵심 결정과 이유, 아키텍처, 데이터 모델
+│   ├── roadmap.md           # 로드맵: 단계와 기능 25개의 순서 · 진행
+│   ├── design-notes.md      # 설계 고민 기록: 문제 → 선택지 → 결정 → 대가 → 검증
+│   ├── development.md       # 개발 가이드: 실행 방법, 환경 변수, API · 화면 목록
+│   ├── architecture/        # 아키텍처 그림
+│   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement (23개)
+└── CLAUDE.md                # 서비스 요구사항 · 규칙 (사람과 AI 공통)
+```

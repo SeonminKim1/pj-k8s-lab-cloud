@@ -6,7 +6,7 @@
 - 상태: **구현**(코드와 테스트로 확인됨) / **설계**(결정만 했고 아직 구현 전).
 - 기능을 마칠 때마다 이 문서에 추가한다(`CLAUDE.md` "설계 기록").
 
-## 이력서 요약
+## 한눈에 보기
 한 줄에 하나씩, 무엇을 했고 어떻게 확인했는지 쓴다. 괄호는 아래 절 번호다.
 
 ### 아키텍처
@@ -101,7 +101,7 @@
 
 ---
 
-## 2. job 도메인 (`domain-job`)
+## 2. job 도메인 (`domain-job`) — 초기 구조, 이후 CRD로 전환
 MongoDB 시기의 기록이다. 규칙은 workspace로 이어졌고, 저장 방식이 바뀐 곳은 절마다 "전환 뒤"로 적었다.
 
 ### 2.1 유저당 10개 제한을 동시 요청에서도 지킨다 — 구현
@@ -263,7 +263,7 @@ MongoDB 시기의 기록이다. 규칙은 workspace로 이어졌고, 저장 방�
 
 ---
 
-## 5. job API (`api-job-create`, `api-job-list`, `api-job-get`, `api-job-delete`)
+## 5. job API (`api-job-create`, `api-job-list`, `api-job-get`, `api-job-delete`) — 초기 구조, 이후 CRD로 전환
 MongoDB 시기의 기록이다. 응답 규칙은 `api-workspace`로 그대로 옮겼다.
 
 ### 5.1 타입별 입력을 유니언이 아니라 단일 값 Literal로 받는다 — 구현

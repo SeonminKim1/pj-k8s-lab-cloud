@@ -8,7 +8,7 @@ from sqlalchemy.exc import InterfaceError, OperationalError
 from sqlalchemy.exc import TimeoutError as PoolTimeoutError
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-# 접속 URL(SQLAlchemy 형식). 기본값은 로컬 개발용 컨테이너(README).
+# 접속 URL(SQLAlchemy 형식). 기본값은 로컬 개발용 컨테이너(`docs/development.md`).
 DATABASE_URL = os.getenv(
     "DATABASE_URL", "postgresql+psycopg://k8s_lab:k8s_lab@localhost:5432/k8s_lab"
 )
