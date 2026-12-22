@@ -17,6 +17,8 @@
 | **초점 옮기기**(다음 달 버튼이 꺼질 때 이전 달 버튼으로)는 표시 component `UsageMonthNav`가 한다 | 버튼 둘의 ref가 그 component 안에 있는 UI 지역 동작이다. "다음 달을 눌렀고 그 결과 꺼짐"을 누를 때 판단해 옮긴다 | page나 hook이 초점을 다룸: ref를 끌어올려야 한다 |
 | **머리글 링크는 `NavLink`** | `aria-current="page"`를 붙여 준다. component에서 라우터 링크를 쓰는 것은 흐름 hook 호출이 아니다 | `Link` + 직접 비교: 같은 일을 다시 만든다 |
 
+**번들 측정 방법**(2026-12-22): 빈 폴더에 `recharts@3`·`@visx/{shape,scale,axis,tooltip,responsive}`와 React 19를 설치하고, 막대 차트에 쓰는 import만 담은 파일을 esbuild(`--bundle --minify`, production)로 묶어 gzip 크기를 쟀다. recharts는 135.7KB(React 약 3.4KB 포함), visx는 30.5KB(React 포함)로, React를 빼면 각각 약 132KB, 약 27KB다. 같은 때 콘솔 `npm run build`의 첫 조각은 93.00KB였다.
+
 ## 변경 파일
 
 ### `src/types/`

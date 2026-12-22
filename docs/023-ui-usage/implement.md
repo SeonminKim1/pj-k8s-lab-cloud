@@ -20,6 +20,9 @@
 - ■ 5단계 완료 — 다음: 6단계 T7 (브라우저 확인)
 - ▶ 6단계 (순차) T7 시작 — 실제 백엔드·operator·k3d·PostgreSQL에서 사용량 화면 확인.
 - ✔ T7 완료 — 아래 "브라우저 확인". 43/43 통과, preview 확인. 코드 변경: 360px에서 workspace 이름이 한 글자씩 끊기고(`twi`/`n`) 기간이 "11"/"일"로 끊겨, 이름 칸에 최소 폭(`5em`)을, 기간 칸에 `word-break: keep-all`을 줬다(`UsageTable.module.css`, `UsageWorkspaceTable.tsx`). 리뷰 반영: 백엔드를 실제로 끈 경우(프록시 502)와 Tab 순서를 따로 확인했다.
+- ■ 6단계 완료 — 다음: 7단계 T8 (문서)
+- ▶ 7단계 (순차) T8 시작 — README·`console/CLAUDE.md`·design-notes·roadmap·완료 체크리스트.
+- ✔ T8 완료 — `README.md` 화면 표(`/usage` 행, 머리글 링크), `console/CLAUDE.md` 고유 모듈(`test/setup.ts` 행 갱신, `AppHeader`·`App.tsx` `lazy`·`usageRepository`·`usageMonth`/`usageFormat`·`useUsage` 행 추가), `docs/design-notes.md` 24절(24.1 차트 라이브러리와 지연 로딩, 24.2 URL이 바뀐 첫 렌더의 옛 값)과 이력서 요약 2줄, `docs/roadmap.md`(체크, 7 console 완료, 현재 상태 25/25, 다음 8 배포), `task.md` 체크. 리뷰 반영: `console/CLAUDE.md`의 recharts 크기(사용량 조각 크기와 혼동)를 실측값에 맞춤, PLAN 때 한 번들 측정 방법(esbuild, recharts·visx)을 `plan.md`에 남김.
 
 ## 브라우저 확인 (2026-12-22)
 헤드리스 Chromium(playwright-core, 앞 기능과 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d·로컬 PostgreSQL을 확인했다. 스크립트와 로그·스크린숏은 저장소 밖(`/tmp/k8slab-browser/usage.mjs`, `usage-run3.log`, `usage-*.png`)에 두었다. 첫 실행의 실패 4건과 두 번째 실행의 예외는 스크립트 문제였다(축 눈금 선택자, 클릭 직후 옛 합계 영역을 기다림, 앞 실행과 같은 가짜 uid).
@@ -68,12 +71,13 @@ INSERT INTO daily_usage (workspace_uid, usage_date, owner_id, workspace_name, us
 - 틀린 `month`는 주소에서 `month`만 지운다. 다른 쿼리는 남긴다(T4, spec 수정).
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙(Page → Hook → Lib / Data)과 `ErrorCode` 에러 표현 준수
-- [ ] spec의 화면 상태·에러 케이스를 브라우저에서 확인(T7)
-- [ ] `npm run typecheck`, `npm test`, `npm run build` 통과
-- [ ] `npm run preview` 확인, 360px·데스크톱 레이아웃, 브라우저 콘솔에 에러·경고 없음
-- [ ] README 화면 표, `console/CLAUDE.md`, `docs/design-notes.md`, `docs/roadmap.md` 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `npm run lint`, `npm run format` 통과
+- [x] 레이어 규칙(Page → Hook → Lib / Data)과 `ErrorCode` 에러 표현 준수. 새 `ErrorCode` 없음
+- [x] spec의 화면 상태·에러 케이스를 브라우저에서 확인(T7, 43/43). 예외: Safari, 30자 이름의 360px, 화면을 연 채 달이 바뀌는 순간은 미확인
+- [x] `npm run typecheck`, `npm test`(718개), `npm run build` 통과
+- [x] `npm run preview` 확인(조각 분리 포함), 360px·데스크톱 레이아웃, 브라우저 콘솔에 에러·경고 없음
+- [x] README 화면 표, `console/CLAUDE.md`, `docs/design-notes.md`, `docs/roadmap.md` 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
+- 새 의존성: `recharts ^3.11.3`, `react-is ^19.3.1`(recharts peer). 8 배포에서 CSP를 정할 때 recharts의 인라인 `style`(React가 CSSOM으로 넣음)을 확인한다(spec 넘김 규칙).
