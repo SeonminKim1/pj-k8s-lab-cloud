@@ -45,6 +45,13 @@
   white-space: nowrap;
 }
 
+/* 짧은 이름이 한 글자씩 끊기지 않게 최소 폭을 두고, 긴 이름만 아무 데서나 끊는다. */
 .name {
+  min-width: 5em;
   overflow-wrap: anywhere;
+}
+
+/* "12월 11일"이 "11"과 "일" 사이에서 끊기지 않게 한국어 낱말 단위로만 끊는다. */
+.period {
+  word-break: keep-all;
 }

@@ -35,7 +35,9 @@ export function UsageWorkspaceTable({
             // 같은 이름·같은 기간이 둘일 수 있고(같은 날 지우고 다시 만듦) 순서는 응답마다 고정이다.
             <tr key={index}>
               <td className={styles.name}>{workspace.name}</td>
-              <td>{formatPeriod(workspace.firstDate, workspace.lastDate)}</td>
+              <td className={styles.period}>
+                {formatPeriod(workspace.firstDate, workspace.lastDate)}
+              </td>
               <td className={styles.number}>
                 {formatDuration(workspace.usageMs)}
               </td>
