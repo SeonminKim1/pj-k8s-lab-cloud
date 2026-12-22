@@ -4,6 +4,7 @@ import type {
   DisplayStatus,
   WorkspaceAction,
 } from '../types/workspace';
+import { Button, type ButtonVariant } from './Button';
 import { StatusBadge } from './StatusBadge';
 import styles from './WorkspaceCard.module.css';
 
@@ -28,6 +29,8 @@ export type WorkspaceCardProps = {
 
 type ButtonSpec = {
   action: WorkspaceAction;
+  /** 모양(SPEC "화면별 종류"): 열기는 주 버튼, 삭제는 위험, 나머지는 보통. */
+  variant: ButtonVariant;
   label: string;
   ariaLabel: string;
   onClick: () => boolean;
@@ -41,24 +44,28 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
   const buttons: ButtonSpec[] = [
     {
       action: 'open',
+      variant: 'primary',
       label: '열기',
       ariaLabel: `${name} 열기, 새 탭`,
       onClick: props.onOpen,
     },
     {
       action: 'stop',
+      variant: 'secondary',
       label: '중지',
       ariaLabel: `${name} 중지`,
       onClick: props.onStop,
     },
     {
       action: 'start',
+      variant: 'secondary',
       label: '시작',
       ariaLabel: `${name} 시작`,
       onClick: props.onStart,
     },
     {
       action: 'delete',
+      variant: 'danger',
       label: '삭제',
       ariaLabel: `${name} 삭제`,
       onClick: props.onDelete,
@@ -66,7 +73,12 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
   ];
 
   return (
-    <article className={styles.card} aria-labelledby={nameId}>
+    <article
+      className={
+        status === 'running' ? `${styles.card} ${styles.running}` : styles.card
+      }
+      aria-labelledby={nameId}
+    >
       <div className={styles.head}>
         <h2 id={nameId} ref={headingRef} tabIndex={-1} className={styles.name}>
           {name}
@@ -80,7 +92,7 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
         </div>
         <div>
           <dt>만든 시각</dt>
-          <dd>{createdAtText}</dd>
+          <dd className={styles.number}>{createdAtText}</dd>
         </div>
       </dl>
       {failureText !== null && <p className={styles.failure}>{failureText}</p>}
@@ -88,12 +100,10 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
         {buttons
           .filter((button) => actions[button.action] !== 'hidden')
           .map((button) => (
-            <button
+            <Button
               key={button.action}
-              type="button"
-              className={
-                button.action === 'delete' ? styles.danger : styles.button
-              }
+              variant={button.variant}
+              size="sm"
               aria-label={button.ariaLabel}
               disabled={actions[button.action] === 'disabled'}
               onClick={() => {
@@ -101,7 +111,7 @@ export function WorkspaceCard(props: WorkspaceCardProps): ReactElement {
               }}
             >
               {button.label}
-            </button>
+            </Button>
           ))}
       </div>
     </article>

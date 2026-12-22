@@ -1,4 +1,5 @@
 import { useRef, type ReactElement } from 'react';
+import { Button } from '../components/Button';
 import { NoticeBar } from '../components/NoticeBar';
 import { UsageDailyChart } from '../components/UsageDailyChart';
 import { UsageDailyTable } from '../components/UsageDailyTable';
@@ -54,14 +55,13 @@ export function UsagePage(): ReactElement {
       {view.status === 'loading' && <p className={styles.text}>불러오는 중…</p>}
 
       {view.status === 'error' && (
-        <button
-          type="button"
+        <Button
           className={styles.retry}
           onClick={handleRetry}
           aria-label="사용량 다시 시도"
         >
           다시 시도
-        </button>
+        </Button>
       )}
 
       {view.status === 'ready' && (

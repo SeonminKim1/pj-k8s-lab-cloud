@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactElement } from 'react';
+import { Button } from '../components/Button';
 import { FormAlert } from '../components/FormAlert';
 import { NoticeBar } from '../components/NoticeBar';
 import { WorkspaceCard } from '../components/WorkspaceCard';
@@ -72,14 +73,13 @@ export function WorkspaceListPage(): ReactElement {
         </h1>
         {/* 목록을 모르는 채 만들면 결과를 보일 곳이 없어, 처음 불러오기가 성공한 뒤에만 보인다. */}
         {state.load === 'ready' && (
-          <button
+          <Button
             ref={createButtonRef}
-            type="button"
-            className={styles.create}
+            variant="primary"
             onClick={() => setCreating(true)}
           >
             만들기
-          </button>
+          </Button>
         )}
       </div>
 
@@ -104,14 +104,9 @@ export function WorkspaceListPage(): ReactElement {
             tone="error"
             message={(state.loadError ?? ErrorCode.UNKNOWN_ERROR).message}
           />
-          <button
-            type="button"
-            className={styles.retry}
-            onClick={handleRetry}
-            aria-label="목록 다시 시도"
-          >
+          <Button onClick={handleRetry} aria-label="목록 다시 시도">
             다시 시도
-          </button>
+          </Button>
         </div>
       )}
 

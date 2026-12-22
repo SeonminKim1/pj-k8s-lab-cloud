@@ -1,18 +1,19 @@
 .alert {
-  margin-bottom: 16px;
-  padding: 10px 12px;
-  border-radius: 8px;
-  font-size: 0.875rem;
+  margin-bottom: var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid;
+  border-radius: var(--radius-md);
+  font-size: var(--text-md);
 }
 
 .error {
-  border: 1px solid #f3c2c2;
-  background: #fdecec;
-  color: #8e1c1c;
+  border-color: var(--color-danger);
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
 }
 
 .info {
-  border: 1px solid #c5d6f7;
-  background: #edf3fe;
-  color: #1d3f86;
+  border-color: var(--color-brand-line);
+  background: var(--color-brand-weak);
+  color: var(--color-brand-hover);
 }

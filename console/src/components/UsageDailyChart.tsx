@@ -31,6 +31,7 @@ const CHART_HEIGHT = 220;
  * 일별 금액 막대 차트. 막대 높이는 `Number(amount)`이고 표시용으로만 쓴다(018 넘김 규칙).
  * 툴팁·눈금 문구는 lib 형식 함수로 만든다. 같은 값은 날짜별 값 표가 전하므로 차트는 화면 읽기
  * 도구에서 숨기고 초점도 들어가지 않게 한다(`accessibilityLayer` 끔).
+ * 색은 props로 주지 않고 `UsageDailyChart.module.css`가 recharts의 class로 칠한다(디자인 값 한 곳).
  */
 export function UsageDailyChart({ days }: UsageDailyChartProps): ReactElement {
   const byDate = new Map(days.map((day) => [day.date, day]));
@@ -60,7 +61,7 @@ export function UsageDailyChart({ days }: UsageDailyChartProps): ReactElement {
           accessibilityLayer={false}
           margin={{ top: 8, right: 8, bottom: 0, left: 0 }}
         >
-          <CartesianGrid vertical={false} stroke="#e1e4e8" />
+          <CartesianGrid vertical={false} />
           <XAxis
             dataKey="date"
             tickFormatter={formatDayOfMonth}
@@ -77,12 +78,8 @@ export function UsageDailyChart({ days }: UsageDailyChartProps): ReactElement {
             axisLine={false}
             fontSize={12}
           />
-          <Tooltip
-            content={renderTooltip}
-            cursor={{ fill: '#edf3fe' }}
-            isAnimationActive={false}
-          />
-          <Bar dataKey="height" fill="#2f6fed" isAnimationActive={false} />
+          <Tooltip content={renderTooltip} isAnimationActive={false} />
+          <Bar dataKey="height" isAnimationActive={false} />
         </BarChart>
       </ResponsiveContainer>
     </div>

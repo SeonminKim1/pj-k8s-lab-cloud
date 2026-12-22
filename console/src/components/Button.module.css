@@ -1,0 +1,97 @@
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  cursor: pointer;
+  /* flex 줄 안에서 글자·안쪽 여백이 눌리지 않게 한다(폭을 나누는 곳은 `flex: 1`로 따로 준다). */
+  flex-shrink: 0;
+}
+
+.md {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-md);
+}
+
+.sm {
+  min-height: 30px;
+  padding: 0 var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+}
+
+.block {
+  width: 100%;
+}
+
+.primary {
+  border-color: var(--color-brand);
+  background: var(--color-brand);
+  color: var(--color-text-on-brand);
+}
+
+.primary:hover {
+  border-color: var(--color-brand-hover);
+  background: var(--color-brand-hover);
+}
+
+.secondary {
+  border-color: var(--color-line-strong);
+  background: var(--color-bg);
+  color: var(--color-text);
+}
+
+.secondary:hover {
+  background: var(--color-bg-soft);
+}
+
+.danger {
+  border-color: var(--color-danger);
+  background: var(--color-bg);
+  color: var(--color-danger);
+}
+
+.danger:hover {
+  background: var(--color-danger-bg);
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-text-sub);
+}
+
+.ghost:hover {
+  background: var(--color-bg-muted);
+  color: var(--color-text);
+}
+
+/* 키보드로 왔을 때만 초점 테두리를 보인다. */
+.button:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/*
+ * 꺼짐: `disabled`와 `aria-disabled`(초점이 남는 잠금, SubmitButton)에 같은 모양.
+ * hover 규칙보다 뒤에 두어 꺼진 버튼은 hover 모양이 바뀌지 않게 한다(같은 우선순위면 뒤가 이긴다).
+ */
+.button:disabled,
+.button[aria-disabled='true'] {
+  border-color: var(--color-line);
+  background: var(--color-bg-muted);
+  color: var(--color-text-disabled);
+  cursor: not-allowed;
+}
+
+.ghost:disabled,
+.ghost[aria-disabled='true'] {
+  border-color: transparent;
+  background: transparent;
+}

@@ -1,41 +1,61 @@
 .heading {
-  margin: 0 0 8px;
-  font-size: 1rem;
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 
 .details {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .summary {
-  margin-bottom: 8px;
-  color: #2f6fed;
-  font-size: 0.875rem;
+  margin-bottom: var(--space-2);
+  color: var(--color-brand);
+  font-size: var(--text-sm);
+  font-weight: 600;
   cursor: pointer;
 }
 
 .summary:focus-visible {
-  outline: 3px solid #bcd0fb;
-  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 /* 360px에서도 가로 스크롤 없이 칸 안에서 줄바꿈한다. */
 .table {
   width: 100%;
-  border-collapse: collapse;
-  font-size: 0.875rem;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  border-spacing: 0;
+  font-size: var(--text-sm);
 }
 
 .table th,
 .table td {
-  padding: 8px 6px;
-  border-bottom: 1px solid #e1e4e8;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
   text-align: left;
   vertical-align: top;
 }
 
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+/* 머리 배경이 표의 둥근 모서리 밖으로 나오지 않게 모퉁이 칸도 둥글게 한다(표의 overflow는 브라우저마다 다르다). */
+.table th:first-child {
+  border-top-left-radius: var(--radius-lg);
+}
+
+.table th:last-child {
+  border-top-right-radius: var(--radius-lg);
+}
+
 .table th {
-  color: #444c58;
+  background: var(--color-bg-muted);
+  color: var(--color-text-sub);
   font-weight: 600;
 }
 
@@ -48,10 +68,19 @@
 /* 짧은 이름이 한 글자씩 끊기지 않게 최소 폭을 두고, 긴 이름만 아무 데서나 끊는다. */
 .name {
   min-width: 5em;
+  font-weight: 600;
   overflow-wrap: anywhere;
 }
 
 /* "12월 11일"이 "11"과 "일" 사이에서 끊기지 않게 한국어 낱말 단위로만 끊는다. */
 .period {
   word-break: keep-all;
+}
+
+/* 좁은 화면에서는 칸 사이를 줄여 이름·기간이 덜 끊기게 한다. */
+@media (max-width: 400px) {
+  .table th,
+  .table td {
+    padding: var(--space-2);
+  }
 }

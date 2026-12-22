@@ -1,14 +1,46 @@
 .chart {
   width: 100%;
   min-width: 0;
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-2) var(--space-2);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+}
+
+/*
+ * 색은 recharts가 붙이는 class로 칠한다. CSS 속성이 SVG 속성(recharts 기본 색)보다 우선한다.
+ * recharts를 올리면 class 이름이 그대로인지 브라우저에서 확인한다.
+ */
+.chart :global(.recharts-cartesian-grid line) {
+  stroke: var(--color-line);
+}
+
+.chart :global(.recharts-cartesian-axis-line) {
+  stroke: var(--color-line-strong);
+}
+
+.chart :global(.recharts-cartesian-axis-tick-value) {
+  fill: var(--color-text-sub);
+  font-variant-numeric: tabular-nums;
+}
+
+.chart :global(.recharts-bar-rectangle path) {
+  fill: var(--color-brand);
+}
+
+.chart :global(.recharts-tooltip-cursor) {
+  fill: var(--color-brand-weak);
+  stroke: none;
 }
 
 .tooltip {
-  padding: 6px 10px;
-  border: 1px solid #c8cdd5;
-  border-radius: 6px;
-  background: #fff;
-  font-size: 0.8125rem;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
