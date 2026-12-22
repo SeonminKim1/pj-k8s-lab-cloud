@@ -10,6 +10,8 @@
   line-height: 1.2;
   white-space: nowrap;
   cursor: pointer;
+  /* flex 줄 안에서 글자·안쪽 여백이 눌리지 않게 한다(폭을 나누는 곳은 `flex: 1`로 따로 준다). */
+  flex-shrink: 0;
 }
 
 .md {

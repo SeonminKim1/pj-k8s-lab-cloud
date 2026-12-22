@@ -17,6 +17,9 @@
 - ✔ T6 완료 — `scripts/noHardcodedColors.test.ts`. 테스트 환경이 jsdom이라 `import.meta.url`이 file URL이 아니어서 `import.meta.dirname`으로 `src/`를 찾는다. 주석은 지우고 검사한다. 이름 색은 CSS 선언의 값 자리에서만, 앞뒤가 이름 글자·`-`가 아닐 때만 찾는다(`white-space`, `var(--color-red)`, class 이름 `.white`·`:hover .green` 제외). 색 함수는 `rgb`·`hsl` 외에 `hwb`·`lab`·`lch`·`oklab`·`oklch`·`color(`도 막는다. 일부러 넣어 실패 확인: `UsagePage.module.css`의 `#fff`·`white`, `UsagePage.tsx`의 `#fff`, 빈 `.module.css` — 각각 파일과 값을 보이며 실패, 되돌린 뒤 통과. 확인 명령 통과(테스트 737개). 리뷰 반영: 선택자 안 class 이름(`:hover .green`)을 이름 색으로 잡지 않게. 리뷰의 나머지 nit(TSX 이름 색, `.ts` 파일, 문자열 안 `/*`·`//`, `#add` 같은 16진수 모양 id)은 지금 코드에 해당하는 곳이 없고 계획 범위라 두었다
 - ▶ T7 시작 — 브라우저 확인
 - ✔ T7 완료 — 아래 "브라우저 확인". 찾아서 고친 것: 지금 화면 메뉴에 마우스를 올리면 브랜드 색이 글자색으로 바뀌었다(`AppHeader.module.css`의 hover를 지금 화면이 아닌 링크에만). 확인 명령 통과(테스트 737개)
+- /code-review(유저 실행) 반영 — 색 검사: `.ts`도 읽고, TSX의 색 속성·style 값(`fill="white"`, `color: 'red'`)에서 이름 색을 찾음, CSS는 `/* */`만 지워 `url(//…)` 뒤의 색을 놓치지 않음, 16진수는 3·4·6·8자만. `Button`에 `flex-shrink: 0`(만들기·알림 닫기 버튼이 줄어 여백이 눌리지 않게). `AppHeader` 주석에 좁은 화면에서 밑줄이 첫 줄 탭 밑줄로 남는 것이 의도임을 적음. 빈 표의 이중선 지적은 해당 없음(사용량이 없으면 표 대신 안내 문구). 확인 명령 통과(테스트 737개), 360px 목록에서 카드 버튼 같은 폭 유지 확인
+- ▶ T8 시작 — 문서
+- ✔ T8 완료 — `console/CLAUDE.md` 고유 모듈(새 행 `tokens.css`·`Button`·색 검사, `AppHeader` 행 고침), `docs/design-notes.md` 26.1·26.2와 "한눈에 보기", `docs/roadmap.md` 체크
 
 ## spec과 달라진 점
 - 목록 카드의 배치를 SPEC보다 더 바꿨다(유저 요청, spec.md 목록 행 반영). 요소 순서와 동작은 그대로다.
@@ -25,13 +28,13 @@
 - 폼 요소(`button`·`input`·`select`·`textarea`)가 본문 글꼴을 상속하게 `index.css`에 한 규칙을 더했다. 브라우저 기본값은 폼 요소에 시스템 글꼴을 쓴다.
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙 준수(components는 표시만), 새 `ErrorCode` 없음
-- [ ] SPEC의 화면별 모양을 브라우저에서 확인(T7)
-- [ ] `npm run typecheck`, `npm test`, `npm run build` 통과, 기존 테스트 파일 수정 없음
-- [ ] `npm run preview` 확인, 360px·데스크톱, 브라우저 콘솔 에러·경고 없음
-- [ ] `console/CLAUDE.md`, `docs/design-notes.md`, `docs/roadmap.md` 갱신(README 화면 표는 새 화면이 없어 그대로)
-- [ ] task.md 체크리스트 모두 완료
+- [x] `npm run lint`, `npm run format` 통과
+- [x] 레이어 규칙 준수(components는 표시만), 새 `ErrorCode` 없음
+- [x] SPEC의 화면별 모양을 브라우저에서 확인(T7)
+- [x] `npm run typecheck`, `npm test`, `npm run build` 통과, 기존 테스트 파일 수정 없음
+- [x] `npm run preview` 확인, 360px·데스크톱, 브라우저 콘솔 에러·경고 없음
+- [x] `console/CLAUDE.md`, `docs/design-notes.md`, `docs/roadmap.md` 갱신(README 화면 표는 새 화면이 없어 그대로)
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - 대화상자 닫기(×)는 `className`으로 Button의 크기(폭·높이·안쪽 여백·글자 크기)를 덮는 유일한 예외다. `.head .close`로 우선순위를 높여 CSS 묶음 순서에 기대지 않는다. 같은 경우가 또 생기면 Button에 아이콘 전용 크기를 둔다.

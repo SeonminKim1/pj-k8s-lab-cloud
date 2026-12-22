@@ -96,7 +96,7 @@
 
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `ui-design-system` | 디자인 값(색·간격·글꼴)과 Button·Badge·입력칸, 기존 화면을 새 디자인으로 교체 | 동작은 바꾸지 않는다. Modal·Toast·Table은 처음 쓰는 기능에서 만든다 |
+| [x] | `ui-design-system` | 디자인 값(색·간격·글꼴)과 Button·Badge·입력칸, 기존 화면을 새 디자인으로 교체 | 동작은 바꾸지 않는다. Modal·Toast·Table은 처음 쓰는 기능에서 만든다 |
 | [ ] | `ui-console-layout` | 사이드바(메뉴, 실행 요약, 계정), 상단바, 브레드크럼, 페이지 머리 | |
 | [ ] | `ui-workspace-table` | 목록을 표로, 검색·상태 필터, 요금 열, 행 주 버튼과 `⋯` 메뉴, 이름 입력 삭제 모달, 토스트 | |
 | [ ] | `ui-workspace-detail` | workspace 상세 화면: 상태·사양, 접속 URL·토큰, 이번 달 금액 | 상세 API는 있다 |
