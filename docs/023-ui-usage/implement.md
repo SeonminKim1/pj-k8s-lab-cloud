@@ -6,6 +6,9 @@
 - ■ 1단계 완료 — 다음: 2단계 T2 (lib 순수 로직)
 - ▶ 2단계 (순차) T2 시작 — 달 계산, 표시 형식, 화면 상태 reducer.
 - ✔ T2 완료 — `lib/usageMonth.ts`(형식 검사, 날짜 수, 이동, 비교, UTC 이번 달, repository용 `formatDateInMonth`·`dayInMonth`), `lib/usageFormat.ts`(금액은 정수 부분만 `BigInt` + `Intl`, 시간 분 내림, 날짜·기간·툴팁·축 눈금, `hasUsage`), `lib/usageReducer.ts`(요청 키, 키가 다른 결과 무시, `selectUsageView`, `visibleMonthOf`). 테스트 89개 추가(641개 통과). 리뷰 반영: 실패 때 보일 달을 `visibleMonthOf(state)`로, PLAN·TASK의 함수 이름을 코드에 맞춤.
+- ■ 2단계 완료 — 다음: 3단계 T3, T5 (API 호출, components)
+- ▶ 3단계 (병렬) T3 시작 — 사용량 API 호출과 응답 검사.
+- ✔ T3 완료 — `data/usageRepository.ts`의 `getUsage`(달이 null이면 쿼리 없음, SPEC "응답 검사" 표 전부와 요청·응답 달 비교, 틀리면 전체 `UNKNOWN_ERROR`, 더 있는 필드 무시). 테스트 31개 추가(672개 통과). 리뷰 반영: 네트워크 에러도 그대로 넘기는 테스트. 응답 좁히기 도우미 3개(`asRecord` 등)는 `workspaceRepository`와 같은 비공개 사본이다. 세 번째 repository가 쓰게 되면 `data/`의 공통 모듈로 뺀다.
 
 ## spec과 달라진 점
 - 없음
