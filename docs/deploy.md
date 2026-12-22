@@ -3,6 +3,8 @@
 플랫폼 전체를 VM 한 대의 k3s에 올리는 절차다. 로컬 개발·테스트는 `docs/getting-started.md`에 있다.
 
 ## 구성
+![배포 구조](architecture/06-deployment.png)
+
 | 구성요소 | 위치 | 비고 |
 |---|---|---|
 | CRD·권한 | `deploy/crds/`, `deploy/rbac/` | 로컬 k3d와 같은 파일 |
@@ -40,17 +42,19 @@
 | 이미지 태그 | `v1.0.0`(빼면 커밋 해시) | `kustomization.yaml`의 `newTag` 두 곳(`deploy/prod.sh release`가 바꾼다) |
 
 - 노트북 URL 설정 세 값은 `WORKSPACE_HOST_DOMAIN`, `WORKSPACE_URL_SCHEME=https`, `WORKSPACE_URL_PORT=`(빈 값, 기본 포트)다.
-- 도메인은 Cloudflare DNS로 관리해야 한다(DNS-01 와일드카드 발급). Cloudflare API 토큰은 그 영역의 `Zone:DNS:Edit` 권한만 준다.
+- 도메인은 Cloudflare DNS로 관리해야 한다(DNS-01 와일드카드 발급). 다른 곳(예: 카페24)에서 산 도메인은 그곳에서 네임서버만 Cloudflare 것으로 바꾼다.
+- Cloudflare API 토큰은 그 도메인 하나에 `영역(Zone): 읽기`, `DNS: 편집` 두 권한만 준다. 만료는 두지 않는다(자동 갱신에 계속 쓴다).
+- VM IP는 저장소·문서·그림에 적지 않는다. 맥의 `~/.ssh/config`(`deploy/prod.sh init`이 만든다)와 Cloudflare에만 둔다.
 
 ## 순서
 
 ### 1. VM과 DNS
-1. 엘리스 클라우드에서 C-4 VM(Ubuntu)을 만든다. 들어오는 포트는 22(내 IP만), 80, 443만 연다. 6443(쿠버네티스 API)은 열지 않는다.
+1. 엘리스 클라우드에서 C-4 VM(Ubuntu)을 만든다. 방화벽 규칙에서 들어오는 포트는 22(내 IP만), 80, 443만 연다(엘리스 기본 규칙은 22 말고 모두 DROP이라 80·443을 더해야 한다). 6443(쿠버네티스 API)은 열지 않는다.
 2. 맥에서 처음 한 번 `deploy/prod.sh init <VM 유저>@<공인 IP>`를 실행한다. VM 비밀번호를 두 번 묻는다(키 등록, sudo 설정).
    - 키 `~/.ssh/k8slab`를 만들고, `~/.ssh/config`에 별칭 `k8slab-vm`을 추가하고, VM에 공개키와 비밀번호 없는 `sudo`(`/etc/sudoers.d/90-<유저>`)를 넣는다. 스크립트가 SSH로 k3s를 설치하기 때문이다.
    - 이어서 아래 2단계(`setup`)까지 한다. 이미 된 단계는 건너뛴다.
 3. 이후 스크립트는 별칭 `k8slab-vm`으로 VM을 찾는다(다르면 `VM_HOST=`로 지정).
-4. Cloudflare에 A 레코드 두 개를 만든다. 콘솔 호스트 → VM 공인 IP, `*.{노트북 도메인}` → VM 공인 IP. 프록시는 끈다(DNS only). 켜면 Cloudflare 인증서가 대신 나간다.
+4. Cloudflare에 A 레코드 두 개를 만든다. 콘솔 호스트 → VM 공인 IP, `*.{노트북 도메인}` → VM 공인 IP. 프록시는 끈다(DNS only, 회색 구름). 새 레코드는 기본이 프록시라 바꿔야 한다. 켜면 Cloudflare 인증서가 대신 나간다.
 
 ### 2. 클러스터 준비 (맥에서)
 ```sh

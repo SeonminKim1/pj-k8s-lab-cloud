@@ -14,7 +14,7 @@
 |:---:|---|
 | 기간 · 인원 | 2026.12.09 ~ 진행 중 · 1인 |
 | 담당 | 설계, 백엔드(API · operator), 프론트(콘솔), 클러스터 구성 전체 |
-| 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md)) · 클라우드 배포 진행 중 |
+| 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md)) · 엘리스 클라우드 VM(k3s)에 HTTPS로 배포([`deploy.md`](docs/deploy.md)) |
 | 개발 방식 | SDD(Spec-Driven Development): 기능마다 문서로 먼저 합의한 뒤 구현.<br>**직접 만들고 관리하는 Claude Code 스킬 모음**인 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을 `.claude/` 서브모듈로 붙여 진행.<br>이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영 |
 
 ## 🧭 개발 흐름과 문서

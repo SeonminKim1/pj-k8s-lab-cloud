@@ -10,7 +10,8 @@
 | Tier 2 | 0 / 6 | 전부 |
 
 - **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(공통 머리글, 상태 폴링, 열기·중지·시작·삭제), 크기 프리셋 목록 API(사양·단가), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩).
-- **안 된 것**: VM에 실제 배포(VM·도메인 준비 후 `docs/deploy.md` 순서대로), README 배포 설명, 시연 동영상.
+- **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다.
+- **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, README 배포 설명, 시연 동영상.
 - **다음**: 8 배포(`docs/deploy.md`, 매니페스트, README, 시연 동영상).
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
@@ -85,7 +86,7 @@
 | [x] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | 월 선택은 URL `?month=`(UTC). 차트는 recharts로 그리고 사용량 화면만 지연 로딩(`docs/design-notes.md` 24.1). 금액은 문자열 그대로 보인다 |
 
 ### 8 배포 (기능 아님)
-- [x] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리(로컬 k3d로 검증, VM 실행은 남음). 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")
+- [x] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리(로컬 k3d로 검증한 뒤 2026-12-23 VM에 설치, 인증서·HTTPS 확인). 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")
 - [x] API·operator 배포 매니페스트(`deploy/app/`, 이미지 `backend/Dockerfile`·`console/Dockerfile`). operator는 `replicas: 1`과 `strategy: Recreate`로 둘이 겹쳐 돌지 않게 한다(`docs/design-notes.md` 11.3)
 - [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(관점별 `docs/architecture/01-overview.png`·`02-declarative-flow.png`)은 반영됨. 구성이 바뀌면 `docs/architecture.py`로 다시 그린다
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)

@@ -9,9 +9,9 @@ resources:
   - tls.yaml
 images:
   - name: k8slab-backend
-    newTag: CHANGE_ME
+    newTag: 8a6ba4f
   - name: k8slab-console
-    newTag: CHANGE_ME
+    newTag: 8a6ba4f
 configMapGenerator:
   - name: k8slab-operator
     namespace: k8slab-system
