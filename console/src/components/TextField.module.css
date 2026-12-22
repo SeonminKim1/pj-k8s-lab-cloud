@@ -1,45 +1,56 @@
 .field {
-  margin-bottom: 16px;
+  margin-bottom: var(--space-4);
 }
 
 .label {
   display: block;
   margin-bottom: 6px;
-  font-size: 0.875rem;
+  font-size: var(--text-sm);
   font-weight: 600;
 }
 
+/* 글자는 16px: iOS Safari는 16px 미만 입력칸에 초점이 가면 화면을 확대한다. */
 .input {
   width: 100%;
-  padding: 10px 12px;
-  border: 1px solid #c8cdd5;
-  border-radius: 8px;
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
   font: inherit;
+  font-size: var(--text-lg);
 }
 
+/* 입력칸은 마우스로 눌러도 어디에 쓰는지 보여야 해서 `:focus`에 테두리를 보인다. */
 .input:focus {
-  border-color: #2f6fed;
-  outline: 2px solid #bcd0fb;
+  outline: var(--focus-ring);
+  outline-offset: 0;
+  border-color: var(--color-brand);
 }
 
 .input[aria-invalid='true'] {
-  border-color: #c62828;
+  border-color: var(--color-danger);
+}
+
+.input[aria-invalid='true']:focus {
+  outline-color: var(--color-danger);
 }
 
 .input:read-only {
-  background: #f5f6f8;
+  background: var(--color-bg-soft);
 }
 
 .hint,
 .error {
   margin: 6px 0 0;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 
 .hint {
-  color: #5b6472;
+  color: var(--color-text-sub);
 }
 
 .error {
-  color: #c62828;
+  color: var(--color-danger);
 }
