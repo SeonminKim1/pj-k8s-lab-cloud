@@ -89,6 +89,25 @@ export function selectUsageView({
   return { status: 'loading', key, month };
 }
 
+/** 보일 달을 정하는 입력. */
+export type PendingMonthInput = {
+  state: UsageState;
+  /** URL의 달(없거나 틀렸으면 null). */
+  month: UsageMonth | null;
+};
+
+/**
+ * 요청을 시작할 때 제목에 둘 달. URL의 달이 있으면 그 달이다. 없으면(서버의 이번 달) 직전 상태가
+ * 같은 `month` 없는 요청의 것일 때만 그 달을 쓴다(새로 고침 중 제목이 "사용량"으로 깜박이지 않게).
+ */
+export function pendingMonth({
+  state,
+  month,
+}: PendingMonthInput): UsageMonth | null {
+  if (month !== null) return month;
+  return state.key.startsWith('#') ? visibleMonthOf(state) : null;
+}
+
 /** 보이는 달: 응답이 있으면 응답의 달, 아니면 상태가 아는 달. */
 export function visibleMonthOf(state: UsageState): UsageMonth | null {
   return state.status === 'ready' ? state.report.month : state.month;

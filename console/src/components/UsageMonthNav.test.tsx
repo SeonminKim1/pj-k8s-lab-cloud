@@ -12,7 +12,6 @@ function props(overrides: Partial<UsageMonthNavProps>): UsageMonthNavProps {
     month: november,
     canGoPrev: true,
     canGoNext: true,
-    canReload: true,
     onPrev: vi.fn(),
     onNext: vi.fn(),
     onReload: vi.fn(),
@@ -44,13 +43,18 @@ describe('UsageMonthNav', () => {
   });
 
   it('버튼은 콜백을 부르고 꺼짐 상태를 따른다', async () => {
-    const handlers = props({ canReload: false });
-    render(<UsageMonthNav {...handlers} />);
+    const handlers = props({ month: null, canGoPrev: false, canGoNext: false });
+    const { rerender } = render(<UsageMonthNav {...handlers} />);
+    // 달을 몰라도 새로 고침은 켜져 있다.
+    await userEvent.click(screen.getByRole('button', { name: '새로 고침' }));
+    expect(handlers.onReload).toHaveBeenCalledOnce();
+    rerender(
+      <UsageMonthNav {...handlers} month={november} canGoPrev canGoNext />,
+    );
     await userEvent.click(screen.getByRole('button', { name: '이전 달' }));
     await userEvent.click(screen.getByRole('button', { name: '다음 달' }));
     expect(handlers.onPrev).toHaveBeenCalledOnce();
     expect(handlers.onNext).toHaveBeenCalledOnce();
-    expect(screen.getByRole('button', { name: '새로 고침' })).toBeDisabled();
   });
 
   it('다음 달을 눌러 다음 달 버튼이 꺼지면 초점을 이전 달로 옮긴다', async () => {

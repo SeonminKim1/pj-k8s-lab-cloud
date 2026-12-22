@@ -42,13 +42,13 @@
 ### `src/hooks/`
 | 파일 | 변경 |
 |---|---|
-| `useUsage.ts` (새) | URL `month` 읽기 → `parseMonth`. 틀렸거나 이번 달 뒤면 `month`를 지우고 `replace`. 아니면 effect에서 세션을 읽어 `getUsage`, 결과를 reducer로. 401은 `useAuthFailure`. 돌려주는 값: `state`, `visibleMonth`, `canGoPrev`, `canGoNext`, `goPrev`, `goNext`, `reload`(새로 고침·다시 시도 공용) |
+| `useUsage.ts` (새) | URL `month` 읽기 → `parseMonth`. 틀렸거나 이번 달 뒤면 `month`를 지우고 `replace`. 아니면 effect에서 세션을 읽어 `getUsage`, 결과를 reducer로. 401은 `useAuthFailure`. 돌려주는 값: `view`(`selectUsageView`를 거친 상태), `visibleMonth`, `canGoPrev`, `canGoNext`, `goPrev`, `goNext`, `reload`(새로 고침·다시 시도 공용). `month` 없는 요청의 보일 달은 `pendingMonth`(직전 상태가 `month` 없는 요청의 것이면 그 달) |
 
 ### `src/components/`
 | 파일 | 변경 |
 |---|---|
 | `AppHeader.tsx`·`.module.css` | 제품 이름 옆에 `NavLink` 두 개("Workspace" `/` `end`, "사용량" `/usage`). 지금 링크는 굵게 + 밑줄. 360px에서 줄바꿈 |
-| `UsageMonthNav.tsx`·`.module.css` (새) | 세 상태 모두에 그린다. 달 제목(`<h1 tabIndex=-1>`), 늘 그려 둔 `role="status"` 제목 읽기, 이전·다음 달 버튼, 새로 고침 버튼. 초점 옮기기(다음 달이 꺼질 때 이전 달로) |
+| `UsageMonthNav.tsx`·`.module.css` (새) | 세 상태 모두에 그린다. 달 제목(`<h1 tabIndex=-1>`), 늘 그려 둔 `role="status"` 제목 읽기, 이전·다음 달 버튼, 새로 고침 버튼(늘 켜짐). 초점 옮기기(다음 달이 꺼질 때 이전 달로) |
 | `UsageSummary.tsx`·`.module.css` (새) | 월 합계(시간, 금액)와 안내 문구 |
 | `UsageDailyChart.tsx`·`.module.css` (새) | recharts 막대 차트. `aria-hidden`, 높이 고정, 폭은 `ResponsiveContainer`. 툴팁은 `formatDayTooltip` |
 | `UsageDailyTable.tsx` (새) | `<details>` "날짜별 값 보기" 안의 표(쓴 날만) |

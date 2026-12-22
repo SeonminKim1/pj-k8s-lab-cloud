@@ -8,7 +8,6 @@ export type UsageMonthNavProps = {
   month: UsageMonth | null;
   canGoPrev: boolean;
   canGoNext: boolean;
-  canReload: boolean;
   onPrev: () => void;
   onNext: () => void;
   onReload: () => void;
@@ -17,7 +16,7 @@ export type UsageMonthNavProps = {
 };
 
 /**
- * 사용량 화면의 달 이동 줄: 달 제목, 이전 달·다음 달·새로 고침. 화면 상태와 상관없이 늘 그려,
+ * 사용량 화면의 달 이동 줄: 달 제목, 이전 달·다음 달·새로 고침(늘 켜짐). 화면 상태와 상관없이 늘 그려,
  * 누른 버튼이 사라져 초점을 잃는 일이 없게 한다. 바뀐 제목은 늘 그려 둔 status 영역이 읽어 준다.
  * 다음 달을 눌러 다음 달 버튼이 꺼지면(이번 달에 닿음) 초점을 이전 달 버튼으로 옮긴다.
  */
@@ -25,7 +24,6 @@ export function UsageMonthNav({
   month,
   canGoPrev,
   canGoNext,
-  canReload,
   onPrev,
   onNext,
   onReload,
@@ -74,12 +72,7 @@ export function UsageMonthNav({
         >
           다음 달
         </button>
-        <button
-          type="button"
-          className={styles.button}
-          onClick={onReload}
-          disabled={!canReload}
-        >
+        <button type="button" className={styles.button} onClick={onReload}>
           새로 고침
         </button>
       </div>
