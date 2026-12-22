@@ -9,9 +9,11 @@
 - ■ 2단계 완료 — 다음: 3단계 T3, T5 (API 호출, components)
 - ▶ 3단계 (병렬) T3 시작 — 사용량 API 호출과 응답 검사.
 - ✔ T3 완료 — `data/usageRepository.ts`의 `getUsage`(달이 null이면 쿼리 없음, SPEC "응답 검사" 표 전부와 요청·응답 달 비교, 틀리면 전체 `UNKNOWN_ERROR`, 더 있는 필드 무시). 테스트 31개 추가(672개 통과). 리뷰 반영: 네트워크 에러도 그대로 넘기는 테스트. 응답 좁히기 도우미 3개(`asRecord` 등)는 `workspaceRepository`와 같은 비공개 사본이다. 세 번째 repository가 쓰게 되면 `data/`의 공통 모듈로 뺀다.
+- ▶ 3단계 (병렬) T5 시작 — recharts 설치, 머리글 링크, 사용량 표시 component.
+- ✔ T5 완료 — `recharts`·`react-is` 설치, `AppHeader`(`NavLink` 두 개, 지금 화면은 굵게·밑줄), `UsageMonthNav`(세 상태 공통, 제목 `tabIndex=-1`, 늘 그린 status, 다음 달이 꺼질 때 이전 달로 초점), `UsageSummary`, `UsageDailyChart`(`aria-hidden`, `accessibilityLayer` 끔, 툴팁은 `label`(날짜)로 그날 값을 찾아 `formatDayTooltip`), `UsageDailyTable`(`<details>`, 쓴 날만), `UsageWorkspaceTable`, `UsageTable.module.css`, `lib/usageFormat.ts`에 `daysWithUsage`(PLAN에 없던 작은 추가: 표시할 날 고르기를 component에서 뺌), `test/setup.ts`에 `ResizeObserver` 대체. 테스트 12개 추가(684개 통과). 리뷰 반영: 머리글 줄바꿈 SPEC 문장을 실제 배치(이름 + 링크가 1줄, 이메일·로그아웃이 2줄)에 맞춤, jsdom에서는 svg가 그려지지 않아 의미 없던 `tabindex` 검사를 빼고 브라우저 확인(T7)으로 넘김, 초점 플래그의 전제를 주석으로.
 
 ## spec과 달라진 점
-- 없음
+- 머리글 줄바꿈: 링크는 제품 이름 옆에 남고 이메일·로그아웃이 아래 줄로 내려간다(T5, spec 수정).
 
 ## 완료 체크리스트
 - [ ] `npm run lint`, `npm run format` 통과

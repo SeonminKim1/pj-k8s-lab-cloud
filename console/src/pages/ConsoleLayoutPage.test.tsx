@@ -9,14 +9,15 @@ import { ConsoleLayoutPage } from './ConsoleLayoutPage';
 vi.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: vi.fn() }));
 const useCurrentUserMock = vi.mocked(useCurrentUser);
 
-function renderPage(state: CurrentUserState) {
+function renderPage(state: CurrentUserState, path = '/') {
   const handle = { state, retry: vi.fn(), logout: vi.fn() };
   useCurrentUserMock.mockReturnValue(handle);
   render(
-    <MemoryRouter initialEntries={['/']}>
+    <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<ConsoleLayoutPage />}>
           <Route path="/" element={<p>본문</p>} />
+          <Route path="/usage" element={<p>사용량 본문</p>} />
         </Route>
       </Routes>
     </MemoryRouter>,
@@ -62,5 +63,31 @@ describe('ConsoleLayoutPage', () => {
     await userEvent.click(retry);
     expect(handle.retry).toHaveBeenCalled();
     expect(screen.getByRole('main')).toHaveTextContent('본문');
+  });
+
+  it('화면 링크: 지금 화면에 aria-current를 붙이고 누르면 옮긴다', async () => {
+    renderPage({ status: 'loading' });
+    const nav = screen.getByRole('navigation', { name: '화면' });
+    expect(nav).toBeInTheDocument();
+    const workspace = screen.getByRole('link', { name: 'Workspace' });
+    const usage = screen.getByRole('link', { name: '사용량' });
+    expect(workspace).toHaveAttribute('aria-current', 'page');
+    expect(usage).not.toHaveAttribute('aria-current');
+
+    await userEvent.click(usage);
+    expect(screen.getByRole('main')).toHaveTextContent('사용량 본문');
+    expect(usage).toHaveAttribute('aria-current', 'page');
+    expect(workspace).not.toHaveAttribute('aria-current');
+  });
+
+  it('쿼리가 있어도 사용량 링크가 지금 화면이다', () => {
+    renderPage({ status: 'loading' }, '/usage?month=2026-11');
+    expect(screen.getByRole('link', { name: '사용량' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByRole('link', { name: 'Workspace' })).not.toHaveAttribute(
+      'aria-current',
+    );
   });
 });

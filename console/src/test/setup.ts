@@ -26,3 +26,13 @@ if (!('showModal' in HTMLDialogElement.prototype)) {
     },
   });
 }
+
+// jsdom에는 ResizeObserver가 없다. recharts `ResponsiveContainer`가 부르므로 아무것도 하지 않는
+// 대체를 둔다(차트는 폭 0으로 그려지고, 막대·툴팁은 브라우저에서 확인한다).
+if (!('ResizeObserver' in globalThis)) {
+  globalThis.ResizeObserver = class {
+    observe(): void {}
+    unobserve(): void {}
+    disconnect(): void {}
+  };
+}

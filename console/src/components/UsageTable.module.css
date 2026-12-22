@@ -1,0 +1,50 @@
+.heading {
+  margin: 0 0 8px;
+  font-size: 1rem;
+}
+
+.details {
+  margin-bottom: 20px;
+}
+
+.summary {
+  margin-bottom: 8px;
+  color: #2f6fed;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.summary:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}
+
+/* 360px에서도 가로 스크롤 없이 칸 안에서 줄바꿈한다. */
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.table th,
+.table td {
+  padding: 8px 6px;
+  border-bottom: 1px solid #e1e4e8;
+  text-align: left;
+  vertical-align: top;
+}
+
+.table th {
+  color: #444c58;
+  font-weight: 600;
+}
+
+.table .number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.name {
+  overflow-wrap: anywhere;
+}

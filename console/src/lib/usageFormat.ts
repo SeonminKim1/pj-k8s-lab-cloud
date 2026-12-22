@@ -72,6 +72,11 @@ export function formatAxisAmount(value: number): string {
   return `${axisFormat.format(value)}원`;
 }
 
+/** 날짜별 값 표에 둘 날(사용 시간이 0보다 큰 날, 날짜 순서 그대로). 0인 날은 차트에서 보인다. */
+export function daysWithUsage(days: readonly UsageDay[]): UsageDay[] {
+  return days.filter((day) => day.usageMs > 0);
+}
+
 /** 그 달에 사용량이 있는가(빈 달이면 차트·표 대신 안내 하나). */
 export function hasUsage(report: UsageReport): boolean {
   return report.total.usageMs > 0;

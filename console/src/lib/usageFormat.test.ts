@@ -8,6 +8,7 @@ import {
   formatDayTooltip,
   formatDuration,
   formatPeriod,
+  daysWithUsage,
   hasUsage,
 } from './usageFormat';
 
@@ -116,5 +117,20 @@ describe('hasUsage', () => {
 
   it('0이면 빈 달', () => {
     expect(hasUsage(report(0))).toBe(false);
+  });
+});
+
+describe('daysWithUsage', () => {
+  it('사용 시간이 0보다 큰 날만 순서대로 남긴다', () => {
+    const days = [
+      { date: '2026-12-01', usageMs: 0, amount: '0.00' },
+      { date: '2026-12-02', usageMs: 1, amount: '0.00' },
+      { date: '2026-12-03', usageMs: 0, amount: '0.00' },
+      { date: '2026-12-04', usageMs: HOUR_MS, amount: '100.00' },
+    ];
+    expect(daysWithUsage(days).map((day) => day.date)).toEqual([
+      '2026-12-02',
+      '2026-12-04',
+    ]);
   });
 });
