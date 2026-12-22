@@ -1,16 +1,20 @@
 .footer {
-  margin: 20px 0 0;
-  color: #5b6472;
-  font-size: 0.875rem;
+  margin: var(--space-5) 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
   text-align: center;
 }
 
 .link {
-  color: #2f6fed;
+  color: var(--color-brand);
   font-weight: 600;
 }
 
+.link:hover {
+  color: var(--color-brand-hover);
+}
+
 .link:focus-visible {
-  outline: 2px solid #bcd0fb;
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }

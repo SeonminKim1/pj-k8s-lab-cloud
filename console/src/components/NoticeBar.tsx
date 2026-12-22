@@ -1,5 +1,6 @@
 import type { ReactElement } from 'react';
 import styles from './NoticeBar.module.css';
+import { Button } from './Button';
 
 export type NoticeBarProps = {
   /** null이면 아무것도 보이지 않는다(영역은 남겨 둔다). */
@@ -28,14 +29,14 @@ export function NoticeBar({
         {message}
       </div>
       {message !== null && onDismiss !== undefined && (
-        <button
-          type="button"
-          className={styles.dismiss}
+        <Button
+          variant="ghost"
+          size="sm"
           onClick={onDismiss}
           aria-label="알림 닫기"
         >
           닫기
-        </button>
+        </Button>
       )}
     </div>
   );

@@ -3,80 +3,97 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 16px;
-  padding: 12px 16px;
-  border-bottom: 1px solid #e1e4e8;
-  background: #fff;
+  gap: var(--space-2) var(--space-4);
+  min-height: 56px;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
 }
 
+/* 머리글 높이만큼 늘려 지금 화면 링크의 아래 선이 머리글 구분선에 닿게 한다. */
 .start {
   display: flex;
   flex-wrap: wrap;
+  align-self: stretch;
   align-items: center;
-  gap: 4px 16px;
+  gap: var(--space-1) var(--space-5);
   min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.brand svg {
+  color: var(--color-brand);
 }
 
 .nav {
   display: flex;
-  gap: 12px;
+  align-self: stretch;
+  margin-bottom: -1px;
+  gap: var(--space-4);
 }
 
+/* 링크 아래 2px 선은 머리글 아래 구분선에 붙는다. 지금 화면이 아니면 투명하다. */
 .link {
-  padding: 2px 0;
-  color: #444c58;
-  font-size: 0.875rem;
+  display: flex;
+  align-items: center;
+  padding: var(--space-3) 2px;
+  border-bottom: 2px solid transparent;
+  color: var(--color-text-sub);
+  font-size: var(--text-md);
+  font-weight: 600;
   text-decoration: none;
 }
 
 .link:hover {
-  color: #1f2328;
+  color: var(--color-text);
 }
 
 .link:focus-visible {
-  outline: 3px solid #bcd0fb;
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
 }
 
-/* 지금 화면: 색과 함께 굵기·밑줄로 구분한다. */
+/* 지금 화면: 색과 함께 굵기·아래 선으로 구분한다. */
 .active {
-  color: #1f2328;
-  font-weight: 700;
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-
-.brand {
-  margin: 0;
-  font-weight: 700;
+  border-bottom-color: var(--color-brand);
+  color: var(--color-brand);
+  font-weight: 800;
 }
 
 .account {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
   min-width: 0;
 }
 
 .email {
   min-width: 0;
-  color: #444c58;
-  font-size: 0.875rem;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
   overflow-wrap: anywhere;
 }
 
-.button {
-  padding: 6px 12px;
-  border: 1px solid #c8cdd5;
-  border-radius: 8px;
-  background: #fff;
-  font: inherit;
-  font-size: 0.875rem;
-  cursor: pointer;
-}
+/*
+ * 좁은 화면(360px): 1줄 이름 + 링크, 2줄 이메일 + 로그아웃(docs/023-ui-usage/spec.md "공통 머리글 수정").
+ * 여백을 줄여 이름과 링크가 한 줄에 들어가게 하고, 줄이 나뉘면 위아래에도 여백을 둔다.
+ */
+@media (max-width: 400px) {
+  .header {
+    padding: 0 var(--space-4) var(--space-2);
+  }
 
-.button:focus-visible {
-  outline: 3px solid #bcd0fb;
-  outline-offset: 2px;
+  .start {
+    column-gap: var(--space-4);
+  }
 }

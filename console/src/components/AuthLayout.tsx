@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from 'react';
 import styles from './AuthLayout.module.css';
+import { BrandMark } from './BrandMark';
 
 export type AuthLayoutProps = {
   title: string;
@@ -17,7 +18,12 @@ export function AuthLayout({
   return (
     <main className={styles.page}>
       <div className={styles.card}>
-        {showBrand && <p className={styles.brand}>K8s Lab Console</p>}
+        {showBrand && (
+          <p className={styles.brand}>
+            <BrandMark />
+            K8s Lab Console
+          </p>
+        )}
         <h1 className={styles.title}>{title}</h1>
         {children}
       </div>

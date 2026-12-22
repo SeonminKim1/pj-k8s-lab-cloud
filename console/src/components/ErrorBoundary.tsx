@@ -1,5 +1,7 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react';
 import { ErrorCode } from '../errors/AppError';
+import { Button } from './Button';
+import styles from './ErrorBoundary.module.css';
 
 type ErrorBoundaryProps = {
   children: ReactNode;
@@ -28,11 +30,11 @@ export class ErrorBoundary extends Component<
   render(): ReactNode {
     if (this.state.hasError) {
       return (
-        <main role="alert">
-          <p>{ErrorCode.UNKNOWN_ERROR.message}</p>
-          <button type="button" onClick={() => window.location.reload()}>
+        <main role="alert" className={styles.page}>
+          <p className={styles.message}>{ErrorCode.UNKNOWN_ERROR.message}</p>
+          <Button variant="primary" onClick={() => window.location.reload()}>
             다시 시도
-          </button>
+          </Button>
         </main>
       );
     }
