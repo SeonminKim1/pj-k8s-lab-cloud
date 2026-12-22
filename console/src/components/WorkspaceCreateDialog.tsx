@@ -13,6 +13,7 @@ import {
   formatPricePerHour,
 } from '../lib/workspaceSizeFormat';
 import type { WorkspaceSizeOption } from '../types/workspace';
+import { Button } from './Button';
 import { NoticeBar } from './NoticeBar';
 import { SubmitButton } from './SubmitButton';
 import { TextField } from './TextField';
@@ -101,14 +102,15 @@ export function WorkspaceCreateDialog({
           <h2 id={titleId} className={styles.title}>
             workspace 만들기
           </h2>
-          <button
-            type="button"
+          <Button
+            variant="ghost"
+            size="sm"
             className={styles.close}
             onClick={onClose}
             aria-label="닫기"
           >
             ×
-          </button>
+          </Button>
         </div>
 
         <NoticeBar message={alert?.message ?? null} tone="error" />
@@ -134,13 +136,7 @@ export function WorkspaceCreateDialog({
             <p className={styles.text}>불러오는 중…</p>
           )}
           {sizes.status === 'failed' && (
-            <button
-              type="button"
-              className={styles.secondary}
-              onClick={onRetrySizes}
-            >
-              크기 다시 시도
-            </button>
+            <Button onClick={onRetrySizes}>크기 다시 시도</Button>
           )}
           {sizes.status === 'ready' && (
             <>
@@ -176,9 +172,9 @@ export function WorkspaceCreateDialog({
         </fieldset>
 
         <div className={styles.actions}>
-          <button type="button" className={styles.secondary} onClick={onClose}>
+          <Button block onClick={onClose}>
             취소
-          </button>
+          </Button>
           <SubmitButton
             label="만들기"
             busyLabel="만드는 중…"

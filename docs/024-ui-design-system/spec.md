@@ -67,7 +67,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 로그인·가입 | 제출 | `primary` (가로 꽉 채움) |
 | 머리글 | 로그아웃, 내 정보 다시 시도 | `ghost` `sm` |
 | 알림(`NoticeBar`) | 닫기 | `ghost` `sm` |
-| 목록 | 만들기 | `primary` |
+| 목록 | 제목 `--text-2xl`. 카드: 흰 배경, `--radius-lg`, 이름 굵게(길면 줄바꿈, 배지는 첫 줄). 크기·만든 시각은 항목마다 한 줄, 이름 칸 폭 고정(카드끼리 값 위치를 맞춘다), 만든 시각 숫자 폭 맞춤. 실패 사유는 `--color-danger-bg` 상자. 버튼 줄은 구분선 아래 카드 맨 아래에 붙고 버튼은 같은 폭으로 나눈다(같은 줄 카드끼리 높이·버튼 위치가 맞는다). 실행 중 카드는 테두리 `--color-brand-line`과 왼쪽 3px 브랜드 선(보조 표시, 기준은 배지 문구) |
 | 목록 | 목록 다시 시도 | `secondary` |
 | workspace 카드 | 열기 | `primary` `sm` |
 | workspace 카드 | 중지, 시작 | `secondary` `sm` |
@@ -111,7 +111,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 머리글 | 흰 배경과 아래 구분선. 제품 이름 앞 브랜드 표시. 지금 화면 링크는 `--color-brand` 글자와 아래 2px 선(글자 굵기도 바꿔 색만으로 구분하지 않는다) |
 | 알림(`NoticeBar`) | `info`는 `--color-brand-weak` 배경·`--color-brand-hover` 글자, `error`는 `--color-danger-bg` 배경·`--color-danger` 글자 |
 | 목록 | 제목 `--text-2xl`. 카드: 흰 배경, `--radius-lg`, 이름 굵게, 실패 사유 `--color-danger`, 만든 시각 숫자 폭 맞춤 |
-| 만들기 대화상자 | `--radius-lg`, `--shadow-overlay`, 뒤 배경 `--color-overlay`. 크기 선택지는 카드 모양 라디오: 고르면 테두리 `--color-brand`, 배경 `--color-brand-weak`. 가격 굵게 |
+| 만들기 대화상자 | `--radius-lg`, `--shadow-overlay`, 뒤 배경 `--color-overlay`. 크기 선택지는 카드 모양 라디오: 고르면 테두리 `--color-brand`, 배경 `--color-brand-weak`. 선택지 안은 이름(위)·사양(아래)을 왼쪽, 가격(굵게)을 오른쪽 끝에 두어 선택지끼리 위치를 맞춘다. 과금 안내는 `--color-bg-soft` 상자, 취소·만들기 줄은 위에 구분선 |
 | 사용량 | 합계 카드 숫자 크게·숫자 폭 맞춤, 표 머리 `--color-bg-soft`, 차트 막대 `--color-brand`, 격자선 `--color-line`, 막대 hover 배경 `--color-brand-weak` |
 
 **사용량 화면의 장식**: 사용량 화면(달 이동 줄, 합계, 표, 버튼)에는 `aria-hidden` 장식을 더하지 않는다. 기존 테스트(`UsagePage.test.tsx`)가 `aria-hidden` 요소로 차트가 그려졌는지 판단한다. 머리글의 브랜드 표시는 사용량 page 밖(레이아웃)이라 해당하지 않는다.

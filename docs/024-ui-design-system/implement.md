@@ -7,8 +7,13 @@
 - ✔ T2 완료 — 새 `Button`(종류 4·크기 2·`block`, 꺼짐은 `:disabled`·`[aria-disabled]` 한 선택자, `:focus-visible` 테두리)·`BrandMark`(인라인 SVG, `aria-hidden`)와 테스트 `Button.test.tsx`(5개)·`StatusBadge.test.tsx`(상태 8개). `SubmitButton`은 `Button` `primary` `block`을 감싸고 자체 CSS를 지웠다. `StatusBadge`에 앞 표시(점 또는 도는 표시, 움직임 줄이기에서 멈춤), `TextField` 16px·40px·초점 테두리. 확인 명령 통과(테스트 734개), 기존 테스트 파일 수정 없음. 리뷰 반영: 위험 버튼 테두리를 옅은 분홍(흰 위 대비 1.6)에서 `--color-danger`로 바꾸고 `--color-danger-line`을 지웠다
 - ▶ 3단계 (병렬, 하나씩) T3 시작 — 로그인·공통 틀
 - ✔ T3 완료 — `AuthLayout`(브랜드 표시, 카드 그림자), `authPage`(링크 브랜드 색), `AppHeader`(브랜드 표시, 버튼 2개 `ghost` `sm`, 지금 화면 링크는 브랜드 색·굵기 800·머리글 구분선에 닿는 아래 2px 선), `ConsoleLayoutPage`, `NoticeBar`(닫기 `ghost` `sm`, info·error 색), `FormAlert`, `ErrorBoundary`("다시 시도" `primary`, 가운데 정렬용 새 `ErrorBoundary.module.css`). 확인 명령 통과(테스트 734개), 기존 테스트 수정 없음. 가짜 API(Playwright route)로 목록·로그인·가입을 1280px·360px에서 찍었다. 리뷰 반영: 360px에서 머리글이 3줄이 되던 것(좌우 여백 24px)을 400px 이하에서 여백 16px로 줄여 023의 2줄 규칙으로 되돌렸다
+- ▶ T4 시작 — 목록·만들기
+- ✔ T4 완료 — `WorkspaceCard`(버튼을 `Button`으로: 열기 `primary`, 중지·시작 `secondary`, 삭제 `danger`, 모두 `sm`. 카드 높이를 줄에 맞추고 버튼 줄을 아래에 붙임, 만든 시각 숫자 폭), `WorkspaceListPage`(만들기 `primary`, 다시 시도 `secondary`, 제목 24px), `WorkspaceCreateDialog`(닫기 `ghost` `sm`, 취소·크기 다시 시도 `secondary`, 라디오 카드: 고르면 브랜드 테두리·옅은 배경, 라디오 점 `accent-color`, 가격 굵게·숫자 폭, 뒤 배경·그림자). 확인 명령 통과(테스트 734개), 기존 테스트 수정 없음. 가짜 API로 목록·대화상자를 1280px·360px에서 찍었다. 리뷰 반영: 닫기(×)를 32×32 정사각형으로 맞췄다
+- T4 추가(유저 요청: 카드 정렬과 모양 개선) — 크기·만든 시각을 항목마다 한 줄·이름 칸 폭 고정으로 바꿔 카드끼리 값 위치를 맞춤(전에는 카드 폭에 따라 한 줄·두 줄이 섞였다), 실패 사유를 빨간 상자로, 버튼 줄을 구분선 아래·같은 폭으로, 이름이 길면 배지는 첫 줄에, 실행 중 카드에 브랜드 테두리와 왼쪽 선. spec.md "화면별 바뀌는 모양"의 목록 행 갱신. 테스트 734개 통과
+- T4 추가(유저 요청: 대화상자도 같은 방향으로) — 크기 선택지 안을 grid로 바꿔 이름·사양은 왼쪽, 가격은 오른쪽 끝에 맞춤(전에는 한 줄에 흘러 선택지마다 가격 위치가 달랐다). DOM 순서는 그대로라 라디오 접근 이름이 같다. 과금 안내를 옅은 상자로, 취소·만들기 줄 위에 구분선. spec.md 대화상자 행 갱신. 1280px·360px 스크린샷 확인, 테스트 734개 통과
 
 ## spec과 달라진 점
+- 목록 카드의 배치를 SPEC보다 더 바꿨다(유저 요청, spec.md 목록 행 반영). 요소 순서와 동작은 그대로다.
 - 디자인 값에 `--color-text-on-brand`(채운 버튼 글자)와 `--focus-ring-offset`을 더하고 그림자 값을 적었다(spec.md 반영).
 - 위험 버튼 테두리는 `--color-danger`다(UI 요소 3:1). 쓰는 곳이 없어진 `--color-danger-line`은 지웠다(spec.md 반영).
 - 폼 요소(`button`·`input`·`select`·`textarea`)가 본문 글꼴을 상속하게 `index.css`에 한 규칙을 더했다. 브라우저 기본값은 폼 요소에 시스템 글꼴을 쓴다.
@@ -23,5 +28,6 @@
 - [ ] task.md 체크리스트 모두 완료
 
 ## 메모
+- 대화상자 닫기(×)는 `className`으로 Button의 크기(폭·높이·안쪽 여백·글자 크기)를 덮는 유일한 예외다. `.head .close`로 우선순위를 높여 CSS 묶음 순서에 기대지 않는다. 같은 경우가 또 생기면 Button에 아이콘 전용 크기를 둔다.
 - 알림 닫기 버튼은 `ghost`라 글자색이 알림 문구 색이 아니라 `--color-text-sub`다(두 알림 배경 위 대비 약 4.6). SPEC은 종류만 정해 그대로 둔다.
 - T1 뒤 T2 전까지 입력칸 글자가 14px이다(`TextField`가 `font: inherit`). T2에서 16px로 정한다.

@@ -7,30 +7,14 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 16px;
+  gap: var(--space-3);
+  margin-bottom: var(--space-4);
 }
 
 .title {
   margin: 0;
-  font-size: 1.25rem;
-}
-
-.create {
-  flex: none;
-  padding: 8px 16px;
-  border: none;
-  border-radius: 8px;
-  background: #2f6fed;
-  color: #fff;
-  font: inherit;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.create:focus-visible {
-  outline: 3px solid #bcd0fb;
-  outline-offset: 2px;
+  font-size: var(--text-2xl);
+  font-weight: 700;
 }
 
 /* 프로그램으로 옮긴 초점(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
@@ -39,33 +23,19 @@
 }
 
 .title:focus-visible {
-  outline: 3px solid #bcd0fb;
-  outline-offset: 2px;
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
 }
 
 .text {
   margin: 0;
-  color: #444c58;
-}
-
-.retry {
-  padding: 8px 14px;
-  border: 1px solid #c8cdd5;
-  border-radius: 8px;
-  background: #fff;
-  font: inherit;
-  cursor: pointer;
-}
-
-.retry:focus-visible {
-  outline: 3px solid #bcd0fb;
-  outline-offset: 2px;
+  color: var(--color-text-sub);
 }
 
 .list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
