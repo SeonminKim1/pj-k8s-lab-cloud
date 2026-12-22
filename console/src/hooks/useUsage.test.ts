@@ -251,12 +251,53 @@ describe('useUsage 이동', () => {
     respondWithRequestedMonth();
     const { result } = renderUsage('/usage?month=2026-11');
     await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    expect(result.current.nextIsLast).toBe(true);
     act(() => result.current.goNext());
     expect(lastPath()).toBe('/usage?month=2026-12');
     expect(result.current.canGoNext).toBe(false);
+    expect(result.current.nextIsLast).toBe(false);
     // 꺼진 뒤 눌러도 이동하지 않는다.
     act(() => result.current.goNext());
     expect(lastPath()).toBe('/usage?month=2026-12');
+  });
+
+  it('두 달 전이면 다음 달이 마지막이 아니다', async () => {
+    respondWithRequestedMonth();
+    const { result } = renderUsage('/usage?month=2026-10');
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    expect(result.current.canGoNext).toBe(true);
+    expect(result.current.nextIsLast).toBe(false);
+  });
+
+  it('브라우저 시계가 앞서면 다음 달은 서버가 알려 준 지금 달까지만 간다', async () => {
+    // 브라우저는 2027-01, 서버는 `month` 없는 요청에 2026-12로 답한다.
+    vi.setSystemTime(new Date('2027-01-15T00:00:00.000Z'));
+    respondWithRequestedMonth();
+    const { result } = renderUsage('/usage');
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    expect(result.current.visibleMonth).toEqual(december);
+    expect(result.current.canGoNext).toBe(false);
+    act(() => result.current.goPrev());
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    expect(result.current.visibleMonth).toEqual(november);
+    expect(result.current.canGoNext).toBe(true);
+    expect(result.current.nextIsLast).toBe(true);
+  });
+
+  it('화면을 연 채 달이 바뀌면 새로 고침으로 다음 달이 켜진다', async () => {
+    respondWithRequestedMonth();
+    const { result } = renderUsage('/usage');
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    act(() => result.current.goPrev());
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    act(() => result.current.goNext());
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    expect(lastPath()).toBe('/usage?month=2026-12');
+    expect(result.current.canGoNext).toBe(false);
+    vi.setSystemTime(new Date('2027-01-01T00:00:01.000Z'));
+    act(() => result.current.reload());
+    await waitFor(() => expect(result.current.view.status).toBe('ready'));
+    expect(result.current.canGoNext).toBe(true);
   });
 
   it('month 없는 주소에서 이전 달은 응답의 달 기준이다', async () => {

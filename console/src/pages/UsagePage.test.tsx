@@ -60,6 +60,7 @@ function renderPage(overrides: Partial<UsageHandle>): UsageHandle {
     visibleMonth: december,
     canGoPrev: true,
     canGoNext: false,
+    nextIsLast: false,
     goPrev: vi.fn(),
     goNext: vi.fn(),
     reload: vi.fn(),
@@ -185,5 +186,15 @@ describe('UsagePage', () => {
     await userEvent.click(screen.getByRole('button', { name: '다음 달' }));
     expect(handle.reload).toHaveBeenCalledOnce();
     expect(handle.goNext).toHaveBeenCalledOnce();
+  });
+
+  it('다음 달이 마지막이면 누를 때 초점을 이전 달로 옮긴다', async () => {
+    renderPage({
+      view: { status: 'ready', key: 'k', report: report() },
+      canGoNext: true,
+      nextIsLast: true,
+    });
+    await userEvent.click(screen.getByRole('button', { name: '다음 달' }));
+    expect(screen.getByRole('button', { name: '이전 달' })).toHaveFocus();
   });
 });

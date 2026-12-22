@@ -37,9 +37,11 @@ export type UsageHandle = {
   visibleMonth: UsageMonth | null;
   canGoPrev: boolean;
   canGoNext: boolean;
+  /** 다음 달로 가면 그 달이 마지막(다음 달 버튼이 꺼짐)인지. 초점을 미리 옮기는 데 쓴다. */
+  nextIsLast: boolean;
   /** 한 달 앞으로(URL `push`). */
   goPrev: () => void;
-  /** 한 달 뒤로(URL `push`). 이번 달 뒤로는 가지 않는다. */
+  /** 한 달 뒤로(URL `push`). 다음 달의 끝(이번 달과 서버의 지금 달 중 이른 쪽) 뒤로는 가지 않는다. */
   goNext: () => void;
   /** 같은 달을 다시 불러온다(새로 고침·다시 시도). 진행 중인 요청은 취소한다. */
   reload: () => void;
@@ -47,6 +49,7 @@ export type UsageHandle = {
 
 /**
  * 사용량 화면의 상태와 흐름(SPEC "고른 달", "화면 상태").
+ * - 다음 달은 이번 달(브라우저)과 서버가 마지막으로 알려 준 지금 달 중 이른 쪽까지만 간다.
  * - 고른 달은 URL `month`(반복되면 마지막 값)에만 둔다. 틀렸거나 이번 달(브라우저 시계의 UTC) 뒤면
  *   `month` 없이 요청하고 URL에서 `month`를 지운다(`replace`).
  * - 요청은 (달, 다시 부르기 횟수) 키마다 effect 하나가 보낸다. 키가 바뀌거나 화면을 떠나면 옛 요청을
@@ -61,6 +64,13 @@ export function useUsage(): UsageHandle {
   // 이번 달은 렌더 중에 시계를 읽지 않도록 마운트할 때 정하고, 새로 고침마다 다시 정한다.
   // 화면을 연 채 달이 바뀌면 새로 고침 전까지 다음 달 버튼이 꺼진 채다(서버가 아니라 표시만 늦다).
   const [current, setCurrent] = useState(() => currentUtcMonth(new Date()));
+  // 서버가 정한 지금 달(`month` 없는 요청의 응답). 브라우저 시계가 앞서도 다음 달은 여기까지만 간다.
+  // 새로 고침 때 이번 달과 함께 지운다(화면을 연 채 달이 바뀌면 새로 고침으로 풀리게).
+  const [serverMonth, setServerMonth] = useState<UsageMonth | null>(null);
+  const lastMonth =
+    serverMonth !== null && compareMonth(serverMonth, current) < 0
+      ? serverMonth
+      : current;
   const rawMonth = searchParams.getAll('month').at(-1) ?? null;
   const parsed = parseMonth(rawMonth);
   const urlMonth =
@@ -79,7 +89,7 @@ export function useUsage(): UsageHandle {
   const prevMonth = visibleMonth === null ? null : addMonths(visibleMonth, -1);
   const canGoPrev = prevMonth !== null;
   const canGoNext =
-    visibleMonth !== null && compareMonth(visibleMonth, current) < 0;
+    visibleMonth !== null && compareMonth(visibleMonth, lastMonth) < 0;
 
   // 틀린 `month`는 주소에서 지운다. 요청은 이미 `month` 없이 갔고, 지워도 키가 같아 다시 가지 않는다.
   useEffect(() => {
@@ -125,8 +135,9 @@ export function useUsage(): UsageHandle {
       signal: controller.signal,
     }).then(
       (report) => {
-        if (!controller.signal.aborted)
-          dispatch({ type: 'loaded', key, report });
+        if (controller.signal.aborted) return;
+        if (monthParam === null) setServerMonth(report.month);
+        dispatch({ type: 'loaded', key, report });
       },
       (error: unknown) => {
         if (controller.signal.aborted || isAbortError(error)) return;
@@ -151,12 +162,24 @@ export function useUsage(): UsageHandle {
 
   const nextMonth =
     canGoNext && visibleMonth !== null ? addMonths(visibleMonth, 1) : null;
+  const nextIsLast =
+    nextMonth !== null && compareMonth(nextMonth, lastMonth) >= 0;
   const goPrev = useCallback(() => moveTo(prevMonth), [moveTo, prevMonth]);
   const goNext = useCallback(() => moveTo(nextMonth), [moveTo, nextMonth]);
   const reload = useCallback(() => {
     setCurrent(currentUtcMonth(new Date()));
+    setServerMonth(null);
     setAttempt((value) => value + 1);
   }, []);
 
-  return { view, visibleMonth, canGoPrev, canGoNext, goPrev, goNext, reload };
+  return {
+    view,
+    visibleMonth,
+    canGoPrev,
+    canGoNext,
+    nextIsLast,
+    goPrev,
+    goNext,
+    reload,
+  };
 }

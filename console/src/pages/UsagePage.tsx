@@ -6,7 +6,7 @@ import { UsageMonthNav } from '../components/UsageMonthNav';
 import { UsageSummary } from '../components/UsageSummary';
 import { UsageWorkspaceTable } from '../components/UsageWorkspaceTable';
 import { useUsage } from '../hooks/useUsage';
-import { hasUsage } from '../lib/usageFormat';
+import { daysWithUsage, hasUsage } from '../lib/usageFormat';
 import styles from './UsagePage.module.css';
 
 /**
@@ -14,8 +14,16 @@ import styles from './UsagePage.module.css';
  * recharts를 쓰므로 `App.tsx`가 지연 로딩한다(default export).
  */
 export function UsagePage(): ReactElement {
-  const { view, visibleMonth, canGoPrev, canGoNext, goPrev, goNext, reload } =
-    useUsage();
+  const {
+    view,
+    visibleMonth,
+    canGoPrev,
+    canGoNext,
+    nextIsLast,
+    goPrev,
+    goNext,
+    reload,
+  } = useUsage();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
   // 다시 시도를 누르면 버튼이 사라지므로 초점을 달 제목으로 옮겨 탭 순서를 잃지 않게 한다.
@@ -30,6 +38,7 @@ export function UsagePage(): ReactElement {
         month={visibleMonth}
         canGoPrev={canGoPrev}
         canGoNext={canGoNext}
+        nextIsLast={nextIsLast}
         onPrev={goPrev}
         onNext={goNext}
         onReload={reload}
@@ -61,7 +70,7 @@ export function UsagePage(): ReactElement {
           {hasUsage(view.report) ? (
             <>
               <UsageDailyChart days={view.report.days} />
-              <UsageDailyTable days={view.report.days} />
+              <UsageDailyTable days={daysWithUsage(view.report.days)} />
               <UsageWorkspaceTable workspaces={view.report.workspaces} />
             </>
           ) : (

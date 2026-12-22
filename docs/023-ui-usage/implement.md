@@ -24,6 +24,8 @@
 - ▶ 7단계 (순차) T8 시작 — README·`console/CLAUDE.md`·design-notes·roadmap·완료 체크리스트.
 - ✔ T8 완료 — `README.md` 화면 표(`/usage` 행, 머리글 링크), `console/CLAUDE.md` 고유 모듈(`test/setup.ts` 행 갱신, `AppHeader`·`App.tsx` `lazy`·`usageRepository`·`usageMonth`/`usageFormat`·`useUsage` 행 추가), `docs/design-notes.md` 24절(24.1 차트 라이브러리와 지연 로딩, 24.2 URL이 바뀐 첫 렌더의 옛 값)과 이력서 요약 2줄, `docs/roadmap.md`(체크, 7 console 완료, 현재 상태 25/25, 다음 8 배포), `task.md` 체크. 리뷰 반영: `console/CLAUDE.md`의 recharts 크기(사용량 조각 크기와 혼동)를 실측값에 맞춤, PLAN 때 한 번들 측정 방법(esbuild, recharts·visx)을 `plan.md`에 남김.
 
+- ✔ 코드 리뷰(`/code-review`) 반영 — 5건(모두 nit) 중 3건을 고쳤다. (1) 브라우저 시계가 서버보다 앞서면 아직 오지 않은 달로 갈 수 있어, 다음 달의 끝을 이번 달과 서버의 지금 달(`month` 없는 응답의 달) 중 이른 쪽으로 정했다(`useUsage`, spec 수정). (4) 다음 달을 눌러도 달이 바뀌지 않으면 초점 플래그가 남아 나중에 엉뚱하게 초점을 옮길 수 있어, 플래그를 없애고 hook이 주는 `nextIsLast`로 누를 때 초점을 옮긴다(spec 수정). (5) `UsageDailyTable`이 쓴 날을 직접 거르던 것을 page로 옮겼다(component는 표시 전용). 고치지 않은 2건은 이미 문서에 받아들인 것이다: 다른 달에서 `/usage`로 오면 응답 전까지 제목이 "사용량"(spec "화면 상태"), 조각 받기 실패는 최상위 ErrorBoundary(plan 결정 표). 독립 리뷰 반영: 새로 고침 때 서버의 지금 달도 지워, 화면을 연 채 달이 바뀐 뒤 새로 고침하면 다음 달이 다시 켜진다(테스트 추가). page가 `nextIsLast`를 넘기는 테스트도 더함. 테스트 721개 통과, lint·format·typecheck·build 통과.
+
 ## 브라우저 확인 (2026-12-22)
 헤드리스 Chromium(playwright-core, 앞 기능과 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d·로컬 PostgreSQL을 확인했다. 스크립트와 로그·스크린숏은 저장소 밖(`/tmp/k8slab-browser/usage.mjs`, `usage-run3.log`, `usage-*.png`)에 두었다. 첫 실행의 실패 4건과 두 번째 실행의 예외는 스크립트 문제였다(축 눈금 선택자, 클릭 직후 옛 합계 영역을 기다림, 앞 실행과 같은 가짜 uid).
 

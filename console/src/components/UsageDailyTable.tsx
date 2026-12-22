@@ -1,6 +1,5 @@
 import type { ReactElement } from 'react';
 import {
-  daysWithUsage,
   formatAmount,
   formatDayLabel,
   formatDuration,
@@ -9,6 +8,7 @@ import type { UsageDay } from '../types/usage';
 import styles from './UsageTable.module.css';
 
 export type UsageDailyTableProps = {
+  /** 보일 날(부모가 쓴 날만 골라 넘긴다). */
   days: readonly UsageDay[];
 };
 
@@ -33,7 +33,7 @@ export function UsageDailyTable({ days }: UsageDailyTableProps): ReactElement {
           </tr>
         </thead>
         <tbody>
-          {daysWithUsage(days).map((day) => (
+          {days.map((day) => (
             <tr key={day.date}>
               <td>{formatDayLabel(day.date)}</td>
               <td className={styles.number}>{formatDuration(day.usageMs)}</td>

@@ -12,6 +12,7 @@ function props(overrides: Partial<UsageMonthNavProps>): UsageMonthNavProps {
     month: november,
     canGoPrev: true,
     canGoNext: true,
+    nextIsLast: false,
     onPrev: vi.fn(),
     onNext: vi.fn(),
     onReload: vi.fn(),
@@ -57,39 +58,31 @@ describe('UsageMonthNav', () => {
     expect(handlers.onNext).toHaveBeenCalledOnce();
   });
 
-  it('다음 달을 눌러 다음 달 버튼이 꺼지면 초점을 이전 달로 옮긴다', async () => {
-    const base = props({});
-    const { rerender } = render(<UsageMonthNav {...base} />);
-    const next = screen.getByRole('button', { name: '다음 달' });
-    await userEvent.click(next);
-    expect(next).toHaveFocus();
-    rerender(<UsageMonthNav {...base} month={december} canGoNext={false} />);
-    expect(screen.getByRole('button', { name: '이전 달' })).toHaveFocus();
-  });
-
-  it('다음 달을 눌렀어도 버튼이 켜져 있으면 초점을 그대로 둔다', async () => {
-    const base = props({ month: { year: 2026, month: 10 } });
-    const { rerender } = render(<UsageMonthNav {...base} />);
-    const next = screen.getByRole('button', { name: '다음 달' });
-    await userEvent.click(next);
-    rerender(<UsageMonthNav {...base} month={november} />);
-    expect(next).toHaveFocus();
-  });
-
-  it('다음 달을 누르지 않았는데 꺼지면(뒤로 가기 등) 초점을 옮기지 않는다', async () => {
-    const base = props({});
-    const { rerender } = render(<UsageMonthNav {...base} />);
-    const reload = screen.getByRole('button', { name: '새로 고침' });
-    await userEvent.click(reload);
-    rerender(<UsageMonthNav {...base} month={december} canGoNext={false} />);
-    expect(reload).toHaveFocus();
-  });
-
-  it('다음 달을 누른 뒤 한 번 켜진 채 지나가면, 나중에 꺼져도 옮기지 않는다', async () => {
-    const base = props({ month: { year: 2026, month: 10 } });
+  it('다음 달이 마지막이면 누를 때 초점을 이전 달로 옮긴다', async () => {
+    const base = props({ nextIsLast: true });
     const { rerender } = render(<UsageMonthNav {...base} />);
     await userEvent.click(screen.getByRole('button', { name: '다음 달' }));
-    rerender(<UsageMonthNav {...base} month={november} />);
+    expect(base.onNext).toHaveBeenCalledOnce();
+    const prev = screen.getByRole('button', { name: '이전 달' });
+    expect(prev).toHaveFocus();
+    rerender(<UsageMonthNav {...base} month={december} canGoNext={false} />);
+    expect(prev).toHaveFocus();
+  });
+
+  it('다음 달이 마지막이 아니면 초점을 그대로 둔다', async () => {
+    const base = props({ month: { year: 2026, month: 10 } });
+    const { rerender } = render(<UsageMonthNav {...base} />);
+    const next = screen.getByRole('button', { name: '다음 달' });
+    await userEvent.click(next);
+    rerender(<UsageMonthNav {...base} month={november} nextIsLast />);
+    expect(next).toHaveFocus();
+  });
+
+  it('누르지 않았는데 다음 달 버튼이 꺼지면(뒤로 가기 등) 초점을 옮기지 않는다', async () => {
+    const base = props({ month: { year: 2026, month: 10 } });
+    const { rerender } = render(<UsageMonthNav {...base} />);
+    // 다음 달을 눌렀지만 달이 바뀌지 않은 채 지나간 뒤에도 남는 표시가 없다.
+    await userEvent.click(screen.getByRole('button', { name: '다음 달' }));
     const reload = screen.getByRole('button', { name: '새로 고침' });
     reload.focus();
     rerender(<UsageMonthNav {...base} month={december} canGoNext={false} />);
