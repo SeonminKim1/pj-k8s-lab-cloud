@@ -1,4 +1,4 @@
-import type { ReactElement } from 'react';
+import { lazy, Suspense, type ReactElement } from 'react';
 import {
   BrowserRouter,
   Navigate,
@@ -14,6 +14,10 @@ import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { WorkspaceListPage } from './pages/WorkspaceListPage';
 import type { LoginLocationState } from './types/auth';
+
+// 사용량 화면은 recharts(약 130KB gzip)를 써서 따로 묶는다. 첫 화면 번들에 넣지 않고 `/usage`에
+// 들어갈 때만 받는다. 조각을 받지 못하면(배포로 옛 조각이 사라짐 등) 최상위 ErrorBoundary가 받는다.
+const UsagePage = lazy(() => import('./pages/UsagePage'));
 
 /**
  * 로그인한 유저만 들어오는 라우트. 아니면 원래 경로를 넘겨 로그인 화면으로 보낸다(안내 없음).
@@ -47,6 +51,14 @@ export function App(): ReactElement {
           <Route element={<RequireAuth />}>
             <Route element={<ConsoleLayoutPage />}>
               <Route path="/" element={<WorkspaceListPage />} />
+              <Route
+                path="/usage"
+                element={
+                  <Suspense fallback={<p>불러오는 중…</p>}>
+                    <UsagePage />
+                  </Suspense>
+                }
+              />
             </Route>
           </Route>
           <Route element={<RequireGuest />}>

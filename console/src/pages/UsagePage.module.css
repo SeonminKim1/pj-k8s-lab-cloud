@@ -1,0 +1,25 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.text {
+  margin: 0;
+  color: #444c58;
+}
+
+.retry {
+  align-self: flex-start;
+  padding: 8px 14px;
+  border: 1px solid #c8cdd5;
+  border-radius: 8px;
+  background: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+.retry:focus-visible {
+  outline: 3px solid #bcd0fb;
+  outline-offset: 2px;
+}
