@@ -110,7 +110,7 @@
 | [④ workspace](architecture/04-workspace-resources.png) | 하위 리소스와 브라우저 접속 경로 |
 | [⑤ 과금](architecture/05-billing.png) | 사용 구간 → 일 집계 → 사용량 조회 |
 
-그림 원본은 `docs/architecture.py`(전체)와 `docs/architecture_parts.py`(관점별)이고, 구성이 바뀌면 다시 그린다.
+그림 원본은 `docs/architecture.py`(전체), `docs/architecture_parts.py`(관점별), `docs/architecture_deploy.py`(배포)이고, 구성이 바뀌면 다시 그린다. 상자 이름·핵심 흐름은 굵게, 글자는 상자 안에 들어오게 그린다.
 
 - API와 operator는 같은 코드(`backend/src/`)를 쓰고 엔트리포인트만 다르다(`src/main.py`, `src/operators/main.py`).
 - operator가 죽어 있어도 API는 CR을 받아 두고, operator가 돌아오면 밀린 것을 맞춘다.

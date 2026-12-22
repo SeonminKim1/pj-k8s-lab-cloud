@@ -66,6 +66,12 @@ stateDiagram-v2
     Failed --> Pending: 원인 해소
 ```
 
+### ④ 배포 구조
+엘리스 클라우드 VM 한 대의 k3s에 올립니다. 와일드카드 인증서(`*.ws.k8slabs.cloud`) 한 장으로<br>
+workspace마다 새로 생기는 노트북 주소를 operator 수정 없이 HTTPS로 엽니다. 배포는 맥에서 `deploy/prod.sh release` 하나입니다([`deploy.md`](docs/deploy.md)).
+
+![배포 구조](docs/architecture/06-deployment.png)
+
 ## 🗄 데이터 모델 (PostgreSQL)
 
 ```mermaid

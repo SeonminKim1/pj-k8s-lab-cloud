@@ -17,6 +17,7 @@ OUT = sys.argv[1]
 JUPYTER = os.path.abspath(sys.argv[2])
 RES = os.path.join(os.path.dirname(os.path.dirname(diagrams.__file__)), "resources")
 FONT = "Apple SD Gothic Neo"
+BOLD = "Apple SD Gothic Neo Bold"  # 제목 · 상자 이름 · 핵심 흐름
 ORANGE, GRAY, BLUE = "#E8710A", "#5F6B7A", "#2F6FD6"
 
 
@@ -30,25 +31,25 @@ def node(name, label, path, size=56):
 
 def cluster(name, label, color, body):
     return (f'subgraph cluster_{name} {{ label="{label}"; style="rounded,filled"; fillcolor="{color}"; '
-            f'color="#C9D1DB"; margin=12; fontsize=15; labeljust=l;\n' + "\n".join(body) + "\n}")
+            f'color="#C9D1DB"; penwidth=1.5; margin=20; fontname="{BOLD}"; fontsize=16; labeljust=l;\n' + "\n".join(body) + "\n}")
 
 
 def orange(extra=""):
-    return f'color="{ORANGE}", fontcolor="{ORANGE}", penwidth=2.2{extra}'
+    return f'color="{ORANGE}", fontcolor="{ORANGE}", fontname="{BOLD}", fontsize=13, penwidth=2.2{extra}'
 
 
 def blue(extra=""):
-    return f'color="{BLUE}", fontcolor="{BLUE}", style=dashed, penwidth=1.7{extra}'
+    return f'color="{BLUE}", fontcolor="{BLUE}", fontname="{BOLD}", fontsize=13, style=dashed, penwidth=1.7{extra}'
 
 
 lines = [
     "digraph G {",
-    f'graph [rankdir=LR, fontname="{FONT}", fontsize=22, labelloc=t, pad=0.3, nodesep=0.3, ranksep=0.6, '
+    f'graph [rankdir=LR, fontname="{BOLD}", fontsize=24, labelloc=t, pad=0.3, nodesep=0.3, ranksep=0.6, '
     f'newrank=true, compound=true, splines=spline, label="k8s-lab-cloud — 멀티테넌트 JupyterLab 실습 플랫폼\\n "];',
     f'node [fontname="{FONT}", fontsize=12];',
     f'edge [fontname="{FONT}", fontsize=12, color="{GRAY}", fontcolor="{GRAY}", penwidth=1.5, arrowsize=0.8];',
     node("users", "유저\\n(브라우저)", "onprem/client/users.png", 64),
-    cluster("k3s", "k3s 클러스터   (지금: 로컬 k3d · 클라우드 VM 배포 예정)", "#F7F9FC", [
+    cluster("k3s", "k3s 클러스터   (엘리스 클라우드 VM · 로컬 k3d)", "#F7F9FC", [
         cluster("req", "① 요청", "#FFFFFF", [
             node("console", "콘솔\\nReact + TypeScript", "programming/framework/react.png"),
             node("api", "API (FastAPI)\\nJWT 인증 · 입력 검증\\nCR만 쓰고 바로 응답", "programming/framework/fastapi.png"),

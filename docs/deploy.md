@@ -20,6 +20,21 @@
 - 이미지 레지스트리는 쓰지 않는다. 맥에서 빌드해 SSH로 VM의 k3s에 바로 넣는다(VM이 한 대라 레지스트리 로그인·공개 설정·요금을 없앤다).
 - 비밀 값(DB 비밀번호, JWT 키, Cloudflare 토큰)은 저장소에 두지 않는다. `deploy/install.sh`가 처음 한 번 만들고, 다시 실행해도 바꾸지 않는다.
 
+## 비밀 값과 키가 있는 곳
+저장소에는 어느 것도 두지 않는다.
+
+| 값 | 위치 | 누가 만드나 |
+|---|---|---|
+| HTTPS 인증서·개인 키 | VM 클러스터 Secret `kube-system/k8slab-tls` | cert-manager가 만들고 만료 30일 전에 갱신한다. 개인 키는 VM 밖으로 나가지 않는다 |
+| Let's Encrypt 계정 키 | VM 클러스터 Secret `cert-manager/letsencrypt-account` | cert-manager |
+| Cloudflare API 토큰 | VM 클러스터 Secret `cert-manager/cloudflare-api-token` | 첫 `release` 때 환경 변수로 넘기면 `deploy/install.sh`가 넣는다 |
+| DB 비밀번호, JWT 키 | VM 클러스터 Secret `k8slab-system/k8slab-db`·`k8slab-api` | `deploy/install.sh`가 처음 한 번 랜덤으로 |
+| VM SSH 개인 키 | 맥 `~/.ssh/k8slab`(별칭·IP는 `~/.ssh/config`) | `deploy/prod.sh init` |
+| 클러스터 관리자 인증서(kubeconfig) | 맥 `~/.kube/k8slab-prod.yaml`(권한 600) | `deploy/prod.sh setup` |
+
+- Secret은 VM 디스크의 k3s 데이터(`/var/lib/rancher/k3s/server/`)에 저장된다. VM을 새로 만들면 인증서는 다시 받고, DB 비밀번호·JWT 키는 새로 만들어진다(DB도 새로 시작한다).
+- 맥의 두 파일은 VM과 클러스터 전체에 닿는 열쇠다. 잃어버리면 `deploy/prod.sh init`·`setup`으로 다시 만들고, 새어 나갔다면 VM의 `~/.ssh/authorized_keys`에서 키를 지우고 k3s 인증서를 바꾼다.
+
 ## 자원 예산 (C-4: 4코어, 8GB)
 | 몫 | 설정(requests / limits) | 실측(로컬, 유휴) |
 |---|---|---|
