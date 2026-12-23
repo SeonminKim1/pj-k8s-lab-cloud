@@ -4,10 +4,22 @@ import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import { useCurrentUser, type CurrentUserState } from '../hooks/useCurrentUser';
+import { useWorkspacePolling } from '../hooks/useWorkspacePolling';
+import { initialWorkspacePollingState } from '../lib/workspacePollingReducer';
 import { ConsoleLayoutPage } from './ConsoleLayoutPage';
 
 vi.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: vi.fn() }));
 const useCurrentUserMock = vi.mocked(useCurrentUser);
+// 레이아웃의 목록 폴링은 이 테스트의 대상이 아니다(useWorkspacePolling.test.ts).
+vi.mock('../hooks/useWorkspacePolling', () => ({
+  useWorkspacePolling: vi.fn(),
+}));
+vi.mocked(useWorkspacePolling).mockReturnValue({
+  state: initialWorkspacePollingState,
+  retry: vi.fn(),
+  reload: vi.fn(),
+  refreshNow: vi.fn(() => Promise.resolve()),
+});
 
 function renderPage(state: CurrentUserState, path = '/') {
   const handle = { state, retry: vi.fn(), logout: vi.fn() };

@@ -1,10 +1,9 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { isAbortError } from '../data/apiClient';
 import { sessionRepository } from '../data/sessionRepository';
 import {
   deleteWorkspace,
   getWorkspace,
-  listWorkspaces,
   startWorkspace,
   stopWorkspace,
   type WorkspaceRequest,
@@ -15,16 +14,14 @@ import {
   isAppError,
   toErrorDetail,
 } from '../errors/AppError';
+import { buildNotebookUrl, notebookUrlProblem } from '../lib/notebookUrl';
 import {
-  initialWorkspaceListState,
+  initialWorkspaceActionState,
   workspaceListReducer,
   type WorkspaceListState,
 } from '../lib/workspaceListReducer';
-import { buildNotebookUrl, notebookUrlProblem } from '../lib/notebookUrl';
-import { nextPollDelayMs } from '../lib/workspaceStatus';
-import type { Workspace } from '../types/workspace';
 import { useAuthFailure } from './useAuthFailure';
-import { usePageVisible } from './usePageVisible';
+import { useWorkspacePollingContext } from './useWorkspacePollingContext';
 
 /** 목록 화면 hook의 결과. */
 export type WorkspaceListHandle = {
@@ -62,148 +59,49 @@ function isNotFound(error: unknown): boolean {
 }
 
 /**
- * workspace 목록을 불러오고 주기적으로 다시 부른다(SPEC "상태 갱신").
- * - 다음 요청은 응답이 온 뒤 예약한다. 새 요청은 진행 중인 요청을 취소해 늦은 응답을 버린다.
- * - 폴링은 처음 불러오기가 성공한 뒤에만, 탭이 보일 때만 한다. 다시 보이면 바로 부른다.
- * - 응답 콜백은 렌더 값(`state`)이 아니라 ref를 읽는다. 방금 보낸 dispatch가 아직 반영되지 않았다.
+ * 목록 화면의 동작(중지·시작·삭제·열기)과 알림. 목록은 레이아웃의 폴링(Context)에서 읽는다.
+ * - 동작 뒤에는 폴링의 `refreshNow`를 기다려 새 목록이 그려질 때 처리 중을 함께 푼다.
+ * - 목록 화면을 떠나면(언마운트) 진행 중인 동작 요청을 취소하고 빈 탭을 닫는다. 폴링은 이어진다.
  */
 export function useWorkspaceList(): WorkspaceListHandle {
   const handleAuthFailure = useAuthFailure();
-  const [state, dispatch] = useReducer(
+  const polling = useWorkspacePollingContext();
+  // 안정된 함수만 꺼내 의존성에 둔다(polling 객체는 폴링마다 바뀐다).
+  const { refreshNow, retry, reload } = polling;
+  const [actionState, dispatch] = useReducer(
     workspaceListReducer,
-    initialWorkspaceListState,
+    initialWorkspaceActionState,
   );
-  const visible = usePageVisible();
 
-  // 경로가 바뀌면 handleAuthFailure가 새로 만들어진다. 안정된 refresh가 최신 값을 쓰게 ref에 둔다.
+  // 경로가 바뀌면 handleAuthFailure가 새로 만들어진다. 안정된 콜백이 최신 값을 쓰게 ref에 둔다.
   const authFailureRef = useRef(handleAuthFailure);
-  const visibleRef = useRef(visible);
   const mountedRef = useRef(false);
-  const hasLoadedRef = useRef(false);
-  const itemsRef = useRef<readonly Workspace[]>([]);
-  const listControllerRef = useRef<AbortController | null>(null);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 동작이 처리 중인 이름. 렌더 전의 연타도 막도록 reducer의 busy와 함께 ref로 둔다.
   const busyRef = useRef(new Set<string>());
   // 동작마다 만든 요청과 열기 중인 빈 탭. 언마운트 때 모두 취소하고 닫는다.
   const actionControllersRef = useRef(new Set<AbortController>());
   const pendingTabsRef = useRef(new Set<Window>());
-  // 예약된 타이머가 부를 refresh. useCallback 안에서 자기 자신을 참조하지 않게 ref로 둔다.
-  const refreshRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
-  // 아래 effect들보다 먼저 선언해 같은 커밋에서 먼저 갱신되게 한다.
   useEffect(() => {
     authFailureRef.current = handleAuthFailure;
   }, [handleAuthFailure]);
 
-  const clearTimer = useCallback(() => {
-    if (timerRef.current === null) return;
-    clearTimeout(timerRef.current);
-    timerRef.current = null;
-  }, []);
-
-  /**
-   * 목록을 부른다. 진행 중인 요청과 예약을 지우고 새로 시작한다. 이벤트 핸들러(동작 성공 등)에서도
-   * 부른다. `ready` 여부는 보지 않으므로 동작처럼 목록이 보인 뒤에만 생기는 곳에서 부른다.
-   * 돌려준 promise는 이 요청의 결과를 반영한 뒤(취소면 그때) 끝난다. 동작은 이것을 기다려
-   * 새 목록이 그려질 때 처리 중을 함께 푼다(옛 상태로 버튼이 다시 켜지지 않게).
-   */
-  const refresh = useCallback((): Promise<void> => {
-    if (!mountedRef.current) return Promise.resolve();
-    listControllerRef.current?.abort();
-    listControllerRef.current = null;
-    clearTimer();
-
-    const session = sessionRepository.read(Date.now());
-    if (session === null) {
-      authFailureRef.current(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
-      return Promise.resolve();
-    }
-    const controller = new AbortController();
-    listControllerRef.current = controller;
-
-    const scheduleNext = (items: readonly Workspace[]): void => {
-      if (listControllerRef.current === controller) {
-        listControllerRef.current = null;
-      }
-      if (!hasLoadedRef.current || !visibleRef.current) return;
-      timerRef.current = setTimeout(() => {
-        timerRef.current = null;
-        void refreshRef.current();
-      }, nextPollDelayMs(items));
-    };
-
-    return listWorkspaces(session.accessToken, controller.signal).then(
-      (items) => {
-        if (controller.signal.aborted) return;
-        hasLoadedRef.current = true;
-        itemsRef.current = items;
-        dispatch({ type: 'loaded', items });
-        scheduleNext(items);
-      },
-      (error: unknown) => {
-        if (controller.signal.aborted || isAbortError(error)) return;
-        if (authFailureRef.current(error)) return;
-        if (hasLoadedRef.current) {
-          dispatch({ type: 'refreshFailed' });
-        } else {
-          dispatch({ type: 'loadFailed', error: toErrorDetail(error) });
-        }
-        scheduleNext(itemsRef.current);
-      },
-    );
-  }, [clearTimer]);
-
-  useEffect(() => {
-    refreshRef.current = refresh;
-  }, [refresh]);
-
-  // 처음 불러오기. StrictMode의 두 번째 마운트도 여기서 다시 시작한다(cleanup이 모두 정리했다).
+  // StrictMode의 두 번째 마운트에서도 다시 켠다(cleanup이 모두 정리했다).
   useEffect(() => {
     mountedRef.current = true;
     // 다시 대입하지 않는 Set이라 setup에서 잡아 둔 값이 cleanup 때와 같다.
     const actionControllers = actionControllersRef.current;
     const pendingTabs = pendingTabsRef.current;
     const busy = busyRef.current;
-    void refresh();
     return () => {
       mountedRef.current = false;
-      clearTimer();
-      listControllerRef.current?.abort();
-      listControllerRef.current = null;
       for (const controller of actionControllers) controller.abort();
       actionControllers.clear();
       for (const tab of pendingTabs) tab.close();
       pendingTabs.clear();
       busy.clear();
     };
-  }, [refresh, clearTimer]);
-
-  // 숨으면 예약을 지운다(진행 중 요청은 두고, 끝나도 예약하지 않는다). 다시 보이면 바로 부른다.
-  useEffect(() => {
-    visibleRef.current = visible;
-    if (!visible) {
-      clearTimer();
-      return;
-    }
-    // 이미 불러온 뒤 다시 마운트되면(Fast Refresh 등) 마운트 effect와 겹쳐 두 번 부르지만,
-    // 첫 요청은 곧바로 취소되고 타이머도 하나만 남는다.
-    if (hasLoadedRef.current) void refresh();
-  }, [visible, refresh, clearTimer]);
-
-  const retry = useCallback(() => {
-    // 처음 불러오기 실패 화면에서만 의미가 있다. 진행 중이면 겹쳐 보내지 않는다.
-    if (hasLoadedRef.current || listControllerRef.current !== null) return;
-    dispatch({ type: 'retry' });
-    void refresh();
-  }, [refresh]);
-
-  const reload = useCallback(() => {
-    // 동작이 새 목록을 기다리는 중이면 그 기다림이 취소돼 처리 중이 조금 먼저 풀린다.
-    // 탭이 다시 보일 때의 refresh와 같은 성질이라 받아들인다(PLAN).
-    if (!hasLoadedRef.current) return;
-    void refresh();
-  }, [refresh]);
+  }, []);
 
   const dismissNotice = useCallback(() => {
     dispatch({ type: 'dismissNotice' });
@@ -255,9 +153,9 @@ export function useWorkspaceList(): WorkspaceListHandle {
       if (signal.aborted || isAbortError(error)) return;
       if (authFailureRef.current(error)) return;
       dispatch({ type: 'notify', error: toErrorDetail(error) });
-      if (isNotFound(error)) await refresh();
+      if (isNotFound(error)) await refreshNow();
     },
-    [refresh],
+    [refreshNow],
   );
 
   /** 중지·시작·삭제: 성공하면 목록을 바로 다시 부른다(화면은 서버 결과로만 그린다). */
@@ -274,9 +172,9 @@ export function useWorkspaceList(): WorkspaceListHandle {
           return;
         }
         // 새 목록이 올 때까지 처리 중으로 둔다(옛 상태에서 같은 동작을 다시 누르지 않게).
-        if (!request.signal.aborted) await refresh();
+        if (!request.signal.aborted) await refreshNow();
       }),
-    [beginAction, handleActionError, refresh],
+    [beginAction, handleActionError, refreshNow],
   );
 
   const stop = useCallback(
@@ -336,7 +234,7 @@ export function useWorkspaceList(): WorkspaceListHandle {
               type: 'notify',
               error: ErrorCode.WORKSPACE_ACCESS_NOT_READY,
             });
-            await refresh();
+            await refreshNow();
           } else {
             dispatch({ type: 'notify', error: ErrorCode.UNKNOWN_ERROR });
           }
@@ -355,8 +253,12 @@ export function useWorkspaceList(): WorkspaceListHandle {
       }
       return started;
     },
-    [beginAction, handleActionError, refresh],
+    [beginAction, handleActionError, refreshNow],
   );
 
+  const state = useMemo<WorkspaceListState>(
+    () => ({ ...polling.state, ...actionState }),
+    [polling.state, actionState],
+  );
   return { state, retry, dismissNotice, reload, stop, start, remove, open };
 }
