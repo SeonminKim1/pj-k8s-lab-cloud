@@ -27,21 +27,25 @@ export async function writeClipboardText(text: string): Promise<void> {
 
 /**
  * 나중에 정해지는 글자를 클립보드에 쓴다(토큰 복사, 027 PLAN "토큰 복사는 Promise를 담은 `ClipboardItem`").
+ * - 글자는 `load`로 받는다. 클립보드에 쓸 수 없으면 `load`를 부르지 않고 `CLIPBOARD_WRITE_FAILED`(쓰지 못할 토큰을
+ *   받아 오지 않는다).
  * - `ClipboardItem`이 있으면 바로 `write`에 Promise를 넘긴다. Safari는 await 뒤의 쓰기를 유저 동작이 아니라며
  *   막으므로, 클릭 핸들러 안에서 await 없이 불러야 한다.
  * - 없으면 `text`를 기다린 뒤 `writeText`로 쓴다(그때 막히면 `CLIPBOARD_WRITE_FAILED`).
- * - `text`가 거절되면 아무것도 쓰지 않고 그 에러를 그대로 던진다. `write`의 거절 사유는 브라우저마다 달라
+ * - `load`의 Promise(`text`)가 거절되면 아무것도 쓰지 않고 그 에러를 그대로 던진다. `write`의 거절 사유는 브라우저마다 달라
  *   쓰지 않고, `text`의 결과로 원인을 가른다(`text`는 성공했는데 쓰기가 실패하면 `CLIPBOARD_WRITE_FAILED`).
  */
 export async function writeClipboardTextFrom(
-  text: Promise<string>,
+  load: () => Promise<string>,
 ): Promise<void> {
   const clipboard = getClipboard();
+  if (clipboard === null) throw clipboardWriteFailed();
   if (
     clipboard !== null &&
     typeof clipboard.write === 'function' &&
     typeof globalThis.ClipboardItem === 'function'
   ) {
+    const text = load();
     const blob = text.then(
       (value) => new Blob([value], { type: 'text/plain' }),
     );
@@ -57,5 +61,6 @@ export async function writeClipboardTextFrom(
       throw clipboardWriteFailed(error);
     }
   }
-  await writeClipboardText(await text);
+  if (typeof clipboard.writeText !== 'function') throw clipboardWriteFailed();
+  await writeClipboardText(await load());
 }

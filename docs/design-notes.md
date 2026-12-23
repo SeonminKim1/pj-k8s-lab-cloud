@@ -867,7 +867,7 @@ MongoDB 시기의 기록이다. 응답 규칙은 `api-workspace`로 그대로 �
 - **문제**: 상세 화면에서 삭제가 받아들여지면 목록으로 옮기고 "삭제를 요청했어요" 토스트를 보여야 한다. 토스트는 레이아웃이 갖고, 경로(`pathname`)가 바뀌면 떠난 화면의 다시 시도가 불리지 않게 렌더 중에 모두 지운다(28.1). 그런데 `BrowserRouter`는 이동을 transition으로 늦게 반영해서, 이동한 뒤 같은 함수에서 띄운 토스트가 늦게 온 경로 변경에 지워졌다.
 - **선택지**: 레이아웃에 "다음 화면 토스트" 큐 / 경로가 바뀔 때 지우지 않는 토스트 종류 / 이동하며 `location.state`에 지운 이름을 싣고 목록 화면이 띄움.
 - **결정**: `navigate('/', { replace: true, state: { deletedWorkspace } })`로 옮기고, 목록 화면 hook이 처음 마운트 때 그 이름으로 토스트를 띄우고 제목에 초점을 준다. history state는 새로 고쳐도 남으므로 같은 경로·쿼리로 `replace`해 지운다. StrictMode의 두 번째 effect는 그 `replace`가 반영되기 전이라 같은 state를 다시 보므로, 처리한 `location.key`를 ref에 두어 한 번만 띄운다. 큐나 새 토스트 종류는 공통 모듈을 이 흐름 하나 때문에 키운다. 상세 화면 자리는 `replace`라 뒤로 가기로 지운 workspace에 돌아가지 않는다.
-- **대가**: 목록 화면이 상세가 보내는 state 모양을 알아야 한다(`lib/workspaceDetail.ts`의 `deletedNameFromState` 하나로 좁힌다). 삭제가 받아들여진 뒤 이동이 반영될 때까지 아주 짧게 버튼이 다시 켜진다.
+- **대가**: 목록 화면이 상세가 보내는 state 모양을 알아야 한다(`lib/workspaceDetail.ts`의 `deletedNameFromState` 하나로 좁힌다). 이동이 반영될 때까지 버튼이 다시 켜지지 않게 처리 중을 남기므로, 이 흐름은 화면이 반드시 떠난다는 전제에 기댄다.
 - **검증**: StrictMode 테스트는 `location.key` 가드를 빼면 실패한다. 상세 → 실제 목록 화면까지 이어 붙인 테스트로 토스트가 경로 변경 뒤에도 남는 것을 확인했다. 실제 브라우저에서 토스트·제목 초점·`history.state` 비움, 새로 고침에 다시 뜨지 않음, 뒤로 가기가 지운 상세가 아닌 그 앞 화면으로 가는 것을 봤다. 목록 이름을 `Link`로 바꾸자 react-router가 ref를 렌더마다 새로 합쳐 폴링마다 "행 사라짐"(null)이 오던 문제는 기존 표 테스트가 잡았고, ref 객체와 layout effect로 등록해 막았다.
 
 ### 29.2 이름만 아는 사용량에서 이 workspace의 금액을 고른다 — 구현
@@ -880,6 +880,6 @@ MongoDB 시기의 기록이다. 응답 규칙은 `api-workspace`로 그대로 �
 ### 29.3 토큰은 보이지 않고 복사만 한다 — 구현
 - **문제**: 노트북 토큰은 소유자에게만, 필요한 순간에만 줘야 한다. 화면에 보여 주면 화면 공유·스크린샷으로 샌다. 복사는 상세 API 응답을 기다린 뒤 해야 하는데, Safari는 await 뒤의 클립보드 쓰기를 유저 동작이 아니라며 막는다.
 - **선택지**: 토큰을 가려 두고 "보기"로 펼침 / 복사 버튼만. 응답 뒤 `writeText` / 클릭 안에서 Promise를 담은 `ClipboardItem`을 바로 씀.
-- **결정**: 복사 버튼만 둔다. 클릭 핸들러 안에서 `clipboard.write([new ClipboardItem({ 'text/plain': 토큰 Blob의 Promise })])`를 바로 부르고, 토큰은 그 Promise 안의 지역 변수로만 다룬다(state·저장소·토스트 문구에 없음). 토큰이 아직 없으면 Promise를 거절해 클립보드에 아무것도 쓰지 않는다. `ClipboardItem`이 없는 브라우저만 응답 뒤 `writeText`로 쓴다.
+- **결정**: 복사 버튼만 둔다. 클릭 핸들러 안에서 `clipboard.write([new ClipboardItem({ 'text/plain': 토큰 Blob의 Promise })])`를 바로 부르고, 토큰은 그 Promise 안의 지역 변수로만 다룬다(state·저장소·토스트 문구에 없음). 클립보드가 없으면 토큰 요청을 시작하지 않는다(쓰지 못할 토큰을 받아 오지 않는다). 토큰이 아직 없으면 Promise를 거절해 클립보드에 아무것도 쓰지 않는다. `ClipboardItem`이 없는 브라우저만 응답 뒤 `writeText`로 쓴다.
 - **대가**: 브라우저 문서상 Chrome은 응답을 받는 동안 탭을 바꾸면 쓰기를 막고, `ClipboardItem`이 없는 옛 Firefox는 클릭 뒤 몇 초가 지나면 막는다(직접 확인하지 않음). 둘 다 "토큰 복사에 실패했어요. 브라우저가 클립보드 쓰기를 막았어요." 토스트로 보인다.
 - **검증**: `clipboardClient` 테스트로 두 경로와 거절·지원 안 함을 확인했다. Playwright의 Chromium·WebKit·Firefox 엔진에서 URL·토큰 복사 성공 토스트를 보고, Chromium에서는 클립보드에 43자 토큰이 들어가고 페이지 DOM에는 없음을 확인했다. 토큰이 null인 응답에는 "아직 준비되지 않았어요" 토스트만 뜬다. 실제 Safari와 탭 전환(헤드리스는 탭이 숨지 않는다)은 유저 확인으로 남겼다.

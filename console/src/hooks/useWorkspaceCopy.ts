@@ -114,20 +114,21 @@ export function useWorkspaceCopy(): WorkspaceCopyHandle {
       copyingRef.current = true;
       setCopyingToken(true);
 
-      // 토큰이 없으면 거절해 클립보드에 아무것도 쓰지 않는다.
-      const token = getWorkspace({
-        name,
-        token: session.accessToken,
-        signal: controller.signal,
-      }).then((detail) => {
-        if (detail.token === null) {
-          throw new AppError(ErrorCode.WORKSPACE_TOKEN_NOT_READY);
-        }
-        return detail.token;
-      });
+      // 토큰이 없으면 거절해 클립보드에 아무것도 쓰지 않는다. 클립보드에 쓸 수 없으면 래퍼가 부르지 않는다.
+      const loadToken = (): Promise<string> =>
+        getWorkspace({
+          name,
+          token: session.accessToken,
+          signal: controller.signal,
+        }).then((detail) => {
+          if (detail.token === null) {
+            throw new AppError(ErrorCode.WORKSPACE_TOKEN_NOT_READY);
+          }
+          return detail.token;
+        });
 
       // await 없이 바로 부른다(Safari는 await 뒤의 클립보드 쓰기를 막는다).
-      writeClipboardTextFrom(token)
+      writeClipboardTextFrom(loadToken)
         .then(
           () => {
             if (controller.signal.aborted) return;

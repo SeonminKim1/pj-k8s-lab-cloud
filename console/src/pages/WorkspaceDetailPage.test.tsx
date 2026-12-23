@@ -278,7 +278,7 @@ describe('동작', () => {
       written.push(text);
     });
     writeFromMock.mockImplementation(async (text) => {
-      written.push(await text);
+      written.push(await text());
     });
     getMock.mockResolvedValue({ ...ws('lab1'), token: 'secret' });
     renderPage();

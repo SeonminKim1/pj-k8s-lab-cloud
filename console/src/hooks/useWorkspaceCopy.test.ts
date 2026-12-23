@@ -87,7 +87,7 @@ beforeEach(() => {
   });
   // 실제 래퍼처럼 Promise가 거절되면 쓰지 않고 그 에러를 던진다.
   writeFromMock.mockImplementation(async (text) => {
-    written.push(await text);
+    written.push(await text());
   });
 });
 afterEach(() => {
@@ -191,6 +191,24 @@ describe('copyToken', () => {
     expect(result.current.copyingToken).toBe(false);
   });
 
+  it('클립보드에 쓸 수 없으면(래퍼가 부르지 않음) 상세를 부르지 않고 실패 토스트', async () => {
+    writeFromMock.mockRejectedValue(
+      new AppError(ErrorCode.CLIPBOARD_WRITE_FAILED),
+    );
+    const { result } = renderCopy();
+    act(() => result.current.copyToken('lab1'));
+    await flush();
+    expect(getMock).not.toHaveBeenCalled();
+    expect(toastShow).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        tone: 'error',
+        message:
+          'lab1 토큰 복사에 실패했어요. 브라우저가 클립보드 쓰기를 막았어요.',
+      }),
+    );
+    expect(result.current.copyingToken).toBe(false);
+  });
+
   it('401이면 토스트 없이 로그인 화면으로 간다', async () => {
     getMock.mockRejectedValue(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
     const { result, location } = renderCopy();
@@ -241,7 +259,7 @@ describe('copyToken', () => {
         }),
     );
     writeFromMock.mockImplementation(async (text) => {
-      written.push(await text);
+      written.push(await text());
     });
     const { result, unmount } = renderCopy();
     act(() => result.current.copyToken('lab1'));

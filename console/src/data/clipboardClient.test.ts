@@ -3,7 +3,7 @@ import { AppError, ErrorCode } from '../errors/AppError';
 import { writeClipboardText, writeClipboardTextFrom } from './clipboardClient';
 
 type FakeClipboard = {
-  writeText: ReturnType<typeof vi.fn>;
+  writeText?: ReturnType<typeof vi.fn>;
   write?: ReturnType<typeof vi.fn>;
 };
 
@@ -84,7 +84,7 @@ describe('writeClipboardTextFrom', () => {
     const text = new Promise<string>((r) => {
       resolve = r;
     });
-    const done = writeClipboardTextFrom(text);
+    const done = writeClipboardTextFrom(() => text);
     // 유저 동작 안에서 바로 불렸다(Safari).
     expect(clipboard.write).toHaveBeenCalledTimes(1);
     resolve('secret-token');
@@ -97,7 +97,7 @@ describe('writeClipboardTextFrom', () => {
     const written: string[] = [];
     setClipboard({ writeText: vi.fn(), write: readingWrite(written) });
     const notReady = new AppError(ErrorCode.WORKSPACE_TOKEN_NOT_READY);
-    await writeClipboardTextFrom(Promise.reject(notReady)).then(
+    await writeClipboardTextFrom(() => Promise.reject(notReady)).then(
       () => expect.unreachable(),
       (error: unknown) => expect(error).toBe(notReady),
     );
@@ -111,7 +111,7 @@ describe('writeClipboardTextFrom', () => {
         .fn()
         .mockRejectedValue(new DOMException('no', 'NotAllowedError')),
     });
-    await writeClipboardTextFrom(Promise.resolve('t')).then(
+    await writeClipboardTextFrom(() => Promise.resolve('t')).then(
       () => expect.unreachable(),
       (error: unknown) =>
         expectCode(error, ErrorCode.CLIPBOARD_WRITE_FAILED.code),
@@ -126,7 +126,7 @@ describe('writeClipboardTextFrom', () => {
         .mockRejectedValue(new DOMException('no', 'NotAllowedError')),
     });
     const notFound = new AppError(ErrorCode.WORKSPACE_NOT_FOUND);
-    await writeClipboardTextFrom(Promise.reject(notFound)).then(
+    await writeClipboardTextFrom(() => Promise.reject(notFound)).then(
       () => expect.unreachable(),
       (error: unknown) => expect(error).toBe(notFound),
     );
@@ -139,7 +139,7 @@ describe('writeClipboardTextFrom', () => {
       write: vi.fn(),
     };
     setClipboard(clipboard);
-    await writeClipboardTextFrom(Promise.resolve('t'));
+    await writeClipboardTextFrom(() => Promise.resolve('t'));
     expect(clipboard.writeText).toHaveBeenCalledWith('t');
     expect(clipboard.write).not.toHaveBeenCalled();
   });
@@ -149,19 +149,24 @@ describe('writeClipboardTextFrom', () => {
     const clipboard = { writeText: vi.fn() };
     setClipboard(clipboard);
     const notReady = new AppError(ErrorCode.WORKSPACE_TOKEN_NOT_READY);
-    await writeClipboardTextFrom(Promise.reject(notReady)).then(
+    await writeClipboardTextFrom(() => Promise.reject(notReady)).then(
       () => expect.unreachable(),
       (error: unknown) => expect(error).toBe(notReady),
     );
     expect(clipboard.writeText).not.toHaveBeenCalled();
   });
 
-  it('클립보드가 없으면 Promise를 기다린 뒤 CLIPBOARD_WRITE_FAILED', async () => {
-    setClipboard(undefined);
-    await writeClipboardTextFrom(Promise.resolve('t')).then(
-      () => expect.unreachable(),
-      (error: unknown) =>
-        expectCode(error, ErrorCode.CLIPBOARD_WRITE_FAILED.code),
-    );
+  it('클립보드가 없으면 글자를 받아 오지 않고 CLIPBOARD_WRITE_FAILED', async () => {
+    for (const clipboard of [undefined, { write: vi.fn() }]) {
+      vi.stubGlobal('ClipboardItem', undefined);
+      setClipboard(clipboard);
+      const load = vi.fn(() => Promise.resolve('t'));
+      await writeClipboardTextFrom(load).then(
+        () => expect.unreachable(),
+        (error: unknown) =>
+          expectCode(error, ErrorCode.CLIPBOARD_WRITE_FAILED.code),
+      );
+      expect(load).not.toHaveBeenCalled();
+    }
   });
 });

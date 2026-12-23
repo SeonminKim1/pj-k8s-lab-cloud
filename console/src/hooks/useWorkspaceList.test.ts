@@ -743,8 +743,16 @@ describe('onDeleted', () => {
     expect(onDeleted).toHaveBeenCalledWith('a');
     expect(listMock).toHaveBeenCalledTimes(1);
     expect(toastShow).not.toHaveBeenCalled();
-    // 새 목록이 아직 오지 않았어도 처리 중은 풀린다(화면이 곧 옮겨 간다).
-    expect(result.current.state.busy).toEqual([]);
+    // 화면이 옮겨 가기 전에 버튼이 다시 켜지지 않게 처리 중을 남긴다(언마운트가 정리한다).
+    list.resolve([]);
+    await advance(0);
+    expect(result.current.state.busy).toEqual(['a']);
+    let started = true;
+    act(() => {
+      started = result.current.remove('a');
+    });
+    expect(started).toBe(false);
+    expect(deleteMock).toHaveBeenCalledTimes(1);
   });
 
   it('삭제 실패는 그대로 실패 토스트이고 onDeleted를 부르지 않는다', async () => {

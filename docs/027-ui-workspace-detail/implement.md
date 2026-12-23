@@ -38,6 +38,11 @@
   - 문서: `console/CLAUDE.md` 고유 모듈(상세 page·hook, 클립보드·복사, 이번 달 사용 행 추가, `useWorkspaceList`·레이아웃·사이드바·`useWorkspaceTable` 고침), 025 spec 상세 줄, 026 spec 다시 시도 문구 두 곳, `design-notes.md` 29.1~29.3과 "한눈에 보기" 세 줄, `roadmap.md`, `getting-started.md` 화면 표
   - 리뷰 반영: design-notes "한눈에 보기"의 확인 범위를 엔진별로 나눠 씀, 29.3 대가의 브라우저 제약은 확인하지 않은 문서 기준임을 밝히고 실패 문구를 실제 문구로, 실제 Safari·Chrome 확인을 체크리스트의 별도 미완료 항목으로
 - ■ 7단계 완료 — 다음: `/code-review` 뒤 PR
+- ✔ 코드 리뷰(`/code-review`, 4건 모두 사소) 2건 반영, 2건 넘김. 확인 명령 통과(테스트 1091개)
+  - 반영: 상세에서 삭제가 받아들여진 뒤 이동이 반영되기 전 버튼이 잠깐 다시 켜졌다(T6에서 받아들였던 것). `onDeleted`로 옮길 때는 처리 중을 풀지 않는다(hook이 화면과 함께 언마운트된다). 시험을 "처리 중이 남고 다시 삭제가 시작되지 않음"으로 바꿈
+  - 반영: 클립보드가 없는 브라우저(보안 출처가 아님 등)에서도 토큰을 받아 온 뒤 실패했다. `writeClipboardTextFrom`이 Promise 대신 함수(`load`)를 받아, 쓸 수 없으면 부르지 않는다. 래퍼·hook 시험 추가
+  - 넘김: 목록이 state를 지우는 `replace`가 바로 뒤의 필터 입력을 되돌린다는 지적. 필터의 `replace`가 뒤에 반영되므로 마지막 URL은 필터 값이고, 상세는 해시 없이 옮긴다
+  - 넘김: 같은 날 지우고 다시 만든 경우의 이번 달 금액(SPEC에서 받아들임). 제안된 "마지막 사용일이 만든 날이면 안내"는 오늘 만들어 오늘 쓴 보통 경우까지 안내로 바꾼다
 
 ## spec과 달라진 점
 - PLAN의 `isWorkspaceMenuPath`(boolean)를 `workspaceMenuCurrent`(`aria-current` 값: 목록 `page`, 상세 `true`)로 바꿨다. 상세는 Workspace 메뉴 아래 화면이지 그 메뉴의 화면이 아니라서 `page`가 아니다. plan.md·task.md도 고쳤다

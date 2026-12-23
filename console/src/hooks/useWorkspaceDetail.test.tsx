@@ -307,7 +307,7 @@ describe('동작', () => {
   it('토큰 복사는 이 이름으로, 복사 중에는 토큰 복사만 꺼진다', async () => {
     getMock.mockReturnValue(new Promise(() => {}));
     writeFromMock.mockImplementation(async (text) => {
-      await text;
+      await text();
     });
     renderDetail();
     await flush();

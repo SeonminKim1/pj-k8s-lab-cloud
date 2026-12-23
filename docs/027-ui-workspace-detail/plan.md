@@ -7,7 +7,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 |---|---|---|
 | 상세의 상태는 목록 폴링 Context에서 고른다 | `useWorkspaceDetail(name)`이 `useWorkspaceList`의 `state.items`에서 이름으로 찾는다. 처음 불러오는 중·실패·갱신 실패도 같은 state를 쓴다 | 상세 API 폴링: 토큰을 반복해서 받고, 목록과 다른 시점의 상태가 보인다(SPEC) |
 | 동작은 `useWorkspaceList`를 그대로 쓴다 | 상세 hook이 `useWorkspaceList({ onActionStarted, onDeleted })`를 부른다. 처리 중·다시 시도·언마운트 정리·열기 흐름을 다시 만들지 않는다 | 상세 전용 동작 hook: 같은 흐름이 두 벌이 된다 |
-| 삭제 성공은 `onDeleted`로 화면에 넘긴다 | `useWorkspaceList`에 `onDeleted?: (name) => void` 옵션을 더한다. 주어지면 삭제 성공 때(다시 시도의 성공 포함) 토스트를 띄우지 않고, `refreshNow()`를 기다리지 않고 부른 뒤(레이아웃 폴링이라 화면을 떠나도 이어지고, 목록에 옛 상태가 남지 않는다) `onDeleted`를 부른다. 상세 hook은 `navigate('/', { replace: true, state: { deletedWorkspace: name } })`로 옮긴다 | 이동한 뒤 같은 함수에서 `show`: BrowserRouter가 위치 변경을 transition으로 늦게 반영해, 늦게 온 경로 변경이 토스트를 지운다(`useToasts`의 렌더 중 `clear`) |
+| 삭제 성공은 `onDeleted`로 화면에 넘긴다 | `useWorkspaceList`에 `onDeleted?: (name) => void` 옵션을 더한다. 주어지면 삭제 성공 때(다시 시도의 성공 포함) 토스트를 띄우지 않고, `refreshNow()`를 기다리지 않고 부른 뒤(레이아웃 폴링이라 화면을 떠나도 이어지고, 목록에 옛 상태가 남지 않는다) `onDeleted`를 부른다. 상세 hook은 `navigate('/', { replace: true, state: { deletedWorkspace: name } })`로 옮긴다 이동이 반영될 때까지 버튼이 다시 켜지지 않게 처리 중을 풀지 않는다(이 hook은 화면과 함께 언마운트된다. `/code-review`에서 반영) | 이동한 뒤 같은 함수에서 `show`: BrowserRouter가 위치 변경을 transition으로 늦게 반영해, 늦게 온 경로 변경이 토스트를 지운다(`useToasts`의 렌더 중 `clear`) |
 | 삭제 성공 토스트는 목록 화면이 띄운다 | `useWorkspaceTable`이 처음 마운트 때 `location.state`에서 `deletedWorkspace`를 읽어(`lib/workspaceDetail.ts`의 `deletedNameFromState`로 좁힘) 026 삭제 성공 토스트를 띄우고 목록 제목에 초점을 준다. 그 뒤 같은 경로·쿼리로 `replace`해 state를 지운다(새로 고침에 다시 뜨지 않게. history state는 새로 고쳐도 남는다). 처리한 `location.key`를 ref에 두어 한 번만 처리한다(StrictMode의 두 번째 effect는 `replace`가 transition으로 늦게 반영돼 같은 state를 다시 본다) | 레이아웃에 "다음 화면 토스트" 큐: 공통 모듈이 한 화면 흐름 때문에 커진다 |
 | 크기 사양은 새 Context로 준다 | `useWorkspaceSizes`가 크기 목록 전체(`ReadonlyMap<string, WorkspaceSizeOption>`)를 돌려주고, 레이아웃이 그것으로 단가 Map을 `useMemo`로 만든다. 단가 Context(`WorkspacePricesContext`)는 그대로 두고 `WorkspaceSizesContext`를 더한다 | 단가 Context를 사양 Context로 바꾸기: `priceCellOf`·`summarizeWorkspaces`와 그 테스트를 모두 고쳐야 한다. 상세에서 따로 크기 목록 부르기: 사이드바와 값이 어긋날 수 있다 |
 | 이번 달 사용은 새 hook이 한 번 부른다 | `useCurrentMonthUsage()`가 마운트 때 `getUsage({ month: null })`를 부르고 `retry`만 둔다. 항목 고르기는 순수 함수(`selectMonthUsage`)다 | `useUsage` 재사용: URL `month`에 묶여 있다. 상단바 `useMonthlyTotal` 재사용: 합계만 둔다(값을 늘리면 상단바가 다시 그려질 이유가 는다) |
@@ -26,7 +26,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 - `AppError.ts`: `WORKSPACE_TOKEN_NOT_READY`, `CLIPBOARD_WRITE_FAILED`(콘솔 전용. `SERVER_ERRORS`에는 넣지 않는다)
 
 ### `src/data/`
-- `clipboardClient.ts`(새): `writeClipboardText(text)`, `writeClipboardTextFrom(promise)`(`ClipboardItem`이 있으면 Promise 그대로, 없으면 기다린 뒤 `writeText`). 지원 안 함·거절은 `AppError(CLIPBOARD_WRITE_FAILED)`
+- `clipboardClient.ts`(새): `writeClipboardText(text)`, `writeClipboardTextFrom(load)`(클립보드가 없으면 `load`를 부르지 않는다. 쓰지 못할 토큰을 받아 오지 않기 위해서다. `ClipboardItem`이 있으면 `load()`의 Promise 그대로, 없으면 기다린 뒤 `writeText`). 지원 안 함·거절은 `AppError(CLIPBOARD_WRITE_FAILED)`
 - `workspaceRepository.ts`: 바뀌지 않음(`getWorkspace` 재사용)
 
 ### `src/lib/`
