@@ -2,12 +2,12 @@ import type { ComponentPropsWithRef, ReactElement } from 'react';
 import styles from './Button.module.css';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
-export type ButtonSize = 'md' | 'sm';
+export type ButtonSize = 'md' | 'sm' | 'iconSm';
 
 export type ButtonProps = ComponentPropsWithRef<'button'> & {
   /** 모양 종류(`docs/024-ui-design-system/spec.md` "Button"). 기본 `secondary`. */
   variant?: ButtonVariant;
-  /** 높이. 기본 `md`(36px), `sm`은 30px. */
+  /** 높이. 기본 `md`(36px), `sm`은 30px, `iconSm`은 글자 하나(아이콘)를 담는 30px 정사각. */
   size?: ButtonSize;
   /** 부모 폭을 꽉 채운다. */
   block?: boolean;

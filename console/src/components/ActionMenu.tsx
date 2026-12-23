@@ -1,0 +1,245 @@
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type KeyboardEvent,
+  type ReactElement,
+} from 'react';
+import { Button } from './Button';
+import styles from './ActionMenu.module.css';
+
+/** 메뉴 항목 하나. 꺼진 항목도 보이고 초점을 받지만 고를 수 없다(`aria-disabled`). */
+export type ActionMenuItem = {
+  key: string;
+  label: string;
+  /** 화면 읽기 이름(예: "lab1 삭제"). 없으면 `label`. */
+  ariaLabel?: string;
+  disabled: boolean;
+  /** 위험한 동작(삭제)을 글자색으로도 구분한다. */
+  danger?: boolean;
+  onSelect: () => void;
+};
+
+export type ActionMenuProps = {
+  /** 메뉴 버튼의 이름(예: "lab1 동작 더 보기"). */
+  label: string;
+  items: readonly ActionMenuItem[];
+  /** 메뉴 버튼 요소를 받는 콜백 ref. 화면이 초점을 되돌릴 때 쓴다(SPEC "초점"). */
+  buttonRef?: (element: HTMLButtonElement | null) => void;
+};
+
+/** 메뉴와 버튼 사이 간격(px). `--space-1`과 같다. */
+const GAP = 4;
+
+/**
+ * `⋯` 메뉴 버튼(SPEC "반응형·접근성 > `⋯` 메뉴"). 메뉴는 화면 기준 위치(`position: fixed`)에 띄워 표의 가로
+ * 스크롤 영역에 잘리지 않는다. 그 대신 스크롤·창 크기 변경에 닫는다(버튼과 떨어지지 않게).
+ * - 열면 첫 켜진 항목, 모두 꺼졌으면 첫 항목에 초점. 위·아래 화살표(끝에서 돌아감), Home·End
+ * - Esc는 닫고 버튼으로 초점. Tab·바깥 누르기는 닫기만 한다
+ * - 항목을 고르면 닫고 버튼으로 초점을 준 뒤 `onSelect`를 부른다(그 안에서 초점을 다시 옮겨도 된다)
+ */
+export function ActionMenu({
+  label,
+  items,
+  buttonRef,
+}: ActionMenuProps): ReactElement {
+  const [open, setOpen] = useState(false);
+  // 열 때 처음 초점을 줄 곳: 첫 항목 쪽(`first`) 또는 마지막(`last`, 위 화살표로 열었을 때).
+  const openFromRef = useRef<'first' | 'last'>('first');
+  const [position, setPosition] = useState<CSSProperties>({});
+  const ownButtonRef = useRef<HTMLButtonElement | null>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
+  const buttonId = useId();
+  const menuId = useId();
+
+  // 바깥 ref와 안쪽 ref를 함께 채운다.
+  const setButton = useCallback(
+    (element: HTMLButtonElement | null) => {
+      ownButtonRef.current = element;
+      buttonRef?.(element);
+    },
+    [buttonRef],
+  );
+
+  const close = useCallback((focusButton: boolean) => {
+    setOpen(false);
+    if (focusButton) ownButtonRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  const focusItem = (index: number): void => {
+    itemRefs.current[index]?.focus({ preventScroll: true });
+  };
+
+  // 열릴 때 한 번만 정한다. 열린 동안 항목의 켜짐이 바뀌어도(폴링) 초점은 그대로 둔다.
+  const focusFirstItem = useEffectEvent(() => {
+    const enabled = items.map((item) => !item.disabled);
+    const index =
+      openFromRef.current === 'last'
+        ? enabled.lastIndexOf(true)
+        : enabled.indexOf(true);
+    focusItem(index === -1 ? 0 : index);
+  });
+
+  // 열린 뒤 위치를 정하고 첫 초점을 준다. 아래 자리가 모자라면 버튼 위로 띄운다.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const button = ownButtonRef.current;
+    const menu = menuRef.current;
+    if (button === null || menu === null) return;
+    const rect = button.getBoundingClientRect();
+    const menuHeight = menu.getBoundingClientRect().height;
+    // 오른쪽 끝을 버튼에 맞춘다. 메뉴 버튼은 표의 마지막(오른쪽) 열에 있어 왼쪽으로 넘치지 않는다는 전제다.
+    const right = Math.max(window.innerWidth - rect.right, 0);
+    const fitsBelow = rect.bottom + GAP + menuHeight <= window.innerHeight;
+    setPosition(
+      fitsBelow || rect.top < menuHeight + GAP
+        ? { top: rect.bottom + GAP, right }
+        : { bottom: window.innerHeight - rect.top + GAP, right },
+    );
+    focusFirstItem();
+  }, [open]);
+
+  // 열린 동안 바깥 누르기·스크롤·창 크기 변경에 닫는다.
+  useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Node)) return;
+      if (menuRef.current?.contains(target)) return;
+      if (ownButtonRef.current?.contains(target)) return;
+      close(false);
+    };
+    const onScrollOrResize = (event: Event): void => {
+      // 메뉴 자신의 스크롤은 무시한다(항목이 많아 메뉴가 스크롤될 때).
+      if (
+        event.target instanceof Node &&
+        menuRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      close(false);
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('scroll', onScrollOrResize, true);
+    window.addEventListener('resize', onScrollOrResize);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('scroll', onScrollOrResize, true);
+      window.removeEventListener('resize', onScrollOrResize);
+    };
+  }, [open, close]);
+
+  const openMenu = (from: 'first' | 'last'): void => {
+    openFromRef.current = from;
+    setPosition({});
+    setOpen(true);
+  };
+
+  const onButtonKeyDown = (event: KeyboardEvent<HTMLButtonElement>): void => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      if (open) {
+        focusItem(event.key === 'ArrowDown' ? 0 : items.length - 1);
+      } else {
+        openMenu(event.key === 'ArrowDown' ? 'first' : 'last');
+      }
+    }
+  };
+
+  const onMenuKeyDown = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const current = itemRefs.current.findIndex(
+      (element) => element === document.activeElement,
+    );
+    const last = items.length - 1;
+    switch (event.key) {
+      case 'ArrowDown':
+        event.preventDefault();
+        focusItem(current >= last ? 0 : current + 1);
+        break;
+      case 'ArrowUp':
+        event.preventDefault();
+        focusItem(current <= 0 ? last : current - 1);
+        break;
+      case 'Home':
+        event.preventDefault();
+        focusItem(0);
+        break;
+      case 'End':
+        event.preventDefault();
+        focusItem(last);
+        break;
+      case 'Escape':
+        event.preventDefault();
+        // 바깥(모달 등)의 Esc 처리로 번지지 않게 한다.
+        event.stopPropagation();
+        close(true);
+        break;
+      case 'Tab':
+        // 초점 이동은 브라우저에 맡기고 닫기만 한다.
+        close(false);
+        break;
+    }
+  };
+
+  const select = (item: ActionMenuItem): void => {
+    if (item.disabled) return;
+    close(true);
+    item.onSelect();
+  };
+
+  return (
+    <div className={styles.root}>
+      <Button
+        ref={setButton}
+        id={buttonId}
+        variant="ghost"
+        size="iconSm"
+        aria-label={label}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-controls={open ? menuId : undefined}
+        onClick={() => (open ? close(false) : openMenu('first'))}
+        onKeyDown={onButtonKeyDown}
+      >
+        ⋯
+      </Button>
+      {open && (
+        <div
+          ref={menuRef}
+          id={menuId}
+          role="menu"
+          aria-labelledby={buttonId}
+          className={styles.menu}
+          style={position}
+          onKeyDown={onMenuKeyDown}
+        >
+          {items.map((item, index) => (
+            <button
+              key={item.key}
+              ref={(element) => {
+                itemRefs.current[index] = element;
+              }}
+              type="button"
+              role="menuitem"
+              tabIndex={-1}
+              aria-label={item.ariaLabel}
+              aria-disabled={item.disabled || undefined}
+              className={
+                item.danger ? `${styles.item} ${styles.danger}` : styles.item
+              }
+              onClick={() => select(item)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}

@@ -3,6 +3,8 @@
 ## 진행 기록
 - ▶ 1단계 (병렬, 하나씩) T1 시작 — 요금 칸·필터·동작 배치·토스트 목록·토스트 문구의 타입과 순수 함수
 - ✔ T1 완료 — `types/workspace.ts`(`WorkspaceStatusFilter`, `PriceCell`, `RowActions`), `types/toast.ts`, `lib/workspaceTable.ts`(`priceCellOf`, `parseStatusFilter`, `normalizeQuery`, `matchesFilter`, `filterWorkspaces`, `isDefaultFilter`, `rowActions`), `lib/toastQueue.ts`, `lib/workspaceToast.ts` + 테스트 3파일. 확인 명령 통과(테스트 880개). 리뷰 반영: 넘칠 때 방금 붙인 토스트는 빼지 않게(실패 3개 + 성공 1개에서 성공이 바로 사라지던 경우), pending + 중지 요청이 중지 필터에 드는 시험 추가
+- ▶ T4 시작 — `⋯` 메뉴(menu button 패턴, 화면 기준 위치)와 표 공통 CSS
+- ✔ T4 완료 — `components/ActionMenu.tsx`·`.module.css` + 테스트 14개, `components/Table.module.css`, `Button`에 `iconSm` 크기. 확인 명령 통과(테스트 894개). 리뷰 반영: 표 칸의 `max-width`는 브라우저가 무시해 이름 열 폭을 칸의 `min-width`와 안쪽 감싸개(`.stickyContent`)의 `max-width`로 정함, 메뉴 버튼 크기는 `className`으로 덮지 않고 `Button`에 `iconSm`을 더함(고유 모듈 규칙), 아래 자리가 모자랄 때 위로 띄우는 시험 추가. `buttonRef`는 콜백 ref만 받는다(lint immutability 규칙)
 
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함

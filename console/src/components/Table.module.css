@@ -1,0 +1,90 @@
+/*
+ * 표 공통 모양(`docs/026-ui-workspace-table/spec.md` "반응형·접근성 > 표·좁은 화면").
+ * 좁은 화면에서는 이 영역만 가로로 스크롤하고 페이지는 넘치지 않는다. 첫 열(`.sticky`)은 왼쪽에 고정한다.
+ * 스크롤 영역은 키보드로 초점을 받는다(tabIndex=0, role="region"). 768px 경계는 레이아웃 CSS와 같다.
+ */
+.scroll {
+  overflow-x: auto;
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.scroll:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.table {
+  width: 100%;
+  /* sticky 칸의 아래 선이 스크롤 때 끊기지 않게 separate로 둔다. */
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--text-md);
+}
+
+.caption {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.table th,
+.table td {
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-line);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+
+.table thead th {
+  background: var(--color-bg-soft);
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.table tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+/*
+ * 고정 첫 열. 배경을 칠해야 스크롤되는 칸이 겹쳐 보이지 않는다. 표 칸의 max-width는 브라우저가 무시하므로
+ * 폭은 칸의 min-width와 안쪽 감싸개(.stickyContent)의 max-width로 정한다. 360px에서 화면 절반을 넘지 않는다.
+ */
+.sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  min-width: 120px;
+  background: var(--color-bg);
+  white-space: normal;
+  box-shadow: inset -1px 0 0 var(--color-line);
+}
+
+.table thead .sticky {
+  background: var(--color-bg-soft);
+}
+
+/* 고정 첫 열의 내용. 긴 이름은 줄바꿈한다(이름은 최대 63자). */
+.stickyContent {
+  display: block;
+  max-width: 140px;
+  overflow-wrap: anywhere;
+}
+
+@media (min-width: 768px) {
+  .stickyContent {
+    max-width: 280px;
+  }
+}
+
+/* 숫자 열(금액·시각): 자릿수를 맞춘다. */
+.number {
+  font-variant-numeric: tabular-nums;
+}
