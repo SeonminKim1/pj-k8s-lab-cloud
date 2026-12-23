@@ -19,9 +19,13 @@
 - ▶ 5단계 T8 시작 — 상세 컴포넌트·page·라우트
 - ✔ T8 완료 — `components/WorkspaceOverview`·`WorkspaceAccessPanel`·`WorkspaceMonthUsage`·`DetailCard.module.css`(새), `pages/WorkspaceDetailPage`(새, 이름을 `key`로 본문 다시 마운트), `App.tsx` 라우트, `MonthUsageView`를 `types/usage.ts`로. 테스트 14개(전체 1084개). 브라우저 확인과 스크린샷은 T10
 - ■ 5단계 완료 — 다음: 6단계 T9(목록 이름 링크와 삭제 토스트)
+- ▶ 6단계 T9 시작 — 목록 이름을 상세 링크로, 상세에서 삭제하고 왔을 때 목록에서 성공 토스트
+- ✔ T9 완료 — `components/WorkspaceTable`(이름을 `Link`로, 등록은 ref 객체 + layout effect), `hooks/useWorkspaceTable`(`deletedWorkspace` → `notifyDeleted`·제목 초점·같은 경로·쿼리로 `replace`해 state 지움, `location.key`로 한 번만), `test/navigationHarness`(처음 위치 state). 테스트 6개(전체 1090개): 링크 주소, 삭제 토스트·조건 유지·StrictMode 한 번·모양 다른 state, 상세 → 실제 목록 화면 토스트
+- ■ 6단계 완료 — 다음: 7단계 T10(브라우저 확인과 문서)
 
 ## spec과 달라진 점
 - PLAN의 `isWorkspaceMenuPath`(boolean)를 `workspaceMenuCurrent`(`aria-current` 값: 목록 `page`, 상세 `true`)로 바꿨다. 상세는 Workspace 메뉴 아래 화면이지 그 메뉴의 화면이 아니라서 `page`가 아니다. plan.md·task.md도 고쳤다
+- 목록 이름 칸의 초점 대상 등록을 콜백 ref에서 ref 객체 + layout effect로 바꿨다. react-router `Link`가 받은 ref를 렌더마다 새로 합쳐(`mergeRefs`) 콜백 ref면 폴링으로 다시 그릴 때마다 null이 와서, "null은 행이 사라질 때만" 규칙(026)이 깨진다
 
 ## 완료 체크리스트
 - [ ] `npm run lint`·`npm run format` 통과

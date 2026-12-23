@@ -1,8 +1,14 @@
 .name {
+  color: var(--color-brand);
   font-weight: 700;
+  text-decoration: none;
 }
 
-/* 동작을 시작하면 초점이 이름으로 온다(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
+.name:hover {
+  text-decoration: underline;
+}
+
+/* 이름은 상세 링크이고, 동작을 시작하면 초점이 여기로 온다. 키보드로 왔을 때만 테두리를 보인다. */
 .name:focus {
   outline: none;
 }

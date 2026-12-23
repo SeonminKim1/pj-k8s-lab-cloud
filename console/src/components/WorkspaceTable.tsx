@@ -1,4 +1,12 @@
-import { memo, useCallback, type ReactElement } from 'react';
+import {
+  memo,
+  useCallback,
+  useLayoutEffect,
+  useRef,
+  type ReactElement,
+} from 'react';
+import { Link } from 'react-router';
+import { workspaceDetailPath } from '../lib/workspaceDetail';
 import type { WorkspaceTableRow } from '../types/workspace';
 import { PriceText } from './PriceText';
 import { StatusBadge } from './StatusBadge';
@@ -14,7 +22,7 @@ export type WorkspaceTableProps = {
   /** 메뉴의 삭제: 화면이 삭제 모달을 연다. */
   onDeleteRequest: (name: string) => void;
   /**
-   * 행의 이름 칸(초점 대상)과 `⋯` 버튼 요소를 화면에 알린다(SPEC "초점"). 행이 사라지면 null.
+   * 행의 이름 링크(초점 대상)와 `⋯` 버튼 요소를 화면에 알린다(SPEC "초점"). 행이 사라지면 null.
    * 화면은 두 함수를 고정해서(useCallback) 넘긴다. 바뀌면 그 렌더에서 null 뒤 요소가 다시 온다.
    */
   registerName: (name: string, element: HTMLElement | null) => void;
@@ -26,7 +34,7 @@ type WorkspaceTableRowViewProps = Omit<WorkspaceTableProps, 'rows'> & {
 };
 
 /**
- * 표의 행 하나. ref 콜백을 이름별로 고정해 폴링으로 다시 그려도 null을 올리지 않는다
+ * 표의 행 하나. 이름 링크·`⋯` 버튼 등록을 이름별로 고정해 폴링으로 다시 그려도 null을 올리지 않는다
  * (null은 행이 사라질 때만 온다).
  */
 const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
@@ -39,10 +47,12 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
   registerMenu,
 }: WorkspaceTableRowViewProps): ReactElement {
   const { name, actions } = row;
-  const nameRef = useCallback(
-    (element: HTMLElement | null) => registerName(name, element),
-    [name, registerName],
-  );
+  // `Link`는 받은 ref를 렌더마다 새로 합쳐 콜백 ref면 매번 null이 온다. ref 객체로 받고 마운트·이름 변경 때만 알린다.
+  const nameRef = useRef<HTMLAnchorElement>(null);
+  useLayoutEffect(() => {
+    registerName(name, nameRef.current);
+    return () => registerName(name, null);
+  }, [name, registerName]);
   const menuRef = useCallback(
     (element: HTMLButtonElement | null) => registerMenu(name, element),
     [name, registerMenu],
@@ -52,9 +62,13 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
     <tr data-row-name={name}>
       <th scope="row" className={table.sticky}>
         <span className={table.stickyContent}>
-          <span ref={nameRef} tabIndex={-1} className={styles.name}>
+          <Link
+            ref={nameRef}
+            to={workspaceDetailPath(name)}
+            className={styles.name}
+          >
             {name}
-          </span>
+          </Link>
           {row.failureText !== null && (
             <span className={styles.failure}>{row.failureText}</span>
           )}

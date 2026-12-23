@@ -29,6 +29,7 @@ import type { UsageWorkspace } from '../types/usage';
 import type { Workspace, WorkspaceStatus } from '../types/workspace';
 import { ConsoleLayoutPage } from './ConsoleLayoutPage';
 import { WorkspaceDetailPage } from './WorkspaceDetailPage';
+import { WorkspaceListPage } from './WorkspaceListPage';
 
 vi.mock('../data/workspaceRepository', () => ({
   listWorkspaces: vi.fn(),
@@ -106,13 +107,17 @@ function ListProbe(): ReactElement {
   return <h1 tabIndex={-1}>목록 화면</h1>;
 }
 
-function renderPage(path = '/workspaces/lab1') {
+/** `realList`면 `/`에 실제 목록 화면을 둔다(삭제 뒤 토스트까지 이어서 본다). */
+function renderPage(path = '/workspaces/lab1', { realList = false } = {}) {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <NavGrabber />
       <Routes>
         <Route element={<ConsoleLayoutPage />}>
-          <Route path="/" element={<ListProbe />} />
+          <Route
+            path="/"
+            element={realList ? <WorkspaceListPage /> : <ListProbe />}
+          />
           <Route path="/workspaces/:name" element={<WorkspaceDetailPage />} />
           <Route path="/usage" element={<p>사용량 화면</p>} />
         </Route>
@@ -312,6 +317,32 @@ describe('동작', () => {
       screen.getByRole('heading', { name: '목록 화면' }),
     ).toBeInTheDocument();
     expect(listState).toEqual({ deletedWorkspace: 'lab1' });
+  });
+
+  it('삭제 뒤 목록 화면이 성공 토스트를 띄우고 제목에 초점, 경로 변경에 지워지지 않는다', async () => {
+    deleteMock.mockResolvedValue(undefined);
+    renderPage('/workspaces/lab1', { realList: true });
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'lab1 동작 더 보기' }),
+    );
+    await userEvent.click(screen.getByRole('menuitem', { name: 'lab1 삭제' }));
+    const dialog = screen.getByRole('dialog', { name: 'workspace 삭제' });
+    listMock.mockResolvedValue([]);
+    await userEvent.type(within(dialog).getByRole('textbox'), 'lab1');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'lab1 삭제' }),
+    );
+    await flush();
+    const title = screen.getByRole('heading', { level: 1, name: 'Workspace' });
+    expect(title).toHaveFocus();
+    expect(toastRegion()).toHaveTextContent(
+      'lab1 삭제를 요청했어요. 정리가 끝나면 목록에서 사라져요.',
+    );
+    await flush();
+    expect(toastRegion()).toHaveTextContent(
+      'lab1 삭제를 요청했어요. 정리가 끝나면 목록에서 사라져요.',
+    );
   });
 
   it('이름만 바뀌면 다시 마운트해 앞 이름의 삭제 결과로 옮기지 않는다', async () => {

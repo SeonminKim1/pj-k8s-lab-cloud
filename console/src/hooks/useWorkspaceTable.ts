@@ -7,8 +7,10 @@ import {
   type FocusEvent,
   type RefObject,
 } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import type { WorkspaceTableRow } from '../types/workspace';
 import { formatLocalDateTime } from '../lib/dateFormat';
+import { deletedNameFromState } from '../lib/workspaceDetail';
 import {
   filterWorkspaces,
   isDefaultFilter,
@@ -66,12 +68,13 @@ type PendingFocus = { kind: 'menu' | 'row' | 'title'; name: string };
 
 /**
  * 목록 화면(표)의 상태와 흐름. 동작은 `useWorkspaceList`, 조건은 `useWorkspaceFilter`, 단가는 레이아웃 Context에서
- * 받아 행을 만든다. 삭제 모달의 대상과 초점 규칙(SPEC "반응형·접근성" 초점)도 여기서 정한다.
+ * 받아 행을 만든다. 삭제 모달의 대상과 초점 규칙(SPEC "반응형·접근성" 초점)도 여기서 정한다. 상세 화면에서
+ * 삭제하고 왔으면(`location.state`의 `deletedWorkspace`) 삭제 성공 토스트를 띄운다(027 PLAN).
  */
 export function useWorkspaceTable(): WorkspaceTableHandle {
   const titleRef = useRef<HTMLHeadingElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  // 이름별 행 요소. 표가 콜백 ref로 등록한다.
+  // 이름별 행 요소(이름 링크). 표가 등록한다.
   const nameElsRef = useRef(new Map<string, HTMLElement>());
   const menuElsRef = useRef(new Map<string, HTMLButtonElement>());
 
@@ -84,6 +87,26 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
   const filter = useWorkspaceFilter();
   const prices = useWorkspacePricesContext();
   const { items, busy } = list.state;
+
+  // 상세 화면에서 삭제하고 왔다: 성공 토스트, 제목 초점, 그리고 state를 지운다(history state는 새로 고쳐도
+  // 남아 토스트가 다시 뜬다). 같은 경로·쿼리로 `replace`하므로 필터 조건은 그대로다. 처리한 `location.key`를
+  // 기억해 한 번만 처리한다(StrictMode의 두 번째 effect는 transition으로 늦게 반영되는 `replace` 전이라 같은
+  // state를 다시 본다).
+  const location = useLocation();
+  const navigate = useNavigate();
+  const handledKeyRef = useRef<string | null>(null);
+  const { notifyDeleted } = list;
+  useEffect(() => {
+    const deletedName = deletedNameFromState(location.state);
+    if (deletedName === null || handledKeyRef.current === location.key) return;
+    handledKeyRef.current = location.key;
+    notifyDeleted(deletedName);
+    titleRef.current?.focus({ preventScroll: true });
+    void navigate(
+      { pathname: location.pathname, search: location.search },
+      { replace: true, state: null },
+    );
+  }, [location, navigate, notifyDeleted]);
 
   const rows = useMemo<WorkspaceTableRow[]>(
     () =>
