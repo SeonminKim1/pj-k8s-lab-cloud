@@ -2,10 +2,13 @@ import type { KeyboardEventHandler, ReactElement, Ref } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { CurrentUserState } from '../hooks/useCurrentUser';
 import type { WorkspacePollingState } from '../lib/workspacePollingReducer';
+import { isQuotaReached, quotaRatio } from '../lib/quota';
 import { formatPricePerHour } from '../lib/workspaceSizeFormat';
+import type { QuotaState } from '../types/quota';
 import type { WorkspaceSummary } from '../types/workspace';
 import styles from './AppSidebar.module.css';
 import { Button } from './Button';
+import { QuotaBar } from './QuotaBar';
 
 export type AppSidebarProps = {
   id: string;
@@ -15,6 +18,8 @@ export type AppSidebarProps = {
   load: WorkspacePollingState['load'];
   /** 목록 요약. `load`가 `ready`일 때만 그린다. */
   summary: WorkspaceSummary;
+  /** 레이아웃의 쿼터. `ready`면 전체 개수 줄을 "사용량 / 한도"와 진행 바로 그린다(029 SPEC). */
+  quota: QuotaState;
   /** "실행 현황" 제목(요약 "다시 시도" 뒤 초점 대상). */
   summaryTitleRef?: Ref<HTMLHeadingElement>;
   onRetrySummary: () => void;
@@ -71,6 +76,27 @@ function runningText(summary: WorkspaceSummary): string {
     : `${count} · ${formatPricePerHour(summary.pricePerHour)}`;
 }
 
+/** 쿼터를 받았을 때의 전체 개수 줄: 큰 숫자 + "/ 한도 Workspace", 그 아래 진행 바. */
+function QuotaLine({
+  used,
+  limit,
+}: {
+  used: number;
+  limit: number;
+}): ReactElement {
+  const item = { used, limit };
+  const reached = isQuotaReached(item);
+  return (
+    <div className={styles.quota}>
+      <p className={styles.quotaText} data-reached={reached}>
+        <span className={styles.quotaUsed}>{used}</span>{' '}
+        <span className={styles.quotaRest}>/ {limit} Workspace</span>
+      </p>
+      <QuotaBar ratio={quotaRatio(item)} reached={reached} size="sm" />
+    </div>
+  );
+}
+
 /**
  * 사이드바: 메뉴, 실행 현황 요약, 계정(SPEC "구성", "사이드바 요약 패널", "사이드바 계정").
  * 메뉴의 개수는 요약 패널과 같은 값이라 화면 읽기에서는 숨긴다(링크 이름은 "Workspace").
@@ -81,6 +107,7 @@ export function AppSidebar({
   open,
   load,
   summary,
+  quota,
   summaryTitleRef,
   onRetrySummary,
   user,
@@ -164,9 +191,16 @@ export function AppSidebar({
               다시 시도
             </Button>
           )}
-          <p className={styles.total}>
-            {ready && `Workspace ${summary.total}개`}
-          </p>
+          {quota.status === 'ready' ? (
+            <QuotaLine
+              used={quota.quota.workspaces.used}
+              limit={quota.quota.workspaces.limit}
+            />
+          ) : (
+            <p className={styles.total}>
+              {ready && `Workspace ${summary.total}개`}
+            </p>
+          )}
           <Link to="/usage" className={styles.usageLink}>
             사용량 보기
           </Link>

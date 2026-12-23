@@ -31,6 +31,7 @@ export function ConsoleLayoutPage(): ReactElement {
     dismissToast,
     runToastAction,
     monthlyTotal,
+    quota,
     sidebar,
     summaryTitleRef,
     retrySummary,
@@ -64,6 +65,7 @@ export function ConsoleLayoutPage(): ReactElement {
                   open={sidebar.open}
                   load={polling.state.load}
                   summary={summary}
+                  quota={quota.state}
                   summaryTitleRef={summaryTitleRef}
                   onRetrySummary={retrySummary}
                   user={user.state}

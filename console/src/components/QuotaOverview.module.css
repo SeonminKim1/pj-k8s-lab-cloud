@@ -1,0 +1,116 @@
+.overview {
+  margin-bottom: var(--space-5);
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-1) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.note {
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
+.cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card,
+.placeholder {
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.cardTitle {
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.value {
+  margin: var(--space-2) 0 var(--space-3);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 큰 숫자 28px: ui-design.md "쿼터 표시"(요약 숫자를 월 합계보다 앞에 둔다). */
+.used {
+  font-size: 28px;
+  font-weight: 700;
+}
+
+.limit {
+  color: var(--color-text-sub);
+  font-size: var(--text-lg);
+  font-weight: 500;
+}
+
+.message {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
+.value[data-reached='true'] .used,
+.message[data-reached='true'] {
+  color: var(--color-warn-text);
+  font-weight: 600;
+}
+
+.value[data-reached='true'] .used {
+  font-weight: 700;
+}
+
+/* 값이 오기 전·실패에도 카드 한 줄 높이를 지켜 아래 월 합계가 밀리지 않게 한다(SPEC "높이 유지"). */
+.placeholder {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: var(--space-3);
+  min-height: 150px;
+}
+
+.placeholderText {
+  margin: 0;
+  color: var(--color-text-sub);
+}
+
+@media (max-width: 767px) {
+  .cards {
+    grid-template-columns: 1fr;
+  }
+
+  .placeholder {
+    min-height: 0;
+  }
+}
