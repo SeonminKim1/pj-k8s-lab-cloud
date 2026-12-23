@@ -39,7 +39,7 @@ SPEC: `docs/026-ui-workspace-table/spec.md`. 레이어 순서(Page → Hook → 
 - `workspaceStatus.ts`: 바꾸지 않는다
 
 ### `src/hooks/`
-- `useToasts.ts`(새): 레이아웃용. `toastQueue` reducer, 성공 토스트 5초 타이머(멈춤·다시 세기, 탭 숨김은 `usePageVisible`), `pathname`이 바뀌면 모두 지우기. `show`·`dismiss`·`pause`·`resume` 반환
+- `useToasts.ts`(새): 레이아웃용. `toastQueue` reducer, 성공 토스트 5초 타이머(멈춤·다시 세기, 탭 숨김은 `usePageVisible`), `pathname`이 바뀌면 모두 지우기. `api`(Context용 `show`·`dismiss`, 늘 같은 객체)·`toasts`·`setHold`(토스트별 마우스·초점 멈춤) 반환. 경로 지우기는 렌더 중에 한다(effect로 하면 자식 effect가 먼저 돌아 새 화면의 마운트 토스트까지 지운다)
 - `useToastContext.ts`(새): Context와 읽기 hook(제공자 밖이면 예외, `useWorkspacePollingContext`와 같은 모양)
 - `useWorkspacePricesContext.ts`(새): 크기별 단가 Context
 - `useWorkspaceFilter.ts`(새): URL `q`·`status` 읽기·쓰기(`replace`), 틀린 `status`만 지우기, `clear`
