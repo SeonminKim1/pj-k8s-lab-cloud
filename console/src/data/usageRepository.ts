@@ -1,4 +1,3 @@
-import { AppError, ErrorCode } from '../errors/AppError';
 import {
   dayInMonth,
   daysInMonth,
@@ -14,30 +13,15 @@ import type {
   UsageWorkspace,
 } from '../types/usage';
 import { requestJson } from './apiClient';
+import {
+  asArray,
+  asRecord,
+  requireString,
+  unknownResponse,
+} from './responseShape';
 
 // 018 계약: 소수 둘째 자리까지 항상 두 자리. `formatAmount`의 전제다.
 const AMOUNT_PATTERN = /^[0-9]+\.[0-9]{2}$/;
-
-function unknownResponse(): AppError {
-  return new AppError(ErrorCode.UNKNOWN_ERROR);
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw unknownResponse();
-  }
-  return value as Record<string, unknown>;
-}
-
-function asArray(value: unknown): unknown[] {
-  if (!Array.isArray(value)) throw unknownResponse();
-  return value;
-}
-
-function requireString(value: unknown): string {
-  if (typeof value !== 'string') throw unknownResponse();
-  return value;
-}
 
 function toAmount(value: Record<string, unknown>): UsageAmount {
   const usageMs = value.usage_ms;
