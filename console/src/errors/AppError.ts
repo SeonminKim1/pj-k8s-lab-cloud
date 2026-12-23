@@ -111,6 +111,14 @@ export const ErrorCode = {
     code: 'workspace_access_not_ready',
     message: '접속 준비 중이에요. 잠시 후 다시 열어 주세요.',
   },
+  WORKSPACE_TOKEN_NOT_READY: {
+    code: 'workspace_token_not_ready',
+    message: '토큰이 아직 준비되지 않았어요. 잠시 후 다시 복사해 주세요.',
+  },
+  CLIPBOARD_WRITE_FAILED: {
+    code: 'clipboard_write_failed',
+    message: '브라우저가 클립보드 쓰기를 막았어요.',
+  },
   WORKSPACE_NAME_REQUIRED: {
     code: 'workspace_name_required',
     message: '이름을 입력해 주세요.',

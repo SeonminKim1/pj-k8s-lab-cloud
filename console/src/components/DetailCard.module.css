@@ -1,0 +1,67 @@
+/* 상세 화면의 카드 영역(개요·접속·이번 달 사용) 공통 모양. */
+.card {
+  min-width: 0;
+  padding: var(--space-5);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+
+.heading {
+  margin: 0 0 var(--space-4);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* 이름-값 쌍. 좁은 화면에서도 이름 열이 값보다 넓어지지 않게 고정 폭을 둔다. */
+.list {
+  display: grid;
+  grid-template-columns: minmax(72px, max-content) 1fr;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+}
+
+.list dt {
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
+.list dd {
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.sub {
+  display: block;
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+.note {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+.text {
+  margin: 0;
+  color: var(--color-text-sub);
+}
+
+.link {
+  color: var(--color-brand);
+}
+
+.link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}

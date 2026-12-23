@@ -129,7 +129,7 @@ PRD: `docs/025-ui-console-layout/prd.md`. 이 문서가 `docs/020-ui-workspace-l
 | 기능 | 지켜야 할 것 |
 |---|---|
 | `ui-workspace-table` | 목록 데이터는 레이아웃에서 받는다. 목록 요청을 따로 보내지 않는다. 동작 뒤 다시 읽기는 레이아웃의 폴링에 요청한다 |
-| `ui-workspace-detail` | 브레드크럼은 "Workspace(링크) / 이름". 상세는 상세 API를 부르되, 목록 폴링은 레이아웃 것을 그대로 둔다. 사이드바 Workspace 메뉴는 `/`에서만 지금 화면이므로, 상세 경로에서도 표시하려면 `end`를 고친다 |
+| `ui-workspace-detail` | 브레드크럼은 "Workspace(링크) / 이름". (027에서 바뀜: 상태는 레이아웃 목록 폴링에서 읽고, 상세 API는 토큰 복사·열기 때만 부른다. `docs/027-ui-workspace-detail/spec.md`) 사이드바 Workspace 메뉴는 `/`에서만 지금 화면이므로, 상세 경로에서도 표시하려면 `end`를 고친다(027에서 `workspaceMenuCurrent`로 고침: 상세에서는 `aria-current="true"`) |
 | `ui-quota` | 요약 패널의 전체 개수 줄에 한도("N / 10")와 진행 바를 붙인다. 한도는 서버 값이다 |
 | 새 로그인 필요 화면 | 레이아웃 라우트 아래에 두고, 브레드크럼·페이지 머리를 쓰고, 메뉴에 링크를 더한다 |
 

@@ -40,6 +40,21 @@ describe('successToast', () => {
   it('열기는 띄우지 않는다', () => {
     expect(successToast('lab1', 'open')).toBeNull();
   });
+
+  it('복사는 다음 동작 없이 알리고 토큰 원문을 싣지 않는다', () => {
+    expect(successToast('lab1', 'copyUrl')).toEqual({
+      key: 'lab1:copyUrl',
+      tone: 'info',
+      message: 'lab1 접속 URL을 복사했어요.',
+      next: null,
+    });
+    expect(successToast('lab1', 'copyToken')).toEqual({
+      key: 'lab1:copyToken',
+      tone: 'info',
+      message: 'lab1 토큰을 복사했어요. 다른 사람과 공유하지 마세요.',
+      next: null,
+    });
+  });
 });
 
 describe('failureToast', () => {
@@ -90,13 +105,39 @@ describe('failureToast', () => {
   });
 });
 
+describe('failureToast 복사', () => {
+  it('복사 실패는 다시 시도하지 않는다(버튼을 다시 누른다)', () => {
+    expect(
+      failureToast({
+        name: 'lab1',
+        action: 'copyToken',
+        error: ErrorCode.NETWORK_ERROR,
+      }),
+    ).toEqual({
+      key: 'lab1:copyToken',
+      tone: 'error',
+      message: `lab1 토큰 복사에 실패했어요. ${ErrorCode.NETWORK_ERROR.message}`,
+      next: null,
+    });
+    expect(
+      failureToast({
+        name: 'lab1',
+        action: 'copyUrl',
+        error: ErrorCode.CLIPBOARD_WRITE_FAILED,
+      }).message,
+    ).toBe(
+      'lab1 접속 URL 복사에 실패했어요. 브라우저가 클립보드 쓰기를 막았어요.',
+    );
+  });
+});
+
 describe('retrySkippedToast', () => {
   it('같은 key의 info 안내', () => {
     expect(retrySkippedToast('lab1', 'delete')).toEqual({
       key: 'lab1:delete',
       tone: 'info',
       message:
-        'lab1의 상태가 바뀌어 다시 시도하지 않았어요. 목록을 확인해 주세요.',
+        'lab1의 상태가 바뀌어 다시 시도하지 않았어요. 지금 상태를 확인해 주세요.',
       next: null,
     });
   });

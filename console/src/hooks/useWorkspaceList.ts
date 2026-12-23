@@ -46,6 +46,12 @@ export type WorkspaceListOptions = {
    * (PLAN "초점은 page가 행 요소를 이름으로 찾는다"). 최신 함수를 ref로 부르므로 고정하지 않아도 된다.
    */
   onActionStarted?: (name: string) => void;
+  /**
+   * 삭제가 받아들여졌을 때(다시 시도의 성공 포함). 주어지면 성공 토스트를 띄우지 않고, 목록 다시 부르기를
+   * 기다리지 않은 채 부른다. 상세 화면이 목록으로 옮긴 뒤 목록 화면이 토스트를 띄운다(027 PLAN
+   * "삭제 성공은 `onDeleted`로 화면에 넘긴다"). 최신 함수를 ref로 부른다.
+   */
+  onDeleted?: (name: string) => void;
 };
 
 /** 목록 화면 hook의 결과. */
@@ -73,6 +79,8 @@ export type WorkspaceListHandle = {
   open: (name: string) => boolean;
   /** 만들기 성공 토스트를 띄운다(만들기 대화상자가 돌려준 이름). */
   notifyCreated: (name: string) => void;
+  /** 삭제 성공 토스트를 띄운다(상세 화면에서 삭제하고 목록으로 왔을 때). */
+  notifyDeleted: (name: string) => void;
 };
 
 function isNotFound(error: unknown): boolean {
@@ -112,6 +120,7 @@ export function useWorkspaceList(
   const authFailureRef = useRef(handleAuthFailure);
   const navigateRef = useRef(navigate);
   const onActionStartedRef = useRef(options.onActionStarted);
+  const onDeletedRef = useRef(options.onDeleted);
   // 다시 시도가 누르는 시점의 목록으로 판정하도록 최신 목록을 둔다.
   const itemsRef = useRef<readonly Workspace[]>(polling.state.items);
   const mountedRef = useRef(false);
@@ -129,6 +138,7 @@ export function useWorkspaceList(
     authFailureRef.current = handleAuthFailure;
     navigateRef.current = navigate;
     onActionStartedRef.current = options.onActionStarted;
+    onDeletedRef.current = options.onDeleted;
     itemsRef.current = polling.state.items;
   });
 
@@ -220,9 +230,10 @@ export function useWorkspaceList(
     }: {
       name: string;
       action: WorkspaceToastAction;
+      /** `'leaving'`을 돌려주면 화면이 곧 떠나므로 처리 중을 풀지 않는다(언마운트 정리가 맡는다). */
       run: (
         request: WorkspaceRequest & { signal: AbortSignal },
-      ) => Promise<void>;
+      ) => Promise<void | 'leaving'>;
     }): boolean => {
       if (!mountedRef.current || busyRef.current.has(name)) return false;
       const session = sessionRepository.read(Date.now());
@@ -235,7 +246,11 @@ export function useWorkspaceList(
       actionControllersRef.current.add(controller);
       dispatch({ type: 'actionStarted', name });
       onActionStartedRef.current?.(name);
+      let leaving = false;
       run({ name, token: session.accessToken, signal: controller.signal })
+        .then((result) => {
+          leaving = result === 'leaving';
+        })
         .catch(() => {
           // run이 실패를 모두 처리한다. 여기는 예상 못 한 예외(버그)가 처리 중을 남기거나
           // 흔적 없이 사라지지 않게 하는 곳이다. 에러 내용은 화면·로그에 싣지 않는다.
@@ -245,7 +260,7 @@ export function useWorkspaceList(
         })
         .finally(() => {
           actionControllersRef.current.delete(controller);
-          if (controller.signal.aborted) return;
+          if (controller.signal.aborted || leaving) return;
           busyRef.current.delete(name);
           dispatch({ type: 'actionFinished', name });
         });
@@ -294,6 +309,15 @@ export function useWorkspaceList(
             return;
           }
           if (request.signal.aborted) return;
+          const onDeleted = onDeletedRef.current;
+          if (action === 'delete' && onDeleted !== undefined) {
+            // 화면이 곧 옮겨 가므로 새 목록을 기다리지 않는다. 폴링은 레이아웃 것이라 이어지고,
+            // 옮겨 간 목록 화면에 옛 상태가 남지 않게 바로 다시 부른다. 이동은 transition으로 늦게 반영되므로
+            // 그 사이 버튼이 다시 켜지지 않게 처리 중을 남긴다(이 hook은 화면과 함께 언마운트된다).
+            void refreshNow();
+            onDeleted(name);
+            return 'leaving';
+          }
           const content = successToast(name, action);
           if (content !== null) showToast({ name, action, content });
           // 새 목록이 올 때까지 처리 중으로 둔다(옛 상태에서 같은 동작을 다시 누르지 않게).
@@ -418,6 +442,14 @@ export function useWorkspaceList(
     [showToast],
   );
 
+  const notifyDeleted = useCallback(
+    (name: string) => {
+      const content = successToast(name, 'delete');
+      if (content !== null) showToast({ name, action: 'delete', content });
+    },
+    [showToast],
+  );
+
   const state = useMemo<WorkspaceListState>(
     () => ({ ...polling.state, ...actionState }),
     [polling.state, actionState],
@@ -431,5 +463,6 @@ export function useWorkspaceList(
     remove,
     open,
     notifyCreated,
+    notifyDeleted,
   };
 }

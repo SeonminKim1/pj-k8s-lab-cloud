@@ -1,8 +1,14 @@
 .name {
+  color: var(--color-brand);
   font-weight: 700;
+  text-decoration: none;
 }
 
-/* 동작을 시작하면 초점이 이름으로 온다(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
+.name:hover {
+  text-decoration: underline;
+}
+
+/* 이름은 상세 링크이고, 동작을 시작하면 초점이 여기로 온다. 키보드로 왔을 때만 테두리를 보인다. */
 .name:focus {
   outline: none;
 }
@@ -20,21 +26,4 @@
   font-size: var(--text-sm);
   font-weight: 400;
   line-height: 1.4;
-}
-
-.muted {
-  color: var(--color-text-sub);
-}
-
-.sub {
-  display: block;
-  color: var(--color-text-sub);
-  font-size: var(--text-xs);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1);
 }

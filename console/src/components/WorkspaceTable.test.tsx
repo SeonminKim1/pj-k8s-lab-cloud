@@ -1,5 +1,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { RowActions, WorkspaceTableRow } from '../types/workspace';
 import { WorkspaceTable } from './WorkspaceTable';
@@ -25,6 +27,11 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
   };
 }
 
+/** 이름이 `Link`라 라우터 안에서 그린다. */
+function wrapper({ children }: { children: ReactNode }): ReactNode {
+  return <MemoryRouter>{children}</MemoryRouter>;
+}
+
 function renderTable(rows: WorkspaceTableRow[]) {
   const handlers = {
     onOpen: vi.fn(),
@@ -34,7 +41,9 @@ function renderTable(rows: WorkspaceTableRow[]) {
     registerName: vi.fn(),
     registerMenu: vi.fn(),
   };
-  const view = render(<WorkspaceTable rows={rows} {...handlers} />);
+  const view = render(<WorkspaceTable rows={rows} {...handlers} />, {
+    wrapper,
+  });
   return { ...handlers, ...view };
 }
 
@@ -154,13 +163,24 @@ describe('WorkspaceTable', () => {
     expect(onDeleteRequest).toHaveBeenCalledWith('lab1');
   });
 
+  it('이름은 상세 링크다(이름을 경로에 맞게 인코딩)', () => {
+    renderTable([row(), row({ name: 'a b' })]);
+    expect(screen.getByRole('link', { name: 'lab1' })).toHaveAttribute(
+      'href',
+      '/workspaces/lab1',
+    );
+    expect(screen.getByRole('link', { name: 'a b' })).toHaveAttribute(
+      'href',
+      '/workspaces/a%20b',
+    );
+  });
+
   it('이름 요소와 메뉴 버튼을 이름별로 알리고, 행이 사라지면 null', () => {
     const { registerName, registerMenu, rerender } = renderTable([
       row(),
       row({ name: 'lab2' }),
     ]);
-    const nameEl = screen.getByText('lab2');
-    expect(nameEl).toHaveAttribute('tabIndex', '-1');
+    const nameEl = screen.getByRole('link', { name: 'lab2' });
     expect(registerName).toHaveBeenCalledWith('lab2', nameEl);
     expect(registerMenu).toHaveBeenCalledWith(
       'lab2',
@@ -194,6 +214,7 @@ describe('WorkspaceTable', () => {
     };
     const { rerender } = render(
       <WorkspaceTable rows={[row()]} {...handlers} />,
+      { wrapper },
     );
     handlers.registerName.mockClear();
     handlers.registerMenu.mockClear();

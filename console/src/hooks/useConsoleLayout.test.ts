@@ -151,6 +151,7 @@ describe('useConsoleLayout', () => {
         ['medium', 200],
       ]),
     );
+    expect(result.current.sizes?.get('medium')?.pricePerHour).toBe(200);
     const api = result.current.toasts.api;
     act(() =>
       api.show({ key: 'a', tone: 'error', message: '문구', action: null }),

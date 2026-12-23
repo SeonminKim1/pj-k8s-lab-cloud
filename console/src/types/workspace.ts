@@ -99,6 +99,31 @@ export type RowActions = {
   }[];
 };
 
+/** 상세 화면 개요의 사양 문구(크기 목록에서 찾은 값). */
+export type WorkspaceSpecText = {
+  cpu: string;
+  memory: string;
+  storage: string;
+};
+
+/** 상세 화면에 그릴 값(027 SPEC "표시 데이터"). 화면이 lib로 정해 넘긴다(표시 전용). */
+export type WorkspaceDetailView = {
+  name: string;
+  type: string;
+  size: string;
+  status: DisplayStatus;
+  /** 실패 사유 문구. 실패가 아니면 null. */
+  failureText: string | null;
+  price: PriceCell;
+  /** 크기 목록을 모르거나 `size`가 없으면 null(세 칸 모두 "—"). */
+  spec: WorkspaceSpecText | null;
+  createdAtText: string;
+  url: string | null;
+  actions: RowActions;
+  canCopyUrl: boolean;
+  canCopyToken: boolean;
+};
+
 /** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
 export type WorkspaceTableRow = {
   name: string;

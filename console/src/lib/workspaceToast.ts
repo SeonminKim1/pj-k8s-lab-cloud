@@ -3,7 +3,7 @@ import type { ToastTone } from '../types/toast';
 
 /** 토스트를 띄우는 workspace 동작. */
 export type WorkspaceToastAction =
-  'create' | 'stop' | 'start' | 'delete' | 'open';
+  'create' | 'stop' | 'start' | 'delete' | 'open' | 'copyUrl' | 'copyToken';
 
 /** 다시 시도할 수 있는 동작(SPEC "토스트": 중지·시작·삭제). */
 export type RetryableAction = 'stop' | 'start' | 'delete';
@@ -25,6 +25,8 @@ const ACTION_LABELS: Readonly<Record<WorkspaceToastAction, string>> = {
   start: '시작',
   delete: '삭제',
   open: '열기',
+  copyUrl: '접속 URL 복사',
+  copyToken: '토큰 복사',
 };
 
 /** 동작의 화면 이름("중지" 등). 다음 동작 버튼 이름("lab1 중지 다시 시도")에도 쓴다. */
@@ -84,6 +86,21 @@ export function successToast(
       };
     case 'open':
       return null;
+    case 'copyUrl':
+      return {
+        key,
+        tone: 'info',
+        message: `${name} 접속 URL을 복사했어요.`,
+        next: null,
+      };
+    case 'copyToken':
+      // 토큰 원문은 싣지 않는다(027 SPEC "토큰은 지역 변수로만").
+      return {
+        key,
+        tone: 'info',
+        message: `${name} 토큰을 복사했어요. 다른 사람과 공유하지 마세요.`,
+        next: null,
+      };
   }
 }
 
@@ -124,7 +141,7 @@ export function retrySkippedToast(
   return {
     key: toastKey(name, action),
     tone: 'info',
-    message: `${name}의 상태가 바뀌어 다시 시도하지 않았어요. 목록을 확인해 주세요.`,
+    message: `${name}의 상태가 바뀌어 다시 시도하지 않았어요. 지금 상태를 확인해 주세요.`,
     next: null,
   };
 }

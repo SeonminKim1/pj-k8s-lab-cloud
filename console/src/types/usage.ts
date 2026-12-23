@@ -1,3 +1,5 @@
+import type { ErrorDetail } from '../errors/AppError';
+
 /** 사용량을 보는 달(UTC). 문자열(`YYYY-MM`)은 URL·API 경계에서만 쓴다. */
 export type UsageMonth = {
   /** 1~9999. */
@@ -45,3 +47,16 @@ export type MonthlyTotal = {
   /** 응답의 `total.amount` 그대로. */
   amount: string;
 };
+
+/**
+ * 상세 화면 "이번 달 사용"에서 고른 결과(027 SPEC "항목 고르기").
+ * - `none`: 이번 달 사용 없음(0) / `one`: 그 항목 / `ambiguous`: 같은 이름으로 다시 만들어 구분할 수 없음
+ */
+export type MonthUsageSelection =
+  { kind: 'none' } | ({ kind: 'one' } & UsageAmount) | { kind: 'ambiguous' };
+
+/** 상세 화면 "이번 달 사용" 영역에 그릴 것(027 SPEC "이번 달 사용"). */
+export type MonthUsageView =
+  | { status: 'loading' }
+  | { status: 'failed'; error: ErrorDetail }
+  | { status: 'ready'; selection: MonthUsageSelection };

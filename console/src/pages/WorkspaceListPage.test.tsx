@@ -1,6 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { useEffect, type ReactElement } from 'react';
+import { StrictMode, useEffect, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import {
@@ -67,16 +67,18 @@ let listOptions: WorkspaceListOptions | undefined;
 let renderResult: ReturnType<typeof render>;
 let harness: ReturnType<typeof createNavigationHarness>;
 let prices: ReadonlyMap<string, number> | null = PRICES;
+let strict = false;
 
 function tree(): ReactElement {
   const Wrapper = harness.wrapper;
-  return (
+  const page = (
     <Wrapper>
       <WorkspacePricesContext value={prices}>
         <WorkspaceListPage />
       </WorkspacePricesContext>
     </Wrapper>
   );
+  return strict ? <StrictMode>{page}</StrictMode> : page;
 }
 
 /** 동작 함수는 시작했다고(true) 돌려주고, 진짜 hook처럼 `onActionStarted`를 부른다. */
@@ -89,7 +91,11 @@ function startedAction(): (name: string) => boolean {
 
 function renderPage(
   patch: Partial<WorkspaceListState>,
-  { url = '/' }: { url?: string } = {},
+  {
+    url = '/',
+    state = null,
+    strictMode = false,
+  }: { url?: string; state?: unknown; strictMode?: boolean } = {},
 ): WorkspaceListHandle {
   handle = {
     state: { ...initialWorkspaceListState, ...patch },
@@ -100,12 +106,14 @@ function renderPage(
     remove: startedAction(),
     open: startedAction(),
     notifyCreated: vi.fn(),
+    notifyDeleted: vi.fn(),
   };
   useWorkspaceListMock.mockImplementation((options) => {
     listOptions = options;
     return handle;
   });
-  harness = createNavigationHarness(url);
+  harness = createNavigationHarness(url, state);
+  strict = strictMode;
   renderResult = render(tree());
   return handle;
 }
@@ -127,11 +135,7 @@ function row(name: string): HTMLElement {
 function rowNames(): string[] {
   return screen
     .getAllByRole('rowheader')
-    .map(
-      (th) =>
-        within(th).getByText(/./, { selector: '[tabindex="-1"]' })
-          .textContent ?? '',
-    );
+    .map((th) => within(th).getByRole('link').textContent ?? '');
 }
 function title(): HTMLElement {
   return screen.getByRole('heading', { level: 1, name: 'Workspace' });
@@ -147,6 +151,7 @@ afterEach(() => {
   createMounts = 0;
   listOptions = undefined;
   prices = PRICES;
+  strict = false;
 });
 
 describe('화면 상태', () => {
@@ -606,6 +611,60 @@ describe('초점', () => {
     other.focus();
     updateState({ items: [ws({ name: 'lab2' })] });
     expect(other).toHaveFocus();
+  });
+});
+
+describe('상세에서 삭제하고 옴', () => {
+  const DELETED = { deletedWorkspace: 'lab1' };
+
+  it('삭제 성공 토스트를 한 번 띄우고 제목에 초점, state를 지운다(경로·쿼리·조건은 그대로)', () => {
+    const { notifyDeleted } = renderPage(
+      { load: 'ready', items: [ws({ name: 'lab2' })] },
+      { url: '/?q=lab&status=running', state: DELETED },
+    );
+    expect(notifyDeleted).toHaveBeenCalledTimes(1);
+    expect(notifyDeleted).toHaveBeenCalledWith('lab1');
+    expect(title()).toHaveFocus();
+    expect(harness.location()).toEqual({
+      path: '/?q=lab&status=running',
+      state: null,
+    });
+    expect(screen.getByRole('searchbox')).toHaveValue('lab');
+    expect(screen.getByRole('combobox')).toHaveValue('running');
+    // 폴링으로 다시 그려도 다시 띄우지 않는다.
+    updateState({ items: [ws({ name: 'lab2' }), ws({ name: 'lab3' })] });
+    expect(notifyDeleted).toHaveBeenCalledTimes(1);
+  });
+
+  it('StrictMode에서도 한 번만 띄운다', () => {
+    const { notifyDeleted } = renderPage(
+      { load: 'ready', items: [] },
+      { state: DELETED, strictMode: true },
+    );
+    expect(notifyDeleted).toHaveBeenCalledTimes(1);
+    expect(harness.location().state).toBeNull();
+  });
+
+  it('목록을 아직 불러오는 중이어도 띄운다', () => {
+    const { notifyDeleted } = renderPage({}, { state: DELETED });
+    expect(notifyDeleted).toHaveBeenCalledWith('lab1');
+    expect(title()).toHaveFocus();
+  });
+
+  it('state가 없거나 모양이 다르면 아무것도 하지 않는다', () => {
+    for (const state of [
+      null,
+      { deletedWorkspace: 1 },
+      { workspaceFilter: true },
+    ]) {
+      const { notifyDeleted } = renderPage(
+        { load: 'ready', items: [] },
+        { state },
+      );
+      expect(notifyDeleted).not.toHaveBeenCalled();
+      expect(title()).not.toHaveFocus();
+      renderResult.unmount();
+    }
   });
 });
 

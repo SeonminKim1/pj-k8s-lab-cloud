@@ -12,6 +12,7 @@ import { useSession } from './hooks/useSession';
 import { ConsoleLayoutPage } from './pages/ConsoleLayoutPage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
+import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage';
 import { WorkspaceListPage } from './pages/WorkspaceListPage';
 import type { LoginLocationState } from './types/auth';
 
@@ -51,6 +52,10 @@ export function App(): ReactElement {
           <Route element={<RequireAuth />}>
             <Route element={<ConsoleLayoutPage />}>
               <Route path="/" element={<WorkspaceListPage />} />
+              <Route
+                path="/workspaces/:name"
+                element={<WorkspaceDetailPage />}
+              />
               <Route
                 path="/usage"
                 element={

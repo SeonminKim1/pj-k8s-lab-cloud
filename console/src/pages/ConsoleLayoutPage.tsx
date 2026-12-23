@@ -6,6 +6,7 @@ import { ToastRegion } from '../components/ToastRegion';
 import { useConsoleLayout } from '../hooks/useConsoleLayout';
 import { ToastContext } from '../hooks/useToastContext';
 import { WorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
+import { WorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
 import { WorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import styles from './ConsoleLayoutPage.module.css';
 
@@ -24,6 +25,8 @@ export function ConsoleLayoutPage(): ReactElement {
     polling,
     summary,
     prices,
+    sizes,
+    workspaceMenuCurrent,
     toasts,
     dismissToast,
     runToastAction,
@@ -37,53 +40,56 @@ export function ConsoleLayoutPage(): ReactElement {
   return (
     <WorkspacePollingContext value={polling}>
       <WorkspacePricesContext value={prices}>
-        <ToastContext value={toasts.api}>
-          <div className={styles.layout}>
-            <a
-              href={`#${MAIN_ID}`}
-              className={styles.skipLink}
-              onClick={skipToMain}
-            >
-              본문으로 건너뛰기
-            </a>
-            <AppTopBar
-              monthlyTotal={monthlyTotal}
-              menuOpen={sidebar.open}
-              sidebarId={SIDEBAR_ID}
-              menuButtonRef={sidebar.menuButtonRef}
-              onToggleMenu={sidebar.toggle}
-              onMenuKeyDown={sidebar.onKeyDown}
-            />
-            <div className={styles.body}>
-              <AppSidebar
-                id={SIDEBAR_ID}
-                open={sidebar.open}
-                load={polling.state.load}
-                summary={summary}
-                summaryTitleRef={summaryTitleRef}
-                onRetrySummary={retrySummary}
-                user={user.state}
-                onRetryUser={user.retry}
-                onLogout={user.logout}
-                onKeyDown={sidebar.onKeyDown}
-              />
-              <main
-                ref={mainRef}
-                id={MAIN_ID}
-                tabIndex={-1}
-                className={styles.main}
+        <WorkspaceSizesContext value={sizes}>
+          <ToastContext value={toasts.api}>
+            <div className={styles.layout}>
+              <a
+                href={`#${MAIN_ID}`}
+                className={styles.skipLink}
+                onClick={skipToMain}
               >
-                <Outlet />
-              </main>
+                본문으로 건너뛰기
+              </a>
+              <AppTopBar
+                monthlyTotal={monthlyTotal}
+                menuOpen={sidebar.open}
+                sidebarId={SIDEBAR_ID}
+                menuButtonRef={sidebar.menuButtonRef}
+                onToggleMenu={sidebar.toggle}
+                onMenuKeyDown={sidebar.onKeyDown}
+              />
+              <div className={styles.body}>
+                <AppSidebar
+                  id={SIDEBAR_ID}
+                  open={sidebar.open}
+                  load={polling.state.load}
+                  summary={summary}
+                  summaryTitleRef={summaryTitleRef}
+                  onRetrySummary={retrySummary}
+                  user={user.state}
+                  onRetryUser={user.retry}
+                  onLogout={user.logout}
+                  onKeyDown={sidebar.onKeyDown}
+                  workspaceMenuCurrent={workspaceMenuCurrent}
+                />
+                <main
+                  ref={mainRef}
+                  id={MAIN_ID}
+                  tabIndex={-1}
+                  className={styles.main}
+                >
+                  <Outlet />
+                </main>
+              </div>
+              <ToastRegion
+                toasts={toasts.toasts}
+                onDismiss={dismissToast}
+                onAction={runToastAction}
+                onHold={toasts.setHold}
+              />
             </div>
-            <ToastRegion
-              toasts={toasts.toasts}
-              onDismiss={dismissToast}
-              onAction={runToastAction}
-              onHold={toasts.setHold}
-            />
-          </div>
-        </ToastContext>
+          </ToastContext>
+        </WorkspaceSizesContext>
       </WorkspacePricesContext>
     </WorkspacePollingContext>
   );

@@ -24,6 +24,11 @@ export type AppSidebarProps = {
   onLogout: () => void;
   /** 사이드바 안에서 누른 키(좁은 화면의 Esc 닫기). */
   onKeyDown?: KeyboardEventHandler<HTMLElement>;
+  /**
+   * "Workspace" 메뉴의 지금 화면 표시. 목록이면 `page`, 상세면 `true`(그 메뉴 아래 화면), 아니면 null.
+   * `NavLink`의 `end`로는 `/`와 `/workspaces/*`를 함께 표시할 수 없어 화면이 정해 준다(027 PLAN).
+   */
+  workspaceMenuCurrent: 'page' | 'true' | null;
 };
 
 /** 지금 화면의 메뉴는 배경과 굵기로도 구분한다(색만으로 구분하지 않는다). */
@@ -82,6 +87,7 @@ export function AppSidebar({
   onRetryUser,
   onLogout,
   onKeyDown,
+  workspaceMenuCurrent,
 }: AppSidebarProps): ReactElement {
   const ready = load === 'ready';
   return (
@@ -98,7 +104,11 @@ export function AppSidebar({
         </p>
         <ul className={styles.list} aria-labelledby={`${id}-practice`}>
           <li>
-            <NavLink to="/" end className={linkClass}>
+            <Link
+              to="/"
+              className={linkClass({ isActive: workspaceMenuCurrent !== null })}
+              aria-current={workspaceMenuCurrent ?? undefined}
+            >
               <MonitorIcon />
               Workspace
               {ready && (
@@ -106,7 +116,7 @@ export function AppSidebar({
                   {summary.total}
                 </span>
               )}
-            </NavLink>
+            </Link>
           </li>
         </ul>
         <p className={styles.group} id={`${id}-manage`}>

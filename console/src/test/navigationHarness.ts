@@ -2,6 +2,7 @@ import { act } from '@testing-library/react';
 import { createElement, useEffect, type ReactNode } from 'react';
 import {
   MemoryRouter,
+  parsePath,
   useLocation,
   useNavigate,
   type NavigateFunction,
@@ -9,16 +10,19 @@ import {
 
 /**
  * 경로가 바뀌어도 hook을 내리지 않는 라우터 wrapper(레이아웃 hook처럼 모든 경로에 걸쳐 사는 것용).
- * `go`로 이동하고, `location()`으로 지금 경로와 state를 본다.
+ * `go`로 이동하고, `location()`으로 지금 경로와 state를 본다. 처음 위치에 state를 실을 수 있다.
  */
-export function createNavigationHarness(initialEntry = '/'): {
+export function createNavigationHarness(
+  initialEntry = '/',
+  initialState: unknown = null,
+): {
   wrapper: (props: { children: ReactNode }) => ReactNode;
   /** 경로로 옮기거나, 숫자면 방문 기록에서 그만큼 옮긴다(-1은 뒤로). */
   go: (to: string | number) => void;
   location: () => { path: string; state: unknown };
 } {
   let navigate: NavigateFunction | null = null;
-  let current = { path: initialEntry, state: null as unknown };
+  let current = { path: initialEntry, state: initialState };
 
   function Probe(): null {
     const nav = useNavigate();
@@ -33,7 +37,7 @@ export function createNavigationHarness(initialEntry = '/'): {
   function wrapper({ children }: { children: ReactNode }): ReactNode {
     return createElement(
       MemoryRouter,
-      { initialEntries: [initialEntry] },
+      { initialEntries: [{ ...parsePath(initialEntry), state: initialState }] },
       createElement(Probe),
       children,
     );
