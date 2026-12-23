@@ -1,5 +1,5 @@
 import { useState, type FocusEvent, type ReactElement } from 'react';
-import type { Toast, ToastHoldReason } from '../types/toast';
+import type { Toast, ToastHold } from '../types/toast';
 import { Button } from './Button';
 import styles from './ToastRegion.module.css';
 
@@ -9,7 +9,7 @@ export type ToastRegionProps = {
   onDismiss: (toast: Toast) => void;
   /** 다음 동작 버튼. 토스트 닫기·초점·`run`은 부르는 쪽(레이아웃)이 한다. */
   onAction: (toast: Toast) => void;
-  onHold: (id: number, reason: ToastHoldReason, held: boolean) => void;
+  onHold: (hold: ToastHold) => void;
 };
 
 const TONE_LABELS = { info: '알림', error: '실패' } as const;
@@ -56,9 +56,15 @@ export function ToastRegion({
             <div
               key={toast.id}
               className={`${styles.toast} ${styles[toast.tone]}`}
-              onMouseEnter={() => onHold(toast.id, 'hover', true)}
-              onMouseLeave={() => onHold(toast.id, 'hover', false)}
-              onFocus={() => onHold(toast.id, 'focus', true)}
+              onMouseEnter={() =>
+                onHold({ id: toast.id, reason: 'hover', held: true })
+              }
+              onMouseLeave={() =>
+                onHold({ id: toast.id, reason: 'hover', held: false })
+              }
+              onFocus={() =>
+                onHold({ id: toast.id, reason: 'focus', held: true })
+              }
               onBlur={(event: FocusEvent<HTMLDivElement>) => {
                 // 토스트 안에서 초점이 옮겨 갈 때는 풀지 않는다.
                 const next = event.relatedTarget;
@@ -68,7 +74,7 @@ export function ToastRegion({
                 ) {
                   return;
                 }
-                onHold(toast.id, 'focus', false);
+                onHold({ id: toast.id, reason: 'focus', held: false });
               }}
             >
               <p className={styles.message}>

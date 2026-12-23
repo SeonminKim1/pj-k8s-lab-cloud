@@ -151,11 +151,15 @@ export function useWorkspaceList(
 
   /** 동작 토스트를 띄운다. lib가 정한 다음 동작 종류에 함수를 붙인다. */
   const showToast = useCallback(
-    (
-      name: string,
-      action: WorkspaceToastAction,
-      content: WorkspaceToastContent,
-    ): void => {
+    ({
+      name,
+      action,
+      content,
+    }: {
+      name: string;
+      action: WorkspaceToastAction;
+      content: WorkspaceToastContent;
+    }): void => {
       let next: ToastAction | null = null;
       if (content.next === 'retry' && isRetryable(action)) {
         next = {
@@ -169,7 +173,11 @@ export function useWorkspaceList(
           label: '사용량 보기',
           ariaLabel: '사용량 보기',
           navigates: true,
-          run: () => void navigateRef.current('/usage'),
+          run: () => {
+            // 경로가 바뀌면 토스트가 지워지지만 떠난 화면의 함수는 한 번 더 막는다(다시 시도와 같다).
+            if (!mountedRef.current) return;
+            void navigateRef.current('/usage');
+          },
         };
       }
       show({
@@ -183,8 +191,20 @@ export function useWorkspaceList(
   );
 
   const showFailure = useCallback(
-    (name: string, action: WorkspaceToastAction, error: ErrorDetail): void =>
-      showToast(name, action, failureToast(name, action, error)),
+    ({
+      name,
+      action,
+      error,
+    }: {
+      name: string;
+      action: WorkspaceToastAction;
+      error: ErrorDetail;
+    }): void =>
+      showToast({
+        name,
+        action,
+        content: failureToast({ name, action, error }),
+      }),
     [showToast],
   );
 
@@ -193,13 +213,17 @@ export function useWorkspaceList(
    * 표시하고 `run`을 시작한다. `run`이 끝나면(취소 제외) 처리 중을 푼다. 시작했으면 true.
    */
   const beginAction = useCallback(
-    (
-      name: string,
-      action: WorkspaceToastAction,
+    ({
+      name,
+      action,
+      run,
+    }: {
+      name: string;
+      action: WorkspaceToastAction;
       run: (
         request: WorkspaceRequest & { signal: AbortSignal },
-      ) => Promise<void>,
-    ): boolean => {
+      ) => Promise<void>;
+    }): boolean => {
       if (!mountedRef.current || busyRef.current.has(name)) return false;
       const session = sessionRepository.read(Date.now());
       if (session === null) {
@@ -216,7 +240,7 @@ export function useWorkspaceList(
           // run이 실패를 모두 처리한다. 여기는 예상 못 한 예외(버그)가 처리 중을 남기거나
           // 흔적 없이 사라지지 않게 하는 곳이다. 에러 내용은 화면·로그에 싣지 않는다.
           if (!controller.signal.aborted) {
-            showFailure(name, action, ErrorCode.UNKNOWN_ERROR);
+            showFailure({ name, action, error: ErrorCode.UNKNOWN_ERROR });
           }
         })
         .finally(() => {
@@ -245,7 +269,7 @@ export function useWorkspaceList(
     }): Promise<void> => {
       if (signal.aborted || isAbortError(error)) return;
       if (authFailureRef.current(error)) return;
-      showFailure(name, action, toErrorDetail(error));
+      showFailure({ name, action, error: toErrorDetail(error) });
       if (isNotFound(error)) await refreshNow();
     },
     [refreshNow, showFailure],
@@ -254,23 +278,27 @@ export function useWorkspaceList(
   /** 중지·시작·삭제: 성공하면 토스트를 띄우고 목록을 바로 다시 부른다(화면은 서버 결과로만 그린다). */
   const mutate = useCallback(
     (name: string, action: RetryableAction): boolean =>
-      beginAction(name, action, async (request) => {
-        try {
-          await MUTATIONS[action](request);
-        } catch (error) {
-          await handleActionError({
-            name,
-            action,
-            error,
-            signal: request.signal,
-          });
-          return;
-        }
-        if (request.signal.aborted) return;
-        const content = successToast(name, action);
-        if (content !== null) showToast(name, action, content);
-        // 새 목록이 올 때까지 처리 중으로 둔다(옛 상태에서 같은 동작을 다시 누르지 않게).
-        await refreshNow();
+      beginAction({
+        name,
+        action,
+        run: async (request) => {
+          try {
+            await MUTATIONS[action](request);
+          } catch (error) {
+            await handleActionError({
+              name,
+              action,
+              error,
+              signal: request.signal,
+            });
+            return;
+          }
+          if (request.signal.aborted) return;
+          const content = successToast(name, action);
+          if (content !== null) showToast({ name, action, content });
+          // 새 목록이 올 때까지 처리 중으로 둔다(옛 상태에서 같은 동작을 다시 누르지 않게).
+          await refreshNow();
+        },
       }),
     [beginAction, handleActionError, refreshNow, showToast],
   );
@@ -287,7 +315,7 @@ export function useWorkspaceList(
         ws !== undefined &&
         availableActions(ws, busyRef.current.has(name))[action] === 'enabled';
       if (!enabled) {
-        showToast(name, action, retrySkippedToast(name, action));
+        showToast({ name, action, content: retrySkippedToast(name, action) });
         return;
       }
       mutate(name, action);
@@ -321,44 +349,56 @@ export function useWorkspaceList(
       // await 전에 연다. 기능 문자열(noopener)을 주면 null이 와서 막혔는지도, 이동도 할 수 없다.
       const tab = window.open('about:blank', '_blank');
       if (tab === null) {
-        showFailure(name, 'open', ErrorCode.POPUP_BLOCKED);
+        showFailure({ name, action: 'open', error: ErrorCode.POPUP_BLOCKED });
         return false;
       }
       // 같은 출처의 빈 탭이라 대입된다. 노트북 페이지가 콘솔 탭을 조작하지 못하게 한다.
       tab.opener = null;
       pendingTabsRef.current.add(tab);
 
-      const started = beginAction(name, 'open', async (request) => {
-        try {
-          const detail = await getWorkspace(request);
-          if (request.signal.aborted) return;
-          const url = buildNotebookUrl(detail);
-          // 기다리는 사이 유저가 빈 탭을 닫았으면 이동도 알림도 하지 않는다.
-          if (tab.closed) return;
-          if (url !== null) {
+      const started = beginAction({
+        name,
+        action: 'open',
+        run: async (request) => {
+          try {
+            const detail = await getWorkspace(request);
+            if (request.signal.aborted) return;
+            const url = buildNotebookUrl(detail);
+            // 기다리는 사이 유저가 빈 탭을 닫았으면 이동도 알림도 하지 않는다.
+            if (tab.closed) return;
+            if (url !== null) {
+              pendingTabsRef.current.delete(tab);
+              tab.location.href = url;
+              return;
+            }
+            tab.close();
+            if (notebookUrlProblem(detail) === 'not_ready') {
+              showFailure({
+                name,
+                action: 'open',
+                error: ErrorCode.WORKSPACE_ACCESS_NOT_READY,
+              });
+              await refreshNow();
+            } else {
+              showFailure({
+                name,
+                action: 'open',
+                error: ErrorCode.UNKNOWN_ERROR,
+              });
+            }
+          } catch (error) {
+            // 취소(언마운트)면 cleanup이 이미 닫았다. 그 밖에는 여기서 닫는다.
+            if (!request.signal.aborted) tab.close();
+            await handleActionError({
+              name,
+              action: 'open',
+              error,
+              signal: request.signal,
+            });
+          } finally {
             pendingTabsRef.current.delete(tab);
-            tab.location.href = url;
-            return;
           }
-          tab.close();
-          if (notebookUrlProblem(detail) === 'not_ready') {
-            showFailure(name, 'open', ErrorCode.WORKSPACE_ACCESS_NOT_READY);
-            await refreshNow();
-          } else {
-            showFailure(name, 'open', ErrorCode.UNKNOWN_ERROR);
-          }
-        } catch (error) {
-          // 취소(언마운트)면 cleanup이 이미 닫았다. 그 밖에는 여기서 닫는다.
-          if (!request.signal.aborted) tab.close();
-          await handleActionError({
-            name,
-            action: 'open',
-            error,
-            signal: request.signal,
-          });
-        } finally {
-          pendingTabsRef.current.delete(tab);
-        }
+        },
       });
       // 세션이 그 사이 사라져 beginAction이 시작하지 않았으면 빈 탭을 남기지 않는다.
       if (!started) {
@@ -373,7 +413,7 @@ export function useWorkspaceList(
   const notifyCreated = useCallback(
     (name: string) => {
       const content = successToast(name, 'create');
-      if (content !== null) showToast(name, 'create', content);
+      if (content !== null) showToast({ name, action: 'create', content });
     },
     [showToast],
   );

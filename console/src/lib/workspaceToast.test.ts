@@ -47,7 +47,7 @@ describe('failureToast', () => {
     '%s의 네트워크·500 실패는 다시 시도',
     (action) => {
       for (const error of [ErrorCode.NETWORK_ERROR, ErrorCode.UNKNOWN_ERROR]) {
-        expect(failureToast('lab1', action, error)).toEqual({
+        expect(failureToast({ name: 'lab1', action, error })).toEqual({
           key: toastKey('lab1', action),
           tone: 'error',
           message: `lab1 ${actionLabel(action)}에 실패했어요. ${error.message}`,
@@ -59,19 +59,33 @@ describe('failureToast', () => {
 
   it('대상 없음은 다시 시도하지 않는다', () => {
     expect(
-      failureToast('lab1', 'stop', ErrorCode.WORKSPACE_NOT_FOUND).next,
+      failureToast({
+        name: 'lab1',
+        action: 'stop',
+        error: ErrorCode.WORKSPACE_NOT_FOUND,
+      }).next,
     ).toBeNull();
   });
 
   it('열기 실패는 이름을 붙이고 다시 시도하지 않는다', () => {
-    expect(failureToast('lab1', 'open', ErrorCode.POPUP_BLOCKED)).toEqual({
+    expect(
+      failureToast({
+        name: 'lab1',
+        action: 'open',
+        error: ErrorCode.POPUP_BLOCKED,
+      }),
+    ).toEqual({
       key: 'lab1:open',
       tone: 'error',
       message: `lab1 열기에 실패했어요. ${ErrorCode.POPUP_BLOCKED.message}`,
       next: null,
     });
     expect(
-      failureToast('lab1', 'open', ErrorCode.NETWORK_ERROR).next,
+      failureToast({
+        name: 'lab1',
+        action: 'open',
+        error: ErrorCode.NETWORK_ERROR,
+      }).next,
     ).toBeNull();
   });
 });

@@ -99,11 +99,15 @@ function isTransient(error: ErrorDetail): boolean {
  * 실패 토스트(SPEC "토스트" 둘째 표). 쌓이므로 이름과 동작을 앞에 붙인다. 중지·시작·삭제의 네트워크·500
  * 실패에만 다시 시도를 붙인다.
  */
-export function failureToast(
-  name: string,
-  action: WorkspaceToastAction,
-  error: ErrorDetail,
-): WorkspaceToastContent {
+export function failureToast({
+  name,
+  action,
+  error,
+}: {
+  name: string;
+  action: WorkspaceToastAction;
+  error: ErrorDetail;
+}): WorkspaceToastContent {
   return {
     key: toastKey(name, action),
     tone: 'error',

@@ -218,4 +218,36 @@ describe('ActionMenu', () => {
     );
     expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
   });
+
+  it('열린 동안 초점이 있던 항목이 사라지면 닫고 버튼으로 초점', async () => {
+    const user = userEvent.setup();
+    const { button, rerender } = renderMenu();
+    await user.click(button);
+    expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
+    rerender(
+      <>
+        <ActionMenu label="lab1 동작 더 보기" items={items().slice(1)} />
+        <button type="button">다음 버튼</button>
+      </>,
+    );
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(button).toHaveFocus();
+  });
+
+  it('열린 동안 켜짐만 바뀌면 그대로 열려 있다', async () => {
+    const user = userEvent.setup();
+    const { button, rerender } = renderMenu();
+    await user.click(button);
+    rerender(
+      <>
+        <ActionMenu
+          label="lab1 동작 더 보기"
+          items={items({ stop: { disabled: true } })}
+        />
+        <button type="button">다음 버튼</button>
+      </>,
+    );
+    expect(screen.getByRole('menu')).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
+  });
 });

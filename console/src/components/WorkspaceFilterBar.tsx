@@ -78,7 +78,9 @@ export function WorkspaceFilterBar({
         className={styles.select}
         value={status}
         onChange={(event) => {
-          const value = parseStatusFilter(event.target.value);
+          // `all`은 URL 값이 아니라(쿼리에서 뺀다) parseStatusFilter가 받지 않는다.
+          const raw = event.target.value;
+          const value = raw === 'all' ? 'all' : parseStatusFilter(raw);
           if (value !== null) onStatusChange(value);
         }}
       >

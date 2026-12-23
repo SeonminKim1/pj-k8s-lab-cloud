@@ -372,7 +372,13 @@ describe('중지·시작·삭제', () => {
     const { result } = await renderReady();
     act(() => result.current.stop('a'));
     await advance(0);
-    expectLastToast(failureToast('a', 'stop', ErrorCode.WORKSPACE_NOT_FOUND));
+    expectLastToast(
+      failureToast({
+        name: 'a',
+        action: 'stop',
+        error: ErrorCode.WORKSPACE_NOT_FOUND,
+      }),
+    );
     expect(listMock).toHaveBeenCalledTimes(1);
     expect(result.current.state.busy).toEqual([]);
   });
@@ -392,7 +398,10 @@ describe('중지·시작·삭제', () => {
       const { result } = await renderReady();
       act(() => result.current.start('a'));
       await advance(0);
-      expectLastToast(failureToast('a', 'start', expected), '다시 시도');
+      expectLastToast(
+        failureToast({ name: 'a', action: 'start', error: expected }),
+        '다시 시도',
+      );
       expect(lastToast()?.action).toMatchObject({
         ariaLabel: 'a 시작 다시 시도',
         navigates: false,
@@ -485,7 +494,13 @@ describe('열기', () => {
     const { result } = await renderReady();
     act(() => result.current.open('a'));
     expect(getMock).not.toHaveBeenCalled();
-    expectLastToast(failureToast('a', 'open', ErrorCode.POPUP_BLOCKED));
+    expectLastToast(
+      failureToast({
+        name: 'a',
+        action: 'open',
+        error: ErrorCode.POPUP_BLOCKED,
+      }),
+    );
     expect(result.current.state.busy).toEqual([]);
   });
 
@@ -503,7 +518,11 @@ describe('열기', () => {
     expect(tab.close).toHaveBeenCalled();
     expect(tab.location.href).toBe('about:blank');
     expectLastToast(
-      failureToast('a', 'open', ErrorCode.WORKSPACE_ACCESS_NOT_READY),
+      failureToast({
+        name: 'a',
+        action: 'open',
+        error: ErrorCode.WORKSPACE_ACCESS_NOT_READY,
+      }),
     );
     expect(listMock).toHaveBeenCalledTimes(1);
   });
@@ -519,7 +538,13 @@ describe('열기', () => {
       await advance(0);
       expect(tab.close).toHaveBeenCalled();
       expect(tab.location.href).toBe('about:blank');
-      expectLastToast(failureToast('a', 'open', ErrorCode.UNKNOWN_ERROR));
+      expectLastToast(
+        failureToast({
+          name: 'a',
+          action: 'open',
+          error: ErrorCode.UNKNOWN_ERROR,
+        }),
+      );
       expect(listMock).not.toHaveBeenCalled();
     },
   );
@@ -533,7 +558,13 @@ describe('열기', () => {
     await advance(0);
     expect(tab.close).toHaveBeenCalled();
     // 열기 실패에는 다시 시도를 붙이지 않는다(SPEC "토스트").
-    expectLastToast(failureToast('a', 'open', ErrorCode.UNKNOWN_ERROR));
+    expectLastToast(
+      failureToast({
+        name: 'a',
+        action: 'open',
+        error: ErrorCode.UNKNOWN_ERROR,
+      }),
+    );
     expect(result.current.state.busy).toEqual([]);
   });
 
@@ -545,7 +576,13 @@ describe('열기', () => {
     act(() => result.current.open('a'));
     await advance(0);
     expect(tab.close).toHaveBeenCalled();
-    expectLastToast(failureToast('a', 'open', ErrorCode.WORKSPACE_NOT_FOUND));
+    expectLastToast(
+      failureToast({
+        name: 'a',
+        action: 'open',
+        error: ErrorCode.WORKSPACE_NOT_FOUND,
+      }),
+    );
     expect(listMock).toHaveBeenCalledTimes(1);
   });
 
@@ -590,7 +627,13 @@ describe('열기', () => {
     act(() => result.current.open('a'));
     await advance(0);
     expect(result.current.state.busy).toEqual([]);
-    expectLastToast(failureToast('a', 'open', ErrorCode.UNKNOWN_ERROR));
+    expectLastToast(
+      failureToast({
+        name: 'a',
+        action: 'open',
+        error: ErrorCode.UNKNOWN_ERROR,
+      }),
+    );
   });
 
   it('기다리는 사이 유저가 빈 탭을 닫았으면 이동도 알림도 하지 않는다', async () => {

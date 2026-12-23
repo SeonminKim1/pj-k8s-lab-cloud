@@ -8,7 +8,7 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 import { toastQueueReducer, type ToastQueue } from '../lib/toastQueue';
-import type { ToastHoldReason, ToastInput } from '../types/toast';
+import type { ToastHold, ToastHoldReason, ToastInput } from '../types/toast';
 import { usePageVisible } from './usePageVisible';
 
 /** 성공(`info`) 토스트가 사라지기까지의 시간(SPEC "토스트 > 사라짐"). */
@@ -26,7 +26,7 @@ export type ToastsHandle = ToastApi & {
   api: ToastApi;
   toasts: ToastQueue;
   /** 토스트 하나의 멈춤 원인을 켜고 끈다(마우스가 올라감, 초점이 안에 있음). */
-  setHold: (id: number, reason: ToastHoldReason, held: boolean) => void;
+  setHold: (hold: ToastHold) => void;
 };
 
 /**
@@ -45,9 +45,31 @@ export function useToasts(): ToastsHandle {
   const reasonsRef = useRef(new Map<number, Set<ToastHoldReason>>());
   const deadlinesRef = useRef(new Map<number, number>());
 
+  // 지금 보이는 토스트. `show`가 같은 key의 옛 토스트를 찾는 데 쓴다(렌더 뒤 effect에서 맞춘다).
+  const toastsRef = useRef<ToastQueue>([]);
+
   const show = useCallback((input: ToastInput) => {
     const id = nextIdRef.current;
     nextIdRef.current += 1;
+    // 같은 key의 토스트는 새 id로 바뀌어 새 요소가 된다. 마우스가 그 자리에 있어도 새 요소에는 mouseenter가
+    // 오지 않으므로 마우스 멈춤을 넘긴다. 초점은 옛 요소와 함께 사라지므로 넘기지 않는다.
+    const replaced = toastsRef.current.find((toast) => toast.key === input.key);
+    const carryHover =
+      replaced !== undefined &&
+      reasonsRef.current.get(replaced.id)?.has('hover') === true;
+    if (carryHover) {
+      reasonsRef.current.set(id, new Set<ToastHoldReason>(['hover']));
+    }
+    // 멈춤 기록에서 이미 사라진 토스트(시간·넘침·바뀜으로 빠짐)를 함께 지운다.
+    const live = new Set(toastsRef.current.map((toast) => toast.id));
+    if (replaced !== undefined) live.delete(replaced.id);
+    setHeld((current) => {
+      const next = new Set([...current].filter((heldId) => live.has(heldId)));
+      if (carryHover) next.add(id);
+      const same =
+        next.size === current.size && [...next].every((x) => current.has(x));
+      return same ? current : next;
+    });
     dispatch({ type: 'add', toast: { ...input, id } });
   }, []);
 
@@ -63,24 +85,21 @@ export function useToasts(): ToastsHandle {
     });
   }, []);
 
-  const setHold = useCallback(
-    (id: number, reason: ToastHoldReason, isHeld: boolean) => {
-      const reasons = reasonsRef.current.get(id) ?? new Set<ToastHoldReason>();
-      if (isHeld) reasons.add(reason);
-      else reasons.delete(reason);
-      if (reasons.size === 0) reasonsRef.current.delete(id);
-      else reasonsRef.current.set(id, reasons);
-      const nowHeld = reasons.size > 0;
-      setHeld((current) => {
-        if (current.has(id) === nowHeld) return current;
-        const next = new Set(current);
-        if (nowHeld) next.add(id);
-        else next.delete(id);
-        return next;
-      });
-    },
-    [],
-  );
+  const setHold = useCallback(({ id, reason, held: isHeld }: ToastHold) => {
+    const reasons = reasonsRef.current.get(id) ?? new Set<ToastHoldReason>();
+    if (isHeld) reasons.add(reason);
+    else reasons.delete(reason);
+    if (reasons.size === 0) reasonsRef.current.delete(id);
+    else reasonsRef.current.set(id, reasons);
+    const nowHeld = reasons.size > 0;
+    setHeld((current) => {
+      if (current.has(id) === nowHeld) return current;
+      const next = new Set(current);
+      if (nowHeld) next.add(id);
+      else next.delete(id);
+      return next;
+    });
+  }, []);
 
   // 경로가 바뀌면 모두 지운다(SPEC "화면을 옮기면 모두 지운다"). effect가 아니라 렌더 중에 지운다: 자식 effect가
   // 먼저 돌므로 effect로 지우면 새 화면이 마운트 때 띄운 토스트까지 지우고, 옛 토스트가 새 화면에 한 번 그려진다.
@@ -95,6 +114,7 @@ export function useToasts(): ToastsHandle {
     const ids = new Set(toasts.map((toast) => toast.id));
     // 사라진 토스트의 기록을 지운다.
     for (const id of deadlines.keys()) if (!ids.has(id)) deadlines.delete(id);
+    toastsRef.current = toasts;
     for (const id of reasonsRef.current.keys()) {
       if (!ids.has(id)) reasonsRef.current.delete(id);
     }

@@ -133,9 +133,17 @@ describe('ToastRegion', () => {
       /문구 7/,
     );
     await user.hover(card);
-    expect(props.onHold).toHaveBeenLastCalledWith(7, 'hover', true);
+    expect(props.onHold).toHaveBeenLastCalledWith({
+      id: 7,
+      reason: 'hover',
+      held: true,
+    });
     await user.unhover(card);
-    expect(props.onHold).toHaveBeenLastCalledWith(7, 'hover', false);
+    expect(props.onHold).toHaveBeenLastCalledWith({
+      id: 7,
+      reason: 'hover',
+      held: false,
+    });
   });
 
   it('초점이 안에 있는 동안 focus 멈춤, 안에서 옮길 때는 풀지 않는다', async () => {
@@ -152,13 +160,25 @@ describe('ToastRegion', () => {
     ]);
     const onHold = vi.mocked(props.onHold);
     screen.getByRole('button', { name: 'lab1 중지 다시 시도' }).focus();
-    expect(onHold).toHaveBeenLastCalledWith(3, 'focus', true);
+    expect(onHold).toHaveBeenLastCalledWith({
+      id: 3,
+      reason: 'focus',
+      held: true,
+    });
     await user.tab();
     expect(screen.getByRole('button', { name: '알림 닫기' })).toHaveFocus();
-    expect(onHold).not.toHaveBeenCalledWith(3, 'focus', false);
+    expect(onHold).not.toHaveBeenCalledWith({
+      id: 3,
+      reason: 'focus',
+      held: false,
+    });
     await user.tab();
     expect(screen.getByRole('button', { name: '바깥' })).toHaveFocus();
-    expect(onHold).toHaveBeenLastCalledWith(3, 'focus', false);
+    expect(onHold).toHaveBeenLastCalledWith({
+      id: 3,
+      reason: 'focus',
+      held: false,
+    });
   });
 
   it('토스트는 초점을 가져가지 않는다', () => {

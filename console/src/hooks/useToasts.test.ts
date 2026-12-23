@@ -108,15 +108,35 @@ describe('useToasts', () => {
     expect(keys()).toEqual([]);
   });
 
+  it('마우스가 올라가 있던 토스트가 같은 key로 바뀌면 새 토스트도 멈춘다(초점 멈춤은 넘기지 않는다)', () => {
+    const { result, keys, show, advance } = renderToasts();
+    show(input('a'));
+    show(input('b'));
+    const [b, a] = result.current.toasts.map((t) => t.id);
+    act(() => result.current.setHold({ id: a, reason: 'hover', held: true }));
+    act(() => result.current.setHold({ id: b, reason: 'focus', held: true }));
+    show(input('a'));
+    show(input('b'));
+    advance(60_000);
+    // 마우스 멈춤만 넘어가 a는 남고, b는 5초 뒤 사라졌다.
+    expect(keys()).toEqual(['a']);
+    const newA = result.current.toasts[0].id;
+    act(() =>
+      result.current.setHold({ id: newA, reason: 'hover', held: false }),
+    );
+    advance(TOAST_DURATION_MS);
+    expect(keys()).toEqual([]);
+  });
+
   it('멈춘 동안 세지 않고, 풀리면 5초를 처음부터 센다', () => {
     const { result, keys, show, advance } = renderToasts();
     show(input('a'));
     const id = result.current.toasts[0].id;
     advance(4_000);
-    act(() => result.current.setHold(id, 'hover', true));
+    act(() => result.current.setHold({ id, reason: 'hover', held: true }));
     advance(60_000);
     expect(keys()).toEqual(['a']);
-    act(() => result.current.setHold(id, 'hover', false));
+    act(() => result.current.setHold({ id, reason: 'hover', held: false }));
     advance(TOAST_DURATION_MS - 1);
     expect(keys()).toEqual(['a']);
     advance(1);
@@ -128,13 +148,13 @@ describe('useToasts', () => {
     show(input('a'));
     const id = result.current.toasts[0].id;
     act(() => {
-      result.current.setHold(id, 'hover', true);
-      result.current.setHold(id, 'focus', true);
+      result.current.setHold({ id, reason: 'hover', held: true });
+      result.current.setHold({ id, reason: 'focus', held: true });
     });
-    act(() => result.current.setHold(id, 'hover', false));
+    act(() => result.current.setHold({ id, reason: 'hover', held: false }));
     advance(60_000);
     expect(keys()).toEqual(['a']);
-    act(() => result.current.setHold(id, 'focus', false));
+    act(() => result.current.setHold({ id, reason: 'focus', held: false }));
     advance(TOAST_DURATION_MS);
     expect(keys()).toEqual([]);
   });
@@ -144,7 +164,7 @@ describe('useToasts', () => {
     show(input('a'));
     show(input('b'));
     const idA = result.current.toasts.find((t) => t.key === 'a')?.id ?? -1;
-    act(() => result.current.setHold(idA, 'focus', true));
+    act(() => result.current.setHold({ id: idA, reason: 'focus', held: true }));
     advance(TOAST_DURATION_MS);
     expect(keys()).toEqual(['a']);
   });

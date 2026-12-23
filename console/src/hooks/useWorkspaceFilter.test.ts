@@ -8,7 +8,7 @@ function renderFilter(path = '/') {
   const view = renderHook(() => useWorkspaceFilter(), {
     wrapper: harness.wrapper,
   });
-  return { ...view, location: harness.location };
+  return { ...view, location: harness.location, go: harness.go };
 }
 
 describe('useWorkspaceFilter', () => {
@@ -40,6 +40,15 @@ describe('useWorkspaceFilter', () => {
     expect(result.current.filter.query).toBe('lab ');
     act(() => result.current.setQuery(''));
     expect(location().path).toBe('/?status=failed');
+  });
+
+  it('이 hook이 쓴 URL에는 표시를 달고, 표시 없는 URL 변경(링크 등)만 검색어에 옮긴다', () => {
+    const { result, location, go } = renderFilter('/?q=old');
+    act(() => result.current.setQuery('new'));
+    expect(location().state).toEqual({ workspaceFilter: true });
+    expect(result.current.filter.query).toBe('new');
+    act(() => go('/?q=linked'));
+    expect(result.current.filter.query).toBe('linked');
   });
 
   it('필터를 바꾸면 status를 쓰고, 전체면 뺀다', () => {

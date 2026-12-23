@@ -67,6 +67,12 @@ describe('WorkspaceFilterBar', () => {
     expect(onStatusChange).toHaveBeenCalledWith('deleting');
   });
 
+  it('다른 필터에서 "전체"로 되돌린다', async () => {
+    const { onStatusChange } = renderBar({ status: 'running' });
+    await userEvent.selectOptions(screen.getByRole('combobox'), '전체');
+    expect(onStatusChange).toHaveBeenCalledWith('all');
+  });
+
   it('개수는 showCount일 때만 보이고 live region이 아니다', () => {
     renderBar({ showCount: true });
     const count = screen.getByText('5개 중 2개');

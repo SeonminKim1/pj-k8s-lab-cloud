@@ -42,6 +42,7 @@ const GAP = 4;
  * - 열면 첫 켜진 항목, 모두 꺼졌으면 첫 항목에 초점. 위·아래 화살표(끝에서 돌아감), Home·End
  * - Esc는 닫고 버튼으로 초점. Tab·바깥 누르기는 닫기만 한다
  * - 항목을 고르면 닫고 버튼으로 초점을 준 뒤 `onSelect`를 부른다(그 안에서 초점을 다시 옮겨도 된다)
+ * - 열린 동안 항목 구성이 바뀌면(폴링으로 항목이 사라짐) 닫는다. 켜짐만 바뀌면 그대로 둔다
  */
 export function ActionMenu({
   label,
@@ -76,8 +77,13 @@ export function ActionMenu({
     itemRefs.current[index]?.focus({ preventScroll: true });
   };
 
+  // 항목 구성(key 목록). 열린 동안 바뀌면(폴링으로 항목이 사라짐) 초점이 갈 곳을 잃으므로 닫는다.
+  const itemKeys = items.map((item) => item.key).join('\n');
+  const openedKeysRef = useRef(itemKeys);
+
   // 열릴 때 한 번만 정한다. 열린 동안 항목의 켜짐이 바뀌어도(폴링) 초점은 그대로 둔다.
   const focusFirstItem = useEffectEvent(() => {
+    openedKeysRef.current = itemKeys;
     const enabled = items.map((item) => !item.disabled);
     const index =
       openFromRef.current === 'last'
@@ -104,6 +110,17 @@ export function ActionMenu({
     );
     focusFirstItem();
   }, [open]);
+
+  // 열린 동안 항목 구성이 바뀌면 닫는다. 초점이 메뉴 안에 있었거나 사라진 항목과 함께 빠졌으면 버튼으로.
+  useEffect(() => {
+    if (!open || itemKeys === openedKeysRef.current) return;
+    const active = document.activeElement;
+    const focusLost =
+      active === null ||
+      active === document.body ||
+      menuRef.current?.contains(active) === true;
+    close(focusLost);
+  }, [open, itemKeys, close]);
 
   // 열린 동안 바깥 누르기·스크롤·창 크기 변경에 닫는다.
   useEffect(() => {

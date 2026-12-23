@@ -9,6 +9,13 @@ export type ToastAction = {
   run: () => void;
 };
 
+/** 토스트 하나의 멈춤 원인이 켜지거나 꺼졌다는 알림. */
+export type ToastHold = {
+  id: number;
+  reason: ToastHoldReason;
+  held: boolean;
+};
+
 /** 토스트 종류. 성공·안내는 `info`(잠시 뒤 사라짐), 실패는 `error`(닫을 때까지 남음). */
 export type ToastTone = 'info' | 'error';
 
