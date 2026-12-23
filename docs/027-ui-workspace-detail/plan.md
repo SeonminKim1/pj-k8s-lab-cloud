@@ -14,7 +14,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 | 복사는 별도 hook과 data 래퍼 | `data/clipboardClient.ts`가 `navigator.clipboard`를 감싸고, `useWorkspaceCopy`가 URL·토큰 복사의 요청·취소·토스트를 맡는다. 처리 중은 이 hook의 `copyingToken`만이다(SPEC "복사 중에는 토큰 복사 버튼만 끈다") | `useWorkspaceList`에 넣기: 그 hook의 처리 중(busy)은 모든 동작 버튼을 끄므로 SPEC과 다르다 |
 | 토큰 복사는 Promise를 담은 `ClipboardItem` | 클릭 핸들러 안에서 바로 `clipboard.write([new ClipboardItem({ 'text/plain': 토큰 Blob의 Promise })])`를 부른다. Safari는 await 뒤의 쓰기를 유저 동작이 아니라며 막는다. `ClipboardItem`이 없으면 상세를 받은 뒤 `writeText`로 쓴다(그때 막히면 `CLIPBOARD_WRITE_FAILED`). 토큰이 null이면 Blob Promise를 `WORKSPACE_TOKEN_NOT_READY`로 거절해 클립보드에 아무것도 쓰지 않는다. 실패 원인은 상세 Promise의 결과를 따로 보고 가른다(상세 실패·토큰 없음·취소면 그 결과, 성공했는데 쓰기 실패면 `CLIPBOARD_WRITE_FAILED`). `write`의 거절 사유는 브라우저마다 달라 쓰지 않는다. `ClipboardItem`은 있지만 Promise 값을 못 받는 옛 브라우저는 `CLIPBOARD_WRITE_FAILED`로 받아들인다 | 상세를 미리 받아 두기: 토큰을 화면 상태에 둬야 한다(PRD에서 버림) |
 | 동작 영역을 컴포넌트로 뺀다 | 표 행의 주 버튼 + `⋯` 메뉴를 `WorkspaceActions`로 빼서 표와 상세 머리가 함께 쓴다. 표의 동작은 그대로다 | 상세에 다시 쓰기: 배치·버튼 이름 규칙이 두 군데가 된다 |
-| 사이드바 메뉴 표시는 hook이 정한다 | `useConsoleLayout`이 `isWorkspaceMenuPath(pathname)`(`/` 또는 `/workspaces/`로 시작)으로 정해 `AppSidebar`에 넘긴다. `NavLink`의 `end`로는 `/`와 `/workspaces/*`를 함께 표시할 수 없다 | `NavLink`의 `end` 빼기: `/usage`에서도 표시된다 |
+| 사이드바 메뉴 표시는 hook이 정한다 | `useConsoleLayout`이 `workspaceMenuCurrent(pathname)`으로 `aria-current` 값을 정해 `AppSidebar`에 넘긴다. 목록(`/`)은 `page`, 상세(`/workspaces/...`)는 그 메뉴 아래 화면이라 `true`, 그 밖은 null이다(T4에서 boolean 대신 값으로 바꿈. 컴포넌트가 경로를 판단하지 않는다). `NavLink`의 `end`로는 `/`와 `/workspaces/*`를 함께 표시할 수 없다 | `NavLink`의 `end` 빼기: `/usage`에서도 표시된다 |
 
 ## 변경 파일
 ### `src/types/`
@@ -30,7 +30,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 - `workspaceRepository.ts`: 바뀌지 않음(`getWorkspace` 재사용)
 
 ### `src/lib/`
-- `workspaceDetail.ts`(새): `toDetailView({ ws, prices, sizes, busy, copyingToken })`, `selectMonthUsage({ workspaces, name, createdAt })`(UTC 날짜 `toISOString().slice(0, 10)`과 `last_date` 문자열 비교), `deletedNameFromState(state: unknown)`, `isWorkspaceMenuPath(pathname)`, `workspaceDetailPath(name)`(`encodeURIComponent`)
+- `workspaceDetail.ts`(새): `toDetailView({ ws, prices, sizes, busy, copyingToken })`, `selectMonthUsage({ workspaces, name, createdAt })`(UTC 날짜 `toISOString().slice(0, 10)`과 `last_date` 문자열 비교), `deletedNameFromState(state: unknown)`, `workspaceMenuCurrent(pathname)`, `workspaceDetailPath(name)`(`encodeURIComponent`)
 - `workspaceToast.ts`: 동작에 `copyUrl`·`copyToken` 추가(성공 문구, 실패 문구의 동작 이름 "접속 URL 복사"·"토큰 복사", 다시 시도 없음). `retrySkippedToast` 문구를 "지금 상태를 확인해 주세요."로
 - `workspaceSummary.ts`: `pricesBySize`는 그대로(레이아웃이 사양 Map에서 다시 쓴다)
 
@@ -38,7 +38,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 - `useWorkspaceList.ts`: 옵션 `onDeleted` 추가, 삭제 성공 토스트를 띄우는 `notifyDeleted(name)` 추가(목록 화면이 이동 뒤에 부른다)
 - `useWorkspaceSizes.ts`: 크기 목록 전체 Map을 돌려준다
 - `useWorkspaceSizesContext.ts`(새): 사양 Context. 제공자 밖이면 예외(단가 Context와 같은 방식)
-- `useConsoleLayout.ts`: 단가 Map을 사양 Map에서 `useMemo`, `workspaceMenuActive` 계산
+- `useConsoleLayout.ts`: 단가 Map을 사양 Map에서 `useMemo`, `workspaceMenuCurrent` 계산
 - `useCurrentMonthUsage.ts`(새): 이번 달 사용 요청·취소·401·`retry`
 - `useWorkspaceCopy.ts`(새): `copyUrl(name, url)`, `copyToken(name)`, `copyingToken`. 언마운트 때 토큰 요청 취소, 결과 토스트, 404면 `refreshNow`
 - `useWorkspaceDetail.ts`(새): 상세 화면 hook(page가 부르는 하나). 화면 상태, `WorkspaceDetailView`, 이번 달 사용 선택, 삭제 모달 대상(026과 같은 렌더 중 닫기), 초점(동작 시작 → 제목, 취소 → `⋯` 버튼, 항목이 사라짐 → 제목), 삭제 성공 이동

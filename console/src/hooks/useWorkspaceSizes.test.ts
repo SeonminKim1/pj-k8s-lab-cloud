@@ -54,7 +54,7 @@ describe('useWorkspaceSizes', () => {
       token: 'tok',
       signal: expect.any(AbortSignal),
     });
-    expect(result.current?.get('small')).toBe(100);
+    expect(result.current?.get('small')?.pricePerHour).toBe(100);
   });
 
   it('성공한 뒤에는 경로가 바뀌어도 다시 부르지 않는다', async () => {
@@ -83,7 +83,7 @@ describe('useWorkspaceSizes', () => {
     go('/usage');
     await flush();
     expect(sizesMock).toHaveBeenCalledTimes(2);
-    expect(result.current?.get('small')).toBe(100);
+    expect(result.current?.get('small')?.pricePerHour).toBe(100);
   });
 
   it('401이면 토큰을 지우고 로그인 화면으로 간다', async () => {

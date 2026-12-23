@@ -96,9 +96,13 @@ export function deletedNameFromState(state: unknown): string | null {
   return typeof value === 'string' && value !== '' ? value : null;
 }
 
-/** 사이드바 "Workspace" 메뉴를 지금 화면으로 표시할 경로인지: 목록(`/`)과 상세(`/workspaces/...`). */
-export function isWorkspaceMenuPath(pathname: string): boolean {
-  return pathname === '/' || pathname.startsWith('/workspaces/');
+/**
+ * 사이드바 "Workspace" 메뉴의 지금 화면 표시(`aria-current`). 목록(`/`)은 `page`, 상세(`/workspaces/...`)는
+ * 그 메뉴 아래 화면이라 `true`, 그 밖은 null.
+ */
+export function workspaceMenuCurrent(pathname: string): 'page' | 'true' | null {
+  if (pathname === '/') return 'page';
+  return pathname.startsWith('/workspaces/') ? 'true' : null;
 }
 
 /** 상세 화면 경로. */

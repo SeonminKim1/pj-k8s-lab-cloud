@@ -8,10 +8,10 @@ import type {
 } from '../types/workspace';
 import {
   deletedNameFromState,
-  isWorkspaceMenuPath,
   selectMonthUsage,
   toDetailView,
   workspaceDetailPath,
+  workspaceMenuCurrent,
 } from './workspaceDetail';
 
 function ws(
@@ -276,12 +276,12 @@ describe('deletedNameFromState', () => {
   });
 });
 
-describe('isWorkspaceMenuPath', () => {
-  it('목록과 상세만', () => {
-    expect(isWorkspaceMenuPath('/')).toBe(true);
-    expect(isWorkspaceMenuPath('/workspaces/lab1')).toBe(true);
-    expect(isWorkspaceMenuPath('/usage')).toBe(false);
-    expect(isWorkspaceMenuPath('/workspaces')).toBe(false);
+describe('workspaceMenuCurrent', () => {
+  it('목록은 page, 상세는 true, 그 밖은 null', () => {
+    expect(workspaceMenuCurrent('/')).toBe('page');
+    expect(workspaceMenuCurrent('/workspaces/lab1')).toBe('true');
+    expect(workspaceMenuCurrent('/usage')).toBeNull();
+    expect(workspaceMenuCurrent('/workspaces')).toBeNull();
   });
 });
 

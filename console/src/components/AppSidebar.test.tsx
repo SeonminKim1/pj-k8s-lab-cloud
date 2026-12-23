@@ -4,6 +4,7 @@ import { createRef } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
+import { workspaceMenuCurrent } from '../lib/workspaceDetail';
 import { AppSidebar, type AppSidebarProps } from './AppSidebar';
 
 function renderSidebar(patch: Partial<AppSidebarProps> = {}, path = '/') {
@@ -16,6 +17,7 @@ function renderSidebar(patch: Partial<AppSidebarProps> = {}, path = '/') {
     user: { status: 'ready', user: { id: 'u1', email: 'me@example.com' } },
     onRetryUser: vi.fn(),
     onLogout: vi.fn(),
+    workspaceMenuCurrent: workspaceMenuCurrent(path),
     ...patch,
   };
   render(
@@ -31,7 +33,7 @@ function summaryPanel(): HTMLElement {
 }
 
 describe('메뉴', () => {
-  it('지금 화면의 메뉴에 aria-current를 붙인다. Workspace는 /에서만', () => {
+  it('지금 화면의 메뉴에 aria-current를 붙인다. Workspace는 목록·상세에서만', () => {
     renderSidebar({}, '/usage');
     expect(
       screen.getByRole('complementary', { name: '사이드바' }),
@@ -42,6 +44,14 @@ describe('메뉴', () => {
     );
     expect(screen.getByRole('link', { name: 'Workspace' })).not.toHaveAttribute(
       'aria-current',
+    );
+  });
+
+  it('상세 화면에서도 Workspace 메뉴를 지금 화면으로 표시한다(aria-current=true)', () => {
+    renderSidebar({}, '/workspaces/lab1');
+    expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute(
+      'aria-current',
+      'true',
     );
   });
 

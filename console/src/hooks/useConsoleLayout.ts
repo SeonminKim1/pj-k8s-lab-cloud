@@ -5,10 +5,12 @@ import {
   type MouseEvent,
   type RefObject,
 } from 'react';
-import { summarizeWorkspaces } from '../lib/workspaceSummary';
+import { useLocation } from 'react-router';
+import { workspaceMenuCurrent } from '../lib/workspaceDetail';
+import { pricesBySize, summarizeWorkspaces } from '../lib/workspaceSummary';
 import type { Toast } from '../types/toast';
 import type { MonthlyTotal } from '../types/usage';
-import type { WorkspaceSummary } from '../types/workspace';
+import type { WorkspaceSizeOption, WorkspaceSummary } from '../types/workspace';
 import { useCurrentUser, type CurrentUserHandle } from './useCurrentUser';
 import { useMonthlyTotal } from './useMonthlyTotal';
 import {
@@ -30,6 +32,10 @@ export type ConsoleLayoutHandle = {
   summary: WorkspaceSummary;
   /** 크기별 시간당 단가(받기 전·실패면 null). 화면에 Context로 넘긴다. */
   prices: ReadonlyMap<string, number> | null;
+  /** 크기 목록 전체(받기 전·실패면 null). 상세 화면의 사양에 Context로 넘긴다. */
+  sizes: ReadonlyMap<string, WorkspaceSizeOption> | null;
+  /** 사이드바 "Workspace" 메뉴의 `aria-current`(목록 `page`, 상세 `true`, 그 밖 null). */
+  workspaceMenuCurrent: 'page' | 'true' | null;
   /** 토스트 목록·멈춤과 Context에 넣을 `api`. */
   toasts: ToastsHandle;
   /** 토스트 닫기 버튼: 초점을 화면 제목으로 옮긴 뒤 닫는다(버튼과 함께 초점이 사라지지 않게). */
@@ -58,13 +64,18 @@ export type ConsoleLayoutHandle = {
 export function useConsoleLayout(): ConsoleLayoutHandle {
   const user = useCurrentUser();
   const polling = useWorkspacePolling();
-  const prices = useWorkspaceSizes();
+  const sizes = useWorkspaceSizes();
+  const { pathname } = useLocation();
   const toasts = useToasts();
   const monthlyTotal = useMonthlyTotal();
   const sidebar = useSidebarDisclosure();
   const summaryTitleRef = useRef<HTMLHeadingElement>(null);
   const mainRef = useRef<HTMLElement>(null);
 
+  const prices = useMemo(
+    () => (sizes === null ? null : pricesBySize([...sizes.values()])),
+    [sizes],
+  );
   const items = polling.state.items;
   const summary = useMemo(
     () => summarizeWorkspaces({ items, prices }),
@@ -117,6 +128,8 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     polling,
     summary,
     prices,
+    sizes,
+    workspaceMenuCurrent: workspaceMenuCurrent(pathname),
     toasts,
     dismissToast,
     runToastAction,

@@ -14,6 +14,7 @@ import { AppError, ErrorCode } from '../errors/AppError';
 import { useToastContext } from '../hooks/useToastContext';
 import { useWorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import { useWorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
+import { useWorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
 import { setWideLayout } from '../test/matchMedia';
 import type { Workspace, WorkspaceStatus } from '../types/workspace';
 import { ConsoleLayoutPage } from './ConsoleLayoutPage';
@@ -57,11 +58,13 @@ function ListBody(): string {
 /** 본문 라우트: 단가 Context와 토스트 Context를 읽고 쓴다. */
 function ToastBody(): ReactElement {
   const prices = useWorkspacePricesContext();
+  const sizes = useWorkspaceSizesContext();
   const { show } = useToastContext();
   return (
     <section>
       <h1 tabIndex={-1}>토스트 화면</h1>
       <p>단가 {prices?.get('small') ?? '모름'}</p>
+      <p>사양 크기 {sizes?.get('small')?.size ?? '모름'}</p>
       <button
         type="button"
         onClick={() =>
@@ -94,6 +97,7 @@ function renderLayout(path = '/') {
           <Route path="/" element={<ListBody />} />
           <Route path="/toast" element={<ToastBody />} />
           <Route path="/usage" element={<p>사용량 본문</p>} />
+          <Route path="/workspaces/:name" element={<p>상세 본문</p>} />
         </Route>
         <Route path="/login" element={<p>로그인 화면</p>} />
       </Routes>
@@ -226,6 +230,15 @@ describe('메뉴', () => {
       within(sidebar()).getByRole('link', { name: '사용량' }),
     ).toHaveAttribute('aria-current', 'page');
   });
+
+  it('상세 화면에서는 Workspace 메뉴가 aria-current=true다', async () => {
+    renderLayout('/workspaces/lab1');
+    await flush();
+    expect(screen.getByRole('main')).toHaveTextContent('상세 본문');
+    expect(
+      within(sidebar()).getByRole('link', { name: 'Workspace' }),
+    ).toHaveAttribute('aria-current', 'true');
+  });
 });
 
 describe('요약 패널', () => {
@@ -355,10 +368,11 @@ describe('좁은 화면', () => {
 });
 
 describe('토스트·단가', () => {
-  it('본문은 레이아웃의 단가를 받는다', async () => {
+  it('본문은 레이아웃의 단가와 크기 목록을 받는다', async () => {
     renderLayout('/toast');
     await flush();
     expect(screen.getByRole('main')).toHaveTextContent('단가 100');
+    expect(screen.getByRole('main')).toHaveTextContent('사양 크기 small');
   });
 
   it('본문이 띄운 토스트가 영역에 보이고, 다시 시도는 제목에 초점을 준 뒤 run을 부른다', async () => {
