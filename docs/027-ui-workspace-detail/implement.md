@@ -13,6 +13,9 @@
 - ▶ 3단계 T5 시작 — 이번 달 사용 조회와 URL·토큰 복사 hook
 - ✔ T5 완료 — `hooks/useCurrentMonthUsage.ts`(새, 마운트 한 번·`retry`·401), `hooks/useWorkspaceCopy.ts`(새, URL·토큰 복사, 토큰은 Promise 안에서만, 404면 목록 다시 부르기) + 테스트 17개(StrictMode 포함, 전체 1056개)
 - ■ 3단계 완료 — 다음: 4단계 T7(상세 hook)
+- ▶ 4단계 T7 시작 — 상세 화면의 상태·동작·초점을 묶는 hook
+- ✔ T7 완료 — `hooks/useWorkspaceDetail.ts`(새): 목록 폴링에서 이름으로 고른 화면 상태, 상세 보기 값과 이번 달 선택, 삭제 모달 대상, 초점(동작 시작·모달·항목 사라짐), 삭제 성공 이동. 테스트 14개(전체 1070개). 리뷰에서 나온 "이름만 바뀌는 이동"은 T8에서 `key`로 막는다(PLAN에 추가)
+- ■ 4단계 완료 — 다음: 5단계 T8(상세 화면 조립)
 
 ## spec과 달라진 점
 - PLAN의 `isWorkspaceMenuPath`(boolean)를 `workspaceMenuCurrent`(`aria-current` 값: 목록 `page`, 상세 `true`)로 바꿨다. 상세는 Workspace 메뉴 아래 화면이지 그 메뉴의 화면이 아니라서 `page`가 아니다. plan.md·task.md도 고쳤다

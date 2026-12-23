@@ -59,6 +59,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 
 ### `src/App.tsx`
 - `<Route path="/workspaces/:name" element={<WorkspaceDetailPage />} />`(레이아웃 아래, 지연 로딩 아님. 무거운 의존성이 없다)
+- 상세 page는 주소의 이름을 `key`로 안쪽 화면을 다시 마운트한다. 같은 라우트에서 이름만 바뀌면(`/workspaces/a` → `/workspaces/b`) hook이 그대로 살아 모달 대상·진행 중인 복사·삭제 요청이 다음 이름에 남기 때문이다(T7 리뷰)
 
 ### 문서
 - `console/CLAUDE.md` 고유 모듈: `useWorkspaceList`(`onDeleted`), `useWorkspaceSizes`·사양 Context, `useWorkspaceCopy`·`clipboardClient`, `useWorkspaceDetail`, `WorkspaceActions`
