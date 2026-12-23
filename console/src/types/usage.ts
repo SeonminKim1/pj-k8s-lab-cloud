@@ -45,3 +45,10 @@ export type MonthlyTotal = {
   /** 응답의 `total.amount` 그대로. */
   amount: string;
 };
+
+/**
+ * 상세 화면 "이번 달 사용"에서 고른 결과(027 SPEC "항목 고르기").
+ * - `none`: 이번 달 사용 없음(0) / `one`: 그 항목 / `ambiguous`: 같은 이름으로 다시 만들어 구분할 수 없음
+ */
+export type MonthUsageSelection =
+  { kind: 'none' } | ({ kind: 'one' } & UsageAmount) | { kind: 'ambiguous' };
