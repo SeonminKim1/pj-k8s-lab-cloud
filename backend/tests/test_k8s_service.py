@@ -19,6 +19,7 @@ from kubernetes.client import (
 from urllib3.exceptions import MaxRetryError, ReadTimeoutError
 
 from src.services.k8s_service import (
+    K8sQuotaService,
     K8sRejectedError,
     K8sSecretService,
     K8sService,
@@ -26,6 +27,7 @@ from src.services.k8s_service import (
     NamespaceState,
     OwnedState,
     PodState,
+    QuotaState,
     ReplicaSetState,
     is_transient_error,
 )
@@ -769,3 +771,67 @@ async def test_secret_quota_classification(
     with pytest.raises(K8sTransientError) as transient:
         await service.apply(_manifest("Secret", "nb", "user-u1"))
     assert _LEAK not in str(transient.value)
+
+
+@pytest.fixture
+def quotas(core: FakeTypedApi) -> K8sQuotaService:
+    return K8sQuotaService(core=cast(CoreV1Api, core), request_timeout_s=3.0)
+
+
+# Quota 읽기: 이름·네임스페이스로 `get`하고 `status.hard`·`status.used`를 수량 문자열 그대로 옮긴다.
+async def test_get_quota(core: FakeTypedApi, quotas: K8sQuotaService) -> None:
+    core.set_result(
+        "read_namespaced_resource_quota",
+        V1ResourceQuota(
+            status=V1ResourceQuotaStatus(
+                hard={"requests.cpu": "2", "requests.memory": "4Gi"},
+                used={"requests.cpu": "500m", "requests.memory": "1Gi"},
+            )
+        ),
+    )
+    state = await quotas.get_quota(namespace="user-u1", name="user-quota")
+    assert state == QuotaState(
+        hard={"requests.cpu": "2", "requests.memory": "4Gi"},
+        used={"requests.cpu": "500m", "requests.memory": "1Gi"},
+    )
+    assert core.calls == [
+        (
+            "read_namespaced_resource_quota",
+            {"name": "user-quota", "namespace": "user-u1", "_request_timeout": 3.0},
+        )
+    ]
+
+
+# Quota 컨트롤러가 아직 반영하지 않으면 status가 없거나 비어 있다. 빈 값으로 옮긴다(판단은 서비스).
+@pytest.mark.parametrize("status", [None, V1ResourceQuotaStatus()])
+async def test_get_quota_without_status(
+    core: FakeTypedApi, quotas: K8sQuotaService, status: V1ResourceQuotaStatus | None
+) -> None:
+    core.set_result("read_namespaced_resource_quota", V1ResourceQuota(status=status))
+    assert await quotas.get_quota(namespace="user-u1", name="user-quota") == QuotaState(
+        hard={}, used={}
+    )
+
+
+async def test_get_quota_missing(core: FakeTypedApi, quotas: K8sQuotaService) -> None:
+    core.set_result("read_namespaced_resource_quota", api_error(404))
+    assert await quotas.get_quota(namespace="user-u1", name="user-quota") is None
+
+
+# 403(RoleBinding 없음 등)은 거절, 5xx는 일시적 오류로 올린다(API에서 500, 숨기지 않는다).
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (api_error(403, "forbidden"), K8sRejectedError),
+        (api_error(503), K8sTransientError),
+    ],
+)
+async def test_get_quota_errors(
+    core: FakeTypedApi,
+    quotas: K8sQuotaService,
+    error: Exception,
+    expected: type[Exception],
+) -> None:
+    core.set_result("read_namespaced_resource_quota", error)
+    with pytest.raises(expected):
+        await quotas.get_quota(namespace="user-u1", name="user-quota")

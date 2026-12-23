@@ -2,6 +2,8 @@
 
 - `K8sService`: 조회·apply·삭제. operator만 쓴다.
 - `K8sSecretService`: 노트북 토큰 Secret 읽기만. operator(`K8sService`를 거쳐)와 API(상세)가 쓴다.
+- `K8sQuotaService`: ResourceQuota 읽기만. API(쿼터 조회)가 쓴다. operator의 `K8sService.quota_counts`와 같은 요청이지만
+  합치지 않는다: `K8sService`는 쓰기 메서드가 있어 API에 주지 않는다.
   에러 변환·Secret 메시지 지우기를 한 파일에 모으려고 같은 모듈에 둔다(클래스 하나 규칙의 예외).
 
 쿠버네티스 에러를 두 가지로 바꾸는 곳은 여기뿐이다(상태 코드 분류도 여기 하나에 둔다).
@@ -11,7 +13,7 @@
 
 import base64
 import binascii
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -94,6 +96,16 @@ class NamespaceState:
     tenant_owner_names: tuple[str, ...]
     # 지워지는 중(`deletionTimestamp` 또는 phase `Terminating`)이면 True.
     terminating: bool
+
+
+@dataclass(frozen=True)
+class QuotaState:
+    """ResourceQuota `status`의 관찰 결과. 키 → 수량 문자열 그대로다(해석은 호출하는 쪽)."""
+
+    # `status.hard`. Quota 컨트롤러가 아직 반영하지 않았으면 비어 있다.
+    hard: Mapping[str, str]
+    # `status.used`. Quota 컨트롤러가 아직 세지 않았으면 비어 있다.
+    used: Mapping[str, str]
 
 
 @dataclass(frozen=True)
@@ -216,6 +228,35 @@ class K8sSecretService:
         except (binascii.Error, UnicodeDecodeError):
             return None
         return token if is_token(token) else None
+
+
+class K8sQuotaService:
+    """ResourceQuota 읽기만 하는 래퍼(쿼터 조회 API). 쓰기·`list` 메서드가 없다(API 권한도 `get`뿐이다)."""
+
+    def __init__(self, *, core: CoreV1Api, request_timeout_s: float) -> None:
+        self._core = core
+        self._timeout = request_timeout_s
+
+    async def get_quota(self, *, namespace: str, name: str) -> QuotaState | None:
+        """Quota의 `status.hard`·`status.used`. 없으면(404) None.
+
+        403(권한 없음)·일시적 오류는 올린다. RoleBinding이 없는 네임스페이스는 객체가 없어도 403이다
+        (쿠버네티스는 존재 확인보다 권한 검사를 먼저 한다).
+        """
+        quota = await call_converted(
+            self._core.read_namespaced_resource_quota,
+            target=("ResourceQuota", name),
+            request_timeout_s=self._timeout,
+            ignore_statuses=frozenset({404}),
+            name=name,
+            namespace=namespace,
+        )
+        if quota is None:
+            return None
+        status = quota.status
+        if status is None:
+            return QuotaState(hard={}, used={})
+        return QuotaState(hard=dict(status.hard or {}), used=dict(status.used or {}))
 
 
 class K8sService:
