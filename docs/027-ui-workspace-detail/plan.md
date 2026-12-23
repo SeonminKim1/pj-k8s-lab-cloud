@@ -26,7 +26,7 @@ SPEC: `docs/027-ui-workspace-detail/spec.md`. 레이어 순서(Page → Hook →
 - `AppError.ts`: `WORKSPACE_TOKEN_NOT_READY`, `CLIPBOARD_WRITE_FAILED`(콘솔 전용. `SERVER_ERRORS`에는 넣지 않는다)
 
 ### `src/data/`
-- `clipboardClient.ts`(새): `writeText(text)`, `writeTextFrom(promise)`(`ClipboardItem`이 있으면 Promise 그대로, 없으면 기다린 뒤 `writeText`). 지원 안 함·거절은 `AppError(CLIPBOARD_WRITE_FAILED)`
+- `clipboardClient.ts`(새): `writeClipboardText(text)`, `writeClipboardTextFrom(promise)`(`ClipboardItem`이 있으면 Promise 그대로, 없으면 기다린 뒤 `writeText`). 지원 안 함·거절은 `AppError(CLIPBOARD_WRITE_FAILED)`
 - `workspaceRepository.ts`: 바뀌지 않음(`getWorkspace` 재사용)
 
 ### `src/lib/`
