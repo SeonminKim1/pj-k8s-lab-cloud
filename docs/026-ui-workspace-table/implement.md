@@ -18,6 +18,9 @@
 - ▶ 3단계 (병렬, 하나씩) T5 시작 — 레이아웃이 단가·토스트 Context를 주고 토스트 영역을 그린다
 - ✔ T5 완료 — `hooks/useWorkspacePricesContext.ts`(제공자 밖은 `undefined`로 구분), `useConsoleLayout.ts`(`prices`·`toasts`, `dismissToast`·`runToastAction`: 화면 제목에 초점 → 닫기 → `run`, 화면을 옮기는 동작은 초점을 옮기지 않음), `ConsoleLayoutPage.tsx`(Context 제공, `ToastRegion`) + 테스트 9개. 확인 명령 통과(테스트 935개). 리뷰 반영: 본문에 초점 가능한 `h1`이 없으면 `main`으로 물러남, "사용량 보기" 뒤 초점은 메뉴 이동과 같이 옮기지 않는다고 spec에 적음, `console/CLAUDE.md` `ConsoleLayoutPage` 행을 T11 문서 목록에 더함
 
+- ▶ T8 시작 — 검색·필터 조건을 URL과 주고받는 hook, 필터 바, 표, 삭제 모달
+- ✔ T8 완료 — `hooks/useWorkspaceFilter.ts`(URL이 원본, `replace`, 기본값·틀린 `status`는 쿼리에서 뺌) + 테스트 8개, `components/WorkspaceFilterBar.tsx`(선택지 값·순서는 lib `STATUS_FILTER_VALUES`) + 테스트 6개, `components/WorkspaceTable.tsx`(행을 `memo` 컴포넌트로, 이름 칸·`⋯` 버튼을 이름별 콜백 ref로 알림) + 테스트 15개, `components/WorkspaceDeleteDialog.tsx`(정확히 같은 이름 + 삭제 가능일 때만 켜짐, Enter 제출) + 테스트 6개, `test/navigationHarness.ts`의 `go`가 숫자(뒤로 가기)도 받음. 확인 명령 통과(테스트 969개). 리뷰 반영: 행마다 새 ref 함수라 다시 그릴 때마다 null이 올라가던 문제(폴링마다 "행이 사라짐"으로 보일 수 있음)를 행 컴포넌트와 고정 ref로 고침 + 시험, 필터 값 목록을 lib 한 곳으로, 삭제 모달은 화면이 `key={name}`으로 그린다고 적음. 받아들임: 200자를 넘는 `q`는 읽을 때만 자르고 URL은 다음 입력 때 고쳐진다(spec은 `status`만 지운다)
+
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
 - 토스트가 넘칠 때 방금 붙인 것은 빼지 않는다. spec "쌓임" 수정함

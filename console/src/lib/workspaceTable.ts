@@ -34,7 +34,8 @@ export function priceCellOf({ ws, prices }: PriceCellInput): PriceCell {
   return { kind: 'perHourPending', price };
 }
 
-const STATUS_FILTER_VALUES: readonly WorkspaceStatusFilter[] = [
+/** URL `status`로 쓰는 필터 값(SPEC 표 순서). `all`은 쿼리에서 뺀다. */
+export const STATUS_FILTER_VALUES: readonly WorkspaceStatusFilter[] = [
   'running',
   'pending',
   'stopped',

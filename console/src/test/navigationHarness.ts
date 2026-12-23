@@ -13,7 +13,8 @@ import {
  */
 export function createNavigationHarness(initialEntry = '/'): {
   wrapper: (props: { children: ReactNode }) => ReactNode;
-  go: (to: string) => void;
+  /** 경로로 옮기거나, 숫자면 방문 기록에서 그만큼 옮긴다(-1은 뒤로). */
+  go: (to: string | number) => void;
   location: () => { path: string; state: unknown };
 } {
   let navigate: NavigateFunction | null = null;
@@ -42,7 +43,9 @@ export function createNavigationHarness(initialEntry = '/'): {
     wrapper,
     go: (to) => {
       act(() => {
-        void navigate?.(to);
+        // navigate는 숫자·경로 오버로드가 따로라 타입을 좁혀 각각 부른다.
+        if (typeof to === 'number') void navigate?.(to);
+        else void navigate?.(to);
       });
     },
     location: () => current,
