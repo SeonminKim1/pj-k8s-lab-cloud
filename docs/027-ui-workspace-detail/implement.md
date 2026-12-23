@@ -8,6 +8,8 @@
 - ▶ 2단계 (병렬) T2, T4, T6 시작 — 클립보드 래퍼, 크기 사양 Context와 사이드바, 삭제 뒤 이동 옵션
 - ✔ T2 완료 — `data/clipboardClient.ts`(새, `writeClipboardText`·`writeClipboardTextFrom`) + 테스트 9개(전체 1031개). PLAN·TASK의 함수 이름을 코드에 맞춤
 - ✔ T4 완료 — `useWorkspaceSizes`(크기 목록 전체 Map), `useWorkspaceSizesContext`(새), `useConsoleLayout`(단가 Map을 `useMemo`로, `workspaceMenuCurrent`), `ConsoleLayoutPage`(사양 Context 제공), `AppSidebar`(Workspace 메뉴를 `Link` + `aria-current` prop으로). 테스트 1033개 통과
+- ✔ T6 완료 — `useWorkspaceList`에 옵션 `onDeleted`(삭제 성공 때 토스트 없이 `void refreshNow()` 뒤 호출, 다시 시도 성공 포함)와 `notifyDeleted` 추가. 테스트 6개(전체 1039개)
+- ■ 2단계 완료 — 다음: 3단계 T5(이번 달 사용·복사 hook)
 
 ## spec과 달라진 점
 - PLAN의 `isWorkspaceMenuPath`(boolean)를 `workspaceMenuCurrent`(`aria-current` 값: 목록 `page`, 상세 `true`)로 바꿨다. 상세는 Workspace 메뉴 아래 화면이지 그 메뉴의 화면이 아니라서 `page`가 아니다. plan.md·task.md도 고쳤다

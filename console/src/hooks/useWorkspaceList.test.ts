@@ -711,6 +711,14 @@ describe('토스트', () => {
     expectLastToast(content);
   });
 
+  it('삭제 성공 토스트를 따로 띄울 수 있다(상세에서 지우고 목록으로 왔을 때)', async () => {
+    const { result } = await renderReady();
+    act(() => result.current.notifyDeleted('lab9'));
+    const content = successToast('lab9', 'delete');
+    if (content === null) throw new Error('성공 문구가 있어야 한다');
+    expectLastToast(content);
+  });
+
   it('언마운트 뒤 늦게 끝난 요청은 토스트를 띄우지 않는다', async () => {
     const request = deferred<void>();
     stopMock.mockReturnValue(request.promise);
@@ -720,6 +728,76 @@ describe('토스트', () => {
     request.resolve();
     await advance(0);
     expect(toastShow).not.toHaveBeenCalled();
+  });
+});
+
+describe('onDeleted', () => {
+  it('삭제가 받아들여지면 토스트 없이 목록을 다시 부르고, 새 목록을 기다리지 않고 부른다', async () => {
+    deleteMock.mockResolvedValue(undefined);
+    const list = deferred<Workspace[]>();
+    const onDeleted = vi.fn();
+    const { result } = await renderReady({ onDeleted });
+    listMock.mockReturnValue(list.promise);
+    act(() => result.current.remove('a'));
+    await advance(0);
+    expect(onDeleted).toHaveBeenCalledWith('a');
+    expect(listMock).toHaveBeenCalledTimes(1);
+    expect(toastShow).not.toHaveBeenCalled();
+    // 새 목록이 아직 오지 않았어도 처리 중은 풀린다(화면이 곧 옮겨 간다).
+    expect(result.current.state.busy).toEqual([]);
+  });
+
+  it('삭제 실패는 그대로 실패 토스트이고 onDeleted를 부르지 않는다', async () => {
+    deleteMock.mockRejectedValue(new AppError(ErrorCode.NETWORK_ERROR));
+    const onDeleted = vi.fn();
+    const { result } = await renderReady({ onDeleted });
+    act(() => result.current.remove('a'));
+    await advance(0);
+    expect(onDeleted).not.toHaveBeenCalled();
+    expectLastToast(
+      failureToast({
+        name: 'a',
+        action: 'delete',
+        error: ErrorCode.NETWORK_ERROR,
+      }),
+      '다시 시도',
+    );
+  });
+
+  it('삭제 다시 시도가 성공해도 onDeleted를 부른다', async () => {
+    deleteMock.mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR));
+    const onDeleted = vi.fn();
+    const { result } = await renderReady({ onDeleted });
+    act(() => result.current.remove('a'));
+    await advance(0);
+    deleteMock.mockResolvedValue(undefined);
+    act(() => lastToast()?.action?.run());
+    await advance(0);
+    expect(onDeleted).toHaveBeenCalledWith('a');
+  });
+
+  it('중지·시작 성공은 onDeleted와 상관없이 성공 토스트', async () => {
+    stopMock.mockResolvedValue(undefined);
+    const onDeleted = vi.fn();
+    const { result } = await renderReady({ onDeleted });
+    act(() => result.current.stop('a'));
+    await advance(0);
+    expect(onDeleted).not.toHaveBeenCalled();
+    const content = successToast('a', 'stop');
+    if (content === null) throw new Error('성공 문구가 있어야 한다');
+    expectLastToast(content, '사용량 보기');
+  });
+
+  it('삭제 도중 화면을 떠나면 onDeleted를 부르지 않는다', async () => {
+    const request = deferred<void>();
+    deleteMock.mockReturnValue(request.promise);
+    const onDeleted = vi.fn();
+    const { result, unmountList } = await renderReady({ onDeleted });
+    act(() => result.current.remove('a'));
+    unmountList();
+    request.resolve();
+    await advance(0);
+    expect(onDeleted).not.toHaveBeenCalled();
   });
 });
 

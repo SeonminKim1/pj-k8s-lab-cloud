@@ -100,6 +100,7 @@ function renderPage(
     remove: startedAction(),
     open: startedAction(),
     notifyCreated: vi.fn(),
+    notifyDeleted: vi.fn(),
   };
   useWorkspaceListMock.mockImplementation((options) => {
     listOptions = options;
