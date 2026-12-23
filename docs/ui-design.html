@@ -1,0 +1,71 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--brand:#0e6b5c;--brand-hover:#0b5a4d;--brand-weak:#e3f1ec;--brand-line:#bfe0d5;--text:#17201e;--sub:#636d6a;--bg:#fff;--soft:#f7f8f6;--muted:#eef0ee;--line:#e5e7e4;--line-strong:#808885;--ok:#146c4b;--okbg:#e4f5ec;--warn:#8a5200;--warnbg:#fff4df;--danger:#b3261e;--dangerbg:#fcebea;
+--font:'Pretendard Variable',Pretendard,system-ui,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif}
+*{box-sizing:border-box}body{margin:0;font-family:var(--font);font-size:14px;color:var(--text);background:var(--soft)}
+.top{height:56px;display:flex;align-items:center;gap:12px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--bg)}
+.brand{font-weight:700;color:var(--brand);display:flex;gap:8px;align-items:center}.brand i{width:22px;height:22px;border-radius:6px;background:var(--brand);display:inline-block}
+.top .sp{flex:1}.top .amt{font-size:13px;color:var(--sub)}.top .amt b{color:var(--text);font-variant-numeric:tabular-nums}
+.menu-btn{display:none;border:1px solid var(--line);background:var(--bg);border-radius:6px;padding:4px 8px}
+.wrap{display:flex}
+aside{width:216px;flex-shrink:0;background:var(--bg);border-right:1px solid var(--line);padding:16px 12px;display:flex;flex-direction:column;justify-content:space-between;gap:24px;min-height:calc(100vh - 56px)}
+.grp{margin:16px 12px 4px;color:var(--sub);font-size:12px}.grp:first-child{margin-top:0}
+.lnk{display:flex;align-items:center;gap:12px;padding:8px 12px;border-radius:8px;font-weight:500}
+.lnk.on{background:var(--brand-weak);color:var(--brand);font-weight:700}
+.cnt{margin-left:auto;padding:0 8px;border:1px solid var(--brand-line);border-radius:999px;color:var(--brand);font-size:12px;font-variant-numeric:tabular-nums;background:var(--bg)}
+.panel{padding:12px;border:1px solid var(--line);border-radius:12px;background:var(--soft);display:flex;flex-direction:column;gap:8px}
+.panel h2{margin:0;font-size:12px;color:var(--sub);font-weight:600}
+.panel p{margin:0;display:flex;align-items:center;gap:8px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--ok)}
+.panel a,.link{color:var(--brand);font-size:13px}
+.acct{display:flex;justify-content:space-between;align-items:center;font-size:13px;color:var(--sub);gap:8px}
+.acct span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ghost{flex-shrink:0;white-space:nowrap;border:0;background:none;color:var(--text);font:inherit;font-size:13px;padding:4px 8px;border-radius:6px}
+main{flex:1;min-width:0;padding:16px 32px 48px}
+.crumb{font-size:13px;color:var(--sub);margin-bottom:8px}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.ph h1{margin:0;font-size:24px}
+.mnav{display:flex;gap:8px;align-items:center}.btn{border:1px solid var(--line-strong);background:var(--bg);border-radius:6px;padding:4px 10px;font:inherit;font-size:13px}
+.card{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:24px;box-shadow:0 1px 2px rgb(20 26 24/4%);margin-bottom:24px}
+.card h2{margin:0 0 12px;font-size:16px}
+.num{font-variant-numeric:tabular-nums}
+.bar{height:6px;border-radius:999px;background:var(--muted);overflow:hidden}.bar>i{display:block;height:100%;background:var(--brand);border-radius:999px}
+.bar.full>i{background:var(--warn)}
+.sumvals{display:flex;gap:12px 32px;flex-wrap:wrap}.sumvals dt{color:var(--sub);font-size:13px}.sumvals dd{margin:4px 0 0;font-size:24px;font-weight:700}
+.chart{height:140px;display:flex;align-items:flex-end;gap:4px;border-bottom:1px solid var(--line);padding-top:8px}.chart i{flex:1;background:var(--brand-line);border-radius:3px 3px 0 0}
+.states{margin-top:32px;border-top:2px dashed var(--line);padding-top:16px}.states h3{font-size:13px;color:var(--sub);margin:0 0 12px;font-weight:600}
+.stgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.stgrid figure{margin:0}.stgrid figcaption{font-size:12px;color:var(--sub);margin-bottom:4px}
+.note{font-size:13px;color:var(--sub)}
+.warnt{color:var(--warn);font-weight:600}
+@media (max-width:767px){aside{display:none}.menu-btn{display:inline-block}main{padding:16px}.card{padding:16px}.top .amt{display:none}}
+</style></head><body>
+<header class="top"><button class="menu-btn">메뉴</button><span class="brand"><i></i>K8s Lab Console</span><span class="sp"></span><span class="amt">이번 달 <b>₩12,480</b></span></header>
+<div class="wrap">
+<style>
+.qc{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:24px}
+.qc .card{margin:0;padding:20px}.qc h3{margin:0;font-size:13px;color:var(--sub);font-weight:600}
+.qc .big{font-size:28px;font-weight:700;margin:8px 0 12px}.qc .big small{font-size:16px;color:var(--sub);font-weight:500}
+.qc .bar{height:8px}.qc .left{margin:10px 0 0;font-size:13px;color:var(--sub)}
+.sq{display:flex;flex-direction:column;gap:4px}.sq .row{display:flex;align-items:baseline;gap:6px}.sq .row b{font-size:18px}.sq .row span{color:var(--sub);font-size:13px}
+.sec{display:flex;align-items:baseline;justify-content:space-between;margin:0 0 12px}.sec h2{margin:0;font-size:16px}
+@media (max-width:900px){.qc{grid-template-columns:1fr}}
+</style>
+<aside><div><p class="grp">실습 환경</p><div class="lnk">▭ Workspace<span class="cnt">9</span></div><p class="grp">관리</p><div class="lnk on">▥ 사용량</div></div><div style="display:flex;flex-direction:column;gap:12px"><section class="panel"><h2>실행 현황</h2><p><span class="dot"></span>실행 중 2개 · 시간당 900원</p>
+<div class="sq"><div class="row"><b class="num">9</b><span class="num">/ 10 Workspace</span></div><div class="bar"><i style="width:90%"></i></div></div>
+<a>사용량 보기</a></section><div class="acct"><span>data-science-team-lead@example-university.ac.kr</span><button class="ghost">로그아웃</button></div></div></aside>
+<main><div class="crumb">관리 / 사용량</div><div class="ph"><h1>사용량</h1><div class="mnav"><button class="btn">‹ 이전 달</button><b class="num">2026년 12월</b><button class="btn">다음 달 ›</button></div></div>
+<div class="sec"><h2>지금 쓰는 한도</h2><span class="note">지금 시점 기준 · 달을 바꿔도 같아요</span></div>
+<div class="qc">
+<section class="card"><h3>Workspace</h3><div class="big num">9 <small>/ 10개</small></div><div class="bar"><i style="width:90%"></i></div><p class="left">1개 더 만들 수 있어요</p></section>
+<section class="card"><h3>동시 실행 CPU</h3><div class="big num">1.5 <small>/ 2 vCPU</small></div><div class="bar"><i style="width:75%"></i></div><p class="left">0.5 vCPU 남음</p></section>
+<section class="card"><h3>동시 실행 메모리</h3><div class="big num">3 <small>/ 4 GiB</small></div><div class="bar"><i style="width:75%"></i></div><p class="left">1 GiB 남음</p></section>
+</div>
+<section class="card"><h2>2026년 12월 합계</h2><dl class="sumvals"><div><dt>금액</dt><dd class="num" style="color:var(--brand)">₩12,480</dd></div><div><dt>사용 시간</dt><dd class="num">31시간 12분</dd></div></dl></section>
+<section class="card"><h2>일별 금액</h2><div class="chart"><i style="height:20%"></i><i style="height:45%"></i><i style="height:10%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:0"></i><i style="height:30%"></i><i style="height:80%"></i><i style="height:60%"></i><i style="height:15%"></i><i style="height:40%"></i><i style="height:90%"></i><i style="height:35%"></i><i style="height:5%"></i></div></section>
+<div class="states"><h3>다른 상태</h3><div class="qc">
+<section class="card"><h3>Workspace · 준비 중</h3><div class="big" style="color:var(--sub);font-size:18px">준비 중이에요</div><div class="bar"></div><p class="left">계정을 준비하고 있어요. 잠시 뒤 자동으로 보여요.</p></section>
+<section class="card"><h3>동시 실행 CPU · 한도 초과</h3><div class="big num warnt">2.5 <small>/ 2 vCPU</small></div><div class="bar full"><i style="width:100%"></i></div><p class="left warnt">한도를 넘었어요. 하나를 중지해야 새로 켤 수 있어요</p></section>
+<section class="card"><h3>불러오기 실패</h3><div class="big" style="font-size:16px">쿼터를 불러오지 못했어요</div><button class="btn">다시 시도</button></section>
+</div></div>
+</main></div></body></html>
