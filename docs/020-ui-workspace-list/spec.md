@@ -2,17 +2,8 @@
 
 PRD: `docs/020-ui-workspace-list/prd.md`. API 계약은 `docs/010-api-workspace/spec.md`(목록·상세·삭제), `docs/012-api-workspace-lifecycle/spec.md`(중지·시작), `docs/014-api-workspace-access/spec.md`(URL·토큰)를 따른다.
 
-## 공통 머리글
-- **위치**: 로그인 필요 라우트(`RequireAuth`) 아래의 레이아웃 라우트. 지금은 `/` 하나가 그 아래에 있고, 이후 화면(`ui-usage` 등)도 같은 레이아웃 아래에 둔다.
-- **보이는 것**: 제품 이름, 내 이메일(`GET /api/v1/users/me`), 로그아웃 버튼.
-- `ui-login`의 `HomePage`가 하던 일(내 정보 조회, 로그아웃)을 옮긴다. 내 정보 조회 흐름(`useCurrentUser`)은 그대로 쓴다.
-
-| 내 정보 상태 | 머리글에 보이는 것 |
-|---|---|
-| 불러오는 중 | 이메일 자리는 비워 둔다. 로그아웃은 누를 수 있다 |
-| 성공 | 이메일 |
-| 401 | `ui-login`대로 토큰을 지우고 `/login`(세션 만료 안내) |
-| 그 밖의 실패 | 이메일 자리에 "다시 시도" 버튼. 본문(목록)은 따로 동작한다 |
+## 공통 머리글 (025로 옮김)
+- 사이드바·상단바 레이아웃으로 바뀌었다. 내 정보·로그아웃은 `docs/025-ui-console-layout/spec.md` "사이드바 계정", 목록 폴링은 같은 문서 "목록 데이터 공유"를 따른다.
 
 ## UI: workspace 목록
 - **진입 경로**: `/`(로그인 필요). 로그인 뒤 첫 화면이다. 로그아웃하면 `/login`으로 나간다. 열기는 새 탭이라 이 화면에 머문다.
@@ -136,8 +127,8 @@ PRD: `docs/020-ui-workspace-list/prd.md`. API 계약은 `docs/010-api-workspace/
 - 다음 요청은 이전 응답(성공·실패)이 온 뒤에 예약한다. 요청이 겹쳐 쌓이지 않는다.
 - 새 목록 요청을 보낼 때 진행 중인 목록 요청은 취소한다. 늦게 도착한 옛 응답이 새 결과를 덮지 않는다.
 - 처음 불러오기가 성공한 뒤의 실패는 폴링을 멈추지 않는다. 401만 로그인 화면으로 간다.
-- 머리글(내 정보)과 목록이 동시에 401을 받으면 `useAuthFailure`가 두 번 불린다. 토큰 지우기와 같은 state의 `/login` 이동(replace)이라 두 번 불려도 결과가 같다.
-- 화면을 떠나면 타이머와 진행 중인 요청을 모두 정리한다.
+- 사이드바 계정(내 정보)과 목록이 동시에 401을 받으면 `useAuthFailure`가 두 번 불린다. 토큰 지우기와 같은 state의 `/login` 이동(replace)이라 두 번 불려도 결과가 같다.
+- 화면을 떠나면 진행 중인 동작 요청을 정리한다. 폴링은 레이아웃이 사라질 때 정리한다(`docs/025-ui-console-layout/spec.md` "목록 데이터 공유").
 
 ### 에러 케이스
 에러 표현은 `ErrorCode` 항목이다(`console/src/errors/AppError.ts`).
@@ -174,7 +165,7 @@ PRD: `docs/020-ui-workspace-list/prd.md`. API 계약은 `docs/010-api-workspace/
 | `GET /api/v1/workspaces/{name}` | 열기(토큰). 상세 화면은 없다 |
 | `POST /api/v1/workspaces/{name}/stop`·`/start` | 중지·시작 |
 | `DELETE /api/v1/workspaces/{name}` | 삭제. 204 본문 없음이라 `readBody: false` |
-| `GET /api/v1/users/me` | 공통 머리글 |
+| `GET /api/v1/users/me` | 사이드바 계정(025) |
 | `apiClient`, `sessionRepository`, `useAuthFailure`, `useSession` | `ui-login`이 만든 공통 모듈 |
 | Page Visibility API, `window.open`, `window.confirm` | 폴링 멈춤, 열기, 삭제 확인 |
 
@@ -182,7 +173,7 @@ PRD: `docs/020-ui-workspace-list/prd.md`. API 계약은 `docs/010-api-workspace/
 | 기능 | 지켜야 할 것 |
 |---|---|
 | `ui-workspace-create` | 만들기 버튼은 이 목록(빈 목록 포함)에 둔다. 만든 뒤 목록을 다시 불러오면 "준비 중"으로 보이고 5초 폴링이 이어진다. 생성 에러 code(010의 생성 에러 케이스)는 그 기능이 `ErrorCode`에 더한다 |
-| `ui-usage` 등 로그인 필요 화면 | 공통 머리글 레이아웃 아래에 둔다 |
+| `ui-usage` 등 로그인 필요 화면 | 콘솔 레이아웃(025) 아래에 둔다 |
 | `component-idle-stop` 뒤 이 기능 수정 | 자동 중지는 `desired_state`가 `stopped`로 바뀌므로 지금도 "중지 중" → "중지됨"으로 보인다. 사유 표시만 더하면 된다 |
 | 새 실패 사유 코드를 더하는 operator 수정 | 이 화면의 "실패 사유 문구"에 행을 더한다. 빠뜨리면 "알 수 없는 이유"로 보인다 |
 | 8 배포 | 노트북 호스트(sslip.io 등)는 콘솔과 다른 출처다. 콘솔의 CSP를 둘 때 새 탭 이동을 막지 않게 한다 |

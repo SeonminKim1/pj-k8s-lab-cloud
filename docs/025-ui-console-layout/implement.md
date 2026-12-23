@@ -25,6 +25,8 @@
   - 키보드: 첫 Tab이 "본문으로 건너뛰기", Enter로 초점이 `console-main`. 360px에서 메뉴 버튼 Enter로 펼침(`aria-expanded=true`), Esc로 닫히고 초점은 메뉴 버튼, 메뉴로 이동하면 닫힘, 로그아웃 Enter로 `/login`
   - 콘솔 에러·경고: preview에서 없음. dev의 `ERR_FAILED`는 일부러 막은 요청뿐이다
   - 스크린샷: `/tmp/shots/025/t8-*.png`(준비 중, 실행 중, 사용량, 크기·사용량 막음, 360px 펼침·이동 뒤, preview 사용량)
+- ▶ T9 시작 — 문서
+- ✔ T9 완료 — `console/CLAUDE.md` 고유 모듈(`AppHeader` 행 삭제, `ConsoleLayoutPage`·`useWorkspaceList` 수정, 폴링·사이드바/상단바·`PageHeader` 행 추가), 020 "공통 머리글"·023 "공통 머리글 수정"을 025를 가리키는 한 줄로(의존 리소스·넘기는 규칙의 머리글 언급도 함께), `design-notes.md` 27.1과 "한눈에 보기", `roadmap.md` 체크·현재 상태·다음, `getting-started.md` 화면 표의 머리글 행을 레이아웃 설명으로
 
 ## spec과 달라진 점
 - T4: "좁은 화면"의 닫힘 조건을 "경로가 바뀌면"에서 "이동이 일어나면(같은 메뉴 다시 누름, 뒤로 가기, 쿼리만 바뀜 포함)"으로 넓혔다. 열었던 경로로 돌아왔을 때 다시 펼쳐지지 않게 하려는 것이다
@@ -33,13 +35,13 @@
 - T7: spec에 없던 스크롤 동작을 정했다. 넓은 화면에서 상단바와 사이드바를 고정한다(본문이 길어도 요약 패널·계정이 화면 안에 남게)
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙(page는 hook 하나, components는 표시만) 준수, 새 `ErrorCode` 없음
-- [ ] SPEC의 화면 상태·사용자 동작·에러 케이스를 브라우저에서 확인(T8)
-- [ ] `npm run typecheck`, `npm test`, `npm run build` 통과
-- [ ] `npm run preview` 확인, 360px·데스크톱 레이아웃, 브라우저 콘솔 에러·경고 없음
-- [ ] 문서 갱신(`console/CLAUDE.md`, 020·023 spec, `docs/design-notes.md`, `docs/roadmap.md`, `docs/getting-started.md` 화면 표 확인)
-- [ ] task.md 체크리스트 모두 완료
+- [x] `npm run lint`, `npm run format` 통과
+- [x] 레이어 규칙(page는 hook 하나, components는 표시만) 준수, 새 `ErrorCode` 없음
+- [x] SPEC의 화면 상태·사용자 동작·에러 케이스를 브라우저에서 확인(T8)
+- [x] `npm run typecheck`, `npm test`, `npm run build` 통과
+- [x] `npm run preview` 확인, 360px·데스크톱 레이아웃, 브라우저 콘솔 에러·경고 없음
+- [x] 문서 갱신(`console/CLAUDE.md`, 020·023 spec, `docs/design-notes.md`, `docs/roadmap.md`, `docs/getting-started.md` 화면 표 확인)
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - 없음
