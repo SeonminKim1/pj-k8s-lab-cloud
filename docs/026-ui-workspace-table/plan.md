@@ -10,7 +10,7 @@ SPEC: `docs/026-ui-workspace-table/spec.md`. 레이어 순서(Page → Hook → 
 | 동작 결과는 hook이 토스트로 보낸다 | `useWorkspaceList`가 `notify` 대신 토스트 Context의 `show`를 부른다. 문구는 순수 함수(`lib/workspaceToast.ts`)가 만든다 | reducer의 `notice`를 page가 토스트로 옮기기: 같은 일을 두 번 한다 |
 | 삭제 확인은 page, 요청은 hook | 모달을 열 이름(UI 지역 상태)은 page가 가진다. hook의 `remove`는 확인 창 없이 바로 요청한다(모달과 다시 시도가 함께 쓴다) | hook이 모달 상태까지: 표시 상태가 hook에 섞인다 |
 | 단가는 Context로 넘긴다 | 레이아웃이 이미 받은 크기별 단가(`useWorkspaceSizes`)를 `WorkspacePricesContext`로 화면에 준다. 사이드바와 같은 값이라 합이 맞는다 | 목록 화면이 따로 부르기: 요청이 늘고 사이드바와 값이 어긋날 수 있다 |
-| 조건은 URL이 원본이다 | `useWorkspaceFilter`가 `useSearchParams`에서 읽고 `replace`로 쓴다. 검색칸은 URL 값을 그대로 보인다(따로 state를 두지 않는다) | 지역 state + URL 동기화: 두 값이 어긋나는 경우를 다뤄야 한다 |
+| 조건은 URL에 두고 화면은 지역 값으로 그린다 | `useWorkspaceFilter`가 `useSearchParams`에서 읽고 `replace`로 쓴다. 검색칸·필터는 지역 값으로 바로 그리고, 이 hook이 쓴 URL 변경은 `location.state`로 표시해 표시 없는 변경(처음 진입, 링크)만 지역 값에 옮긴다(코드 리뷰에서 바꿈) | URL 값을 그대로 그리기: BrowserRouter가 위치 변경을 transition으로 늦게 반영해 입력이 되돌아가거나 한글 조합이 깨진다. `useTransitions={false}`: 지연 로딩 화면으로 옮길 때의 동작까지 앱 전체가 바뀐다 |
 | `⋯` 메뉴는 화면 기준 위치(`position: fixed`)에 띄운다 | 열 때 버튼의 `getBoundingClientRect`로 위치를 정한다. 스크롤(capture)·창 크기 변경에 닫는다. 표의 가로 스크롤 영역에 잘리지 않는다 | 포털: 초점 순서가 버튼과 떨어진다. CSS anchor positioning: 지원 브라우저가 고르지 않다 |
 | 표는 공통 CSS + 화면별 컴포넌트 | `components/Table.module.css`(스크롤 영역, 고정 첫 열, 행 모양)를 두고 `WorkspaceTable`이 쓴다. 상세 화면의 표도 이 CSS를 쓴다 | 범용 `<DataTable columns=…>`: 표가 하나뿐이라 이르다 |
 | 토스트 Context에는 안정된 함수만 | Context 값은 `show`·`dismiss`뿐이다. 토스트 목록은 레이아웃이 `ToastRegion`에 props로 넘긴다. `show`가 바뀌면 `useWorkspaceList`의 동작 콜백 의존성이 흔들리기 때문이다 | 목록까지 Context에: 토스트마다 목록 화면이 다시 그려진다 |

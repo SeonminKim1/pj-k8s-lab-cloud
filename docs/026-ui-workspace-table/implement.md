@@ -39,6 +39,17 @@
   - 스크립트 착오 하나: 사용량 화면은 lazy라 이동이 끝나기 전에 확인하면 옛 토스트가 남아 보인다. 화면 제목을 기다린 뒤 확인했다(코드 문제 아님)
   - 스크린샷: `/tmp/shots/026/t10-*.png`(준비 중, 실행 중, 거른 결과 없음, 메뉴, 중지·실패 토스트, 삭제 모달, 360px·가로 스크롤·메뉴), preview는 `/tmp/shots/026/preview/`
   - 하지 못한 것: VoiceOver로 토스트 읽힘(자동화 불가, 유저 확인 요청). 열기(새 탭)는 이번에 바뀌지 않아 단위 테스트로 갈음
+- ▶ 7단계 T11 시작 — 문서
+- ✔ T11 완료 — `console/CLAUDE.md` 고유 모듈(`useWorkspaceList`·`ConsoleLayoutPage`·`NoticeBar` 고침, 토스트·`Modal`·`ActionMenu`·`Table.module.css`·`useWorkspaceFilter`·`useWorkspaceTable` 행 추가), 020 spec의 알림 줄·`confirm`·카드·초점 줄을 026을 가리키는 줄로, 022 spec "성공 알림은 따로 없다"를 토스트로, `design-notes.md` 28.1·28.2와 "한눈에 보기" 두 줄, `roadmap.md` 체크·현재 상태·다음, `getting-started.md` 화면 표의 `/` 행. 확인 명령 통과(테스트 990개). 리뷰 반영: `NoticeBar` 행(만들기 대화상자도 씀), 020의 "위 표", 레이아웃 행에 다시 시도 뒤 초점, 토스트 빼는 규칙 끝까지, design-notes "한눈에 보기" 두 줄을 짧게·28.2에서 주제 밖 문장 제거
+
+- ✔ 코드 리뷰(`/code-review`, 6건: 버그 2, 사소 4) 모두 반영
+  - 상태 필터에서 "전체"로 되돌리지 못했다(`parseStatusFilter`가 `all`을 받지 않음). 필터 바에서 `all`을 직접 넘기고 시험 추가. T10은 필터를 고르기만 하고 되돌리지 않아 놓쳤다
+  - 검색칸·필터를 URL 값으로 그리는 제어 입력이 router의 transition 때문에 되돌아갈 수 있었다. 지역 값으로 그리고, 이 hook이 쓴 URL 변경은 `location.state`로 표시해 표시 없는 변경만 옮긴다. plan 결정 표와 design-notes 28.3. 실제 Chromium에서 빠른 입력·중간 편집·한글 입력·"전체"로 되돌리기 확인
+  - 같은 key로 바뀐 토스트가 마우스 멈춤을 잃었다(T3에서 받아들였던 것). 마우스 멈춤을 새 토스트로 넘기고, 사라진 토스트의 멈춤 기록을 `show`에서 지운다. 시험 추가
+  - 열린 `⋯` 메뉴의 항목이 폴링으로 사라지면 초점이 body로 빠졌다. 항목 구성이 바뀌면 닫고 버튼으로 초점. 시험 2개 추가
+  - 인자 3개 이상인 함수를 객체 인자로(`failureToast`, `showToast`, `showFailure`, `beginAction`, `setHold`·`onHold`는 `ToastHold`)
+  - "사용량 보기"의 `run`에도 `mountedRef` 확인
+  - 확인 명령 통과(테스트 995개)
 
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
@@ -47,13 +58,13 @@
 - 화면 hook `useWorkspaceTable`을 새로 두었다(page가 hook 하나만 부르는 규칙). plan 결정 표 수정함
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙·에러 표현 준수
-- [ ] spec의 정상·에러 케이스를 브라우저에서 확인(T10)
-- [ ] `npm test` 통과(규칙마다 테스트)
-- [ ] `npm run preview`, 360px·데스크톱, 브라우저 콘솔 에러·경고 없음
-- [ ] `docs/getting-started.md` 화면 표 등 문서 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `npm run lint`, `npm run format` 통과
+- [x] 레이어 규칙·에러 표현 준수(page는 hook 하나, components는 hook을 부르지 않는다, 새 `ErrorCode` 없음)
+- [x] spec의 정상·에러 케이스를 브라우저에서 확인(T10). VoiceOver 읽힘은 유저 확인 대기
+- [x] `npm test` 통과(테스트 990개)
+- [x] `npm run preview`, 360px·데스크톱, 브라우저 콘솔 에러·경고 없음
+- [x] `docs/getting-started.md` 화면 표 등 문서 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - 이슈 트래커가 설정돼 있지 않아 이슈는 만들지 않는다.
