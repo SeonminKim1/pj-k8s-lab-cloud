@@ -9,6 +9,7 @@ import {
 } from '../data/workspaceRepository';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { createNavigationHarness } from '../test/navigationHarness';
+import type { Toast } from '../types/toast';
 import type { Workspace, WorkspaceStatus } from '../types/workspace';
 import { useConsoleLayout } from './useConsoleLayout';
 
@@ -137,6 +138,91 @@ describe('useConsoleLayout', () => {
     expect(listMock).toHaveBeenCalledTimes(2);
     expect(result.current.polling.state.load).toBe('ready');
     title.remove();
+  });
+
+  it('단가와 토스트를 준다. 토스트 api는 토스트가 바뀌어도 같다', async () => {
+    listMock.mockResolvedValue([]);
+    const { wrapper } = createNavigationHarness();
+    const { result } = renderHook(() => useConsoleLayout(), { wrapper });
+    await flush();
+    expect(result.current.prices).toEqual(
+      new Map([
+        ['small', 100],
+        ['medium', 200],
+      ]),
+    );
+    const api = result.current.toasts.api;
+    act(() =>
+      api.show({ key: 'a', tone: 'error', message: '문구', action: null }),
+    );
+    expect(result.current.toasts.toasts).toHaveLength(1);
+    expect(result.current.toasts.api).toBe(api);
+  });
+
+  describe('토스트 버튼', () => {
+    function setup() {
+      listMock.mockResolvedValue([]);
+      const { wrapper } = createNavigationHarness();
+      const view = renderHook(() => useConsoleLayout(), { wrapper });
+      const main = document.createElement('main');
+      const title = document.createElement('h1');
+      title.tabIndex = -1;
+      main.append(title);
+      document.body.append(main);
+      view.result.current.mainRef.current = main;
+      const run = vi.fn(() => document.activeElement);
+      const show = (navigates: boolean): Toast => {
+        act(() =>
+          view.result.current.toasts.api.show({
+            key: 'lab1:stop',
+            tone: 'error',
+            message: '실패',
+            action: { label: '다시 시도', ariaLabel: 'x', navigates, run },
+          }),
+        );
+        return view.result.current.toasts.toasts[0];
+      };
+      return { ...view, title, run, show, cleanup: () => main.remove() };
+    }
+
+    it('닫기는 초점을 화면 제목으로 옮기고 닫는다', () => {
+      const { result, title, show, cleanup } = setup();
+      const toast = show(false);
+      act(() => result.current.dismissToast(toast));
+      expect(document.activeElement).toBe(title);
+      expect(result.current.toasts.toasts).toEqual([]);
+      cleanup();
+    });
+
+    it('화면을 옮기지 않는 다음 동작은 제목에 초점을 준 뒤 닫고 run을 부른다', () => {
+      const { result, title, run, show, cleanup } = setup();
+      const toast = show(false);
+      act(() => result.current.runToastAction(toast));
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(run.mock.results[0].value).toBe(title);
+      expect(result.current.toasts.toasts).toEqual([]);
+      cleanup();
+    });
+
+    it('제목이 없으면 본문으로 초점을 준다', () => {
+      const { result, title, show, cleanup } = setup();
+      const main = result.current.mainRef.current;
+      main?.setAttribute('tabindex', '-1');
+      title.remove();
+      const toast = show(false);
+      act(() => result.current.dismissToast(toast));
+      expect(document.activeElement).toBe(main);
+      cleanup();
+    });
+
+    it('화면을 옮기는 다음 동작(사용량 보기)은 제목에 초점을 주지 않는다', () => {
+      const { result, title, run, show, cleanup } = setup();
+      const toast = show(true);
+      act(() => result.current.runToastAction(toast));
+      expect(run).toHaveBeenCalledTimes(1);
+      expect(document.activeElement).not.toBe(title);
+      cleanup();
+    });
   });
 
   it('경로를 옮겨도 목록은 다시 부르지 않고 이번 달 금액만 다시 부른다', async () => {

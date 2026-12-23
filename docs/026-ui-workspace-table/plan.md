@@ -71,7 +71,7 @@ SPEC: `docs/026-ui-workspace-table/spec.md`. 레이어 순서(Page → Hook → 
 ### 문서
 - `docs/020-ui-workspace-list/spec.md`: 동작 알림·성공 알림·`confirm` 줄에 026을 가리키는 한 줄
 - `docs/022-ui-workspace-create/spec.md`: "성공 알림은 따로 없다"를 026 토스트로
-- `console/CLAUDE.md` 고유 모듈: `useWorkspaceList`·`NoticeBar` 행 고침, `useToasts`·`Modal`·`ActionMenu`·`Table.module.css`·`useWorkspaceFilter` 행 추가, `WorkspaceCard` 관련 문구 제거
+- `console/CLAUDE.md` 고유 모듈: `useWorkspaceList`·`NoticeBar`·`ConsoleLayoutPage`(단가·토스트 Context, `ToastRegion`, 토스트 버튼 뒤 초점은 본문 `h1` 또는 `main`) 행 고침, `useToasts`·`Modal`·`ActionMenu`·`Table.module.css`·`useWorkspaceFilter` 행 추가, `WorkspaceCard` 관련 문구 제거
 - `docs/getting-started.md` 화면 표, `docs/design-notes.md`, `docs/roadmap.md`
 
 ## 데이터 변경

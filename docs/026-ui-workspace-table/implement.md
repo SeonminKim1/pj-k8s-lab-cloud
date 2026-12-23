@@ -15,6 +15,9 @@
 - ▶ T3 시작 — 공통 모달(삭제 모달이 쓴다)과 토스트 영역
 - ✔ T3 완료 — `components/Modal.tsx`·`.module.css`(022 대화상자와 같은 방식, 열 때 초점 ref, 닫기는 `iconSm`) + 테스트 6개, `components/ToastRegion.tsx`·`.module.css`(숨긴 `role="status"`에 새 토스트 문구만, 보이는 목록은 live region 아님, 종류를 "알림"·"실패" 글자로, 마우스·초점 멈춤 콜백, `prefers-reduced-motion`) + 테스트 10개, `ToastHoldReason`을 `types/toast.ts`로 옮김(components가 hooks를 import하지 않게). 확인 명령 통과(테스트 926개). 리뷰 반영: 가장 새 토스트가 닫혀 목록이 줄 때 남은 토스트를 다시 읽던 문제(알린 id보다 큰 id가 올 때만 바꿈), 토스트가 없으면 "알림" 목록 영역을 그리지 않음. 받아들임: 마우스를 올린 채 같은 key로 바뀐 토스트는 마우스를 움직이기 전까지 멈추지 않는다(새 id라 멈춤 기록이 없다)
 
+- ▶ 3단계 (병렬, 하나씩) T5 시작 — 레이아웃이 단가·토스트 Context를 주고 토스트 영역을 그린다
+- ✔ T5 완료 — `hooks/useWorkspacePricesContext.ts`(제공자 밖은 `undefined`로 구분), `useConsoleLayout.ts`(`prices`·`toasts`, `dismissToast`·`runToastAction`: 화면 제목에 초점 → 닫기 → `run`, 화면을 옮기는 동작은 초점을 옮기지 않음), `ConsoleLayoutPage.tsx`(Context 제공, `ToastRegion`) + 테스트 9개. 확인 명령 통과(테스트 935개). 리뷰 반영: 본문에 초점 가능한 `h1`이 없으면 `main`으로 물러남, "사용량 보기" 뒤 초점은 메뉴 이동과 같이 옮기지 않는다고 spec에 적음, `console/CLAUDE.md` `ConsoleLayoutPage` 행을 T11 문서 목록에 더함
+
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
 - 토스트가 넘칠 때 방금 붙인 것은 빼지 않는다. spec "쌓임" 수정함
