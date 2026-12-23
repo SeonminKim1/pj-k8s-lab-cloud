@@ -25,8 +25,11 @@ import { useAuthFailure } from './useAuthFailure';
 
 /** 만들기 결과를 목록 화면에 알리는 콜백. */
 export type WorkspaceCreateOptions = {
-  /** 201. 화면은 대화상자를 닫고 목록을 다시 읽는다. */
-  onCreated: () => void;
+  /**
+   * 201. 보낸 이름(앞뒤 공백을 지운 값)을 넘긴다. 서버는 받은 이름 그대로 만든다(CR 이름). 화면은 대화상자를
+   * 닫고 목록을 다시 읽는다.
+   */
+  onCreated: (name: string) => void;
   /** 만들어졌는지 모른다(네트워크·서버 오류, 처리 중 닫힘). 화면은 목록을 다시 읽는다. */
   onResultUnknown: () => void;
 };
@@ -176,9 +179,10 @@ export function useWorkspaceCreate(
       submittingRef.current = false;
       return true;
     };
+    // 모바일 키보드가 붙이는 끝 공백 때문에 형식 에러가 나지 않게 앞뒤 공백을 지워 보낸다.
+    const name = current.name.trim();
     createWorkspace({
-      // 모바일 키보드가 붙이는 끝 공백 때문에 형식 에러가 나지 않게 앞뒤 공백을 지워 보낸다.
-      name: current.name.trim(),
+      name,
       size: current.sizes.selected,
       token: session.accessToken,
       signal: controller.signal,
@@ -186,7 +190,7 @@ export function useWorkspaceCreate(
       () => {
         if (!finish()) return;
         act({ type: 'succeeded' });
-        optionsRef.current.onCreated();
+        optionsRef.current.onCreated(name);
       },
       (error: unknown) => {
         // 우리가 취소하지 않은 AbortError는 원인을 모르는 실패로 본다(UNKNOWN_ERROR, 결과 모름).

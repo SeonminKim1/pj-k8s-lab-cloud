@@ -6,6 +6,7 @@ import {
   type RefObject,
 } from 'react';
 import { summarizeWorkspaces } from '../lib/workspaceSummary';
+import type { Toast } from '../types/toast';
 import type { MonthlyTotal } from '../types/usage';
 import type { WorkspaceSummary } from '../types/workspace';
 import { useCurrentUser, type CurrentUserHandle } from './useCurrentUser';
@@ -18,6 +19,7 @@ import {
   useWorkspacePolling,
   type WorkspacePollingHandle,
 } from './useWorkspacePolling';
+import { useToasts, type ToastsHandle } from './useToasts';
 import { useWorkspaceSizes } from './useWorkspaceSizes';
 
 /** 레이아웃 page가 그리는 데 쓰는 값. */
@@ -26,6 +28,17 @@ export type ConsoleLayoutHandle = {
   /** 화면에 Context로 넘기는 목록 폴링. */
   polling: WorkspacePollingHandle;
   summary: WorkspaceSummary;
+  /** 크기별 시간당 단가(받기 전·실패면 null). 화면에 Context로 넘긴다. */
+  prices: ReadonlyMap<string, number> | null;
+  /** 토스트 목록·멈춤과 Context에 넣을 `api`. */
+  toasts: ToastsHandle;
+  /** 토스트 닫기 버튼: 초점을 화면 제목으로 옮긴 뒤 닫는다(버튼과 함께 초점이 사라지지 않게). */
+  dismissToast: (toast: Toast) => void;
+  /**
+   * 토스트 다음 동작 버튼: 닫고, 화면을 옮기지 않는 동작이면 초점을 화면 제목으로 먼저 옮긴 뒤 `run`을 부른다.
+   * 다시 시도로 동작이 시작되면 목록 화면이 초점을 그 행으로 다시 옮긴다(SPEC "돌아갈 곳이 없으면 목록 제목").
+   */
+  runToastAction: (toast: Toast) => void;
   monthlyTotal: MonthlyTotal | null;
   sidebar: SidebarDisclosure;
   /** 요약 패널 제목("실행 현황"). 요약 "다시 시도" 뒤 초점 대상. */
@@ -46,6 +59,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
   const user = useCurrentUser();
   const polling = useWorkspacePolling();
   const prices = useWorkspaceSizes();
+  const toasts = useToasts();
   const monthlyTotal = useMonthlyTotal();
   const sidebar = useSidebarDisclosure();
   const summaryTitleRef = useRef<HTMLHeadingElement>(null);
@@ -64,6 +78,35 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     retry();
   }, [retry]);
 
+  // 화면 제목은 화면마다 하나인 `h1`(PageHeader, `tabIndex=-1`)이다. 화면이 ref를 넘기지 않게 본문에서 찾는다.
+  // 제목이 없는 화면(이후에 생길 화면 등)이면 본문(`tabIndex=-1`)으로 물러나 초점이 body로 떨어지지 않게 한다.
+  const focusPageTitle = useCallback(() => {
+    const main = mainRef.current;
+    if (main === null) return;
+    (main.querySelector<HTMLElement>('h1[tabindex]') ?? main).focus({
+      preventScroll: true,
+    });
+  }, []);
+
+  const { dismiss } = toasts;
+  const dismissToast = useCallback(
+    (toast: Toast) => {
+      focusPageTitle();
+      dismiss(toast.id);
+    },
+    [dismiss, focusPageTitle],
+  );
+  const runToastAction = useCallback(
+    (toast: Toast) => {
+      const { action } = toast;
+      if (action === null) return;
+      if (!action.navigates) focusPageTitle();
+      dismiss(toast.id);
+      action.run();
+    },
+    [dismiss, focusPageTitle],
+  );
+
   const skipToMain = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     mainRef.current?.focus();
@@ -73,6 +116,10 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     user,
     polling,
     summary,
+    prices,
+    toasts,
+    dismissToast,
+    runToastAction,
     monthlyTotal,
     sidebar,
     summaryTitleRef,

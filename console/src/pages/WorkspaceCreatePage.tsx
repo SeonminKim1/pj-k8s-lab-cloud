@@ -6,8 +6,8 @@ import { alertOf } from '../lib/workspaceCreateReducer';
 export type WorkspaceCreatePageProps = {
   /** 취소·닫기·Esc. 여러 번 불려도 결과가 같아야 한다. */
   onClose: () => void;
-  /** 201. 부모는 닫고 목록을 다시 읽는다. */
-  onCreated: () => void;
+  /** 201. 만든 이름을 넘긴다. 부모는 닫고 목록을 다시 읽는다. */
+  onCreated: (name: string) => void;
   /** 만들어졌는지 모름. 부모는 목록을 다시 읽는다. */
   onResultUnknown: () => void;
 };

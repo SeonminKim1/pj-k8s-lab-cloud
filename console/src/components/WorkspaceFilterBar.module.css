@@ -1,0 +1,52 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.hiddenLabel {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 글자는 16px: iOS Safari는 16px 미만 입력칸에 초점이 가면 화면을 확대한다(TextField와 같다). */
+.search,
+.select {
+  min-height: 40px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-line-strong);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text);
+  font: inherit;
+  font-size: var(--text-lg);
+}
+
+.search {
+  flex: 1 1 200px;
+  min-width: 0;
+  max-width: 320px;
+}
+
+.select {
+  flex: 0 0 auto;
+}
+
+.search:focus,
+.select:focus {
+  outline: var(--focus-ring);
+  outline-offset: 0;
+  border-color: var(--color-brand);
+}
+
+.count {
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}

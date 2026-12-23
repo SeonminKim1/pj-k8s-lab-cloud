@@ -1,6 +1,8 @@
 .page {
   display: flex;
   flex-direction: column;
+  /* 표가 넓어도 페이지는 가로로 넘치지 않는다(표 영역만 스크롤, SPEC "좁은 화면"). */
+  min-width: 0;
 }
 
 .text {
@@ -8,11 +10,12 @@
   color: var(--color-text-sub);
 }
 
-.list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+.empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  padding: var(--space-6) var(--space-4);
+  border: 1px dashed var(--color-line-strong);
+  border-radius: var(--radius-md);
 }

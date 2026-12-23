@@ -1,5 +1,6 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMe } from '../data/authRepository';
@@ -10,7 +11,9 @@ import {
   listWorkspaceSizes,
 } from '../data/workspaceRepository';
 import { AppError, ErrorCode } from '../errors/AppError';
+import { useToastContext } from '../hooks/useToastContext';
 import { useWorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
+import { useWorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
 import { setWideLayout } from '../test/matchMedia';
 import type { Workspace, WorkspaceStatus } from '../types/workspace';
 import { ConsoleLayoutPage } from './ConsoleLayoutPage';
@@ -51,12 +54,45 @@ function ListBody(): string {
   return `본문 ${state.items.length}개`;
 }
 
+/** 본문 라우트: 단가 Context와 토스트 Context를 읽고 쓴다. */
+function ToastBody(): ReactElement {
+  const prices = useWorkspacePricesContext();
+  const { show } = useToastContext();
+  return (
+    <section>
+      <h1 tabIndex={-1}>토스트 화면</h1>
+      <p>단가 {prices?.get('small') ?? '모름'}</p>
+      <button
+        type="button"
+        onClick={() =>
+          show({
+            key: 'lab1:stop',
+            tone: 'error',
+            message: 'lab1 중지에 실패했어요.',
+            action: {
+              label: '다시 시도',
+              ariaLabel: 'lab1 중지 다시 시도',
+              navigates: false,
+              run: retryRun,
+            },
+          })
+        }
+      >
+        토스트 띄우기
+      </button>
+    </section>
+  );
+}
+
+const retryRun = vi.fn();
+
 function renderLayout(path = '/') {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<ConsoleLayoutPage />}>
           <Route path="/" element={<ListBody />} />
+          <Route path="/toast" element={<ToastBody />} />
           <Route path="/usage" element={<p>사용량 본문</p>} />
         </Route>
         <Route path="/login" element={<p>로그인 화면</p>} />
@@ -315,5 +351,64 @@ describe('좁은 화면', () => {
     await userEvent.click(button);
     setWideLayout(true);
     expect(sidebar()).toHaveAttribute('data-open', 'false');
+  });
+});
+
+describe('토스트·단가', () => {
+  it('본문은 레이아웃의 단가를 받는다', async () => {
+    renderLayout('/toast');
+    await flush();
+    expect(screen.getByRole('main')).toHaveTextContent('단가 100');
+  });
+
+  it('본문이 띄운 토스트가 영역에 보이고, 다시 시도는 제목에 초점을 준 뒤 run을 부른다', async () => {
+    renderLayout('/toast');
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: '토스트 띄우기' }),
+    );
+    const region = screen.getByRole('region', { name: '알림' });
+    expect(region).toHaveTextContent('lab1 중지에 실패했어요.');
+    await userEvent.click(
+      within(region).getByRole('button', { name: 'lab1 중지 다시 시도' }),
+    );
+    expect(retryRun).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole('heading', { level: 1, name: '토스트 화면' }),
+    ).toHaveFocus();
+    expect(
+      screen.queryByRole('region', { name: '알림' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('닫기는 제목에 초점을 주고 토스트를 지운다', async () => {
+    renderLayout('/toast');
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: '토스트 띄우기' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: '알림 닫기' }));
+    expect(
+      screen.getByRole('heading', { level: 1, name: '토스트 화면' }),
+    ).toHaveFocus();
+    expect(
+      screen.queryByRole('region', { name: '알림' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('메뉴로 화면을 옮기면 토스트를 모두 지운다', async () => {
+    renderLayout('/toast');
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: '토스트 띄우기' }),
+    );
+    await userEvent.click(
+      within(sidebar()).getByRole('link', { name: '사용량' }),
+    );
+    await flush();
+    expect(screen.getByRole('main')).toHaveTextContent('사용량 본문');
+    expect(
+      screen.queryByRole('region', { name: '알림' }),
+    ).not.toBeInTheDocument();
   });
 });

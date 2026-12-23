@@ -293,10 +293,22 @@ describe('만들기', () => {
     act(() => result.current.submit());
     await flush();
     expect(options.onCreated).toHaveBeenCalledTimes(1);
+    expect(options.onCreated).toHaveBeenCalledWith('lab1');
     expect(result.current.state.submitting).toBe(false);
     unmount();
     expect(options.onResultUnknown).not.toHaveBeenCalled();
     expect(signalOfCreate(0).aborted).toBe(false);
+  });
+
+  it('onCreated에는 보낸 이름(앞뒤 공백을 지운 값)을 넘긴다', async () => {
+    createMock.mockResolvedValue(undefined);
+    const { result } = await renderReady(' lab2 ');
+    act(() => result.current.submit());
+    await flush();
+    expect(createMock).toHaveBeenCalledWith(
+      expect.objectContaining({ name: 'lab2' }),
+    );
+    expect(options.onCreated).toHaveBeenCalledWith('lab2');
   });
 
   it.each([

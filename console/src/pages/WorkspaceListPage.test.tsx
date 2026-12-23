@@ -1,16 +1,19 @@
 import { act, render, screen, within } from '@testing-library/react';
-import { useEffect } from 'react';
 import userEvent from '@testing-library/user-event';
+import { useEffect, type ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import {
   useWorkspaceList,
   type WorkspaceListHandle,
+  type WorkspaceListOptions,
 } from '../hooks/useWorkspaceList';
+import { WorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
 import {
   initialWorkspaceListState,
   type WorkspaceListState,
 } from '../lib/workspaceListReducer';
+import { createNavigationHarness } from '../test/navigationHarness';
 import type { Workspace } from '../types/workspace';
 import {
   WorkspaceCreatePage,
@@ -53,84 +56,145 @@ function ws(patch: Partial<Workspace> & { name: string }): Workspace {
   };
 }
 
-let renderResult: ReturnType<typeof render>;
+const PRICES: ReadonlyMap<string, number> = new Map([
+  ['small', 1200],
+  ['medium', 2400],
+]);
 
-function renderPage(patch: Partial<WorkspaceListState>): WorkspaceListHandle {
-  const handle: WorkspaceListHandle = {
+/** 지금 hook이 돌려줄 값과 hook이 받은 옵션. */
+let handle: WorkspaceListHandle;
+let listOptions: WorkspaceListOptions | undefined;
+let renderResult: ReturnType<typeof render>;
+let harness: ReturnType<typeof createNavigationHarness>;
+let prices: ReadonlyMap<string, number> | null = PRICES;
+
+function tree(): ReactElement {
+  const Wrapper = harness.wrapper;
+  return (
+    <Wrapper>
+      <WorkspacePricesContext value={prices}>
+        <WorkspaceListPage />
+      </WorkspacePricesContext>
+    </Wrapper>
+  );
+}
+
+/** 동작 함수는 시작했다고(true) 돌려주고, 진짜 hook처럼 `onActionStarted`를 부른다. */
+function startedAction(): (name: string) => boolean {
+  return vi.fn((name: string) => {
+    listOptions?.onActionStarted?.(name);
+    return true;
+  });
+}
+
+function renderPage(
+  patch: Partial<WorkspaceListState>,
+  { url = '/' }: { url?: string } = {},
+): WorkspaceListHandle {
+  handle = {
     state: { ...initialWorkspaceListState, ...patch },
     retry: vi.fn(),
-    dismissNotice: vi.fn(),
     reload: vi.fn(),
-    stop: vi.fn(),
-    start: vi.fn(),
-    remove: vi.fn(),
-    open: vi.fn(),
+    stop: startedAction(),
+    start: startedAction(),
+    remove: startedAction(),
+    open: startedAction(),
+    notifyCreated: vi.fn(),
   };
-  useWorkspaceListMock.mockReturnValue(handle);
-  renderResult = render(<WorkspaceListPage />);
+  useWorkspaceListMock.mockImplementation((options) => {
+    listOptions = options;
+    return handle;
+  });
+  harness = createNavigationHarness(url);
+  renderResult = render(tree());
   return handle;
 }
 
-function card(name: string): HTMLElement {
-  return screen.getByRole('article', { name });
+/** 목록을 바꿔 다시 그린다(폴링). */
+function updateState(patch: Partial<WorkspaceListState>): void {
+  handle = { ...handle, state: { ...handle.state, ...patch } };
+  renderResult.rerender(tree());
+}
+
+function row(name: string): HTMLElement {
+  const header = screen.getByRole('rowheader', {
+    name: new RegExp(`^${name}`),
+  });
+  const tr = header.closest('tr');
+  if (tr === null) throw new Error('행이 없다');
+  return tr;
+}
+function rowNames(): string[] {
+  return screen
+    .getAllByRole('rowheader')
+    .map(
+      (th) =>
+        within(th).getByText(/./, { selector: '[tabindex="-1"]' })
+          .textContent ?? '',
+    );
+}
+function title(): HTMLElement {
+  return screen.getByRole('heading', { level: 1, name: 'Workspace' });
+}
+async function openMenu(name: string): Promise<void> {
+  await userEvent.click(
+    screen.getByRole('button', { name: `${name} 동작 더 보기` }),
+  );
 }
 
 afterEach(() => {
   vi.clearAllMocks();
   createMounts = 0;
+  listOptions = undefined;
+  prices = PRICES;
 });
 
 describe('화면 상태', () => {
-  it('처음 불러오는 중', () => {
+  it('처음 불러오는 중: 검색칸·필터가 없다', () => {
     renderPage({});
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
-    ).toBeInTheDocument();
+    expect(title()).toBeInTheDocument();
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('처음 불러오기 실패: 에러 문구와 다시 시도', async () => {
-    const handle = renderPage({
-      load: 'failed',
-      loadError: ErrorCode.NETWORK_ERROR,
-    });
+  it('처음 불러오기 실패: 에러 문구와 다시 시도, 검색칸·필터가 없다', async () => {
+    renderPage({ load: 'failed', loadError: ErrorCode.NETWORK_ERROR });
     expect(screen.getByRole('alert')).toHaveTextContent(
       ErrorCode.NETWORK_ERROR.message,
     );
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     const retry = screen.getByRole('button', { name: '목록 다시 시도' });
-    expect(retry).toHaveTextContent('다시 시도');
     await userEvent.click(retry);
     expect(handle.retry).toHaveBeenCalled();
     // 버튼이 사라져도 탭 순서를 잃지 않게 제목으로 초점을 옮긴다.
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
-    ).toHaveFocus();
+    expect(title()).toHaveFocus();
   });
 
-  it('빈 목록', () => {
+  it('빈 목록: 안내만 있고 검색칸·필터·표가 없다', () => {
     renderPage({ load: 'ready', items: [] });
     expect(
       screen.getByText(
         '아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.',
       ),
     ).toBeInTheDocument();
-    // 브레드크럼(목록)만 있고 카드 목록은 없다.
-    const crumbs = screen.getByRole('navigation', { name: '위치' });
-    expect(
-      screen.queryAllByRole('list').filter((list) => !crumbs.contains(list)),
-    ).toHaveLength(0);
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 
-  it('목록: 서버 순서대로 카드를 그린다', () => {
+  it('빈 목록이어도 조건은 URL에 남는다', () => {
+    renderPage({ load: 'ready', items: [] }, { url: '/?q=lab&status=failed' });
+    expect(harness.location().path).toBe('/?q=lab&status=failed');
+  });
+
+  it('표: 서버 순서대로 행을 그린다', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab2' }), ws({ name: 'lab1' })],
     });
-    const names = screen
-      .getAllByRole('article')
-      .map((el) => el.getAttribute('aria-labelledby'))
-      .map((id) => document.getElementById(id ?? '')?.textContent);
-    expect(names).toEqual(['lab2', 'lab1']);
+    expect(
+      screen.getByRole('table', { name: 'workspace 목록' }),
+    ).toBeInTheDocument();
+    expect(rowNames()).toEqual(['lab2', 'lab1']);
   });
 
   it('페이지 머리: 브레드크럼 "Workspace"와 제목, 화면 영역은 제목으로 이름 붙는다', () => {
@@ -139,239 +203,409 @@ describe('화면 상태', () => {
       'Workspace',
     );
     expect(screen.getByRole('region', { name: 'Workspace' })).toContainElement(
-      screen.getByRole('heading', { level: 1 }),
+      title(),
     );
   });
 
   // 목록 화면을 떠나 있는 동안 마지막 폴링이 실패했으면, 돌아왔을 때(처음 렌더)부터 안내가 보인다
   // (025 SPEC "갱신 실패 안내는 폴링 상태다").
-  it('갱신 실패: 마지막 목록과 안내를 함께 보인다', () => {
+  it('갱신 실패: 마지막 목록과 안내를 함께 보이고 닫기 버튼은 없다', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1' })],
       refreshFailed: true,
     });
-    expect(card('lab1')).toBeInTheDocument();
-    const statuses = screen.getAllByRole('status');
+    expect(row('lab1')).toBeInTheDocument();
     expect(
-      statuses.some((el) =>
-        el.textContent?.includes(ErrorCode.WORKSPACE_REFRESH_FAILED.message),
-      ),
+      screen
+        .getAllByRole('status')
+        .some((el) =>
+          el.textContent?.includes(ErrorCode.WORKSPACE_REFRESH_FAILED.message),
+        ),
     ).toBe(true);
+    expect(
+      screen.queryByRole('button', { name: '알림 닫기' }),
+    ).not.toBeInTheDocument();
   });
 
-  it('안내가 없어도 status 영역은 있다(문구만 바뀐다)', () => {
+  it('동작 결과 알림 줄은 없다(토스트로 보인다). 갱신 실패 영역만 늘 있다', () => {
     renderPage({ load: 'ready', items: [] });
     const statuses = screen.getAllByRole('status');
-    expect(statuses).toHaveLength(2);
-    for (const el of statuses) expect(el).toBeEmptyDOMElement();
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toBeEmptyDOMElement();
   });
 });
 
-describe('카드', () => {
-  it('이름·크기·배지·만든 시각', () => {
+describe('행', () => {
+  it('이름·상태·크기·요금·만든 시각', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', size: 'medium' })],
     });
-    const el = card('lab1');
-    expect(within(el).getByText('medium')).toBeInTheDocument();
-    expect(within(el).getByText('실행 중')).toBeInTheDocument();
-    expect(within(el).getByText('2026-12-17 09:05')).toBeInTheDocument();
+    const cells = within(row('lab1')).getAllByRole('cell');
+    expect(cells.slice(0, 4).map((cell) => cell.textContent)).toEqual([
+      '실행 중',
+      'medium',
+      '시간당 2,400원',
+      '2026-12-17 09:05',
+    ]);
   });
 
-  it('실패면 배지와 사유 문구', () => {
+  it('실패면 배지와 이름 아래 사유 문구, 요금은 과금 없음', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
     });
-    const el = card('lab1');
+    const el = row('lab1');
     expect(within(el).getByText('실패')).toBeInTheDocument();
+    expect(within(el).getByRole('rowheader')).toHaveTextContent(
+      /노트북이 계속 종료되고 있어요/,
+    );
+    expect(within(el).getByText('과금 없음')).toBeInTheDocument();
+  });
+
+  it('요금: 준비 중은 단가와 "준비되면 과금", 중지는 파일 보존', () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({ name: 'lab1', status: 'pending' }),
+        ws({ name: 'lab2', status: 'stopped', desiredState: 'stopped' }),
+      ],
+    });
+    expect(within(row('lab1')).getByText(/준비되면 과금/)).toBeInTheDocument();
+    expect(within(row('lab1')).getByText(/시간당 1,200원/)).toBeInTheDocument();
     expect(
-      within(el).getByText(
-        '노트북이 계속 종료되고 있어요. 중지했다가 다시 시작해 보세요.',
-      ),
+      within(row('lab2')).getByText('과금 없음 · 파일 보존'),
     ).toBeInTheDocument();
   });
 
-  it('실패가 아니면 사유를 보이지 않는다', () => {
-    renderPage({
-      load: 'ready',
-      items: [ws({ name: 'lab1', reason: 'crash_loop' })],
-    });
-    expect(
-      within(card('lab1')).queryByText(/노트북이 계속 종료/),
-    ).not.toBeInTheDocument();
-  });
-
-  it('실행 중: 버튼 이름에 workspace 이름이 들어가고 열기는 새 탭을 알린다', () => {
+  it('단가를 모르면 요금 칸만 비운다', () => {
+    prices = null;
     renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    const el = card('lab1');
-    expect(
-      within(el).getByRole('button', { name: 'lab1 열기, 새 탭' }),
-    ).toBeEnabled();
-    expect(within(el).getByRole('button', { name: 'lab1 중지' })).toBeEnabled();
-    expect(within(el).getByRole('button', { name: 'lab1 삭제' })).toBeEnabled();
-    expect(
-      within(el).queryByRole('button', { name: 'lab1 시작' }),
-    ).not.toBeInTheDocument();
+    expect(within(row('lab1')).getAllByRole('cell')[2]).toHaveTextContent('—');
   });
 
-  it('중지됨: 시작이 보이고 열기는 꺼진다', () => {
+  it('실행 중: 열기가 주 버튼, 메뉴에 중지·삭제', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    expect(
+      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+    ).toBeEnabled();
+    await openMenu('lab1');
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['중지', '삭제']);
+  });
+
+  it('중지됨: 시작이 주 버튼, 메뉴에 삭제만', async () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'stopped', desiredState: 'stopped' })],
     });
-    const el = card('lab1');
-    expect(within(el).getByText('중지됨')).toBeInTheDocument();
-    expect(within(el).getByRole('button', { name: 'lab1 시작' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'lab1 시작' })).toBeEnabled();
     expect(
-      within(el).getByRole('button', { name: 'lab1 열기, 새 탭' }),
-    ).toBeDisabled();
+      screen.queryByRole('button', { name: /lab1 열기/ }),
+    ).not.toBeInTheDocument();
+    await openMenu('lab1');
+    expect(
+      screen.getAllByRole('menuitem').map((item) => item.textContent),
+    ).toEqual(['삭제']);
   });
 
-  it('처리 중인 항목만 버튼이 모두 꺼진다', () => {
+  it('처리 중인 항목만 주 버튼·메뉴 항목이 꺼진다', async () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
       busy: ['lab1'],
     });
-    for (const button of within(card('lab1')).getAllByRole('button')) {
-      expect(button).toBeDisabled();
-    }
-    for (const button of within(card('lab2')).getAllByRole('button')) {
-      expect(button).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByRole('button', { name: 'lab2 열기, 새 탭' }),
+    ).toBeEnabled();
+    await openMenu('lab1');
+    for (const item of screen.getAllByRole('menuitem')) {
+      expect(item).toHaveAttribute('aria-disabled', 'true');
     }
   });
 
-  it('모르는 상태는 알 수 없음이고 버튼이 모두 꺼진다', () => {
+  it('누르면 그 이름으로 hook에 올린다', async () => {
     renderPage({
-      load: 'ready',
-      items: [ws({ name: 'lab1', status: 'unknown' })],
-    });
-    const el = card('lab1');
-    expect(within(el).getByText('알 수 없음')).toBeInTheDocument();
-    for (const button of within(el).getAllByRole('button')) {
-      expect(button).toBeDisabled();
-    }
-  });
-
-  it('버튼을 누르면 그 이름으로 hook에 올린다', async () => {
-    const handle = renderPage({
       load: 'ready',
       items: [
         ws({ name: 'lab1' }),
         ws({ name: 'lab2', status: 'stopped', desiredState: 'stopped' }),
       ],
     });
-    const user = userEvent.setup();
-    await user.click(screen.getByRole('button', { name: 'lab1 열기, 새 탭' }));
-    await user.click(screen.getByRole('button', { name: 'lab1 중지' }));
-    await user.click(screen.getByRole('button', { name: 'lab2 시작' }));
-    await user.click(screen.getByRole('button', { name: 'lab2 삭제' }));
+    await userEvent.click(
+      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+    );
+    await openMenu('lab1');
+    await userEvent.click(screen.getByRole('menuitem', { name: 'lab1 중지' }));
+    await userEvent.click(screen.getByRole('button', { name: 'lab2 시작' }));
     expect(handle.open).toHaveBeenCalledWith('lab1');
     expect(handle.stop).toHaveBeenCalledWith('lab1');
     expect(handle.start).toHaveBeenCalledWith('lab2');
-    expect(handle.remove).toHaveBeenCalledWith('lab2');
+  });
+});
+
+describe('검색·필터', () => {
+  const items = [
+    ws({ name: 'Lab-A' }),
+    ws({ name: 'b-lab' }),
+    ws({ name: 'other', status: 'failed' }),
+  ];
+
+  it('URL 조건으로 거르고, "N개 중 M개"를 보인다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?q=LAB' });
+    expect(
+      screen.getByRole('searchbox', { name: '이름으로 검색' }),
+    ).toHaveValue('LAB');
+    expect(rowNames()).toEqual(['Lab-A', 'b-lab']);
+    expect(screen.getByText('3개 중 2개')).toBeInTheDocument();
+  });
+
+  it('기본 조건이면 개수를 보이지 않는다', () => {
+    renderPage({ load: 'ready', items });
+    expect(screen.queryByText(/개 중/)).not.toBeInTheDocument();
+  });
+
+  it('입력·필터를 고르면 바로 거르고 URL을 replace로 고친다', async () => {
+    renderPage({ load: 'ready', items }, { url: '/usage' });
+    act(() => harness.go('/'));
+    await userEvent.type(screen.getByRole('searchbox'), 'lab');
+    expect(rowNames()).toEqual(['Lab-A', 'b-lab']);
+    await userEvent.selectOptions(
+      screen.getByRole('combobox', { name: '상태' }),
+      '실패',
+    );
+    expect(screen.queryAllByRole('rowheader')).toHaveLength(0);
+    expect(harness.location().path).toBe('/?q=lab&status=failed');
+    // 글자마다 방문 기록이 쌓이지 않았다: 한 번 뒤로 가면 이전 화면이다.
+    act(() => harness.go(-1));
+    expect(harness.location().path).toBe('/usage');
+  });
+
+  it('거른 결과 없음: 안내와 조건 지우기(초점은 검색칸으로)', async () => {
+    renderPage({ load: 'ready', items }, { url: '/?q=zzz&status=running' });
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(
+      screen.getByText('조건에 맞는 workspace가 없어요.'),
+    ).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: '조건 지우기' }));
+    expect(harness.location().path).toBe('/');
+    expect(rowNames()).toEqual(['Lab-A', 'b-lab', 'other']);
+    expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('틀린 status는 URL에서 지우고 전체로 보인다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?status=bogus' });
+    expect(harness.location().path).toBe('/');
+    expect(screen.getByRole('combobox', { name: '상태' })).toHaveValue('all');
+  });
+});
+
+describe('삭제 모달', () => {
+  async function openDelete(name = 'lab1'): Promise<void> {
+    await openMenu(name);
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: `${name} 삭제` }),
+    );
+  }
+  function dialog(): HTMLElement {
+    return screen.getByRole('dialog', { name: 'workspace 삭제' });
+  }
+
+  it('메뉴의 삭제는 모달만 연다(요청 없음). 이름·크기를 보이고 입력칸에 초점', async () => {
+    renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1', size: 'medium' })],
+    });
+    await openDelete();
+    expect(handle.remove).not.toHaveBeenCalled();
+    expect(within(dialog()).getByText('medium')).toBeInTheDocument();
+    expect(within(dialog()).getByRole('textbox')).toHaveFocus();
+  });
+
+  it('이름을 입력하고 삭제: 모달을 닫고 요청, 초점은 모달이 닫힌 뒤 그 행 이름 칸', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    // 브라우저는 모달이 열린 동안 바깥(inert)에 초점을 줄 수 없다. jsdom은 그렇지 않으므로
+    // onActionStarted를 부르지 않는 remove로 닫힌 뒤의 초점 옮김만 본다.
+    handle.remove = vi.fn(() => true);
+    updateState({});
+    await openDelete();
+    await userEvent.type(within(dialog()).getByRole('textbox'), 'lab1{Enter}');
+    expect(handle.remove).toHaveBeenCalledWith('lab1');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(within(row('lab1')).getByText('lab1')).toHaveFocus();
+  });
+
+  it('취소: 요청 없이 닫고 `⋯` 버튼으로 초점', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    await openDelete();
+    await userEvent.click(
+      within(dialog()).getByRole('button', { name: '취소' }),
+    );
+    expect(handle.remove).not.toHaveBeenCalled();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'lab1 동작 더 보기' }),
+    ).toHaveFocus();
+  });
+
+  it('삭제가 시작되지 않으면 `⋯` 버튼으로 초점', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    handle.remove = vi.fn(() => false);
+    updateState({});
+    await openDelete();
+    await userEvent.type(within(dialog()).getByRole('textbox'), 'lab1{Enter}');
+    expect(handle.remove).toHaveBeenCalledWith('lab1');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'lab1 동작 더 보기' }),
+    ).toHaveFocus();
+  });
+
+  it('취소할 때 그 행이 필터에서 빠져 있으면 목록 제목으로 초점', async () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })] },
+      { url: '/?status=running' },
+    );
+    await openDelete();
+    updateState({
+      items: [ws({ name: 'lab1', status: 'failed' }), ws({ name: 'lab2' })],
+    });
+    await userEvent.click(
+      within(dialog()).getByRole('button', { name: '취소' }),
+    );
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(title()).toHaveFocus();
+  });
+
+  it('열린 동안 삭제가 꺼지면(처리 중) 삭제 버튼을 끄고 안내한다', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    await openDelete();
+    await userEvent.type(within(dialog()).getByRole('textbox'), 'lab1');
+    updateState({ busy: ['lab1'] });
+    expect(
+      within(dialog()).getByRole('button', { name: 'lab1 삭제' }),
+    ).toBeDisabled();
+    expect(
+      within(dialog()).getByText('지금은 삭제할 수 없는 상태예요.'),
+    ).toBeInTheDocument();
+  });
+
+  it('열린 동안 항목이 사라지면 닫고 목록 제목으로 초점', async () => {
+    renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
+    });
+    await openDelete();
+    updateState({ items: [ws({ name: 'lab2' })] });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(title()).toHaveFocus();
+  });
+
+  it('다시 열면 입력이 비어 있다', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    await openDelete();
+    await userEvent.type(within(dialog()).getByRole('textbox'), 'lab');
+    await userEvent.click(
+      within(dialog()).getByRole('button', { name: '취소' }),
+    );
+    await openDelete();
+    expect(within(dialog()).getByRole('textbox')).toHaveValue('');
   });
 });
 
 describe('초점', () => {
-  it('동작이 시작되면 꺼질 버튼 대신 카드 제목으로 초점을 옮긴다', async () => {
-    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    vi.mocked(handle.stop).mockReturnValue(true);
-    await userEvent.click(screen.getByRole('button', { name: 'lab1 중지' }));
-    expect(
-      screen.getByRole('heading', { level: 2, name: 'lab1' }),
-    ).toHaveFocus();
+  it('동작이 시작되면 꺼질 버튼 대신 그 행의 이름 칸으로 옮긴다', async () => {
+    renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1', status: 'stopped', desiredState: 'stopped' })],
+    });
+    await userEvent.click(screen.getByRole('button', { name: 'lab1 시작' }));
+    expect(within(row('lab1')).getByText('lab1')).toHaveFocus();
   });
 
-  it('동작이 시작되지 않으면(삭제 취소 등) 초점을 그대로 둔다', async () => {
-    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    vi.mocked(handle.remove).mockReturnValue(false);
-    const button = screen.getByRole('button', { name: 'lab1 삭제' });
+  it('다시 시도처럼 화면 밖에서 시작된 동작도 그 행으로 옮긴다', () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    title().focus();
+    act(() => listOptions?.onActionStarted?.('lab1'));
+    expect(within(row('lab1')).getByText('lab1')).toHaveFocus();
+  });
+
+  it('그 행이 표에 없으면(필터에서 빠짐) 초점을 그대로 둔다', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'lab1' }), ws({ name: 'x' })] },
+      { url: '/?q=x' },
+    );
+    title().focus();
+    act(() => listOptions?.onActionStarted?.('lab1'));
+    expect(title()).toHaveFocus();
+  });
+
+  it('동작이 시작되지 않으면(팝업 차단 등) 초점을 그대로 둔다', async () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    handle.open = vi.fn(() => false);
+    updateState({});
+    const button = screen.getByRole('button', { name: 'lab1 열기, 새 탭' });
     await userEvent.click(button);
     expect(button).toHaveFocus();
   });
 
-  it('초점이 있던 카드가 사라지면 목록 제목으로 옮긴다', () => {
-    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    screen.getByRole('heading', { level: 2, name: 'lab1' }).focus();
-    useWorkspaceListMock.mockReturnValue({
-      ...handle,
-      state: { ...handle.state, items: [] },
+  it('초점이 있던 행이 사라지면 목록 제목으로 옮긴다', () => {
+    renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
     });
-    renderResult.rerender(<WorkspaceListPage />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
-    ).toHaveFocus();
+    within(row('lab1')).getByText('lab1').focus();
+    updateState({ items: [ws({ name: 'lab2' })] });
+    expect(title()).toHaveFocus();
   });
 
-  it('초점이 카드에 들어간 적 없이 body에 있으면 카드가 사라져도 옮기지 않는다', () => {
-    const handle = renderPage({
+  it('초점이 있던 행이 필터에서 빠져도 목록 제목으로 옮긴다', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })] },
+      { url: '/?status=running' },
+    );
+    within(row('lab1')).getByText('lab1').focus();
+    updateState({
+      items: [ws({ name: 'lab1', status: 'failed' }), ws({ name: 'lab2' })],
+    });
+    expect(title()).toHaveFocus();
+  });
+
+  it('초점이 행에 들어간 적 없이 body에 있으면 행이 사라져도 옮기지 않는다', () => {
+    renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
     });
     expect(document.activeElement).toBe(document.body);
-    useWorkspaceListMock.mockReturnValue({
-      ...handle,
-      state: { ...handle.state, items: [ws({ name: 'lab2' })] },
-    });
-    renderResult.rerender(<WorkspaceListPage />);
+    updateState({ items: [ws({ name: 'lab2' })] });
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('카드에 있던 초점이 빈 곳으로 빠져나간 뒤에는 카드가 사라져도 옮기지 않는다', () => {
-    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    const heading = screen.getByRole('heading', { level: 2, name: 'lab1' });
-    heading.focus();
-    heading.blur();
+  it('행에 있던 초점이 빈 곳으로 빠져나간 뒤에는 행이 사라져도 옮기지 않는다', () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    const name = within(row('lab1')).getByText('lab1');
+    name.focus();
+    name.blur();
     expect(document.activeElement).toBe(document.body);
-    useWorkspaceListMock.mockReturnValue({
-      ...handle,
-      state: { ...handle.state, items: [] },
-    });
-    renderResult.rerender(<WorkspaceListPage />);
+    updateState({ items: [] });
     expect(document.activeElement).toBe(document.body);
   });
 
-  it('초점이 다른 곳에 있으면 카드가 사라져도 옮기지 않는다', () => {
-    const handle = renderPage({
+  it('초점이 다른 행에 있으면 행이 사라져도 옮기지 않는다', () => {
+    renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
     });
-    const other = screen.getByRole('button', { name: 'lab2 중지' });
+    const other = screen.getByRole('button', { name: 'lab2 열기, 새 탭' });
+    within(row('lab1')).getByText('lab1').focus();
     other.focus();
-    useWorkspaceListMock.mockReturnValue({
-      ...handle,
-      state: { ...handle.state, items: [ws({ name: 'lab2' })] },
-    });
-    renderResult.rerender(<WorkspaceListPage />);
+    updateState({ items: [ws({ name: 'lab2' })] });
     expect(other).toHaveFocus();
-  });
-});
-
-describe('알림', () => {
-  it('동작 알림을 보이고 닫기를 누르면 hook에 올린다', async () => {
-    const handle = renderPage({
-      load: 'ready',
-      items: [],
-      notice: ErrorCode.POPUP_BLOCKED,
-    });
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((el) => el.textContent === ErrorCode.POPUP_BLOCKED.message),
-    ).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: '알림 닫기' }));
-    expect(handle.dismissNotice).toHaveBeenCalled();
-  });
-
-  it('갱신 실패 안내에는 닫기 버튼이 없다', () => {
-    renderPage({ load: 'ready', items: [], refreshFailed: true });
-    expect(
-      screen.queryByRole('button', { name: '알림 닫기' }),
-    ).not.toBeInTheDocument();
   });
 });
 
@@ -406,18 +640,19 @@ describe('만들기', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument();
   });
 
-  it('만들기 성공: 닫고 목록을 다시 읽고, 만들기 버튼에 초점', async () => {
-    const handle = renderPage({ load: 'ready', items: [] });
+  it('만들기 성공: 닫고 목록을 다시 읽고, 만든 이름으로 토스트, 만들기 버튼에 초점', async () => {
+    renderPage({ load: 'ready', items: [] });
     await userEvent.click(createButton());
     createButton().blur();
-    act(() => createProps().onCreated());
+    act(() => createProps().onCreated('lab1'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(handle.reload).toHaveBeenCalledTimes(1);
+    expect(handle.notifyCreated).toHaveBeenCalledWith('lab1');
     expect(createButton()).toHaveFocus();
   });
 
   it('닫기: 목록을 다시 읽지 않고 만들기 버튼에 초점. 두 번 불려도 같다', async () => {
-    const handle = renderPage({ load: 'ready', items: [] });
+    renderPage({ load: 'ready', items: [] });
     await userEvent.click(createButton());
     createButton().blur();
     act(() => {
@@ -426,11 +661,12 @@ describe('만들기', () => {
     });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(handle.reload).not.toHaveBeenCalled();
+    expect(handle.notifyCreated).not.toHaveBeenCalled();
     expect(createButton()).toHaveFocus();
   });
 
   it('결과 모름: 대화상자는 열어 둔 채 목록을 다시 읽는다', async () => {
-    const handle = renderPage({ load: 'ready', items: [] });
+    renderPage({ load: 'ready', items: [] });
     await userEvent.click(createButton());
     act(() => createProps().onResultUnknown());
     expect(screen.getByRole('dialog')).toBeInTheDocument();

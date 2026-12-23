@@ -27,6 +27,16 @@
   font-size: var(--text-sm);
 }
 
+/* 아이콘 하나(예: `⋯` 메뉴)를 담는 정사각 버튼. 이름은 aria-label로 준다. */
+.iconSm {
+  min-width: 30px;
+  min-height: 30px;
+  padding: 0;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
 .block {
   width: 100%;
 }
