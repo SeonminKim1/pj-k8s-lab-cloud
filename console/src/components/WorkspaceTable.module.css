@@ -21,20 +21,3 @@
   font-weight: 400;
   line-height: 1.4;
 }
-
-.muted {
-  color: var(--color-text-sub);
-}
-
-.sub {
-  display: block;
-  color: var(--color-text-sub);
-  font-size: var(--text-xs);
-}
-
-.actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-1);
-}

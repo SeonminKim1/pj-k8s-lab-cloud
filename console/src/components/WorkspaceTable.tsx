@@ -1,9 +1,8 @@
 import { memo, useCallback, type ReactElement } from 'react';
-import { formatPricePerHour } from '../lib/workspaceSizeFormat';
-import type { PriceCell, WorkspaceTableRow } from '../types/workspace';
-import { ActionMenu, type ActionMenuItem } from './ActionMenu';
-import { Button } from './Button';
+import type { WorkspaceTableRow } from '../types/workspace';
+import { PriceText } from './PriceText';
 import { StatusBadge } from './StatusBadge';
+import { WorkspaceActions } from './WorkspaceActions';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
 
@@ -21,27 +20,6 @@ export type WorkspaceTableProps = {
   registerName: (name: string, element: HTMLElement | null) => void;
   registerMenu: (name: string, element: HTMLButtonElement | null) => void;
 };
-
-/** 요금 칸(SPEC "요금 칸"). */
-function PriceText({ price }: { price: PriceCell }): ReactElement {
-  switch (price.kind) {
-    case 'none':
-      return <span className={styles.muted}>—</span>;
-    case 'free':
-      return <span className={styles.muted}>과금 없음</span>;
-    case 'freeKeepFiles':
-      return <span className={styles.muted}>과금 없음 · 파일 보존</span>;
-    case 'perHour':
-      return <span>{formatPricePerHour(price.price)}</span>;
-    case 'perHourPending':
-      return (
-        <span>
-          {formatPricePerHour(price.price)}
-          <span className={styles.sub}>준비되면 과금</span>
-        </span>
-      );
-  }
-}
 
 type WorkspaceTableRowViewProps = Omit<WorkspaceTableProps, 'rows'> & {
   row: WorkspaceTableRow;
@@ -69,25 +47,6 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
     (element: HTMLButtonElement | null) => registerMenu(name, element),
     [name, registerMenu],
   );
-  const primary = actions.primary;
-  const menuItems: ActionMenuItem[] = actions.menu.map((item) =>
-    item.action === 'stop'
-      ? {
-          key: 'stop',
-          label: '중지',
-          ariaLabel: `${name} 중지`,
-          disabled: item.availability !== 'enabled',
-          onSelect: () => onStop(name),
-        }
-      : {
-          key: 'delete',
-          label: '삭제',
-          ariaLabel: `${name} 삭제`,
-          disabled: item.availability !== 'enabled',
-          danger: true,
-          onSelect: () => onDeleteRequest(name),
-        },
-  );
   return (
     // 초점 규칙(화면 hook)이 초점이 든 행을 이 값으로 찾는다.
     <tr data-row-name={name}>
@@ -110,34 +69,15 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       </td>
       <td className={table.number}>{row.createdAtText}</td>
       <td>
-        <div className={styles.actions}>
-          {primary.action === 'open' ? (
-            <Button
-              variant="primary"
-              size="sm"
-              aria-label={`${name} 열기, 새 탭`}
-              disabled={primary.availability !== 'enabled'}
-              onClick={() => onOpen(name)}
-            >
-              열기
-            </Button>
-          ) : (
-            <Button
-              variant="secondary"
-              size="sm"
-              aria-label={`${name} 시작`}
-              disabled={primary.availability !== 'enabled'}
-              onClick={() => onStart(name)}
-            >
-              시작
-            </Button>
-          )}
-          <ActionMenu
-            label={`${name} 동작 더 보기`}
-            items={menuItems}
-            buttonRef={menuRef}
-          />
-        </div>
+        <WorkspaceActions
+          name={name}
+          actions={actions}
+          onOpen={onOpen}
+          onStart={onStart}
+          onStop={onStop}
+          onDeleteRequest={onDeleteRequest}
+          menuButtonRef={menuRef}
+        />
       </td>
     </tr>
   );
