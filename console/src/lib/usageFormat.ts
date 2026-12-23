@@ -1,4 +1,4 @@
-import type { UsageDay, UsageReport } from '../types/usage';
+import type { UsageDay, UsageMonth, UsageReport } from '../types/usage';
 
 const AMOUNT_PATTERN = /^([0-9]+)\.([0-9]{2})$/;
 const DATE_PATTERN = /^[0-9]{4}-([0-9]{2})-([0-9]{2})$/;
@@ -40,6 +40,14 @@ export function formatDuration(usageMs: number): string {
   if (hours === 0) return `${rest}분`;
   const hoursText = `${integerFormat.format(hours)}시간`;
   return rest === 0 ? hoursText : `${hoursText} ${rest}분`;
+}
+
+/**
+ * 상단바 금액 앞의 달 표시("12월 사용"). "이번 달"이라고 쓰지 않는다: 달은 UTC라 한국 시간
+ * 1일 0~9시에는 서버의 지금 달이 지난달이다(SPEC "상단바 이번 달 금액").
+ */
+export function formatMonthUsageLabel(month: UsageMonth): string {
+  return `${month.month}월 사용`;
 }
 
 /** `YYYY-MM-DD`를 "12월 2일"로 보인다. */

@@ -24,6 +24,16 @@ export type Workspace = {
   createdAt: Date;
 };
 
+/** 사이드바 요약 패널의 값(`summarizeWorkspaces`). */
+export type WorkspaceSummary = {
+  /** 목록의 항목 수(정리 중·알 수 없음 포함). */
+  total: number;
+  /** 서버 `status`가 `running`인 항목 수(화면의 "중지 중" 포함). */
+  running: number;
+  /** 실행 중인 항목의 시간당 단가 합(정수 원). 단가를 모르는 것이 하나라도 있으면 null. */
+  pricePerHour: number | null;
+};
+
 /** 상세 응답. 토큰은 열기 흐름의 지역 변수로만 다루고 상태·저장소에 두지 않는다. */
 export type WorkspaceDetail = Workspace & {
   token: string | null;
