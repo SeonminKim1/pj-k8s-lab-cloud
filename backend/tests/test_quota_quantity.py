@@ -33,9 +33,20 @@ def test_to_count(quantity: str, expected: int) -> None:
     assert to_count(quantity) == expected
 
 
-# 해석할 수 없거나 무한대·NaN·음수면 None("Quota 미준비"로 본다). 예외로 500을 내지 않는다.
-@pytest.mark.parametrize("quantity", ["", "abc", "inf", "NaN", "-1", "-500m"])
+# 해석할 수 없거나 무한대·NaN·음수·JavaScript 안전 정수(2^53 - 1) 초과면 None("Quota 미준비"로 본다).
+# 예외로 500을 내지 않는다(지수가 큰 값은 Decimal Overflow를 던진다).
+@pytest.mark.parametrize(
+    "quantity",
+    ["", "abc", "inf", "NaN", "-1", "-500m", "1e999999", "9007199254740992", "10Pi"],
+)
 def test_invalid_is_none(quantity: str) -> None:
     assert to_millicores(quantity) is None
     assert to_memory_bytes(quantity) is None
     assert to_count(quantity) is None
+
+
+# 상한 경계: 2^53 - 1은 그대로 준다(CPU는 밀리코어로 바꾼 뒤의 값으로 본다).
+def test_max_safe_int() -> None:
+    assert to_count("9007199254740991") == 9007199254740991
+    assert to_millicores("9007199254740991m") == 9007199254740991
+    assert to_millicores("9007199254740992m") is None

@@ -12,9 +12,11 @@
 
 - ✔ T6 완료 — `docs/getting-started.md` API 표, `backend/CLAUDE.md` 고유 모듈, `docs/roadmap.md`(api-quota 완료, ui-quota 남음), `docs/design-notes.md` 30장과 한눈에 보기 한 줄. OpenAPI 응답 키 200·400·401·500, 400 example은 `tenant_not_ready`
 - ■ 모든 작업 완료 — 다음: `/code-review`
+- ✔ T7 완료 — `/code-review` 지적 5건 반영. `Ready` 뒤 403을 500에서 400 준비 중 + 경고 로그로 바꿈(유저 결정, SPEC 수정). 수량 Overflow·2^53 - 1 초과를 None으로. 권한 테스트가 `resourceNames` 규칙을 세지 않게. operator.yaml 주석. 단위 테스트 1080개 통과
 
 ## spec과 달라진 점
-- 없음
+- 코드 리뷰 뒤 `Ready` 뒤 Quota 조회 403을 500에서 `TENANT_NOT_READY`(400)와 경고 로그로 바꿨다. 정상 흐름에서도 세 경우(네임스페이스 삭제 뒤 낡은 `Ready`, RBAC 캐시 지연, 배포 직후 기존 유저)에 생기기 때문이다. `spec.md` 에러 케이스와 `docs/design-notes.md` 30.2를 함께 고쳤다
+- 수량 상한(2^53 - 1)을 더했다. 넘으면 해석할 수 없는 값으로 본다(`spec.md` "값 바꾸기")
 
 ## plan과 달라진 점
 - `schemas/error_response.py`에 `TENANT_NOT_READY_400`을 더했다. 이 API의 400은 준비 중 하나뿐이라, 공용 `ERROR_400`의 example(이메일 형식)이 `/docs`에 보이면 틀린 안내가 된다(`LOGIN_ERROR_401`과 같은 방식)

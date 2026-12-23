@@ -62,3 +62,8 @@ SPEC: `docs/028-api-quota/spec.md`. API 쪽은 기존 읽기 API(사용량, 토�
 - **권한 상승 검사**: operator가 새 RoleBinding을 `bind` 없이 만들 수 있다는 SPEC 판단은 클러스터 테스트(`test_operator_tenant.py`가 `Ready`가 되는지, operator 로그에 권한 거절이 없는지)로 확인한다.
 - **기존 유저**: 배포 직후 operator 반영 전에는 500이다. 배포 확인 때 operator 재시작 뒤 기존 계정으로 한 번 불러 본다.
 - **사용량 늦음**: Quota 컨트롤러가 `used`를 다시 세기 전에는 이전 값이다. 클러스터 테스트는 값이 맞을 때까지 기다린다(고정 sleep 금지).
+
+## 변경: 2026-12-24 코드 리뷰 반영
+- `quota_service.py`: `Ready` 뒤 Quota 조회 403을 `TENANT_NOT_READY`와 경고 로그로 바꾼다(SPEC 에러 케이스 변경, 유저 결정). 그 밖의 거절·일시적 오류는 그대로 500. 그래서 위 "리스크"의 "기존 유저: 배포 직후 500"은 이제 "준비 중"이다.
+- `quota_quantity.py`: Decimal `ArithmeticError`(Overflow)도 None, 2^53 - 1 초과도 None.
+- `tests/test_deploy_manifests.py`: `resourceNames`로 좁힌 operator 규칙은 동사 계산에서 뺀다. `deploy/rbac/operator.yaml`: `resourcequotas` 규칙에 Quota 읽기 RoleBinding이 기대고 있다는 주석.

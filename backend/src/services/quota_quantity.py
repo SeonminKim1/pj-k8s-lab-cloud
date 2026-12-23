@@ -9,16 +9,19 @@ from decimal import ROUND_CEILING, Decimal
 from kubernetes.utils import parse_quantity
 
 _MILLI_PER_CORE = 1000
+# 응답 정수의 상한. 콘솔(JavaScript Number)이 정확히 다루는 가장 큰 정수다. 넘으면 해석할 수 없는 값으로 본다.
+_MAX_SAFE_INT = 2**53 - 1
 
 
 def _to_int(quantity: str, *, scale: int) -> int | None:
-    """수량에 scale을 곱해 올림한 0 이상의 정수. 해석할 수 없거나 무한대·NaN·음수면 None."""
+    """수량에 scale을 곱해 올림한 0 이상의 정수. 해석할 수 없거나 무한대·NaN·음수·상한 초과면 None."""
     try:
         value: Decimal = parse_quantity(quantity) * scale
-    except ValueError:
+    except (ValueError, ArithmeticError):
+        # ArithmeticError: 지수가 큰 값(`1e999999`)은 Decimal 기본 문맥에서 Overflow를 던진다.
         return None
     # `parse_quantity`는 `inf`·`NaN`·음수도 받는다. NaN 비교는 예외 없이 False라 is_finite를 먼저 본다.
-    if not value.is_finite() or value < 0:
+    if not value.is_finite() or value < 0 or value > _MAX_SAFE_INT:
         return None
     return int(value.to_integral_value(rounding=ROUND_CEILING))
 

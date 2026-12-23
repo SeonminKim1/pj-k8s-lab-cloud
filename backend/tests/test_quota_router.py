@@ -22,7 +22,7 @@ from src.models.k8s_names import namespace_for
 from src.repository.user_repository import UserRepository
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 from src.schemas.quota_response import QUOTA_EXAMPLE
-from src.services.k8s_service import K8sRejectedError, QuotaState
+from src.services.k8s_service import K8sRejectedError, K8sTransientError, QuotaState
 from src.services.user_service import UserService
 from tests.fakes import (
     FakeClock,
@@ -126,13 +126,22 @@ def test_unauthenticated_is_401(api: _App, headers: dict[str, str]) -> None:
     _assert_error(api.client.get(_QUOTA, headers=headers), 401, "auth_invalid_token")
 
 
-# Ready 뒤의 403(RoleBinding 없음)은 전역 핸들러가 500으로 바꾼다(준비 중으로 숨기지 않는다).
-def test_forbidden_is_500(api: _App) -> None:
+# Ready 뒤의 403(RoleBinding 없음)은 400 준비 중이다(콘솔이 다시 부른다).
+def test_forbidden_after_ready_is_400(api: _App) -> None:
     headers = api.login()
     api.ready()
     api.quotas.error = K8sRejectedError(
         status=403, kind="ResourceQuota", name="user-quota", message="forbidden"
     )
+
+    _assert_error(api.client.get(_QUOTA, headers=headers), 400, "tenant_not_ready")
+
+
+# 클러스터 연결 실패 등은 전역 핸들러가 500으로 바꾼다.
+def test_transient_error_is_500(api: _App) -> None:
+    headers = api.login()
+    api.ready()
+    api.quotas.error = K8sTransientError("ResourceQuota user-quota 요청 실패(503)")
     client = TestClient(app, raise_server_exceptions=False)
 
     response = client.get(_QUOTA, headers=headers)

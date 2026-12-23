@@ -191,12 +191,30 @@ async def test_quota_value_invalid(
     await _not_ready(service)
 
 
-# Ready 뒤의 403(RoleBinding 없음)과 일시적 오류는 바꾸지 않고 올린다(전역 핸들러가 500).
+# Ready 뒤의 403(RoleBinding이 아직 없거나 네임스페이스와 함께 사라짐)은 준비 중으로 답하고 경고 로그를 남긴다
+# (SPEC 에러 케이스, 권한 설정 실수는 로그와 클러스터 테스트가 잡는다).
+async def test_forbidden_after_ready_is_not_ready(
+    service: QuotaService,
+    quotas: FakeQuotaService,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    quotas.error = K8sRejectedError(
+        status=403, kind="ResourceQuota", name="user-quota", message="forbidden"
+    )
+
+    await _not_ready(service)
+
+    [record] = [r for r in caplog.records if r.name == "src.services.quota_service"]
+    assert record.levelname == "WARNING"
+    assert _NS in record.getMessage()
+
+
+# 403이 아닌 거절과 일시적 오류는 바꾸지 않고 올린다(전역 핸들러가 500).
 @pytest.mark.parametrize(
     "error",
     [
         K8sRejectedError(
-            status=403, kind="ResourceQuota", name="user-quota", message="forbidden"
+            status=400, kind="ResourceQuota", name="user-quota", message="bad"
         ),
         K8sTransientError("ResourceQuota user-quota 요청 실패(503)"),
     ],

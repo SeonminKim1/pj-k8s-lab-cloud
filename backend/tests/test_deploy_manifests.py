@@ -71,10 +71,13 @@ def test_api_quota_reader_within_operator_verbs() -> None:
         {"apiGroups": [""], "resources": ["resourcequotas"], "verbs": ["get"]}
     ]
     operator = _load_rbac("operator.yaml", "ClusterRole", OPERATOR_SERVICE_ACCOUNT)
+    # `resourceNames`로 좁힌 규칙은 이름 없는 RoleBinding의 권한 상승 검사를 통과시키지 못하므로 세지 않는다.
     operator_verbs = {
         verb
         for rule in operator["rules"]
-        if "" in rule["apiGroups"] and "resourcequotas" in rule["resources"]
+        if "" in rule["apiGroups"]
+        and "resourcequotas" in rule["resources"]
+        and not rule.get("resourceNames")
         for verb in rule["verbs"]
     }
     assert set(role["rules"][0]["verbs"]) <= operator_verbs
