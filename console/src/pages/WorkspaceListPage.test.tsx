@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import { useEffect } from 'react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import {
   useWorkspaceList,
@@ -18,7 +18,10 @@ import {
 } from './WorkspaceCreatePage';
 import { WorkspaceListPage } from './WorkspaceListPage';
 
-vi.mock('../hooks/useWorkspaceList', () => ({ useWorkspaceList: vi.fn() }));
+vi.mock('../hooks/useWorkspaceList', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../hooks/useWorkspaceList')>()),
+  useWorkspaceList: vi.fn(),
+}));
 const useWorkspaceListMock = vi.mocked(useWorkspaceList);
 
 // 대화상자는 따로 테스트한다(WorkspaceCreatePage.test). 여기서는 열림과 콜백 연결만 본다.
@@ -59,12 +62,12 @@ function renderPage(patch: Partial<WorkspaceListState>): WorkspaceListHandle {
   const handle: WorkspaceListHandle = {
     state: { ...initialWorkspaceListState, ...patch },
     retry: vi.fn(),
-    dismissNotice: vi.fn(),
     reload: vi.fn(),
     stop: vi.fn(),
     start: vi.fn(),
     remove: vi.fn(),
     open: vi.fn(),
+    notifyCreated: vi.fn(),
   };
   useWorkspaceListMock.mockReturnValue(handle);
   renderResult = render(<WorkspaceListPage />);
@@ -75,8 +78,14 @@ function card(name: string): HTMLElement {
   return screen.getByRole('article', { name });
 }
 
+// 임시(T9에서 삭제 모달로 바뀐다): 삭제 전 확인 창은 기본으로 확인한다.
+beforeEach(() => {
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+});
+
 afterEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
   createMounts = 0;
 });
 
@@ -160,11 +169,11 @@ describe('화면 상태', () => {
     ).toBe(true);
   });
 
-  it('안내가 없어도 status 영역은 있다(문구만 바뀐다)', () => {
+  it('안내가 없어도 갱신 실패 status 영역은 있다(문구만 바뀐다). 동작 결과는 토스트라 알림 줄이 없다', () => {
     renderPage({ load: 'ready', items: [] });
     const statuses = screen.getAllByRole('status');
-    expect(statuses).toHaveLength(2);
-    for (const el of statuses) expect(el).toBeEmptyDOMElement();
+    expect(statuses).toHaveLength(1);
+    expect(statuses[0]).toBeEmptyDOMElement();
   });
 });
 
@@ -286,6 +295,18 @@ describe('초점', () => {
     ).toHaveFocus();
   });
 
+  it('삭제 확인 창에서 취소하면 hook을 부르지 않고 초점을 그대로 둔다', async () => {
+    vi.mocked(window.confirm).mockReturnValue(false);
+    const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    const button = screen.getByRole('button', { name: 'lab1 삭제' });
+    await userEvent.click(button);
+    expect(window.confirm).toHaveBeenCalledWith(
+      'lab1을(를) 삭제할까요? 노트북의 파일도 함께 지워져요.',
+    );
+    expect(handle.remove).not.toHaveBeenCalled();
+    expect(button).toHaveFocus();
+  });
+
   it('동작이 시작되지 않으면(삭제 취소 등) 초점을 그대로 둔다', async () => {
     const handle = renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
     vi.mocked(handle.remove).mockReturnValue(false);
@@ -352,21 +373,6 @@ describe('초점', () => {
 });
 
 describe('알림', () => {
-  it('동작 알림을 보이고 닫기를 누르면 hook에 올린다', async () => {
-    const handle = renderPage({
-      load: 'ready',
-      items: [],
-      notice: ErrorCode.POPUP_BLOCKED,
-    });
-    expect(
-      screen
-        .getAllByRole('status')
-        .some((el) => el.textContent === ErrorCode.POPUP_BLOCKED.message),
-    ).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: '알림 닫기' }));
-    expect(handle.dismissNotice).toHaveBeenCalled();
-  });
-
   it('갱신 실패 안내에는 닫기 버튼이 없다', () => {
     renderPage({ load: 'ready', items: [], refreshFailed: true });
     expect(

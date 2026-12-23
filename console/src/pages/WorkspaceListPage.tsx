@@ -5,7 +5,10 @@ import { NoticeBar } from '../components/NoticeBar';
 import { PageHeader } from '../components/PageHeader';
 import { WorkspaceCard } from '../components/WorkspaceCard';
 import { ErrorCode } from '../errors/AppError';
-import { useWorkspaceList } from '../hooks/useWorkspaceList';
+import {
+  deleteConfirmMessage,
+  useWorkspaceList,
+} from '../hooks/useWorkspaceList';
 import { formatLocalDateTime } from '../lib/dateFormat';
 import {
   availableActions,
@@ -17,7 +20,7 @@ import styles from './WorkspaceListPage.module.css';
 
 /** workspace 목록 화면(`/`). 판단은 lib·hook이 하고 여기서는 결과를 그린다. */
 export function WorkspaceListPage(): ReactElement {
-  const { state, retry, dismissNotice, reload, stop, start, remove, open } =
+  const { state, retry, reload, stop, start, remove, open } =
     useWorkspaceList();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -90,10 +93,6 @@ export function WorkspaceListPage(): ReactElement {
             : null
         }
       />
-      <NoticeBar
-        message={state.notice?.message ?? null}
-        onDismiss={dismissNotice}
-      />
 
       {state.load === 'loading' && <p className={styles.text}>불러오는 중…</p>}
 
@@ -147,7 +146,11 @@ export function WorkspaceListPage(): ReactElement {
                   onOpen={() => open(ws.name)}
                   onStop={() => stop(ws.name)}
                   onStart={() => start(ws.name)}
-                  onDelete={() => remove(ws.name)}
+                  // 임시: T9에서 삭제 모달로 바뀐다. hook의 remove는 확인 없이 요청한다.
+                  onDelete={() =>
+                    window.confirm(deleteConfirmMessage(ws.name)) &&
+                    remove(ws.name)
+                  }
                 />
               </li>
             );

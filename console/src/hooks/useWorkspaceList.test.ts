@@ -17,10 +17,19 @@ import type {
   WorkspaceStatus,
 } from '../types/workspace';
 import {
+  failureToast,
+  retrySkippedToast,
+  successToast,
+  type WorkspaceToastContent,
+} from '../lib/workspaceToast';
+import type { ToastInput } from '../types/toast';
+import {
   deleteConfirmMessage,
   useWorkspaceList,
   type WorkspaceListHandle,
+  type WorkspaceListOptions,
 } from './useWorkspaceList';
+import { ToastContext } from './useToastContext';
 import { useWorkspacePolling } from './useWorkspacePolling';
 import { WorkspacePollingContext } from './useWorkspacePollingContext';
 
@@ -78,6 +87,36 @@ function LoginProbe(): null {
   return null;
 }
 
+/** 사용량 화면에 도착했는지 기록한다. */
+const onUsage = vi.fn();
+function UsageProbe(): null {
+  useEffect(() => onUsage(), []);
+  return null;
+}
+
+/** 토스트 Context 대신 띄운 토스트를 기록한다. */
+const toastShow = vi.fn<(input: ToastInput) => void>();
+const toastApi = { show: toastShow, dismiss: vi.fn() };
+function shownToasts(): ToastInput[] {
+  return toastShow.mock.calls.map(([input]) => input);
+}
+function lastToast(): ToastInput | undefined {
+  return shownToasts().at(-1);
+}
+/** 마지막 토스트가 lib가 만든 내용과 같은지(다음 동작은 버튼 이름으로 본다). */
+function expectLastToast(
+  content: WorkspaceToastContent,
+  actionLabel: string | null = null,
+): void {
+  const toast = lastToast();
+  expect(toast).toMatchObject({
+    key: content.key,
+    tone: content.tone,
+    message: content.message,
+  });
+  expect(toast?.action?.label ?? null).toBe(actionLabel);
+}
+
 function routes(children: ReactNode): ReactNode {
   return createElement(
     MemoryRouter,
@@ -89,6 +128,10 @@ function routes(children: ReactNode): ReactNode {
       createElement(Route, {
         path: '/login',
         element: createElement(LoginProbe),
+      }),
+      createElement(Route, {
+        path: '/usage',
+        element: createElement(UsageProbe),
       }),
     ),
   );
@@ -136,10 +179,12 @@ type ListView = {
 
 function ListProbe({
   resultRef,
+  options,
 }: {
   resultRef: { current: WorkspaceListHandle };
+  options?: WorkspaceListOptions;
 }): null {
-  const handle = useWorkspaceList();
+  const handle = useWorkspaceList(options);
   // renderHook처럼 커밋마다 최신 결과를 남긴다.
   useEffect(() => {
     resultRef.current = handle;
@@ -151,9 +196,11 @@ function ListProbe({
 function Host({
   result,
   showRef,
+  options,
 }: {
   result: { current: WorkspaceListHandle };
   showRef: { current: (show: boolean) => void };
+  options?: WorkspaceListOptions;
 }): ReactNode {
   const polling = useWorkspacePolling();
   const [show, setShow] = useState(true);
@@ -161,16 +208,22 @@ function Host({
     showRef.current = setShow;
   }, [showRef]);
   return createElement(
-    WorkspacePollingContext,
-    { value: polling },
-    show ? createElement(ListProbe, { resultRef: result }) : null,
+    ToastContext,
+    { value: toastApi },
+    createElement(
+      WorkspacePollingContext,
+      { value: polling },
+      show ? createElement(ListProbe, { resultRef: result, options }) : null,
+    ),
   );
 }
 
-function renderList(): ListView {
+function renderList(options?: WorkspaceListOptions): ListView {
   const result = { current: null as unknown as WorkspaceListHandle };
   const showRef = { current: (_show: boolean): void => {} };
-  const view = render(routes(createElement(Host, { result, showRef })));
+  const view = render(
+    routes(createElement(Host, { result, showRef, options })),
+  );
   return {
     result,
     unmount: view.unmount,
@@ -179,9 +232,9 @@ function renderList(): ListView {
 }
 
 /** 목록이 보인 상태(`a` 하나, 실행 중)로 시작한다. */
-async function renderReady() {
+async function renderReady(options?: WorkspaceListOptions) {
   listMock.mockResolvedValue([ws('a')]);
-  const view = renderList();
+  const view = renderList(options);
   await advance(0);
   listMock.mockClear();
   return view;
@@ -194,7 +247,6 @@ describe('목록과 폴링', () => {
       load: 'ready',
       items: [ws('a')],
       refreshFailed: false,
-      notice: null,
       busy: [],
     });
   });
@@ -279,20 +331,6 @@ describe('중지·시작·삭제', () => {
     expect(result.current.state.refreshFailed).toBe(true);
   });
 
-  it('새 동작을 시작하면 이전 알림을 지운다', async () => {
-    stopMock
-      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
-      .mockReturnValue(deferred<void>().promise);
-    const { result } = await renderReady();
-    act(() => result.current.stop('a'));
-    await advance(0);
-    expect(result.current.state.notice?.code).toBe(
-      ErrorCode.NETWORK_ERROR.code,
-    );
-    act(() => result.current.stop('a'));
-    expect(result.current.state.notice).toBeNull();
-  });
-
   it('연타해도 요청은 한 번이고, 처리 중에는 같은 항목의 다른 동작도 무시한다', async () => {
     stopMock.mockReturnValue(deferred<void>().promise);
     const { result } = await renderReady();
@@ -317,20 +355,12 @@ describe('중지·시작·삭제', () => {
     expect(result.current.state.busy).toEqual(['a', 'b']);
   });
 
-  it('삭제는 확인 창에서 취소하면 요청하지 않는다', async () => {
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
-    const { result } = await renderReady();
-    act(() => result.current.remove('a'));
-    expect(confirm).toHaveBeenCalledWith(deleteConfirmMessage('a'));
-    expect(deleteMock).not.toHaveBeenCalled();
-    expect(result.current.state.busy).toEqual([]);
-  });
-
-  it('삭제를 확인하면 요청하고 성공하면 목록을 다시 부른다', async () => {
-    vi.spyOn(window, 'confirm').mockReturnValue(true);
+  it('삭제는 확인 없이 바로 요청하고 성공하면 목록을 다시 부른다', async () => {
+    const confirm = vi.spyOn(window, 'confirm');
     deleteMock.mockResolvedValue(undefined);
     const { result } = await renderReady();
     act(() => result.current.remove('a'));
+    expect(confirm).not.toHaveBeenCalled();
     expect(deleteMock).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'a', token: 'tok' }),
     );
@@ -338,27 +368,18 @@ describe('중지·시작·삭제', () => {
     expect(listMock).toHaveBeenCalledTimes(1);
   });
 
-  it('처리 중이면 삭제 확인 창도 띄우지 않는다', async () => {
-    const confirm = vi.spyOn(window, 'confirm');
-    stopMock.mockReturnValue(deferred<void>().promise);
-    const { result } = await renderReady();
-    act(() => result.current.stop('a'));
-    act(() => result.current.remove('a'));
-    expect(confirm).not.toHaveBeenCalled();
-  });
-
-  it('확인 문구에 이름이 들어간다', () => {
+  it('확인 문구에 이름이 들어간다(T9 전까지 화면이 쓴다)', () => {
     expect(deleteConfirmMessage('lab1')).toBe(
       'lab1을(를) 삭제할까요? 노트북의 파일도 함께 지워져요.',
     );
   });
 
-  it('404면 알림을 띄우고 목록을 다시 부른다', async () => {
+  it('404면 실패 토스트(다시 시도 없음)를 띄우고 목록을 다시 부른다', async () => {
     stopMock.mockRejectedValue(new AppError(ErrorCode.WORKSPACE_NOT_FOUND));
     const { result } = await renderReady();
     act(() => result.current.stop('a'));
     await advance(0);
-    expect(result.current.state.notice).toEqual(ErrorCode.WORKSPACE_NOT_FOUND);
+    expectLastToast(failureToast('a', 'stop', ErrorCode.WORKSPACE_NOT_FOUND));
     expect(listMock).toHaveBeenCalledTimes(1);
     expect(result.current.state.busy).toEqual([]);
   });
@@ -372,13 +393,17 @@ describe('중지·시작·삭제', () => {
     ['500', new AppError(ErrorCode.UNKNOWN_ERROR), ErrorCode.UNKNOWN_ERROR],
     ['예상 못 한 에러', new Error('x'), ErrorCode.UNKNOWN_ERROR],
   ])(
-    '%s 실패는 알림을 띄우고 버튼을 다시 켠다(목록은 다시 부르지 않는다)',
+    '%s 실패는 다시 시도가 붙은 실패 토스트를 띄우고 버튼을 다시 켠다(목록은 다시 부르지 않는다)',
     async (_, error, expected) => {
       startMock.mockRejectedValue(error);
       const { result } = await renderReady();
       act(() => result.current.start('a'));
       await advance(0);
-      expect(result.current.state.notice?.code).toBe(expected.code);
+      expectLastToast(failureToast('a', 'start', expected), '다시 시도');
+      expect(lastToast()?.action).toMatchObject({
+        ariaLabel: 'a 시작 다시 시도',
+        navigates: false,
+      });
       expect(result.current.state.busy).toEqual([]);
       expect(listMock).not.toHaveBeenCalled();
     },
@@ -390,7 +415,7 @@ describe('중지·시작·삭제', () => {
     act(() => result.current.stop('a'));
     await advance(0);
     expect(onLogin).toHaveBeenCalled();
-    expect(result.current.state.notice).toBeNull();
+    expect(toastShow).not.toHaveBeenCalled();
   });
 
   it('세션이 없으면 요청 없이 로그인 화면으로 간다', async () => {
@@ -401,15 +426,6 @@ describe('중지·시작·삭제', () => {
     expect(stopMock).not.toHaveBeenCalled();
     expect(onLogin).toHaveBeenCalled();
     expect(result.current.state.busy).toEqual([]);
-  });
-
-  it('알림을 닫는다', async () => {
-    stopMock.mockRejectedValue(new AppError(ErrorCode.NETWORK_ERROR));
-    const { result } = await renderReady();
-    act(() => result.current.stop('a'));
-    await advance(0);
-    act(() => result.current.dismissNotice());
-    expect(result.current.state.notice).toBeNull();
   });
 });
 
@@ -456,7 +472,8 @@ describe('열기', () => {
     );
     expect(tab.close).not.toHaveBeenCalled();
     expect(result.current.state.busy).toEqual([]);
-    expect(result.current.state.notice).toBeNull();
+    // 열기는 새 탭이 결과라 성공 토스트가 없다.
+    expect(toastShow).not.toHaveBeenCalled();
   });
 
   it('세션이 없으면 탭을 열지 않고 로그인 화면으로 간다', async () => {
@@ -475,7 +492,7 @@ describe('열기', () => {
     const { result } = await renderReady();
     act(() => result.current.open('a'));
     expect(getMock).not.toHaveBeenCalled();
-    expect(result.current.state.notice).toBe(ErrorCode.POPUP_BLOCKED);
+    expectLastToast(failureToast('a', 'open', ErrorCode.POPUP_BLOCKED));
     expect(result.current.state.busy).toEqual([]);
   });
 
@@ -492,8 +509,8 @@ describe('열기', () => {
     await advance(0);
     expect(tab.close).toHaveBeenCalled();
     expect(tab.location.href).toBe('about:blank');
-    expect(result.current.state.notice).toBe(
-      ErrorCode.WORKSPACE_ACCESS_NOT_READY,
+    expectLastToast(
+      failureToast('a', 'open', ErrorCode.WORKSPACE_ACCESS_NOT_READY),
     );
     expect(listMock).toHaveBeenCalledTimes(1);
   });
@@ -509,7 +526,7 @@ describe('열기', () => {
       await advance(0);
       expect(tab.close).toHaveBeenCalled();
       expect(tab.location.href).toBe('about:blank');
-      expect(result.current.state.notice).toEqual(ErrorCode.UNKNOWN_ERROR);
+      expectLastToast(failureToast('a', 'open', ErrorCode.UNKNOWN_ERROR));
       expect(listMock).not.toHaveBeenCalled();
     },
   );
@@ -522,7 +539,8 @@ describe('열기', () => {
     act(() => result.current.open('a'));
     await advance(0);
     expect(tab.close).toHaveBeenCalled();
-    expect(result.current.state.notice).toEqual(ErrorCode.UNKNOWN_ERROR);
+    // 열기 실패에는 다시 시도를 붙이지 않는다(SPEC "토스트").
+    expectLastToast(failureToast('a', 'open', ErrorCode.UNKNOWN_ERROR));
     expect(result.current.state.busy).toEqual([]);
   });
 
@@ -534,7 +552,7 @@ describe('열기', () => {
     act(() => result.current.open('a'));
     await advance(0);
     expect(tab.close).toHaveBeenCalled();
-    expect(result.current.state.notice).toEqual(ErrorCode.WORKSPACE_NOT_FOUND);
+    expectLastToast(failureToast('a', 'open', ErrorCode.WORKSPACE_NOT_FOUND));
     expect(listMock).toHaveBeenCalledTimes(1);
   });
 
@@ -579,7 +597,7 @@ describe('열기', () => {
     act(() => result.current.open('a'));
     await advance(0);
     expect(result.current.state.busy).toEqual([]);
-    expect(result.current.state.notice).toEqual(ErrorCode.UNKNOWN_ERROR);
+    expectLastToast(failureToast('a', 'open', ErrorCode.UNKNOWN_ERROR));
   });
 
   it('기다리는 사이 유저가 빈 탭을 닫았으면 이동도 알림도 하지 않는다', async () => {
@@ -593,20 +611,8 @@ describe('열기', () => {
     detail.resolve(readyDetail);
     await advance(0);
     expect(tab.location.href).toBe('about:blank');
-    expect(result.current.state.notice).toBeNull();
+    expect(toastShow).not.toHaveBeenCalled();
     expect(result.current.state.busy).toEqual([]);
-  });
-
-  it('팝업 차단 알림은 다음 열기가 시작되면 사라진다', async () => {
-    getMock.mockReturnValue(deferred<WorkspaceDetail>().promise);
-    const { result } = await renderReady();
-    spyOpen(null);
-    act(() => result.current.open('a'));
-    expect(result.current.state.notice).toBe(ErrorCode.POPUP_BLOCKED);
-    vi.restoreAllMocks();
-    spyOpen(fakeTab());
-    act(() => result.current.open('a'));
-    expect(result.current.state.notice).toBeNull();
   });
 
   it('연타해도 탭은 하나만 연다', async () => {
@@ -622,6 +628,165 @@ describe('열기', () => {
   });
 });
 
+describe('토스트', () => {
+  it.each([
+    ['stop', stopMock, '사용량 보기'],
+    ['start', startMock, null],
+    ['remove', deleteMock, null],
+  ] as const)(
+    '%s 성공: 요청이 끝나면 성공 토스트를 띄운다',
+    async (method, mock, nextLabel) => {
+      mock.mockResolvedValue(undefined);
+      const { result } = await renderReady();
+      act(() => result.current[method]('a'));
+      await advance(0);
+      const action = method === 'remove' ? 'delete' : method;
+      const content = successToast('a', action);
+      if (content === null) throw new Error('성공 문구가 있어야 한다');
+      expectLastToast(content, nextLabel);
+      expect(shownToasts()).toHaveLength(1);
+    },
+  );
+
+  it('응답 전에는 토스트를 띄우지 않는다(결과를 미리 말하지 않는다)', async () => {
+    stopMock.mockReturnValue(deferred<void>().promise);
+    const { result } = await renderReady();
+    act(() => result.current.stop('a'));
+    await advance(0);
+    expect(toastShow).not.toHaveBeenCalled();
+  });
+
+  it('중지 성공의 사용량 보기는 /usage로 간다', async () => {
+    stopMock.mockResolvedValue(undefined);
+    const { result } = await renderReady();
+    act(() => result.current.stop('a'));
+    await advance(0);
+    const action = lastToast()?.action;
+    expect(action).toMatchObject({ ariaLabel: '사용량 보기', navigates: true });
+    act(() => action?.run());
+    expect(onUsage).toHaveBeenCalledTimes(1);
+  });
+
+  it('만들기 성공 토스트에 이름이 들어간다', async () => {
+    const { result } = await renderReady();
+    act(() => result.current.notifyCreated('lab9'));
+    const content = successToast('lab9', 'create');
+    if (content === null) throw new Error('성공 문구가 있어야 한다');
+    expectLastToast(content);
+  });
+
+  it('언마운트 뒤 늦게 끝난 요청은 토스트를 띄우지 않는다', async () => {
+    const request = deferred<void>();
+    stopMock.mockReturnValue(request.promise);
+    const { result, unmountList } = await renderReady();
+    act(() => result.current.stop('a'));
+    unmountList();
+    request.resolve();
+    await advance(0);
+    expect(toastShow).not.toHaveBeenCalled();
+  });
+});
+
+describe('다시 시도', () => {
+  /** `a`의 중지가 네트워크로 실패한 뒤의 다시 시도 함수. */
+  async function failStop(options?: WorkspaceListOptions) {
+    stopMock.mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR));
+    const view = await renderReady(options);
+    act(() => view.result.current.stop('a'));
+    await advance(0);
+    const action = lastToast()?.action;
+    if (!action) throw new Error('다시 시도가 있어야 한다');
+    toastShow.mockClear();
+    return { ...view, action };
+  }
+
+  it('동작이 켜져 있으면 같은 요청을 다시 보내고 성공 토스트를 띄운다', async () => {
+    const { result, action } = await failStop();
+    stopMock.mockResolvedValue(undefined);
+    act(() => action.run());
+    expect(stopMock).toHaveBeenCalledTimes(2);
+    expect(result.current.state.busy).toEqual(['a']);
+    await advance(0);
+    const content = successToast('a', 'stop');
+    if (content === null) throw new Error('성공 문구가 있어야 한다');
+    expectLastToast(content, '사용량 보기');
+  });
+
+  it('삭제의 다시 시도는 확인 없이 다시 삭제한다', async () => {
+    deleteMock.mockRejectedValueOnce(new AppError(ErrorCode.UNKNOWN_ERROR));
+    const { result } = await renderReady();
+    act(() => result.current.remove('a'));
+    await advance(0);
+    expect(lastToast()?.action?.ariaLabel).toBe('a 삭제 다시 시도');
+    deleteMock.mockReturnValue(deferred<void>().promise);
+    act(() => lastToast()?.action?.run());
+    expect(deleteMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('누르는 시점의 목록에서 동작이 꺼졌으면 요청하지 않고 안내한다', async () => {
+    const { action } = await failStop();
+    // 폴링으로 상태가 바뀌었다(정리 중이면 중지가 꺼진다).
+    listMock.mockResolvedValue([ws('a', 'deleting')]);
+    await advance(30_000);
+    act(() => action.run());
+    expect(stopMock).toHaveBeenCalledTimes(1);
+    expectLastToast(retrySkippedToast('a', 'stop'));
+  });
+
+  it('항목이 목록에서 사라졌으면 요청하지 않고 안내한다', async () => {
+    const { action } = await failStop();
+    listMock.mockResolvedValue([]);
+    await advance(30_000);
+    act(() => action.run());
+    expect(stopMock).toHaveBeenCalledTimes(1);
+    expectLastToast(retrySkippedToast('a', 'stop'));
+  });
+
+  it('그 항목이 처리 중이면 요청하지 않고 안내한다', async () => {
+    const { result, action } = await failStop();
+    startMock.mockReturnValue(deferred<void>().promise);
+    act(() => result.current.start('a'));
+    act(() => action.run());
+    expect(stopMock).toHaveBeenCalledTimes(1);
+    expectLastToast(retrySkippedToast('a', 'stop'));
+  });
+
+  it('목록 화면을 떠난 뒤에는 아무것도 하지 않는다', async () => {
+    const { unmountList, action } = await failStop();
+    unmountList();
+    act(() => action.run());
+    expect(stopMock).toHaveBeenCalledTimes(1);
+    expect(toastShow).not.toHaveBeenCalled();
+  });
+
+  it('다시 시도로 시작해도 onActionStarted를 부른다', async () => {
+    const onActionStarted = vi.fn();
+    const { action } = await failStop({ onActionStarted });
+    onActionStarted.mockClear();
+    stopMock.mockReturnValue(deferred<void>().promise);
+    act(() => action.run());
+    expect(onActionStarted).toHaveBeenCalledWith('a');
+  });
+});
+
+describe('onActionStarted', () => {
+  it('동작이 시작될 때만 이름과 함께 부른다(처리 중·세션 없음·팝업 차단은 부르지 않는다)', async () => {
+    const onActionStarted = vi.fn();
+    stopMock.mockReturnValue(deferred<void>().promise);
+    const { result } = await renderReady({ onActionStarted });
+    act(() => result.current.stop('a'));
+    act(() => result.current.stop('a'));
+    expect(onActionStarted).toHaveBeenCalledTimes(1);
+    expect(onActionStarted).toHaveBeenCalledWith('a');
+
+    spyOpen(null);
+    act(() => result.current.open('b'));
+    readMock.mockReturnValue(null);
+    act(() => result.current.start('c'));
+    expect(onActionStarted).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe('동작의 반환값(시작했는지)', () => {
   it('시작하면 true, 처리 중이면 false', async () => {
     stopMock.mockReturnValue(deferred<void>().promise);
@@ -633,22 +798,6 @@ describe('동작의 반환값(시작했는지)', () => {
       second = result.current.start('a');
     });
     expect([first, second]).toEqual([true, false]);
-  });
-
-  it('삭제 취소면 false, 확인이면 true', async () => {
-    deleteMock.mockReturnValue(deferred<void>().promise);
-    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false);
-    const { result } = await renderReady();
-    let canceled = true;
-    act(() => {
-      canceled = result.current.remove('a');
-    });
-    confirm.mockReturnValueOnce(true);
-    let confirmed = false;
-    act(() => {
-      confirmed = result.current.remove('a');
-    });
-    expect([canceled, confirmed]).toEqual([false, true]);
   });
 
   it('열기: 정상이면 true, 팝업이 막히면 false, 세션이 없으면 false', async () => {

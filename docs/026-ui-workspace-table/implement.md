@@ -21,6 +21,9 @@
 - ▶ T8 시작 — 검색·필터 조건을 URL과 주고받는 hook, 필터 바, 표, 삭제 모달
 - ✔ T8 완료 — `hooks/useWorkspaceFilter.ts`(URL이 원본, `replace`, 기본값·틀린 `status`는 쿼리에서 뺌) + 테스트 8개, `components/WorkspaceFilterBar.tsx`(선택지 값·순서는 lib `STATUS_FILTER_VALUES`) + 테스트 6개, `components/WorkspaceTable.tsx`(행을 `memo` 컴포넌트로, 이름 칸·`⋯` 버튼을 이름별 콜백 ref로 알림) + 테스트 15개, `components/WorkspaceDeleteDialog.tsx`(정확히 같은 이름 + 삭제 가능일 때만 켜짐, Enter 제출) + 테스트 6개, `test/navigationHarness.ts`의 `go`가 숫자(뒤로 가기)도 받음. 확인 명령 통과(테스트 969개). 리뷰 반영: 행마다 새 ref 함수라 다시 그릴 때마다 null이 올라가던 문제(폴링마다 "행이 사라짐"으로 보일 수 있음)를 행 컴포넌트와 고정 ref로 고침 + 시험, 필터 값 목록을 lib 한 곳으로, 삭제 모달은 화면이 `key={name}`으로 그린다고 적음. 받아들임: 200자를 넘는 `q`는 읽을 때만 자르고 URL은 다음 입력 때 고쳐진다(spec은 `status`만 지운다)
 
+- ▶ 4단계 T7 시작 — 목록 hook의 알림 줄을 토스트로 바꾸고 다시 시도·사용량 보기를 붙인다
+- ✔ T7 완료 — `hooks/useWorkspaceList.ts`(결과를 토스트 Context `show`로, 문구는 `lib/workspaceToast`, 다시 시도는 누르는 시점의 목록·처리 중으로 `availableActions`를 다시 따져 꺼졌으면 `info` 안내, 중지 성공의 사용량 보기는 `/usage`로 `push`, `remove`는 확인 없이 요청, `onActionStarted` 옵션, `notifyCreated`), `lib/workspaceListReducer.ts`(`busy`만), `WorkspaceListPage.tsx`(알림 줄 제거, T9 전까지 삭제 전 `window.confirm`) + 테스트(토스트·다시 시도·`onActionStarted` 추가, 기존 흐름 단언 유지). 확인 명령 통과(테스트 976개). 리뷰: 고칠 것 없음. 받아들임: 같은 항목이 처리 중일 때 다시 시도를 누르면 "상태가 바뀌어" 안내가 뜬다(spec "켜져 있지 않으면"에 맞음)
+
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
 - 토스트가 넘칠 때 방금 붙인 것은 빼지 않는다. spec "쌓임" 수정함

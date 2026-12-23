@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { ErrorCode } from '../errors/AppError';
 import {
   initialWorkspaceActionState,
   initialWorkspaceListState,
@@ -19,11 +18,10 @@ function run(
 const ready = initialWorkspaceActionState;
 
 describe('처음 상태', () => {
-  it('알림·처리 중이 없고, 화면 상태는 폴링의 처음 상태와 합친 값이다', () => {
-    expect(initialWorkspaceActionState).toEqual({ notice: null, busy: [] });
+  it('처리 중이 없고, 화면 상태는 폴링의 처음 상태와 합친 값이다', () => {
+    expect(initialWorkspaceActionState).toEqual({ busy: [] });
     expect(initialWorkspaceListState).toEqual({
       ...initialWorkspacePollingState,
-      notice: null,
       busy: [],
     });
   });
@@ -51,34 +49,5 @@ describe('처리 중', () => {
 
   it('처리 중이 아닌 이름의 끝은 무시한다', () => {
     expect(run([{ type: 'actionFinished', name: 'a' }], ready)).toBe(ready);
-  });
-});
-
-describe('알림', () => {
-  it('새 알림이 이전 알림을 바꾸고, 닫으면 사라진다', () => {
-    const first = run(
-      [{ type: 'notify', error: ErrorCode.POPUP_BLOCKED }],
-      ready,
-    );
-    expect(first.notice).toBe(ErrorCode.POPUP_BLOCKED);
-
-    const second = run(
-      [{ type: 'notify', error: ErrorCode.WORKSPACE_NOT_FOUND }],
-      first,
-    );
-    expect(second.notice).toBe(ErrorCode.WORKSPACE_NOT_FOUND);
-
-    expect(run([{ type: 'dismissNotice' }], second).notice).toBeNull();
-  });
-
-  it('새 동작을 시작하면 알림을 지운다', () => {
-    const state = run(
-      [
-        { type: 'notify', error: ErrorCode.POPUP_BLOCKED },
-        { type: 'actionStarted', name: 'a' },
-      ],
-      ready,
-    );
-    expect(state.notice).toBeNull();
   });
 });
