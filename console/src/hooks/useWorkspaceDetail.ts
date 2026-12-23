@@ -14,7 +14,7 @@ import {
   type DeletedWorkspaceState,
 } from '../lib/workspaceDetail';
 import { availableActions } from '../lib/workspaceStatus';
-import type { MonthUsageSelection } from '../types/usage';
+import type { MonthUsageView } from '../types/usage';
 import type { WorkspaceDetailView } from '../types/workspace';
 import { useCurrentMonthUsage } from './useCurrentMonthUsage';
 import { useWorkspaceCopy } from './useWorkspaceCopy';
@@ -22,12 +22,6 @@ import { useWorkspaceList } from './useWorkspaceList';
 import { useWorkspacePricesContext } from './useWorkspacePricesContext';
 import { useWorkspaceSizesContext } from './useWorkspaceSizesContext';
 import type { DeleteDialogTarget } from './useWorkspaceTable';
-
-/** 이번 달 사용 영역에 그릴 것(027 SPEC "이번 달 사용"). */
-export type MonthUsageView =
-  | { status: 'loading' }
-  | { status: 'failed'; error: ErrorDetail }
-  | { status: 'ready'; selection: MonthUsageSelection };
 
 /** 상세 화면 상태(027 SPEC "화면 상태"). 갱신 실패 안내는 `refreshFailed`로 따로 준다. */
 export type WorkspaceDetailScreen =

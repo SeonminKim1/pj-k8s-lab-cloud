@@ -16,6 +16,9 @@
 - ▶ 4단계 T7 시작 — 상세 화면의 상태·동작·초점을 묶는 hook
 - ✔ T7 완료 — `hooks/useWorkspaceDetail.ts`(새): 목록 폴링에서 이름으로 고른 화면 상태, 상세 보기 값과 이번 달 선택, 삭제 모달 대상, 초점(동작 시작·모달·항목 사라짐), 삭제 성공 이동. 테스트 14개(전체 1070개). 리뷰에서 나온 "이름만 바뀌는 이동"은 T8에서 `key`로 막는다(PLAN에 추가)
 - ■ 4단계 완료 — 다음: 5단계 T8(상세 화면 조립)
+- ▶ 5단계 T8 시작 — 상세 컴포넌트·page·라우트
+- ✔ T8 완료 — `components/WorkspaceOverview`·`WorkspaceAccessPanel`·`WorkspaceMonthUsage`·`DetailCard.module.css`(새), `pages/WorkspaceDetailPage`(새, 이름을 `key`로 본문 다시 마운트), `App.tsx` 라우트, `MonthUsageView`를 `types/usage.ts`로. 테스트 14개(전체 1084개). 브라우저 확인과 스크린샷은 T10
+- ■ 5단계 완료 — 다음: 6단계 T9(목록 이름 링크와 삭제 토스트)
 
 ## spec과 달라진 점
 - PLAN의 `isWorkspaceMenuPath`(boolean)를 `workspaceMenuCurrent`(`aria-current` 값: 목록 `page`, 상세 `true`)로 바꿨다. 상세는 Workspace 메뉴 아래 화면이지 그 메뉴의 화면이 아니라서 `page`가 아니다. plan.md·task.md도 고쳤다
