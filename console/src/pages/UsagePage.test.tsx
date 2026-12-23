@@ -81,17 +81,23 @@ afterEach(() => {
 });
 
 describe('UsagePage', () => {
-  it('불러오는 중: 달 이동 줄과 안내', () => {
+  it('불러오는 중: 페이지 머리(제목 "사용량", 브레드크럼), 달 이동 줄과 안내', () => {
     renderPage({});
     expect(
-      screen.getByRole('heading', { level: 1, name: '2026년 12월 (UTC)' }),
+      screen.getByRole('heading', { level: 1, name: '사용량' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: '위치' })).toHaveTextContent(
+      '사용량',
+    );
+    expect(screen.getByRole('region', { name: '사용량' })).toHaveTextContent(
+      '2026년 12월 (UTC)',
+    );
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '새로 고침' })).toBeEnabled();
     expect(screen.getByRole('button', { name: '다음 달' })).toBeDisabled();
   });
 
-  it('실패: 에러 문구와 다시 시도, 누르면 다시 부르고 초점은 달 제목', async () => {
+  it('실패: 에러 문구와 다시 시도, 누르면 다시 부르고 초점은 화면 제목', async () => {
     const handle = renderPage({
       view: {
         status: 'error',
@@ -110,7 +116,9 @@ describe('UsagePage', () => {
       screen.getByRole('button', { name: '사용량 다시 시도' }),
     );
     expect(handle.reload).toHaveBeenCalledOnce();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+    expect(
+      screen.getByRole('heading', { level: 1, name: '사용량' }),
+    ).toHaveFocus();
   });
 
   it('실패 상태에서도 달을 옮길 수 있다', async () => {
@@ -165,7 +173,7 @@ describe('UsagePage', () => {
     expect(hasChart()).toBe(false);
   });
 
-  it('달을 모르면 "사용량" 제목이고 이동 버튼이 꺼진다', () => {
+  it('달을 모르면 제목은 "사용량"이고 달 글자는 비며 이동 버튼이 꺼진다', () => {
     renderPage({
       view: { status: 'loading', key: 'k', month: null },
       visibleMonth: null,
@@ -174,6 +182,9 @@ describe('UsagePage', () => {
     expect(
       screen.getByRole('heading', { level: 1, name: '사용량' }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByRole('region', { name: '사용량' }),
+    ).not.toHaveTextContent('UTC');
     expect(screen.getByRole('button', { name: '이전 달' })).toBeDisabled();
   });
 

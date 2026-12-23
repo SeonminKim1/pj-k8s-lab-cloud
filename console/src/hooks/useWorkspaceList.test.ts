@@ -1,5 +1,5 @@
-import { act, renderHook } from '@testing-library/react';
-import { createElement, useEffect, type ReactNode } from 'react';
+import { act, render, renderHook } from '@testing-library/react';
+import { createElement, useEffect, useState, type ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { sessionRepository } from '../data/sessionRepository';
@@ -16,7 +16,13 @@ import type {
   WorkspaceDetail,
   WorkspaceStatus,
 } from '../types/workspace';
-import { deleteConfirmMessage, useWorkspaceList } from './useWorkspaceList';
+import {
+  deleteConfirmMessage,
+  useWorkspaceList,
+  type WorkspaceListHandle,
+} from './useWorkspaceList';
+import { useWorkspacePolling } from './useWorkspacePolling';
+import { WorkspacePollingContext } from './useWorkspacePollingContext';
 
 vi.mock('../data/workspaceRepository', () => ({
   listWorkspaces: vi.fn(),
@@ -35,7 +41,6 @@ const stopMock = vi.mocked(stopWorkspace);
 const startMock = vi.mocked(startWorkspace);
 const deleteMock = vi.mocked(deleteWorkspace);
 const readMock = vi.mocked(sessionRepository.read);
-const clearMock = vi.mocked(sessionRepository.clear);
 
 function ws(name: string, status: WorkspaceStatus = 'running'): Workspace {
   return {
@@ -93,22 +98,9 @@ function wrapper({ children }: { children: ReactNode }): ReactNode {
 }
 
 let visibility: DocumentVisibilityState = 'visible';
-function setVisibility(value: DocumentVisibilityState): void {
-  visibility = value;
-  act(() => {
-    document.dispatchEvent(new Event('visibilitychange'));
-  });
-}
-
 /** 가짜 시간을 진행하고 그 사이 끝난 promise를 반영한다. */
 async function advance(ms: number): Promise<void> {
   await act(() => vi.advanceTimersByTimeAsync(ms));
-}
-
-function signalOf(call: number): AbortSignal {
-  const signal = listMock.mock.calls[call][1];
-  if (signal === undefined) throw new Error('signal 없음');
-  return signal;
 }
 
 beforeEach(() => {
@@ -133,309 +125,101 @@ afterEach(() => {
   }
 });
 
-describe('처음 불러오기', () => {
-  it('성공하면 목록을 보이고 폴링을 시작한다(멈춘 항목만 있으면 30초)', async () => {
-    listMock.mockResolvedValue([ws('a')]);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    expect(result.current.state.load).toBe('loading');
+/** 목록 화면 쪽 hook 결과와, 목록 화면만 내리는 함수. */
+type ListView = {
+  result: { current: WorkspaceListHandle };
+  /** 레이아웃(폴링)과 목록 화면을 모두 내린다. */
+  unmount: () => void;
+  /** 목록 화면만 내린다(다른 화면으로 이동). 폴링은 이어진다. */
+  unmountList: () => void;
+};
 
-    await advance(0);
-    expect(result.current.state).toMatchObject({
-      load: 'ready',
-      items: [ws('a')],
-    });
-    expect(listMock).toHaveBeenCalledWith('tok', expect.any(AbortSignal));
-    expect(listMock).toHaveBeenCalledTimes(1);
-
-    await advance(29_999);
-    expect(listMock).toHaveBeenCalledTimes(1);
-    await advance(1);
-    expect(listMock).toHaveBeenCalledTimes(2);
+function ListProbe({
+  resultRef,
+}: {
+  resultRef: { current: WorkspaceListHandle };
+}): null {
+  const handle = useWorkspaceList();
+  // renderHook처럼 커밋마다 최신 결과를 남긴다.
+  useEffect(() => {
+    resultRef.current = handle;
   });
+  return null;
+}
 
-  it('바뀌는 중인 항목이 있으면 5초 뒤 다시 부른다', async () => {
-    listMock.mockResolvedValue([ws('a', 'pending')]);
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    await advance(4_999);
-    expect(listMock).toHaveBeenCalledTimes(1);
-    await advance(1);
-    expect(listMock).toHaveBeenCalledTimes(2);
-  });
+/** 레이아웃처럼 폴링을 제공하고, 그 안에서 목록 화면 쪽 자식만 켜고 끌 수 있게 한다. */
+function Host({
+  result,
+  showRef,
+}: {
+  result: { current: WorkspaceListHandle };
+  showRef: { current: (show: boolean) => void };
+}): ReactNode {
+  const polling = useWorkspacePolling();
+  const [show, setShow] = useState(true);
+  useEffect(() => {
+    showRef.current = setShow;
+  }, [showRef]);
+  return createElement(
+    WorkspacePollingContext,
+    { value: polling },
+    show ? createElement(ListProbe, { resultRef: result }) : null,
+  );
+}
 
-  it('빈 목록도 ready이고 30초 주기', async () => {
-    listMock.mockResolvedValue([]);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    expect(result.current.state).toMatchObject({ load: 'ready', items: [] });
-    await advance(30_000);
-    expect(listMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('실패하면 실패 화면이고 자동으로 다시 부르지 않는다. 다시 시도가 성공하면 폴링을 시작한다', async () => {
-    listMock
-      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
-      .mockResolvedValue([ws('a')]);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    expect(result.current.state).toMatchObject({
-      load: 'failed',
-      loadError: ErrorCode.NETWORK_ERROR,
-    });
-
-    await advance(120_000);
-    expect(listMock).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
-
-    act(() => result.current.retry());
-    expect(result.current.state.load).toBe('loading');
-    await advance(0);
-    expect(result.current.state.load).toBe('ready');
-    expect(listMock).toHaveBeenCalledTimes(2);
-
-    await advance(30_000);
-    expect(listMock).toHaveBeenCalledTimes(3);
-  });
-
-  it('예상 못 한 에러는 UNKNOWN_ERROR로 보인다', async () => {
-    listMock.mockRejectedValue(new Error('x'));
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    expect(result.current.state.loadError?.code).toBe(
-      ErrorCode.UNKNOWN_ERROR.code,
-    );
-  });
-
-  it('진행 중이거나 성공한 뒤의 retry는 요청을 보내지 않는다', async () => {
-    const first = deferred<Workspace[]>();
-    listMock.mockReturnValueOnce(first.promise).mockResolvedValue([]);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    act(() => result.current.retry());
-    expect(listMock).toHaveBeenCalledTimes(1);
-
-    first.resolve([]);
-    await advance(0);
-    act(() => result.current.retry());
-    expect(listMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('폴링', () => {
-  it('첫 성공 뒤 실패는 목록을 두고 안내를 켜고, 마지막 목록 기준으로 계속 부른다. 다음 성공이 안내를 지운다', async () => {
-    listMock
-      .mockResolvedValueOnce([ws('a', 'pending')])
-      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
-      .mockResolvedValue([ws('a')]);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-
-    await advance(5_000);
-    expect(result.current.state).toMatchObject({
-      load: 'ready',
-      items: [ws('a', 'pending')],
-      refreshFailed: true,
-    });
-
-    // 마지막 목록에 바뀌는 중인 항목이 있으므로 5초 뒤
-    await advance(5_000);
-    expect(listMock).toHaveBeenCalledTimes(3);
-    expect(result.current.state).toMatchObject({
-      items: [ws('a')],
-      refreshFailed: false,
-    });
-  });
-
-  it('응답이 오기 전에는 다음 요청을 예약하지 않는다', async () => {
-    const slow = deferred<Workspace[]>();
-    listMock
-      .mockResolvedValueOnce([ws('a', 'pending')])
-      .mockReturnValueOnce(slow.promise);
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    await advance(5_000);
-    expect(listMock).toHaveBeenCalledTimes(2);
-
-    await advance(60_000);
-    expect(listMock).toHaveBeenCalledTimes(2);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('새 요청은 옛 요청을 취소하고, 늦게 온 옛 응답은 무시한다', async () => {
-    const old = deferred<Workspace[]>();
-    listMock
-      .mockResolvedValueOnce([ws('a', 'pending')])
-      .mockReturnValueOnce(old.promise)
-      .mockResolvedValue([ws('new')]);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    await advance(5_000);
-    expect(listMock).toHaveBeenCalledTimes(2);
-
-    // 탭을 숨겼다 다시 보이면 진행 중인 요청을 취소하고 바로 새로 부른다.
-    setVisibility('hidden');
-    setVisibility('visible');
-    expect(listMock).toHaveBeenCalledTimes(3);
-    expect(signalOf(1).aborted).toBe(true);
-    await advance(0);
-    expect(result.current.state.items).toEqual([ws('new')]);
-
-    old.resolve([ws('old')]);
-    await advance(0);
-    expect(result.current.state.items).toEqual([ws('new')]);
-  });
-
-  it('탭이 숨으면 부르지 않고, 다시 보이면 바로 한 번 부른 뒤 주기로 돌아간다', async () => {
-    listMock.mockResolvedValue([ws('a')]);
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-
-    setVisibility('hidden');
-    expect(vi.getTimerCount()).toBe(0);
-    await advance(120_000);
-    expect(listMock).toHaveBeenCalledTimes(1);
-
-    setVisibility('visible');
-    expect(listMock).toHaveBeenCalledTimes(2);
-    await advance(0);
-    await advance(30_000);
-    expect(listMock).toHaveBeenCalledTimes(3);
-  });
-
-  it('숨은 동안 끝난 요청은 다음을 예약하지 않는다', async () => {
-    const pending = deferred<Workspace[]>();
-    listMock.mockReturnValueOnce(pending.promise).mockResolvedValue([]);
-    renderHook(() => useWorkspaceList(), { wrapper });
-    setVisibility('hidden');
-
-    pending.resolve([ws('a')]);
-    await advance(120_000);
-    expect(listMock).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
-
-    setVisibility('visible');
-    expect(listMock).toHaveBeenCalledTimes(2);
-  });
-
-  it('처음 불러오기 전에는 다시 보여도 부르지 않는다', async () => {
-    listMock.mockRejectedValue(new AppError(ErrorCode.NETWORK_ERROR));
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    setVisibility('hidden');
-    setVisibility('visible');
-    expect(listMock).toHaveBeenCalledTimes(1);
-  });
-});
-
-describe('인증 실패', () => {
-  it('401이면 토큰을 지우고 로그인 화면으로 가며 다시 부르지 않는다', async () => {
-    listMock.mockRejectedValue(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    expect(clearMock).toHaveBeenCalled();
-    expect(onLogin).toHaveBeenCalledWith({
-      from: '/',
-      notice: 'session_expired',
-    });
-    await advance(60_000);
-    expect(listMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('폴링 중 401도 로그인 화면으로 간다', async () => {
-    listMock
-      .mockResolvedValueOnce([ws('a')])
-      .mockRejectedValue(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    await advance(30_000);
-    expect(onLogin).toHaveBeenCalled();
-  });
-
-  it('토큰이 없으면 요청 없이 로그인 화면으로 간다', async () => {
-    readMock.mockReturnValue(null);
-    renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    expect(listMock).not.toHaveBeenCalled();
-    expect(onLogin).toHaveBeenCalled();
-  });
-});
-
-describe('정리', () => {
-  it('언마운트하면 진행 중인 요청을 취소하고 타이머를 남기지 않는다', async () => {
-    const pending = deferred<Workspace[]>();
-    listMock.mockReturnValueOnce(pending.promise);
-    const { unmount } = renderHook(() => useWorkspaceList(), { wrapper });
-    unmount();
-    expect(signalOf(0).aborted).toBe(true);
-
-    pending.resolve([ws('a')]);
-    await advance(60_000);
-    expect(listMock).toHaveBeenCalledTimes(1);
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('폴링 예약 중에 언마운트하면 타이머를 지운다', async () => {
-    listMock.mockResolvedValue([ws('a')]);
-    const { unmount } = renderHook(() => useWorkspaceList(), { wrapper });
-    await advance(0);
-    expect(vi.getTimerCount()).toBe(1);
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
-  });
-
-  it('StrictMode: 첫 요청 하나는 취소되고, 폴링 타이머는 하나만 남는다', async () => {
-    listMock.mockResolvedValue([ws('a')]);
-    const { result } = renderHook(() => useWorkspaceList(), {
-      wrapper,
-      // wrapper에 StrictMode를 넣으면 effect가 두 번 돌지 않는다(직접 확인).
-      reactStrictMode: true,
-    });
-    expect(listMock).toHaveBeenCalledTimes(2);
-    expect(signalOf(0).aborted).toBe(true);
-
-    await advance(0);
-    expect(result.current.state.load).toBe('ready');
-    expect(vi.getTimerCount()).toBe(1);
-
-    await advance(30_000);
-    expect(listMock).toHaveBeenCalledTimes(3);
-    expect(vi.getTimerCount()).toBe(1);
-  });
-});
+function renderList(): ListView {
+  const result = { current: null as unknown as WorkspaceListHandle };
+  const showRef = { current: (_show: boolean): void => {} };
+  const view = render(routes(createElement(Host, { result, showRef })));
+  return {
+    result,
+    unmount: view.unmount,
+    unmountList: () => act(() => showRef.current(false)),
+  };
+}
 
 /** 목록이 보인 상태(`a` 하나, 실행 중)로 시작한다. */
 async function renderReady() {
   listMock.mockResolvedValue([ws('a')]);
-  const view = renderHook(() => useWorkspaceList(), { wrapper });
+  const view = renderList();
   await advance(0);
   listMock.mockClear();
   return view;
 }
 
-describe('reload', () => {
-  it('바로 다시 부르고 진행 중인 목록 요청을 취소한다. 바뀌는 중이면 5초 주기로 이어진다', async () => {
+describe('목록과 폴링', () => {
+  it('목록·불러오기 상태는 레이아웃의 폴링에서 온다', async () => {
     const { result } = await renderReady();
-    const pending = deferred<Workspace[]>();
-    listMock.mockReturnValueOnce(pending.promise);
-    listMock.mockResolvedValueOnce([ws('new', 'pending'), ws('a')]);
-    act(() => result.current.reload());
-    act(() => result.current.reload());
-    expect(listMock).toHaveBeenCalledTimes(2);
-    expect(signalOf(0).aborted).toBe(true);
-
-    await advance(0);
-    expect(result.current.state.items.map((w) => w.name)).toEqual(['new', 'a']);
-    listMock.mockResolvedValue([ws('new'), ws('a')]);
-    await advance(5_000);
-    expect(listMock).toHaveBeenCalledTimes(3);
+    expect(result.current.state).toMatchObject({
+      load: 'ready',
+      items: [ws('a')],
+      refreshFailed: false,
+      notice: null,
+      busy: [],
+    });
   });
 
-  it('처음 불러오기가 끝나기 전에는 무시한다', async () => {
-    const pending = deferred<Workspace[]>();
-    listMock.mockReturnValueOnce(pending.promise);
-    const { result } = renderHook(() => useWorkspaceList(), { wrapper });
+  it('retry·reload는 폴링의 것이다', async () => {
+    const { result } = await renderReady();
+    listMock.mockResolvedValue([ws('b')]);
     act(() => result.current.reload());
+    await advance(0);
     expect(listMock).toHaveBeenCalledTimes(1);
-    expect(signalOf(0).aborted).toBe(false);
+    expect(result.current.state.items.map((w) => w.name)).toEqual(['b']);
+  });
+
+  it('목록 화면을 내려도 폴링은 이어진다', async () => {
+    const { unmountList } = await renderReady();
+    unmountList();
+    await advance(30_000);
+    expect(listMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('폴링 제공자 밖에서 부르면 예외를 던진다', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    expect(() => renderHook(() => useWorkspaceList(), { wrapper })).toThrow(
+      'WorkspacePollingContext',
+    );
   });
 });
 
@@ -896,11 +680,11 @@ describe('동작 중 언마운트', () => {
     spyOpen(tab);
     const detail = deferred<WorkspaceDetail>();
     getMock.mockReturnValue(detail.promise);
-    const { result, unmount } = await renderReady();
+    const { result, unmountList } = await renderReady();
     act(() => result.current.open('a'));
     const signal = getMock.mock.calls[0][0].signal;
 
-    unmount();
+    unmountList();
     expect(signal?.aborted).toBe(true);
     expect(tab.close).toHaveBeenCalledTimes(1);
 
@@ -913,15 +697,17 @@ describe('동작 중 언마운트', () => {
   it('중지 도중 떠나면 요청을 취소하고, 늦은 결과로 목록을 부르지 않는다', async () => {
     const request = deferred<void>();
     stopMock.mockReturnValue(request.promise);
-    const { result, unmount } = await renderReady();
+    const { result, unmountList } = await renderReady();
     act(() => result.current.stop('a'));
     const signal = stopMock.mock.calls[0][0].signal;
 
-    unmount();
+    unmountList();
     expect(signal?.aborted).toBe(true);
     request.resolve();
-    await advance(60_000);
+    await advance(0);
     expect(listMock).not.toHaveBeenCalled();
-    expect(vi.getTimerCount()).toBe(0);
+    // 폴링은 레이아웃 것이라 주기대로 이어진다.
+    await advance(30_000);
+    expect(listMock).toHaveBeenCalledTimes(1);
   });
 });

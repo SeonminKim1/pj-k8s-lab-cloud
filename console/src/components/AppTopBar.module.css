@@ -1,0 +1,76 @@
+.bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: 56px;
+  padding: 0 var(--space-5);
+  border-bottom: 1px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+.brand {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: 800;
+  letter-spacing: -0.2px;
+}
+
+.brand svg {
+  flex-shrink: 0;
+  color: var(--color-brand);
+}
+
+/* 넘치면 제품 이름을 줄인다(금액은 줄이지 않는다, SPEC "반응형·접근성"). */
+.name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.month {
+  flex-shrink: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  white-space: nowrap;
+}
+
+.monthLabel {
+  color: var(--color-text-sub);
+}
+
+.amount {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 좁은 화면에서만 보인다. 768px 경계는 ConsoleLayoutPage·AppSidebar와 같다. */
+.menuButton {
+  flex-shrink: 0;
+}
+
+@media (min-width: 768px) {
+  .menuButton {
+    display: none;
+  }
+
+  /* 넓은 화면: 스크롤해도 위에 남는다. 높이 56px은 AppSidebar의 top·height와 같다. */
+  .bar {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    height: 56px;
+  }
+}
+
+@media (max-width: 400px) {
+  .bar {
+    gap: var(--space-2);
+    padding: 0 var(--space-4);
+  }
+}

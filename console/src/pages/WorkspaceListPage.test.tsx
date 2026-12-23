@@ -84,7 +84,7 @@ describe('화면 상태', () => {
   it('처음 불러오는 중', () => {
     renderPage({});
     expect(
-      screen.getByRole('heading', { level: 1, name: '내 workspace' }),
+      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
     ).toBeInTheDocument();
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument();
   });
@@ -103,7 +103,7 @@ describe('화면 상태', () => {
     expect(handle.retry).toHaveBeenCalled();
     // 버튼이 사라져도 탭 순서를 잃지 않게 제목으로 초점을 옮긴다.
     expect(
-      screen.getByRole('heading', { level: 1, name: '내 workspace' }),
+      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
     ).toHaveFocus();
   });
 
@@ -114,7 +114,11 @@ describe('화면 상태', () => {
         '아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.',
       ),
     ).toBeInTheDocument();
-    expect(screen.queryByRole('list')).not.toBeInTheDocument();
+    // 브레드크럼(목록)만 있고 카드 목록은 없다.
+    const crumbs = screen.getByRole('navigation', { name: '위치' });
+    expect(
+      screen.queryAllByRole('list').filter((list) => !crumbs.contains(list)),
+    ).toHaveLength(0);
   });
 
   it('목록: 서버 순서대로 카드를 그린다', () => {
@@ -129,6 +133,18 @@ describe('화면 상태', () => {
     expect(names).toEqual(['lab2', 'lab1']);
   });
 
+  it('페이지 머리: 브레드크럼 "Workspace"와 제목, 화면 영역은 제목으로 이름 붙는다', () => {
+    renderPage({ load: 'ready', items: [] });
+    expect(screen.getByRole('navigation', { name: '위치' })).toHaveTextContent(
+      'Workspace',
+    );
+    expect(screen.getByRole('region', { name: 'Workspace' })).toContainElement(
+      screen.getByRole('heading', { level: 1 }),
+    );
+  });
+
+  // 목록 화면을 떠나 있는 동안 마지막 폴링이 실패했으면, 돌아왔을 때(처음 렌더)부터 안내가 보인다
+  // (025 SPEC "갱신 실패 안내는 폴링 상태다").
   it('갱신 실패: 마지막 목록과 안내를 함께 보인다', () => {
     renderPage({
       load: 'ready',
@@ -287,7 +303,7 @@ describe('초점', () => {
     });
     renderResult.rerender(<WorkspaceListPage />);
     expect(
-      screen.getByRole('heading', { level: 1, name: '내 workspace' }),
+      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
     ).toHaveFocus();
   });
 

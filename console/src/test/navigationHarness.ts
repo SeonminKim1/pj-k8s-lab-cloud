@@ -1,0 +1,50 @@
+import { act } from '@testing-library/react';
+import { createElement, useEffect, type ReactNode } from 'react';
+import {
+  MemoryRouter,
+  useLocation,
+  useNavigate,
+  type NavigateFunction,
+} from 'react-router';
+
+/**
+ * 경로가 바뀌어도 hook을 내리지 않는 라우터 wrapper(레이아웃 hook처럼 모든 경로에 걸쳐 사는 것용).
+ * `go`로 이동하고, `location()`으로 지금 경로와 state를 본다.
+ */
+export function createNavigationHarness(initialEntry = '/'): {
+  wrapper: (props: { children: ReactNode }) => ReactNode;
+  go: (to: string) => void;
+  location: () => { path: string; state: unknown };
+} {
+  let navigate: NavigateFunction | null = null;
+  let current = { path: initialEntry, state: null as unknown };
+
+  function Probe(): null {
+    const nav = useNavigate();
+    const loc = useLocation();
+    useEffect(() => {
+      navigate = nav;
+      current = { path: loc.pathname + loc.search, state: loc.state };
+    }, [nav, loc]);
+    return null;
+  }
+
+  function wrapper({ children }: { children: ReactNode }): ReactNode {
+    return createElement(
+      MemoryRouter,
+      { initialEntries: [initialEntry] },
+      createElement(Probe),
+      children,
+    );
+  }
+
+  return {
+    wrapper,
+    go: (to) => {
+      act(() => {
+        void navigate?.(to);
+      });
+    },
+    location: () => current,
+  };
+}

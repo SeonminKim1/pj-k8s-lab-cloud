@@ -38,3 +38,10 @@ export type UsageReport = {
   /** 서버 순서 그대로. 안 쓴 달이면 빈 배열. */
   workspaces: UsageWorkspace[];
 };
+
+/** 상단바의 그 달 합계(`GET /usage`를 `month` 없이 부른 응답의 달과 합계 금액). */
+export type MonthlyTotal = {
+  month: UsageMonth;
+  /** 응답의 `total.amount` 그대로. */
+  amount: string;
+};

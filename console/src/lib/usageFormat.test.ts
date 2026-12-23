@@ -7,6 +7,7 @@ import {
   formatDayOfMonth,
   formatDayTooltip,
   formatDuration,
+  formatMonthUsageLabel,
   formatPeriod,
   daysWithUsage,
   hasUsage,
@@ -132,5 +133,12 @@ describe('daysWithUsage', () => {
       '2026-12-02',
       '2026-12-04',
     ]);
+  });
+});
+
+describe('formatMonthUsageLabel', () => {
+  it('응답의 달을 "N월 사용"으로 보인다', () => {
+    expect(formatMonthUsageLabel({ year: 2026, month: 12 })).toBe('12월 사용');
+    expect(formatMonthUsageLabel({ year: 2027, month: 1 })).toBe('1월 사용');
   });
 });

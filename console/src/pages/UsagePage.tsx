@@ -1,6 +1,7 @@
 import { useRef, type ReactElement } from 'react';
 import { Button } from '../components/Button';
 import { NoticeBar } from '../components/NoticeBar';
+import { PageHeader } from '../components/PageHeader';
 import { UsageDailyChart } from '../components/UsageDailyChart';
 import { UsageDailyTable } from '../components/UsageDailyTable';
 import { UsageMonthNav } from '../components/UsageMonthNav';
@@ -27,23 +28,30 @@ export function UsagePage(): ReactElement {
   } = useUsage();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
-  // 다시 시도를 누르면 버튼이 사라지므로 초점을 달 제목으로 옮겨 탭 순서를 잃지 않게 한다.
+  // 다시 시도를 누르면 버튼이 사라지므로 초점을 화면 제목으로 옮겨 탭 순서를 잃지 않게 한다.
   const handleRetry = (): void => {
     titleRef.current?.focus();
     reload();
   };
 
   return (
-    <div className={styles.page}>
-      <UsageMonthNav
-        month={visibleMonth}
-        canGoPrev={canGoPrev}
-        canGoNext={canGoNext}
-        nextIsLast={nextIsLast}
-        onPrev={goPrev}
-        onNext={goNext}
-        onReload={reload}
+    <section className={styles.page} aria-labelledby="usage-title">
+      <PageHeader
+        breadcrumb={[{ label: '사용량' }]}
+        title="사용량"
+        titleId="usage-title"
         titleRef={titleRef}
+        actions={
+          <UsageMonthNav
+            month={visibleMonth}
+            canGoPrev={canGoPrev}
+            canGoNext={canGoNext}
+            nextIsLast={nextIsLast}
+            onPrev={goPrev}
+            onNext={goNext}
+            onReload={reload}
+          />
+        }
       />
 
       {/* 알림 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}
@@ -78,7 +86,7 @@ export function UsagePage(): ReactElement {
           )}
         </>
       )}
-    </div>
+    </section>
   );
 }
 

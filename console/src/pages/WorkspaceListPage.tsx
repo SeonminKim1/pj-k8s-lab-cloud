@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactElement } from 'react';
 import { Button } from '../components/Button';
 import { FormAlert } from '../components/FormAlert';
 import { NoticeBar } from '../components/NoticeBar';
+import { PageHeader } from '../components/PageHeader';
 import { WorkspaceCard } from '../components/WorkspaceCard';
 import { ErrorCode } from '../errors/AppError';
 import { useWorkspaceList } from '../hooks/useWorkspaceList';
@@ -62,26 +63,24 @@ export function WorkspaceListPage(): ReactElement {
 
   return (
     <section className={styles.page} aria-labelledby="workspace-list-title">
-      <div className={styles.head}>
-        <h1
-          id="workspace-list-title"
-          ref={titleRef}
-          tabIndex={-1}
-          className={styles.title}
-        >
-          내 workspace
-        </h1>
-        {/* 목록을 모르는 채 만들면 결과를 보일 곳이 없어, 처음 불러오기가 성공한 뒤에만 보인다. */}
-        {state.load === 'ready' && (
-          <Button
-            ref={createButtonRef}
-            variant="primary"
-            onClick={() => setCreating(true)}
-          >
-            만들기
-          </Button>
-        )}
-      </div>
+      <PageHeader
+        breadcrumb={[{ label: 'Workspace' }]}
+        title="Workspace"
+        titleId="workspace-list-title"
+        titleRef={titleRef}
+        actions={
+          // 목록을 모르는 채 만들면 결과를 보일 곳이 없어, 처음 불러오기가 성공한 뒤에만 보인다.
+          state.load === 'ready' ? (
+            <Button
+              ref={createButtonRef}
+              variant="primary"
+              onClick={() => setCreating(true)}
+            >
+              만들기
+            </Button>
+          ) : undefined
+        }
+      />
 
       {/* 알림 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}
       <NoticeBar

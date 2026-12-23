@@ -5,7 +5,7 @@ import { App } from './App';
 import { getMe, login } from './data/authRepository';
 import { sessionRepository } from './data/sessionRepository';
 import { getUsage } from './data/usageRepository';
-import { listWorkspaces } from './data/workspaceRepository';
+import { listWorkspaces, listWorkspaceSizes } from './data/workspaceRepository';
 
 // 실제 네트워크·저장소에 붙지 않는다.
 vi.mock('./data/sessionRepository', () => ({
@@ -41,6 +41,9 @@ function renderAt(path: string): void {
 
 beforeEach(() => {
   listMock.mockReturnValue(new Promise(() => {}));
+  // 레이아웃이 사이드바 요금·상단바 금액을 위해 부른다. 이 테스트의 대상이 아니라 끝나지 않게 둔다.
+  vi.mocked(listWorkspaceSizes).mockReturnValue(new Promise(() => {}));
+  getUsageMock.mockReturnValue(new Promise(() => {}));
 });
 
 afterEach(() => {
@@ -49,7 +52,7 @@ afterEach(() => {
 
 /** 로그인 뒤 첫 화면(머리글 + workspace 목록). */
 function listHeading(): HTMLElement {
-  return screen.getByRole('heading', { level: 1, name: '내 workspace' });
+  return screen.getByRole('heading', { level: 1, name: 'Workspace' });
 }
 
 describe('App 라우트 접근 제한', () => {
@@ -76,7 +79,7 @@ describe('App 라우트 접근 제한', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'password1');
     await userEvent.click(screen.getByRole('button', { name: '로그인' }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: '내 workspace' }),
+      await screen.findByRole('heading', { level: 1, name: 'Workspace' }),
     ).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/?x=1');
   });
