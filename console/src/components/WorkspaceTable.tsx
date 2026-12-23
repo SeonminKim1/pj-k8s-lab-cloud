@@ -1,24 +1,11 @@
 import { memo, useCallback, type ReactElement } from 'react';
 import { formatPricePerHour } from '../lib/workspaceSizeFormat';
-import type { DisplayStatus, PriceCell, RowActions } from '../types/workspace';
+import type { PriceCell, WorkspaceTableRow } from '../types/workspace';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { Button } from './Button';
 import { StatusBadge } from './StatusBadge';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
-
-/** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
-export type WorkspaceTableRow = {
-  name: string;
-  size: string;
-  status: DisplayStatus;
-  /** 실패 사유 문구. 실패가 아니면 null. */
-  failureText: string | null;
-  /** 만든 시각(이미 보일 형식으로). */
-  createdAtText: string;
-  price: PriceCell;
-  actions: RowActions;
-};
 
 export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
@@ -102,7 +89,8 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
         },
   );
   return (
-    <tr>
+    // 초점 규칙(화면 hook)이 초점이 든 행을 이 값으로 찾는다.
+    <tr data-row-name={name}>
       <th scope="row" className={table.sticky}>
         <span className={table.stickyContent}>
           <span ref={nameRef} tabIndex={-1} className={styles.name}>

@@ -75,11 +75,6 @@ export type WorkspaceListHandle = {
   notifyCreated: (name: string) => void;
 };
 
-/** 삭제 전 확인 문구(020 SPEC "사용자 동작"). T9에서 삭제 모달로 바뀌면 지운다. */
-export function deleteConfirmMessage(name: string): string {
-  return `${name}을(를) 삭제할까요? 노트북의 파일도 함께 지워져요.`;
-}
-
 function isNotFound(error: unknown): boolean {
   return isAppError(error) && error.code === ErrorCode.WORKSPACE_NOT_FOUND.code;
 }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import { useSearchParams } from 'react-router';
 import {
   parseStatusFilter,
@@ -74,8 +74,11 @@ export function useWorkspaceFilter(): WorkspaceFilterHandle {
   );
   const clear = useCallback(() => update({ q: '', status: 'all' }), [update]);
 
+  const status = parsedStatus ?? 'all';
+  // 값이 같으면 같은 객체(거른 행 계산을 폴링마다만 다시 하게).
+  const filter = useMemo(() => ({ query, status }), [query, status]);
   return {
-    filter: { query, status: parsedStatus ?? 'all' },
+    filter,
     setQuery,
     setStatus,
     clear,

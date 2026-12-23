@@ -98,3 +98,16 @@ export type RowActions = {
     availability: ActionAvailability;
   }[];
 };
+
+/** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
+export type WorkspaceTableRow = {
+  name: string;
+  size: string;
+  status: DisplayStatus;
+  /** 실패 사유 문구. 실패가 아니면 null. */
+  failureText: string | null;
+  /** 만든 시각(이미 보일 형식으로). */
+  createdAtText: string;
+  price: PriceCell;
+  actions: RowActions;
+};

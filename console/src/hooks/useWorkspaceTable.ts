@@ -1,0 +1,231 @@
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type FocusEvent,
+  type RefObject,
+} from 'react';
+import type { WorkspaceTableRow } from '../types/workspace';
+import { formatLocalDateTime } from '../lib/dateFormat';
+import {
+  filterWorkspaces,
+  isDefaultFilter,
+  priceCellOf,
+  rowActions,
+} from '../lib/workspaceTable';
+import {
+  availableActions,
+  failureTextOf,
+  toDisplayStatus,
+} from '../lib/workspaceStatus';
+import {
+  useWorkspaceFilter,
+  type WorkspaceFilterHandle,
+} from './useWorkspaceFilter';
+import { useWorkspaceList, type WorkspaceListHandle } from './useWorkspaceList';
+import { useWorkspacePricesContext } from './useWorkspacePricesContext';
+
+/** 삭제 모달이 그릴 대상. 렌더마다 지금 목록에서 다시 계산한다. */
+export type DeleteDialogTarget = {
+  name: string;
+  size: string;
+  /** 020 버튼 조건의 삭제가 켜져 있는지. */
+  canDelete: boolean;
+};
+
+/** 목록 화면 hook의 결과. */
+export type WorkspaceTableHandle = {
+  list: WorkspaceListHandle;
+  filter: WorkspaceFilterHandle;
+  /** 조건에 맞는 행(서버 순서). */
+  rows: readonly WorkspaceTableRow[];
+  /** 전체 항목 수. */
+  total: number;
+  /** 조건이 기본값이 아니면 true("N개 중 M개"를 보인다). */
+  filtered: boolean;
+  titleRef: RefObject<HTMLHeadingElement | null>;
+  searchInputRef: RefObject<HTMLInputElement | null>;
+  /** 조건을 지우고 초점을 검색칸으로. */
+  clearFilter: () => void;
+  /** 표에 넘길 등록 함수(늘 같은 함수). */
+  registerName: (name: string, element: HTMLElement | null) => void;
+  registerMenu: (name: string, element: HTMLButtonElement | null) => void;
+  /** 표를 감싼 요소의 초점 이벤트. 초점이 있던 행이 사라지는지 보려고 쓴다. */
+  onTableFocus: (event: FocusEvent<HTMLElement>) => void;
+  onTableBlur: (event: FocusEvent<HTMLElement>) => void;
+  deleteTarget: DeleteDialogTarget | null;
+  requestDelete: (name: string) => void;
+  confirmDelete: () => void;
+  cancelDelete: () => void;
+};
+
+/** 모달이 닫힌 뒤 초점을 줄 곳. 모달이 열린 동안에는 바깥이 inert라 닫힌 뒤에 옮긴다. */
+type PendingFocus = { kind: 'menu' | 'row' | 'title'; name: string };
+
+/**
+ * 목록 화면(표)의 상태와 흐름. 동작은 `useWorkspaceList`, 조건은 `useWorkspaceFilter`, 단가는 레이아웃 Context에서
+ * 받아 행을 만든다. 삭제 모달의 대상과 초점 규칙(SPEC "반응형·접근성" 초점)도 여기서 정한다.
+ */
+export function useWorkspaceTable(): WorkspaceTableHandle {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
+  // 이름별 행 요소. 표가 콜백 ref로 등록한다.
+  const nameElsRef = useRef(new Map<string, HTMLElement>());
+  const menuElsRef = useRef(new Map<string, HTMLButtonElement>());
+
+  /** 동작이 시작되면 꺼질 버튼 대신 그 행의 이름 칸으로(표에 없으면 그대로). */
+  const onActionStarted = useCallback((name: string) => {
+    nameElsRef.current.get(name)?.focus();
+  }, []);
+
+  const list = useWorkspaceList({ onActionStarted });
+  const filter = useWorkspaceFilter();
+  const prices = useWorkspacePricesContext();
+  const { items, busy } = list.state;
+
+  const rows = useMemo<WorkspaceTableRow[]>(
+    () =>
+      filterWorkspaces(items, filter.filter).map((ws) => ({
+        name: ws.name,
+        size: ws.size,
+        status: toDisplayStatus(ws),
+        failureText: failureTextOf(ws),
+        createdAtText: formatLocalDateTime(ws.createdAt),
+        price: priceCellOf({ ws, prices }),
+        actions: rowActions(ws, busy.includes(ws.name)),
+      })),
+    [items, busy, filter.filter, prices],
+  );
+
+  const registerName = useCallback(
+    (name: string, element: HTMLElement | null) => {
+      if (element === null) nameElsRef.current.delete(name);
+      else nameElsRef.current.set(name, element);
+    },
+    [],
+  );
+  const registerMenu = useCallback(
+    (name: string, element: HTMLButtonElement | null) => {
+      if (element === null) menuElsRef.current.delete(name);
+      else menuElsRef.current.set(name, element);
+    },
+    [],
+  );
+
+  const { clear } = filter;
+  const clearFilter = useCallback(() => {
+    clear();
+    searchInputRef.current?.focus();
+  }, [clear]);
+
+  // 초점이 들어 있는 행의 이름. 그 행이 표에서 사라지면(삭제, 필터에서 빠짐) 초점이 페이지 처음으로
+  // 사라진다. 그때만 목록 제목으로 옮긴다(스크롤은 건드리지 않는다).
+  const focusedRowRef = useRef<string | null>(null);
+  // 행은 `WorkspaceTable`이 `data-row-name`으로 표시한다.
+  const onTableFocus = useCallback((event: FocusEvent<HTMLElement>) => {
+    const row = event.target.closest<HTMLElement>('[data-row-name]');
+    focusedRowRef.current = row?.dataset.rowName ?? null;
+  }, []);
+  const onTableBlur = useCallback((event: FocusEvent<HTMLElement>) => {
+    const row = event.target.closest('[data-row-name]');
+    if (row === null) return;
+    // 행 밖으로 나가면 지운다. 다른 요소가 없어도(빈 곳 클릭) 행이 아직 화면에 있으면 유저가 떠난 것이다.
+    // 행이 지워지며 잃는 초점은 남겨 둔다.
+    const next = event.relatedTarget;
+    const left = next === null ? row.isConnected : !row.contains(next);
+    if (left) focusedRowRef.current = null;
+  }, []);
+  useEffect(() => {
+    const focused = focusedRowRef.current;
+    if (focused === null || rows.some((row) => row.name === focused)) return;
+    focusedRowRef.current = null;
+    if (document.activeElement === document.body) {
+      titleRef.current?.focus({ preventScroll: true });
+    }
+  }, [rows]);
+
+  // 삭제 모달. 이름 하나만 갖고 대상·켜짐은 렌더마다 지금 목록에서 계산한다(폴링이 바꾼다).
+  const [deleteName, setDeleteName] = useState<string | null>(null);
+  const pendingFocusRef = useRef<PendingFocus | null>(null);
+  const deleteWs =
+    deleteName === null
+      ? undefined
+      : items.find((ws) => ws.name === deleteName);
+  // 열려 있는 동안 항목이 목록에서 사라지면(이미 지워졌다) 닫는다. 렌더 중에 맞춘다.
+  if (deleteName !== null && deleteWs === undefined) {
+    setDeleteName(null);
+  }
+  const deleteTarget = useMemo<DeleteDialogTarget | null>(
+    () =>
+      deleteWs === undefined
+        ? null
+        : {
+            name: deleteWs.name,
+            size: deleteWs.size,
+            canDelete:
+              availableActions(deleteWs, busy.includes(deleteWs.name))
+                .delete === 'enabled',
+          },
+    [deleteWs, busy],
+  );
+
+  const requestDelete = useCallback((name: string) => {
+    // 사라짐으로 닫히면 돌아갈 행이 없다. 취소·삭제가 이 값을 바꾼다.
+    pendingFocusRef.current = { kind: 'title', name };
+    setDeleteName(name);
+  }, []);
+  const cancelDelete = useCallback(() => {
+    if (deleteName !== null) {
+      pendingFocusRef.current = { kind: 'menu', name: deleteName };
+    }
+    setDeleteName(null);
+  }, [deleteName]);
+  const { remove } = list;
+  const confirmDelete = useCallback(() => {
+    if (deleteName === null) return;
+    // 모달을 먼저 닫고 요청한다. 시작되면 행 이름 칸, 아니면 `⋯` 버튼으로(취소와 같다).
+    const started = remove(deleteName);
+    pendingFocusRef.current = {
+      kind: started ? 'row' : 'menu',
+      name: deleteName,
+    };
+    setDeleteName(null);
+  }, [deleteName, remove]);
+
+  // 모달이 DOM에서 빠진 뒤(inert가 풀림) 초점을 옮긴다. 대상이 표에 없으면 목록 제목으로.
+  useEffect(() => {
+    if (deleteName !== null) return;
+    const pending = pendingFocusRef.current;
+    if (pending === null) return;
+    pendingFocusRef.current = null;
+    const element =
+      pending.kind === 'row'
+        ? nameElsRef.current.get(pending.name)
+        : pending.kind === 'menu'
+          ? menuElsRef.current.get(pending.name)
+          : undefined;
+    if (element?.isConnected) element.focus();
+    else titleRef.current?.focus({ preventScroll: true });
+  }, [deleteName]);
+
+  return {
+    list,
+    filter,
+    rows,
+    total: items.length,
+    filtered: !isDefaultFilter(filter.filter),
+    titleRef,
+    searchInputRef,
+    clearFilter,
+    registerName,
+    registerMenu,
+    onTableFocus,
+    onTableBlur,
+    deleteTarget,
+    requestDelete,
+    confirmDelete,
+    cancelDelete,
+  };
+}

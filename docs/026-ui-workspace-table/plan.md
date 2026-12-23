@@ -15,7 +15,7 @@ SPEC: `docs/026-ui-workspace-table/spec.md`. 레이어 순서(Page → Hook → 
 | 표는 공통 CSS + 화면별 컴포넌트 | `components/Table.module.css`(스크롤 영역, 고정 첫 열, 행 모양)를 두고 `WorkspaceTable`이 쓴다. 상세 화면의 표도 이 CSS를 쓴다 | 범용 `<DataTable columns=…>`: 표가 하나뿐이라 이르다 |
 | 토스트 Context에는 안정된 함수만 | Context 값은 `show`·`dismiss`뿐이다. 토스트 목록은 레이아웃이 `ToastRegion`에 props로 넘긴다. `show`가 바뀌면 `useWorkspaceList`의 동작 콜백 의존성이 흔들리기 때문이다 | 목록까지 Context에: 토스트마다 목록 화면이 다시 그려진다 |
 | 타이머는 토스트 목록을 키로 한 effect에서 | 성공 토스트마다 남은 시간을 두고, 멈추지 않은 것만 effect에서 `setTimeout`을 걸고 cleanup에서 지운다. 멈춤은 토스트마다 마우스·초점 두 원인을 따로 센다(둘 다 풀려야 다시 센다). 같은 `key`로 바뀌면 맨 위로 올리고 5초를 다시 센다 | `show` 안에서 타이머: StrictMode 두 번 실행·언마운트에 타이머가 남는다 |
-| 초점은 page가 행 요소를 이름으로 찾는다 | page가 이름별 이름 칸·`⋯` 버튼 요소 맵(ref)을 갖고, `WorkspaceTable`은 콜백 ref로 등록만 한다. 동작 시작(행 버튼·다시 시도 모두)은 `useWorkspaceList({ onActionStarted })` 콜백으로 page에 알린다(ref로 최신 값). page는 그 행이 표에 있으면 이름 칸으로, 없으면 둔다 | 반환값 boolean만: 다시 시도는 레이아웃의 토스트에서 불려 page가 결과를 받지 못한다 |
+| 초점은 화면 hook이 행 요소를 이름으로 찾는다 | `useWorkspaceTable`(목록·조건·단가를 묶는 화면 hook)이 이름별 이름 칸·`⋯` 버튼 요소 맵(ref)을 갖고, `WorkspaceTable`은 콜백 ref로 등록만 한다. 초점이 든 행은 `tr`의 `data-row-name`으로 안다. 동작 시작(행 버튼·다시 시도 모두)은 `useWorkspaceList({ onActionStarted })` 콜백으로 알린다(ref로 최신 값). 그 행이 표에 있으면 이름 칸으로, 없으면 둔다 | 반환값 boolean만: 다시 시도는 레이아웃의 토스트에서 불려 결과를 받지 못한다. page가 직접 맵을 갖기: page가 hook을 셋(목록·조건·단가) 부르게 되어 "page는 hook 하나" 규칙에 어긋난다 |
 | 토스트 버튼 뒤 초점 | 레이아웃이 닫기·다시 시도를 누르면 먼저 `mainRef.current.querySelector('h1')`(화면 제목)에 초점을 주고 `run`을 부른다. 다시 시도로 동작이 시작되면 위의 `onActionStarted`가 행으로 다시 옮긴다. "사용량 보기"는 이동한 화면을 따르므로 제목에 초점을 주지 않는다 | 화면이 제목 ref를 레이아웃에 넘기기: Context가 하나 더 는다 |
 | 만들기 대화상자는 그대로 | `onCreated(name)`로 이름만 넘기게 고친다. Modal로 옮기지 않는다(PRD 범위 제외) | |
 
@@ -71,7 +71,7 @@ SPEC: `docs/026-ui-workspace-table/spec.md`. 레이어 순서(Page → Hook → 
 ### 문서
 - `docs/020-ui-workspace-list/spec.md`: 동작 알림·성공 알림·`confirm` 줄에 026을 가리키는 한 줄
 - `docs/022-ui-workspace-create/spec.md`: "성공 알림은 따로 없다"를 026 토스트로
-- `console/CLAUDE.md` 고유 모듈: `useWorkspaceList`·`NoticeBar`·`ConsoleLayoutPage`(단가·토스트 Context, `ToastRegion`, 토스트 버튼 뒤 초점은 본문 `h1` 또는 `main`) 행 고침, `useToasts`·`Modal`·`ActionMenu`·`Table.module.css`·`useWorkspaceFilter` 행 추가, `WorkspaceCard` 관련 문구 제거
+- `console/CLAUDE.md` 고유 모듈: `useWorkspaceList`·`NoticeBar`·`ConsoleLayoutPage`(단가·토스트 Context, `ToastRegion`, 토스트 버튼 뒤 초점은 본문 `h1` 또는 `main`) 행 고침, `useToasts`·`Modal`·`ActionMenu`·`Table.module.css`·`useWorkspaceFilter`·`useWorkspaceTable`(행 만들기, 삭제 모달 대상, 초점 규칙. 함께 고칠 곳: `WorkspaceTable`의 `data-row-name`·`registerName`·`registerMenu`) 행 추가, `WorkspaceCard` 관련 문구 제거
 - `docs/getting-started.md` 화면 표, `docs/design-notes.md`, `docs/roadmap.md`
 
 ## 데이터 변경

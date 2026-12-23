@@ -1,8 +1,8 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import type { RowActions } from '../types/workspace';
-import { WorkspaceTable, type WorkspaceTableRow } from './WorkspaceTable';
+import type { RowActions, WorkspaceTableRow } from '../types/workspace';
+import { WorkspaceTable } from './WorkspaceTable';
 
 const RUNNING_ACTIONS: RowActions = {
   primary: { action: 'open', availability: 'enabled' },

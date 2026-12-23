@@ -24,7 +24,6 @@ import {
 } from '../lib/workspaceToast';
 import type { ToastInput } from '../types/toast';
 import {
-  deleteConfirmMessage,
   useWorkspaceList,
   type WorkspaceListHandle,
   type WorkspaceListOptions,
@@ -366,12 +365,6 @@ describe('중지·시작·삭제', () => {
     );
     await advance(0);
     expect(listMock).toHaveBeenCalledTimes(1);
-  });
-
-  it('확인 문구에 이름이 들어간다(T9 전까지 화면이 쓴다)', () => {
-    expect(deleteConfirmMessage('lab1')).toBe(
-      'lab1을(를) 삭제할까요? 노트북의 파일도 함께 지워져요.',
-    );
   });
 
   it('404면 실패 토스트(다시 시도 없음)를 띄우고 목록을 다시 부른다', async () => {

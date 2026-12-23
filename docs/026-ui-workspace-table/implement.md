@@ -24,9 +24,14 @@
 - ▶ 4단계 T7 시작 — 목록 hook의 알림 줄을 토스트로 바꾸고 다시 시도·사용량 보기를 붙인다
 - ✔ T7 완료 — `hooks/useWorkspaceList.ts`(결과를 토스트 Context `show`로, 문구는 `lib/workspaceToast`, 다시 시도는 누르는 시점의 목록·처리 중으로 `availableActions`를 다시 따져 꺼졌으면 `info` 안내, 중지 성공의 사용량 보기는 `/usage`로 `push`, `remove`는 확인 없이 요청, `onActionStarted` 옵션, `notifyCreated`), `lib/workspaceListReducer.ts`(`busy`만), `WorkspaceListPage.tsx`(알림 줄 제거, T9 전까지 삭제 전 `window.confirm`) + 테스트(토스트·다시 시도·`onActionStarted` 추가, 기존 흐름 단언 유지). 확인 명령 통과(테스트 976개). 리뷰: 고칠 것 없음. 받아들임: 같은 항목이 처리 중일 때 다시 시도를 누르면 "상태가 바뀌어" 안내가 뜬다(spec "켜져 있지 않으면"에 맞음)
 
+- ▶ 5단계 T9 시작 — 목록 화면을 필터 바·표·삭제 모달·토스트로 조립하고 카드를 지운다
+- ✔ T9 완료 — `hooks/useWorkspaceTable.ts`(새: 목록·조건·단가를 묶어 행을 만들고, 삭제 모달 대상·켜짐을 렌더마다 계산, 사라지면 렌더 중에 닫음, 초점 규칙), `WorkspaceListPage.tsx`·`.module.css`(hook 하나, 필터 바·표·거른 결과 없음과 조건 지우기, 삭제 모달 `key={name}`, 만들기 성공 토스트), `WorkspaceCard`·`deleteConfirmMessage` 삭제, `WorkspaceTableRow` 타입을 `types/workspace.ts`로, `useWorkspaceFilter`의 `filter`를 같은 값이면 같은 객체로, 표의 행에 `data-row-name`. `WorkspaceListPage.test.tsx`를 표·모달·필터 URL·초점 기준으로 다시 씀(46개). 확인 명령 통과(테스트 990개). 리뷰 반영: 초점이 든 행을 `tr` 구조 대신 `data-row-name`으로 찾음, 삭제 뒤 초점 시험이 모달이 닫힌 뒤의 옮김을 실제로 보게(jsdom은 inert가 없다), 삭제가 시작되지 않을 때·취소 때 행이 필터에서 빠진 경우 시험 추가, plan 결정 표와 문서 목록에 `useWorkspaceTable`, spec 삭제 모달에 "시작되지 않으면 `⋯` 버튼" 한 줄
+
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
 - 토스트가 넘칠 때 방금 붙인 것은 빼지 않는다. spec "쌓임" 수정함
+- 삭제 모달에서 삭제가 시작되지 않으면 `⋯` 메뉴 버튼으로 초점을 옮긴다(모달이 사라져 "그대로 둘" 곳이 없다). spec "삭제 모달" 수정함
+- 화면 hook `useWorkspaceTable`을 새로 두었다(page가 hook 하나만 부르는 규칙). plan 결정 표 수정함
 
 ## 완료 체크리스트
 - [ ] `npm run lint`, `npm run format` 통과
