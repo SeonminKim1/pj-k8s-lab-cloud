@@ -144,6 +144,7 @@ _ALL_KINDS = [
     "NetworkPolicy",
     "RoleBinding",
     "RoleBinding",
+    "RoleBinding",
 ]
 
 

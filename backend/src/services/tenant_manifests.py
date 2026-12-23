@@ -40,6 +40,9 @@ API_SECRET_READER_NAME = "k8slab-api-secret-reader"
 # ClusterRole과 이름이 같다(`deploy/rbac/operator.yaml`). 클러스터 전체로 주지 않아 operator 버그로 시스템
 # Secret에 닿지 않는다(뚫린 operator까지 막지는 못한다, docs/013 spec "권한").
 OPERATOR_SECRET_MANAGER_NAME = "k8slab-operator-secret-manager"
+# API 서비스 계정에 ResourceQuota `get`을 주는 RoleBinding(쿼터 조회, docs/028-api-quota). ClusterRole과 이름이 같다.
+# operator는 `bind` 없이 이것을 묶는다: operator가 같은 권한을 이미 가져 권한 상승 검사를 통과한다.
+API_QUOTA_READER_NAME = "k8slab-api-quota-reader"
 
 # 플랫폼 구성요소가 사는 네임스페이스와 서비스 계정(`deploy/rbac/`).
 SYSTEM_NAMESPACE = "k8slab-system"
@@ -60,7 +63,8 @@ class TenantManifests:
     """유저 네임스페이스와 그 안의 리소스. 네임스페이스를 먼저 apply해야 나머지를 만들 수 있다."""
 
     namespace: dict[str, Any]
-    # 개수 ResourceQuota, 실행 ResourceQuota, LimitRange, NetworkPolicy, RoleBinding 둘(API, operator) 순서.
+    # 개수 ResourceQuota, 실행 ResourceQuota, LimitRange, NetworkPolicy, RoleBinding 셋(API Secret, operator Secret,
+    # API Quota) 순서.
     # 개수 Quota가 먼저다: 옛 Tenant의 실행 Quota에서 개수 키가 빠지기 전에 새 Quota가 세기 시작해야 한다.
     namespaced: tuple[dict[str, Any], ...]
 
@@ -237,10 +241,17 @@ def _operator_secret_manager(tenant: Tenant) -> dict[str, Any]:
     )
 
 
+def _api_quota_reader(tenant: Tenant) -> dict[str, Any]:
+    """API 서비스 계정이 이 네임스페이스의 ResourceQuota만 `get`하게 한다(쿼터 조회)."""
+    return _role_binding(
+        tenant, name=API_QUOTA_READER_NAME, service_account=API_SERVICE_ACCOUNT
+    )
+
+
 def build_tenant_manifests(
     tenant: Tenant, settings: OperatorSettings
 ) -> TenantManifests:
-    """`Tenant` 하나의 네임스페이스와 그 안 리소스 여섯을 만든다."""
+    """`Tenant` 하나의 네임스페이스와 그 안 리소스 일곱을 만든다."""
     return TenantManifests(
         namespace=_namespace(tenant),
         namespaced=(
@@ -250,5 +261,6 @@ def build_tenant_manifests(
             _network_policy(tenant, settings),
             _api_secret_reader(tenant),
             _operator_secret_manager(tenant),
+            _api_quota_reader(tenant),
         ),
     )

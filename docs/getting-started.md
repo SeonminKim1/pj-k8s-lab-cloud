@@ -102,6 +102,7 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 | POST | `/api/v1/workspaces/{name}/start` | 내 workspace 시작(Bearer 토큰 필요). `desired_state`만 `running`으로 바꾸고 200. Pod가 Ready가 되면 `running`. 그 밖은 중지와 같다 |
 | GET | `/api/v1/usage` | 내 사용량 조회(Bearer 토큰 필요). `month`(`YYYY-MM`, UTC, 생략하면 이번 달)의 일별(모든 날짜, 안 쓴 날은 0)·workspace별·월 합계. 금액은 원 단위 문자열(`"250.00"`), 합계마다 한 번만 반올림. 실행 중인 workspace의 최근 값은 몇 분 늦은 잠정 값 |
 | GET | `/api/v1/workspace-sizes` | 크기 프리셋 목록(Bearer 토큰 필요). 크기마다 사양(밀리코어·바이트 정수)과 지금 기준 시간당 단가(원), 생성의 기본 크기. 스토리지는 과금하지 않는다 |
+| GET | `/api/v1/quota` | 내 쿼터 조회(Bearer 토큰 필요). workspace 개수·CPU(밀리코어)·메모리(바이트)의 한도와 사용량. 값은 유저 네임스페이스 ResourceQuota의 `status`이고, 계정이 준비되기 전에는 400(`tenant_not_ready`) |
 
 API를 더하면 이 표를 고친다. 코드 규칙: `.claude/stacks/fastapi.md`.
 

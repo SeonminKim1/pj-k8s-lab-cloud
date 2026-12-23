@@ -23,8 +23,10 @@ from src.core.dependencies import (
     get_engine,
     get_hash_executor,
     get_k8s_api_client,
+    get_k8s_quota_service,
     get_k8s_request_timeout,
     get_k8s_secret_service,
+    get_quota_service,
     get_signup_service,
     get_tenant_repository,
     get_token_service,
@@ -42,7 +44,8 @@ from src.repository.user_repository import UserRepository
 from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
 from src.services.daily_usage_service import BATCH_SIZE, DailyUsageService
-from src.services.k8s_service import K8sSecretService, K8sService
+from src.services.k8s_service import K8sQuotaService, K8sSecretService, K8sService
+from src.services.quota_service import QuotaService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
@@ -149,6 +152,21 @@ def test_workspace_dependency_chain() -> None:
     assert service._workspaces is repository
     assert service._tenants is tenants
     assert service._secrets is secrets
+
+
+# 앱의 쿠버네티스 클라이언트·타임아웃 → Quota 읽기 래퍼 → 서비스(Tenant 저장소와 함께) 순서로 조립된다.
+def test_quota_dependency_chain() -> None:
+    api_client = ApiClient()
+    quotas = get_k8s_quota_service(api_client, 2.5)
+    assert isinstance(quotas, K8sQuotaService)
+    # 앱의 클라이언트와 타임아웃을 그대로 쓰는지가 핵심이라 내부 필드를 직접 확인한다.
+    assert quotas._core.api_client is api_client
+    assert quotas._timeout == 2.5
+    tenants = get_tenant_repository(api_client, 2.5)
+    service = get_quota_service(tenants, quotas)
+    assert isinstance(service, QuotaService)
+    assert service._tenants is tenants
+    assert service._quotas is quotas
 
 
 # 가입 서비스는 유저 서비스와 Tenant 저장소로 조립된다.

@@ -46,3 +46,16 @@ rules:
   - apiGroups: [""]
     resources: [secrets]
     verbs: [get]
+---
+# 쿼터 조회(api-quota)용 ResourceQuota 읽기. 클러스터 전체에 연결하지 않는다.
+# operator가 유저 네임스페이스마다 RoleBinding으로 k8slab-api에 연결한다.
+# operator가 가진 동사만 넣는다: operator는 bind 없이 이 역할을 묶으므로, operator에게 없는 동사를 넣으면
+# RoleBinding apply가 권한 상승으로 거절되어 Tenant가 Ready가 되지 않는다(tests/test_deploy_manifests.py).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: k8slab-api-quota-reader
+rules:
+  - apiGroups: [""]
+    resources: [resourcequotas]
+    verbs: [get]

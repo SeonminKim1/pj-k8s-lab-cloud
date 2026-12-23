@@ -22,6 +22,8 @@ rules:
     resources: [tenants/status]
     verbs: [patch]
   # 유저 네임스페이스와 그 안 리소스의 server-side apply(새로 만들 때 create가 필요하다), Quota 사용량 확인
+  # resourcequotas get은 API용 RoleBinding(k8slab-api-quota-reader)을 bind 없이 묶는 근거이기도 하다(권한 상승 검사).
+  # 빼거나 resourceNames로 좁히면 그 RoleBinding apply가 거절되어 Tenant가 Ready가 되지 않는다(docs/028-api-quota).
   - apiGroups: [""]
     resources: [namespaces, resourcequotas, limitranges]
     verbs: [get, create, patch]
