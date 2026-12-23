@@ -12,6 +12,9 @@
 - ▶ 2단계 (병렬, 하나씩) T2 시작 — 레이아웃이 가질 토스트 목록과 사라짐 타이머, Context
 - ✔ T2 완료 — `hooks/useToasts.ts`(마감 시각을 ref에 두고 남은 시간으로 다시 걸기, 마우스·초점 멈춤을 따로 세기, 탭 숨김, 경로 변경에 모두 지우기), `hooks/useToastContext.ts` + 테스트 15개. 확인 명령 통과(테스트 910개). 리뷰 반영: 경로 지우기를 effect에서 렌더 중으로 옮김(자식 effect가 먼저 돌아 새 화면이 마운트 때 띄운 토스트까지 지워지고 옛 토스트가 한 번 그려지던 문제), Context용 `api`를 늘 같은 객체로 따로 돌려줌, 닫을 때 멈춤 기록도 뺌, plan의 반환값 이름(`pause`·`resume` → `setHold`)을 고침. 받아들임: 마우스를 올리고 내릴 때 레이아웃이 다시 그려진다(`held`가 state)
 
+- ▶ T3 시작 — 공통 모달(삭제 모달이 쓴다)과 토스트 영역
+- ✔ T3 완료 — `components/Modal.tsx`·`.module.css`(022 대화상자와 같은 방식, 열 때 초점 ref, 닫기는 `iconSm`) + 테스트 6개, `components/ToastRegion.tsx`·`.module.css`(숨긴 `role="status"`에 새 토스트 문구만, 보이는 목록은 live region 아님, 종류를 "알림"·"실패" 글자로, 마우스·초점 멈춤 콜백, `prefers-reduced-motion`) + 테스트 10개, `ToastHoldReason`을 `types/toast.ts`로 옮김(components가 hooks를 import하지 않게). 확인 명령 통과(테스트 926개). 리뷰 반영: 가장 새 토스트가 닫혀 목록이 줄 때 남은 토스트를 다시 읽던 문제(알린 id보다 큰 id가 올 때만 바꿈), 토스트가 없으면 "알림" 목록 영역을 그리지 않음. 받아들임: 마우스를 올린 채 같은 key로 바뀐 토스트는 마우스를 움직이기 전까지 멈추지 않는다(새 id라 멈춤 기록이 없다)
+
 ## spec과 달라진 점
 - 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
 - 토스트가 넘칠 때 방금 붙인 것은 빼지 않는다. spec "쌓임" 수정함

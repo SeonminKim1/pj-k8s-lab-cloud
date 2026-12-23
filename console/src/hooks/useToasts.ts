@@ -8,14 +8,11 @@ import {
 } from 'react';
 import { useLocation } from 'react-router';
 import { toastQueueReducer, type ToastQueue } from '../lib/toastQueue';
-import type { ToastInput } from '../types/toast';
+import type { ToastHoldReason, ToastInput } from '../types/toast';
 import { usePageVisible } from './usePageVisible';
 
 /** 성공(`info`) 토스트가 사라지기까지의 시간(SPEC "토스트 > 사라짐"). */
 export const TOAST_DURATION_MS = 5_000;
-
-/** 토스트를 멈추게 하는 원인. 둘 다 풀려야 다시 센다. */
-export type ToastHoldReason = 'hover' | 'focus';
 
 /** 화면이 토스트를 띄우고 닫는 함수(Context로 나눈다). 둘 다 안정된 함수다. */
 export type ToastApi = {

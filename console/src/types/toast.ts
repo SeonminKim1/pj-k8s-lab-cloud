@@ -23,3 +23,6 @@ export type ToastInput = {
 
 /** 보이고 있는 토스트 하나. `id`는 보일 때마다 새로 붙는다(바꾼 토스트도 새 id). */
 export type Toast = ToastInput & { id: number };
+
+/** 토스트를 멈추게 하는 원인. 둘 다 풀려야 다시 센다. */
+export type ToastHoldReason = 'hover' | 'focus';

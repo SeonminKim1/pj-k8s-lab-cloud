@@ -1,0 +1,90 @@
+/* 화면에는 숨기고 화면 읽기 도구만 읽는다. */
+.announcer {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* 넓은 화면은 오른쪽 아래, 좁은 화면(768px 미만)은 아래에 폭을 채운다. 768px 경계는 레이아웃 CSS와 같다. */
+.region {
+  position: fixed;
+  right: var(--space-4);
+  bottom: var(--space-4);
+  left: var(--space-4);
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  /* 토스트가 없는 빈 영역이 아래 내용을 누르지 못하게 한다. */
+  pointer-events: none;
+}
+
+@media (min-width: 768px) {
+  .region {
+    left: auto;
+    width: 380px;
+  }
+}
+
+.toast {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-left-width: 4px;
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-overlay);
+  pointer-events: auto;
+  animation: toast-in 160ms ease-out;
+}
+
+.info {
+  border-left-color: var(--color-brand);
+}
+
+.error {
+  border-left-color: var(--color-danger);
+}
+
+.message {
+  margin: 0;
+  font-size: var(--text-md);
+  line-height: 1.5;
+}
+
+.tone {
+  margin-right: var(--space-2);
+  font-weight: 700;
+}
+
+.info .tone {
+  color: var(--color-brand);
+}
+
+.error .tone {
+  color: var(--color-danger);
+}
+
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toast {
+    animation: none;
+  }
+}
