@@ -3,6 +3,8 @@
 ## 진행 기록
 - ▶ 1단계 (병렬, 하나씩) T1 시작 — 요약 계산과 월 금액 표시의 타입·순수 함수
 - ✔ T1 완료 — `types/workspace.ts` `WorkspaceSummary`, `types/usage.ts` `MonthlyTotal`, `lib/workspaceSummary.ts`(`summarizeWorkspaces`, `pricesBySize`) + 테스트 9개, `lib/usageFormat.ts` `formatMonthUsageLabel` + 테스트. 확인 명령 통과(테스트 747개). 리뷰 반영: 크기 목록 → 단가 `Map` 변환을 hook이 아니라 lib의 `pricesBySize`로 두고 테스트했다
+- ▶ T2 시작 — 폴링만 맡는 `useWorkspacePolling`을 기존 hook 옆에 새로 만든다(기존 hook은 T3에서 고친다)
+- ✔ T2 완료 — `lib/workspacePollingReducer.ts`(폴링 상태 4필드와 동작 4개) + 테스트 8개, `hooks/useWorkspacePolling.ts`(`state`·`retry`·`reload`·`refreshNow`) + 테스트 25개(원본 폴링 시험 20개를 이름 그대로 옮김, 새 `refreshNow` 시험 5개). 옮기기 전 `useWorkspaceList.test.ts` 시험 이름 58개를 `/tmp/wl-tests-before.txt`에 저장했다(T3에서 비교). 확인 명령 통과(테스트 780개). 리뷰 반영: reducer `loaded`에 `...state`를 남겼다(필드를 더해도 사라지지 않게), 기다리는 중 `reload`가 오면 옛 promise가 끝나는 시험을 더했다
 
 ## spec과 달라진 점
 - 없음
