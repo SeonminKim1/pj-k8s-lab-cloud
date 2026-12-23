@@ -59,6 +59,13 @@ LOGIN_ERROR_401: dict[int | str, dict[str, Any]] = {
         _enum_body(ErrorEnum.USER_INVALID_CREDENTIALS),
     )
 }
+# 준비 중 400만 내는 엔드포인트(쿼터 조회). 다른 400 example(이메일 형식)이 보이지 않게 따로 둔다.
+TENANT_NOT_READY_400: dict[int | str, dict[str, Any]] = {
+    400: _error_doc(
+        "계정 준비 중(Tenant·Quota가 아직 준비되지 않음)",
+        _enum_body(ErrorEnum.TENANT_NOT_READY),
+    )
+}
 # 지금은 workspace만 404를 내므로 example을 workspace로 둔다. 다른 리소스가 404를 내면 example을 나눈다.
 ERROR_404: dict[int | str, dict[str, Any]] = {
     404: _error_doc(
