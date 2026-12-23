@@ -21,23 +21,20 @@ function props(overrides: Partial<UsageMonthNavProps>): UsageMonthNavProps {
 }
 
 describe('UsageMonthNav', () => {
-  it('달 제목을 보이고 status 영역에도 둔다', () => {
-    render(<UsageMonthNav {...props({})} />);
-    expect(
-      screen.getByRole('heading', { level: 1, name: '2026년 11월 (UTC)' }),
-    ).toBeInTheDocument();
+  it('달 제목을 글자로 보이고(제목 요소가 아니다) status 영역에도 둔다', () => {
+    const { container } = render(<UsageMonthNav {...props({})} />);
+    expect(screen.queryByRole('heading')).toBeNull();
+    expect(container).toHaveTextContent(/^2026년 11월 \(UTC\)/);
     expect(screen.getByRole('status')).toHaveTextContent('2026년 11월 (UTC)');
   });
 
-  it('달을 모르면 "사용량" 제목과 빈 status 영역', () => {
-    render(
+  it('달을 모르면 달 글자를 비우고 status 영역도 빈다', () => {
+    const { container } = render(
       <UsageMonthNav
         {...props({ month: null, canGoPrev: false, canGoNext: false })}
       />,
     );
-    expect(
-      screen.getByRole('heading', { level: 1, name: '사용량' }),
-    ).toBeInTheDocument();
+    expect(container).toHaveTextContent(/^이전 달다음 달새로 고침$/);
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.getByRole('button', { name: '이전 달' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '다음 달' })).toBeDisabled();
@@ -87,12 +84,5 @@ describe('UsageMonthNav', () => {
     reload.focus();
     rerender(<UsageMonthNav {...base} month={december} canGoNext={false} />);
     expect(reload).toHaveFocus();
-  });
-
-  it('titleRef로 제목에 초점을 옮길 수 있다', () => {
-    const titleRef = { current: null as HTMLHeadingElement | null };
-    render(<UsageMonthNav {...props({ titleRef })} />);
-    titleRef.current?.focus();
-    expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
   });
 });

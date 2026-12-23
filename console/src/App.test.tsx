@@ -49,7 +49,7 @@ afterEach(() => {
 
 /** 로그인 뒤 첫 화면(머리글 + workspace 목록). */
 function listHeading(): HTMLElement {
-  return screen.getByRole('heading', { level: 1, name: '내 workspace' });
+  return screen.getByRole('heading', { level: 1, name: 'Workspace' });
 }
 
 describe('App 라우트 접근 제한', () => {
@@ -76,7 +76,7 @@ describe('App 라우트 접근 제한', () => {
     await userEvent.type(screen.getByLabelText('비밀번호'), 'password1');
     await userEvent.click(screen.getByRole('button', { name: '로그인' }));
     expect(
-      await screen.findByRole('heading', { level: 1, name: '내 workspace' }),
+      await screen.findByRole('heading', { level: 1, name: 'Workspace' }),
     ).toBeInTheDocument();
     expect(window.location.pathname + window.location.search).toBe('/?x=1');
   });

@@ -3,30 +3,6 @@
   flex-direction: column;
 }
 
-.head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  margin-bottom: var(--space-4);
-}
-
-.title {
-  margin: 0;
-  font-size: var(--text-2xl);
-  font-weight: 700;
-}
-
-/* 프로그램으로 옮긴 초점(tabIndex=-1). 키보드로 왔을 때만 테두리를 보인다. */
-.title:focus {
-  outline: none;
-}
-
-.title:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
 .text {
   margin: 0;
   color: var(--color-text-sub);

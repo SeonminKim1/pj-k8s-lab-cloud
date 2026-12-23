@@ -11,9 +11,12 @@
 - ✔ T5 완료 — `PageHeader`(브레드크럼 `ol`, 마지막 항목 `aria-current`, `h1` id·ref·`tabIndex=-1`, 동작 자리), `AppTopBar`(메뉴 버튼 `aria-expanded`·`aria-controls`, 768px 이상에서 숨김, 제품 이름만 말줄임, "12월 사용 1,234.50원"), `AppSidebar`(메뉴 `NavLink`, 개수는 `aria-hidden`, 요약 패널 다섯 행, "실행 현황" `h2` 초점 대상, 계정, `data-open`으로 768px 미만 접힘). 아이콘은 인라인 SVG 둘(`aria-hidden`). 테스트 23개. 확인 명령 통과(테스트 778개). 리뷰 반영: 브레드크럼 구분자를 `content: '/' / ''`로 바꿔 화면 읽기가 읽지 않게 했다, 시험 넷 추가(아이콘 `aria-hidden`, 실패 때 메뉴 개수 비움, `data-open`, 동작 없을 때 자리 없음), SPEC에 두 줄 추가(아래)
 - ▶ 3단계 (병렬, 하나씩) T4 시작 — 레이아웃 hook(크기 단가, 이번 달 금액, 좁은 화면 펼침)과 `useConsoleLayout`
 - ✔ T4 완료 — `useWorkspaceSizes`(실패 상태에서만 `pathname`이 바뀌면 다시), `useMonthlyTotal`(경로 이동마다, 쿼리만 바뀌면 안 부름, 직전 값 유지), `useSidebarDisclosure`(`location.key`가 바뀌면 렌더 중에 닫힘, 넓어지면 닫힘, Esc는 `onKeyDown`으로만), `useConsoleLayout`(다섯 hook을 묶고 요약을 `useMemo`로 계산, 요약 다시 시도는 초점을 제목으로). 테스트 도우미 `test/matchMedia.ts`(폭 하나를 흉내, 바뀔 때만 알림)·`test/navigationHarness.ts`(hook을 내리지 않고 경로만 옮김), `setup.ts`에 matchMedia 대체. 테스트 25개. 확인 명령 통과(테스트 803개). 리뷰 반영: 처음에는 "펼친 경로"로 펼침을 판단해 열었던 경로로 돌아오면(뒤로 가기, 브레드크럼) 다시 펼쳐졌다. 이동마다 바뀌는 `location.key`로 바꾸고 돌아오기·같은 경로 이동 시험을 더했다. matchMedia 대체는 값이 같으면 알리지 않게 했다
+- ▶ T6 시작 — 목록·사용량 화면 머리를 `PageHeader`로
+- ✔ T6 완료 — `WorkspaceListPage`(브레드크럼·제목 "Workspace", 동작 "만들기", `section` `aria-labelledby`는 그대로 `workspace-list-title`), `UsagePage`(`section` + `PageHeader` "사용량", 동작 자리에 `UsageMonthNav`, 다시 시도 뒤 초점은 `h1`), `UsageMonthNav`(`h1`·`titleRef` 제거, 달 제목은 글자, 모르면 그리지 않음), 두 화면 CSS의 옛 제목 스타일 삭제. 테스트: 제목 이름 수정(App·목록·사용량), 빈 목록 시험은 브레드크럼 목록을 빼고 셈, 페이지 머리 시험 추가, `UsageMonthNav`의 `titleRef` 시험 삭제(`PageHeader` ref 시험이 대신). 갱신 실패로 들어올 때 안내는 기존 시험('갱신 실패: 마지막 목록과 안내를 함께 보인다')이 첫 렌더로 확인한다(주석 추가). 가짜 API(Playwright route)로 1280px 목록·사용량, 360px 사용량을 찍었다(`/tmp/shots/025/t6-*.png`, 머리글은 T7 전이라 옛 모양). 확인 명령 통과(테스트 803개). 리뷰 반영: 023 spec의 달 제목 문장 넷과 025 spec을 고쳤다, 빈 달 글자 요소를 그리지 않는다
 
 ## spec과 달라진 점
 - T4: "좁은 화면"의 닫힘 조건을 "경로가 바뀌면"에서 "이동이 일어나면(같은 메뉴 다시 누름, 뒤로 가기, 쿼리만 바뀜 포함)"으로 넓혔다. 열었던 경로로 돌아왔을 때 다시 펼쳐지지 않게 하려는 것이다
+- T6: 달을 모르면 달 글자를 그리지 않는다(023은 "사용량"). 025 "화면별 브레드크럼과 페이지 머리"와 023 해당 문장을 고쳤다
 - T5: "구성"의 사이드바 메뉴에 "메뉴의 개수는 화면 읽기에서 숨긴다"를, "사이드바 요약 패널"에 "다시 시도"의 `aria-label` "실행 현황 다시 시도"를 더했다(구현하며 정한 것, spec.md에 반영)
 
 ## 완료 체크리스트
