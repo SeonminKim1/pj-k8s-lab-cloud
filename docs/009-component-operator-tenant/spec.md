@@ -42,7 +42,7 @@
    - 그 밖에 ownerReferences에 이 `Tenant`의 uid가 없으면 `Failed`(`namespace_conflict`)로 쓰고 끝낸다. 그 네임스페이스는 바꾸지 않는다.
 2. 네임스페이스를 server-side apply로 만든다(이미 있으면 라벨·ownerReferences만 맞춘다).
    - 1단계에서 없다고 본 직후 누가 같은 이름을 만들면, apply가 그 네임스페이스에 이 `Tenant`의 ownerReferences를 덧붙인다. `user-*` 네임스페이스는 operator만 만들므로 이 짧은 경합은 받아들인다.
-3. 네임스페이스 안의 ResourceQuota 둘(개수, 실행), LimitRange, NetworkPolicy, RoleBinding 둘(API, operator)을 server-side apply로 만든다. 개수 Quota를 먼저 만든다.
+3. 네임스페이스 안의 ResourceQuota 둘(개수, 실행), LimitRange, NetworkPolicy, RoleBinding 셋(API Secret, operator Secret, API Quota)을 server-side apply로 만든다. 개수 Quota를 먼저 만든다.
 4. 개수 Quota(`user-workspace-count`)의 `status.used`에 `count/workspaces.k8slab.io`가 있는지 본다.
 5. 상태를 계산하고, 지금 `status`와 다를 때만 쓴다.
 
@@ -72,6 +72,7 @@
 | NetworkPolicy | `allow-ingress-and-operator` | 네임스페이스의 모든 Pod에 들어오는 트래픽은 아래 둘만 허용. 나가는 트래픽은 정하지 않는다(막지 않음) |
 | RoleBinding | `k8slab-api-secret-reader` | ClusterRole `k8slab-api-secret-reader`(Secret `get`)를 서비스 계정 `k8slab-system/k8slab-api`에 묶는다 |
 | RoleBinding | `k8slab-operator-secret-manager` | ClusterRole `k8slab-operator-secret-manager`(Secret `get`·`create`·`patch`·`delete`)를 서비스 계정 `k8slab-system/k8slab-operator`에 묶는다. operator가 workspace 토큰 Secret을 다루는 권한을 유저 네임스페이스에만 준다(`docs/013-domain-workspace-notebook/spec.md` "권한") |
+| RoleBinding | `k8slab-api-quota-reader` | ClusterRole `k8slab-api-quota-reader`(ResourceQuota `get`)를 서비스 계정 `k8slab-system/k8slab-api`에 묶는다. 쿼터 조회 API용이다. operator는 같은 권한을 이미 가져 `bind` 없이 묶는다(`docs/028-api-quota/spec.md`) |
 
 - **개수 Quota를 나누는 이유**: Quota 컨트롤러는 같은 네임스페이스에서 그 Quota가 세는 리소스(PVC·Pod 등)가 지워지면 Quota의 모든 키를 다시 센다. 이때 workspace 개수를 최신이 아닌 캐시로 세어 낮게 덮어쓰고, 그 사이 한도를 넘는 생성이 통과한다(k3d 실측). 개수만 세는 Quota는 workspace 변화에만 다시 세어진다. 옛 `user-quota`에 있던 개수 키는 같은 field manager의 server-side apply가 다음 반영에서 지운다.
 
@@ -123,7 +124,7 @@ NetworkPolicy의 허용 출처(`ingress.from`). 각 항목은 `namespaceSelector
 | `k8slab.io` | `tenants` | get, list, watch, patch | kopf watch, annotations·finalizer |
 | `k8slab.io` | `tenants/status` | patch | 상태 쓰기 |
 | `""` | `namespaces` | get, create, patch | server-side apply |
-| `""` | `resourcequotas`, `limitranges` | get, create, patch | server-side apply, Quota 사용량 확인 |
+| `""` | `resourcequotas`, `limitranges` | get, create, patch | server-side apply, Quota 사용량 확인. `get`은 API용 Quota RoleBinding을 `bind` 없이 묶는 근거이기도 하다(빼면 `Tenant`가 `Ready`가 되지 않는다, `docs/028-api-quota/spec.md`) |
 | `networking.k8s.io` | `networkpolicies` | get, create, patch | server-side apply |
 | `rbac.authorization.k8s.io` | `rolebindings` | get, create, patch | server-side apply |
 | `rbac.authorization.k8s.io` | `clusterroles` | bind(`k8slab-api-secret-reader`, `k8slab-operator-secret-manager`만) | 자기에게 없는 Secret 권한을 RoleBinding으로 주려면 필요하다(API용, operator 자신용. 뒤의 것은 `domain-workspace-notebook`) |
@@ -151,7 +152,7 @@ operator 시작 때 읽고, 틀리면 시작하지 않는다.
 ## 의존 리소스
 - **쿠버네티스 API**: `Tenant`(watch, status), Namespace, ResourceQuota, LimitRange, NetworkPolicy, RoleBinding.
 - **코드**: `Tenant` 모델·저장소(`domain-workspace-crd`), 크기 프리셋(`SIZE_PRESETS`), 쿠버네티스 클라이언트(`core/k8s.py`).
-- **설치**: `deploy/rbac/api.yaml`의 ClusterRole `k8slab-api-secret-reader`, 서비스 계정 `k8slab-api`.
+- **설치**: `deploy/rbac/api.yaml`의 ClusterRole `k8slab-api-secret-reader`·`k8slab-api-quota-reader`, 서비스 계정 `k8slab-api`.
 - **새 의존 패키지**: kopf.
 
 ## 다른 기능에 넘기는 규칙

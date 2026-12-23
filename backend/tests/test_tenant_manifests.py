@@ -65,7 +65,7 @@ def test_namespace(manifests: TenantManifests) -> None:
     }
 
 
-# 네임스페이스 안 리소스 여섯은 이 순서·이름이고(개수 Quota가 실행 Quota보다 먼저), 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
+# 네임스페이스 안 리소스 일곱은 이 순서·이름이고(개수 Quota가 실행 Quota보다 먼저), 모두 같은 라벨·ownerReferences(blockOwnerDeletion 없음)를 갖는다.
 def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
     assert [(m["kind"], m["metadata"]["name"]) for m in manifests.namespaced] == [
         ("ResourceQuota", "user-workspace-count"),
@@ -74,6 +74,7 @@ def test_namespaced_common_metadata(manifests: TenantManifests) -> None:
         ("NetworkPolicy", "allow-ingress-and-operator"),
         ("RoleBinding", "k8slab-api-secret-reader"),
         ("RoleBinding", "k8slab-operator-secret-manager"),
+        ("RoleBinding", "k8slab-api-quota-reader"),
     ]
     for manifest in manifests.namespaced:
         metadata = manifest["metadata"]
@@ -196,11 +197,13 @@ def test_network_policy(manifests: TenantManifests) -> None:
 
 # RoleBinding: API 서비스 계정에 Secret `get` ClusterRole을 이 네임스페이스에서만 묶는다.
 # operator 서비스 계정에는 Secret 관리 ClusterRole을 이 네임스페이스에서만 묶는다(시스템 Secret은 못 읽게).
+# API 서비스 계정에는 Quota `get` ClusterRole도 이 네임스페이스에서만 묶는다(쿼터 조회, api-quota).
 @pytest.mark.parametrize(
     ("name", "service_account"),
     [
         ("k8slab-api-secret-reader", "k8slab-api"),
         ("k8slab-operator-secret-manager", "k8slab-operator"),
+        ("k8slab-api-quota-reader", "k8slab-api"),
     ],
 )
 def test_role_bindings(
