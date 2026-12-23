@@ -49,7 +49,7 @@ function UsageBody({ usage, onRetry }: WorkspaceMonthUsageProps): ReactElement {
       <dt>사용 시간</dt>
       <dd>{amount === null ? '0분' : formatDuration(amount.usageMs)}</dd>
       <dt>금액</dt>
-      <dd>{amount === null ? '0원' : formatAmount(amount.amount)}</dd>
+      <dd>{formatAmount(amount === null ? '0.00' : amount.amount)}</dd>
     </dl>
   );
 }

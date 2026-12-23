@@ -37,13 +37,13 @@ describe('WorkspaceMonthUsage', () => {
     expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
-  it('사용이 없으면 0분·0원', () => {
+  it('사용이 없으면 0분·0.00원(다른 금액 표기와 같다)', () => {
     const { region } = renderUsage({
       status: 'ready',
       selection: { kind: 'none' },
     });
     expect(region).toHaveTextContent('0분');
-    expect(region).toHaveTextContent('0원');
+    expect(region).toHaveTextContent('0.00원');
   });
 
   it('구분할 수 없으면 사용량 화면으로 안내하고 금액을 보이지 않는다', () => {
