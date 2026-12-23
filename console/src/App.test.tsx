@@ -5,7 +5,7 @@ import { App } from './App';
 import { getMe, login } from './data/authRepository';
 import { sessionRepository } from './data/sessionRepository';
 import { getUsage } from './data/usageRepository';
-import { listWorkspaces } from './data/workspaceRepository';
+import { listWorkspaces, listWorkspaceSizes } from './data/workspaceRepository';
 
 // 실제 네트워크·저장소에 붙지 않는다.
 vi.mock('./data/sessionRepository', () => ({
@@ -41,6 +41,9 @@ function renderAt(path: string): void {
 
 beforeEach(() => {
   listMock.mockReturnValue(new Promise(() => {}));
+  // 레이아웃이 사이드바 요금·상단바 금액을 위해 부른다. 이 테스트의 대상이 아니라 끝나지 않게 둔다.
+  vi.mocked(listWorkspaceSizes).mockReturnValue(new Promise(() => {}));
+  getUsageMock.mockReturnValue(new Promise(() => {}));
 });
 
 afterEach(() => {

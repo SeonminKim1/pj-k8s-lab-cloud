@@ -1,26 +1,60 @@
 import type { ReactElement } from 'react';
 import { Outlet } from 'react-router';
-import { AppHeader } from '../components/AppHeader';
-import { useCurrentUser } from '../hooks/useCurrentUser';
-import { useWorkspacePolling } from '../hooks/useWorkspacePolling';
+import { AppSidebar } from '../components/AppSidebar';
+import { AppTopBar } from '../components/AppTopBar';
+import { useConsoleLayout } from '../hooks/useConsoleLayout';
 import { WorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import styles from './ConsoleLayoutPage.module.css';
 
+const SIDEBAR_ID = 'console-sidebar';
+const MAIN_ID = 'console-main';
+
 /**
- * 로그인 필요 화면의 레이아웃 라우트: 공통 머리글과 본문(`<Outlet />`).
- * workspace 목록 폴링을 여기서 하고 Context로 화면에 준다(화면을 옮겨도 이어진다).
- * T3~T6 동안만 hook 둘을 부른다. T7에서 `useConsoleLayout` 하나로 합친다(task.md).
+ * 로그인 필요 화면의 레이아웃 라우트(`docs/025-ui-console-layout/spec.md`): 본문 건너뛰기 링크, 상단바,
+ * 사이드바, 본문(`<Outlet />`). workspace 목록 폴링을 여기서 하고 Context로 화면에 준다(화면을 옮겨도
+ * 이어진다). 브레드크럼·페이지 머리는 각 화면이 그린다.
  */
 export function ConsoleLayoutPage(): ReactElement {
-  const { state, retry, logout } = useCurrentUser();
-  const polling = useWorkspacePolling();
+  const {
+    user,
+    polling,
+    summary,
+    monthlyTotal,
+    sidebar,
+    summaryTitleRef,
+    retrySummary,
+  } = useConsoleLayout();
   return (
     <WorkspacePollingContext value={polling}>
       <div className={styles.layout}>
-        <AppHeader user={state} onRetry={retry} onLogout={logout} />
-        <main className={styles.main}>
-          <Outlet />
-        </main>
+        <a href={`#${MAIN_ID}`} className={styles.skipLink}>
+          본문으로 건너뛰기
+        </a>
+        <AppTopBar
+          monthlyTotal={monthlyTotal}
+          menuOpen={sidebar.open}
+          sidebarId={SIDEBAR_ID}
+          menuButtonRef={sidebar.menuButtonRef}
+          onToggleMenu={sidebar.toggle}
+          onMenuKeyDown={sidebar.onKeyDown}
+        />
+        <div className={styles.body}>
+          <AppSidebar
+            id={SIDEBAR_ID}
+            open={sidebar.open}
+            load={polling.state.load}
+            summary={summary}
+            summaryTitleRef={summaryTitleRef}
+            onRetrySummary={retrySummary}
+            user={user.state}
+            onRetryUser={user.retry}
+            onLogout={user.logout}
+            onKeyDown={sidebar.onKeyDown}
+          />
+          <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
+            <Outlet />
+          </main>
+        </div>
       </div>
     </WorkspacePollingContext>
   );

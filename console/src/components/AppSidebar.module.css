@@ -12,6 +12,21 @@
  * 좁은 화면: 접혀 있으면 숨기고, 펼치면 상단바 아래에서 본문을 아래로 민다(겹치지 않는다).
  * 768px 경계는 AppTopBar·ConsoleLayoutPage와 같다.
  */
+/*
+ * 넓은 화면: 고정 폭으로 상단바(56px, AppTopBar와 같다) 아래에 붙어 있다. 본문이 길어도 요약 패널과
+ * 계정이 화면 안에 남고, 메뉴가 화면보다 길면 사이드바만 스크롤한다.
+ */
+@media (min-width: 768px) {
+  .sidebar {
+    position: sticky;
+    top: 56px;
+    flex-shrink: 0;
+    width: 216px;
+    height: calc(100vh - 56px);
+    overflow-y: auto;
+  }
+}
+
 @media (max-width: 767px) {
   .sidebar {
     border-right: 0;

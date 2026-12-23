@@ -1,105 +1,308 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { ErrorCode } from '../errors/AppError';
-import { useCurrentUser, type CurrentUserState } from '../hooks/useCurrentUser';
-import { useWorkspacePolling } from '../hooks/useWorkspacePolling';
-import { initialWorkspacePollingState } from '../lib/workspacePollingReducer';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { getMe } from '../data/authRepository';
+import { sessionRepository } from '../data/sessionRepository';
+import { getUsage } from '../data/usageRepository';
+import {
+  listWorkspaces,
+  listWorkspaceSizes,
+} from '../data/workspaceRepository';
+import { AppError, ErrorCode } from '../errors/AppError';
+import { useWorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
+import { setWideLayout } from '../test/matchMedia';
+import type { Workspace, WorkspaceStatus } from '../types/workspace';
 import { ConsoleLayoutPage } from './ConsoleLayoutPage';
 
-vi.mock('../hooks/useCurrentUser', () => ({ useCurrentUser: vi.fn() }));
-const useCurrentUserMock = vi.mocked(useCurrentUser);
-// 레이아웃의 목록 폴링은 이 테스트의 대상이 아니다(useWorkspacePolling.test.ts).
-vi.mock('../hooks/useWorkspacePolling', () => ({
-  useWorkspacePolling: vi.fn(),
+vi.mock('../data/workspaceRepository', () => ({
+  listWorkspaces: vi.fn(),
+  listWorkspaceSizes: vi.fn(),
 }));
-vi.mocked(useWorkspacePolling).mockReturnValue({
-  state: initialWorkspacePollingState,
-  retry: vi.fn(),
-  reload: vi.fn(),
-  refreshNow: vi.fn(() => Promise.resolve()),
-});
+vi.mock('../data/usageRepository', () => ({ getUsage: vi.fn() }));
+vi.mock('../data/authRepository', () => ({ getMe: vi.fn() }));
+vi.mock('../data/sessionRepository', () => ({
+  sessionRepository: { read: vi.fn(), save: vi.fn(), clear: vi.fn() },
+}));
 
-function renderPage(state: CurrentUserState, path = '/') {
-  const handle = { state, retry: vi.fn(), logout: vi.fn() };
-  useCurrentUserMock.mockReturnValue(handle);
+const listMock = vi.mocked(listWorkspaces);
+const sizesMock = vi.mocked(listWorkspaceSizes);
+const usageMock = vi.mocked(getUsage);
+const meMock = vi.mocked(getMe);
+const readMock = vi.mocked(sessionRepository.read);
+const clearMock = vi.mocked(sessionRepository.clear);
+
+function ws(name: string, status: WorkspaceStatus, size = 'small'): Workspace {
+  return {
+    name,
+    type: 'notebook',
+    size,
+    desiredState: 'running',
+    status,
+    reason: null,
+    url: null,
+    createdAt: new Date('2026-12-01T00:00:00.000Z'),
+  };
+}
+
+/** 본문 라우트: 폴링 Context에서 목록 수를 읽어 레이아웃과 같은 데이터를 쓰는지 본다. */
+function ListBody(): string {
+  const { state } = useWorkspacePollingContext();
+  return `본문 ${state.items.length}개`;
+}
+
+function renderLayout(path = '/') {
   render(
     <MemoryRouter initialEntries={[path]}>
       <Routes>
         <Route element={<ConsoleLayoutPage />}>
-          <Route path="/" element={<p>본문</p>} />
+          <Route path="/" element={<ListBody />} />
           <Route path="/usage" element={<p>사용량 본문</p>} />
         </Route>
+        <Route path="/login" element={<p>로그인 화면</p>} />
       </Routes>
     </MemoryRouter>,
   );
-  return handle;
 }
 
+async function flush(): Promise<void> {
+  await act(async () => {});
+}
+
+function sidebar(): HTMLElement {
+  return screen.getByRole('navigation', { name: '메뉴' });
+}
+function summary(): HTMLElement {
+  return screen.getByRole('region', { name: '실행 현황' });
+}
+
+beforeEach(() => {
+  readMock.mockReturnValue({ accessToken: 'tok', expiresAt: Date.now() + 1e6 });
+  meMock.mockResolvedValue({ id: 'u1', email: 'me@example.com' });
+  listMock.mockResolvedValue([]);
+  usageMock.mockResolvedValue({
+    month: { year: 2026, month: 12 },
+    total: { usageMs: 0, amount: '1234.50' },
+    days: [],
+    workspaces: [],
+  });
+  sizesMock.mockResolvedValue({
+    defaultSize: 'small',
+    items: [
+      {
+        size: 'small',
+        cpuMillicores: 500,
+        memoryBytes: 1,
+        storageBytes: 1,
+        pricePerHour: 100,
+      },
+      {
+        size: 'medium',
+        cpuMillicores: 1000,
+        memoryBytes: 1,
+        storageBytes: 1,
+        pricePerHour: 200,
+      },
+    ],
+  });
+});
 afterEach(() => {
   vi.clearAllMocks();
+  for (const mock of [listMock, sizesMock, usageMock, meMock]) {
+    mock.mockReset();
+  }
 });
 
-describe('ConsoleLayoutPage', () => {
-  it('머리글 아래 main에 본문 라우트를 그린다', () => {
-    renderPage({ status: 'loading' });
+describe('구성', () => {
+  it('상단바·사이드바·본문을 그리고, 본문은 레이아웃의 목록을 받는다', async () => {
+    listMock.mockResolvedValue([ws('a', 'stopped'), ws('b', 'stopped')]);
+    renderLayout();
+    await flush();
     expect(screen.getByRole('banner')).toHaveTextContent('K8s Lab Console');
-    expect(screen.getByRole('main')).toHaveTextContent('본문');
+    expect(sidebar()).toBeInTheDocument();
+    expect(screen.getByRole('main')).toHaveTextContent('본문 2개');
+    expect(listMock).toHaveBeenCalledTimes(1);
   });
 
-  it('불러오는 중에는 이메일 자리를 비우고 로그아웃은 누를 수 있다', async () => {
-    const handle = renderPage({ status: 'loading' });
-    expect(
-      screen.queryByRole('button', { name: '내 정보 다시 시도' }),
-    ).not.toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }));
-    expect(handle.logout).toHaveBeenCalled();
+  it('본문으로 건너뛰기 링크가 맨 앞에 있고 main을 가리킨다', async () => {
+    renderLayout();
+    await flush();
+    await userEvent.tab();
+    const skip = screen.getByRole('link', { name: '본문으로 건너뛰기' });
+    expect(skip).toHaveFocus();
+    const main = screen.getByRole('main');
+    expect(skip).toHaveAttribute('href', `#${main.id}`);
+    expect(main).toHaveAttribute('tabindex', '-1');
   });
 
-  it('내 이메일을 보인다', () => {
-    renderPage({
-      status: 'ready',
-      user: { id: 'u1', email: 'a@example.com' },
+  it('상단바에 그 달 금액을 보인다', async () => {
+    renderLayout();
+    await flush();
+    expect(screen.getByRole('banner')).toHaveTextContent(
+      '12월 사용 1,234.50원',
+    );
+  });
+
+  it('사용량 조회가 실패해도 본문은 그대로이고 금액 자리만 빈다', async () => {
+    usageMock.mockReset();
+    usageMock.mockRejectedValue(new AppError(ErrorCode.NETWORK_ERROR));
+    renderLayout();
+    await flush();
+    expect(screen.getByRole('banner')).not.toHaveTextContent('사용');
+    expect(screen.getByRole('main')).toHaveTextContent('본문 0개');
+  });
+});
+
+describe('메뉴', () => {
+  it('지금 화면에 aria-current를 붙이고, 누르면 옮기며 금액을 다시 부른다', async () => {
+    renderLayout();
+    await flush();
+    const workspace = within(sidebar()).getByRole('link', {
+      name: 'Workspace',
     });
-    expect(screen.getByRole('banner')).toHaveTextContent('a@example.com');
-  });
-
-  it('실패하면 이메일 자리에 다시 시도 버튼을 보이고 누르면 hook에 올린다', async () => {
-    const handle = renderPage({
-      status: 'error',
-      error: ErrorCode.NETWORK_ERROR,
-    });
-    const retry = screen.getByRole('button', { name: '내 정보 다시 시도' });
-    expect(retry).toHaveTextContent('다시 시도');
-    await userEvent.click(retry);
-    expect(handle.retry).toHaveBeenCalled();
-    expect(screen.getByRole('main')).toHaveTextContent('본문');
-  });
-
-  it('화면 링크: 지금 화면에 aria-current를 붙이고 누르면 옮긴다', async () => {
-    renderPage({ status: 'loading' });
-    const nav = screen.getByRole('navigation', { name: '화면' });
-    expect(nav).toBeInTheDocument();
-    const workspace = screen.getByRole('link', { name: 'Workspace' });
-    const usage = screen.getByRole('link', { name: '사용량' });
+    const usage = within(sidebar()).getByRole('link', { name: '사용량' });
     expect(workspace).toHaveAttribute('aria-current', 'page');
-    expect(usage).not.toHaveAttribute('aria-current');
 
     await userEvent.click(usage);
+    await flush();
     expect(screen.getByRole('main')).toHaveTextContent('사용량 본문');
     expect(usage).toHaveAttribute('aria-current', 'page');
     expect(workspace).not.toHaveAttribute('aria-current');
+    expect(usageMock).toHaveBeenCalledTimes(2);
+    expect(listMock).toHaveBeenCalledTimes(1);
   });
 
-  it('쿼리가 있어도 사용량 링크가 지금 화면이다', () => {
-    renderPage({ status: 'loading' }, '/usage?month=2026-11');
-    expect(screen.getByRole('link', { name: '사용량' })).toHaveAttribute(
-      'aria-current',
-      'page',
+  it('쿼리가 있어도 사용량 메뉴가 지금 화면이다', async () => {
+    renderLayout('/usage?month=2026-11');
+    await flush();
+    expect(
+      within(sidebar()).getByRole('link', { name: '사용량' }),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+});
+
+describe('요약 패널', () => {
+  it('실행 중인 것의 개수와 시간당 요금, 전체 개수를 보인다(중지 중 포함, 준비 중 제외)', async () => {
+    listMock.mockResolvedValue([
+      ws('a', 'running', 'small'),
+      ws('b', 'running', 'medium'),
+      ws('c', 'pending'),
+    ]);
+    renderLayout();
+    await flush();
+    expect(summary()).toHaveTextContent('실행 중 2개 · 시간당 300원');
+    expect(summary()).toHaveTextContent('Workspace 3개');
+  });
+
+  it('크기 목록이 실패하면 요금 없이 개수만 보이고 본문은 동작한다', async () => {
+    sizesMock.mockReset();
+    sizesMock.mockRejectedValue(new AppError(ErrorCode.UNKNOWN_ERROR));
+    listMock.mockResolvedValue([ws('a', 'running')]);
+    renderLayout();
+    await flush();
+    expect(summary()).toHaveTextContent('실행 중 1개');
+    expect(summary()).not.toHaveTextContent('시간당');
+    expect(screen.getByRole('main')).toHaveTextContent('본문 1개');
+  });
+
+  it('처음 불러오기가 실패하면 다시 시도. 누르면 초점은 "실행 현황", 성공하면 값을 보인다', async () => {
+    listMock
+      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
+      .mockResolvedValue([ws('a', 'stopped')]);
+    renderLayout();
+    await flush();
+    expect(summary()).toHaveTextContent('현황을 불러오지 못했어요');
+
+    await userEvent.click(
+      screen.getByRole('button', { name: '실행 현황 다시 시도' }),
     );
-    expect(screen.getByRole('link', { name: 'Workspace' })).not.toHaveAttribute(
-      'aria-current',
+    expect(
+      screen.getByRole('heading', { level: 2, name: '실행 현황' }),
+    ).toHaveFocus();
+    await flush();
+    expect(summary()).toHaveTextContent('과금 중인 workspace 없음');
+    expect(summary()).toHaveTextContent('Workspace 1개');
+  });
+});
+
+describe('계정', () => {
+  it('이메일과 로그아웃. 로그아웃하면 토큰을 지운다', async () => {
+    renderLayout();
+    await flush();
+    expect(sidebar()).toHaveTextContent('me@example.com');
+    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+    expect(clearMock).toHaveBeenCalled();
+  });
+
+  it('내 정보가 실패하면 "내 정보 다시 시도"를 보이고 누르면 다시 부른다', async () => {
+    meMock.mockReset();
+    meMock
+      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
+      .mockResolvedValue({ id: 'u1', email: 'me@example.com' });
+    renderLayout();
+    await flush();
+    await userEvent.click(
+      screen.getByRole('button', { name: '내 정보 다시 시도' }),
     );
+    await flush();
+    expect(sidebar()).toHaveTextContent('me@example.com');
+  });
+
+  it('어느 요청이든 401이면 로그인 화면으로 간다', async () => {
+    usageMock.mockReset();
+    usageMock.mockRejectedValue(new AppError(ErrorCode.AUTH_INVALID_TOKEN));
+    renderLayout();
+    await flush();
+    expect(screen.getByText('로그인 화면')).toBeInTheDocument();
+  });
+});
+
+describe('좁은 화면', () => {
+  it('메뉴 버튼으로 펼치고 닫는다', async () => {
+    setWideLayout(false);
+    renderLayout();
+    await flush();
+    const button = screen.getByRole('button', { name: '메뉴' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveAttribute('aria-controls', sidebar().id);
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(sidebar()).toHaveAttribute('data-open', 'true');
+    await userEvent.click(button);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('사이드바 안에서 Esc를 누르면 닫고 초점을 메뉴 버튼으로 옮긴다', async () => {
+    setWideLayout(false);
+    renderLayout();
+    await flush();
+    const button = screen.getByRole('button', { name: '메뉴' });
+    await userEvent.click(button);
+    within(sidebar()).getByRole('link', { name: '사용량' }).focus();
+    await userEvent.keyboard('{Escape}');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).toHaveFocus();
+  });
+
+  it('메뉴로 이동하면 닫힌다', async () => {
+    setWideLayout(false);
+    renderLayout();
+    await flush();
+    const button = screen.getByRole('button', { name: '메뉴' });
+    await userEvent.click(button);
+    await userEvent.click(
+      within(sidebar()).getByRole('link', { name: '사용량 보기' }),
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('넓어지면 닫힌다', async () => {
+    setWideLayout(false);
+    renderLayout();
+    await flush();
+    const button = screen.getByRole('button', { name: '메뉴' });
+    await userEvent.click(button);
+    setWideLayout(true);
+    expect(sidebar()).toHaveAttribute('data-open', 'false');
   });
 });
