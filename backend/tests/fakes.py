@@ -31,6 +31,7 @@ from src.repository.workspace_repository import (
     WorkspaceQuotaExceeded,
     WorkspaceQuotaNotReady,
 )
+from src.services.k8s_service import QuotaState
 from src.services.token_service import TokenService
 
 # 라우터 테스트가 쓰는 고정 JWT 키(32바이트 이상).
@@ -448,3 +449,21 @@ class FakeUsageSegmentRepository:
             ),
             None,
         )
+
+
+class FakeQuotaService:
+    """메모리 ResourceQuota 읽기(`K8sQuotaService` 대역). 404·status 옮기기는 실제 클래스의 테스트가 본다.
+
+    `quotas`의 키는 (네임스페이스, 이름)이고 없으면 None(404)이다. `error`를 넣으면 읽을 때 그 예외를 올린다.
+    """
+
+    def __init__(self) -> None:
+        self.quotas: dict[tuple[str, str], QuotaState] = {}
+        self.error: Exception | None = None
+        self.calls: list[tuple[str, str]] = []
+
+    async def get_quota(self, *, namespace: str, name: str) -> QuotaState | None:
+        self.calls.append((namespace, name))
+        if self.error is not None:
+            raise self.error
+        return self.quotas.get((namespace, name))
