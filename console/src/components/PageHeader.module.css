@@ -1,0 +1,70 @@
+.header {
+  margin-bottom: var(--space-5);
+}
+
+.crumbs {
+  display: flex;
+  flex-wrap: wrap;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+  list-style: none;
+}
+
+/* 항목 사이 구분자. 대체 텍스트를 비워 화면 읽기가 "/"를 읽지 않게 한다(목록이 이미 항목을 나눈다). */
+.crumb + .crumb::before {
+  content: '/' / '';
+  margin: 0 var(--space-2);
+  color: var(--color-text-disabled);
+}
+
+.link {
+  color: var(--color-text-sub);
+  text-decoration: none;
+}
+
+.link:hover {
+  color: var(--color-text);
+  text-decoration: underline;
+}
+
+.link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.current {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: 700;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}

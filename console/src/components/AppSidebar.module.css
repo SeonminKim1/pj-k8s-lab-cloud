@@ -1,0 +1,193 @@
+.sidebar {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: var(--space-5);
+  padding: var(--space-4) var(--space-3);
+  border-right: 1px solid var(--color-line);
+  background: var(--color-bg);
+}
+
+/*
+ * 좁은 화면: 접혀 있으면 숨기고, 펼치면 상단바 아래에서 본문을 아래로 민다(겹치지 않는다).
+ * 768px 경계는 AppTopBar·ConsoleLayoutPage와 같다.
+ */
+@media (max-width: 767px) {
+  .sidebar {
+    border-right: 0;
+    border-bottom: 1px solid var(--color-line);
+  }
+
+  .sidebar[data-open='false'] {
+    display: none;
+  }
+}
+
+.group {
+  margin: var(--space-4) var(--space-3) var(--space-1);
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+.menu > .group:first-child {
+  margin-top: 0;
+}
+
+.list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.link {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  color: var(--color-text);
+  font-size: var(--text-md);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.link:not(.active):hover {
+  background: var(--color-bg-soft);
+}
+
+.link:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: calc(var(--focus-ring-offset) * -1);
+}
+
+/* 지금 화면: 배경·글자색과 함께 굵기로 구분한다. */
+.active {
+  background: var(--color-brand-weak);
+  color: var(--color-brand);
+  font-weight: 700;
+}
+
+.icon {
+  flex-shrink: 0;
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 1.8;
+}
+
+.count {
+  margin-left: auto;
+  padding: 0 var(--space-2);
+  border: 1px solid var(--color-brand-line);
+  border-radius: var(--radius-full);
+  background: var(--color-bg);
+  color: var(--color-brand);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.bottom {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg-soft);
+}
+
+.summaryTitle {
+  margin: 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+.summaryTitle:focus {
+  outline: none;
+}
+
+.summaryTitle:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 비어 있어도 높이를 지켜 불러온 뒤 패널이 출렁이지 않게 한다. */
+.running,
+.total {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 1.5em;
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.running {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.total {
+  color: var(--color-text-sub);
+}
+
+.dot {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-radius: var(--radius-full);
+  background: var(--color-text-disabled);
+}
+
+.dot[data-live='true'] {
+  background: var(--color-brand);
+}
+
+.usageLink {
+  color: var(--color-brand);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.usageLink:hover {
+  text-decoration: underline;
+}
+
+.usageLink:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.account {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--color-line);
+}
+
+/* 긴 이메일은 한 줄에서 말줄임으로 자르고 전체는 title로 보인다. */
+.email {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
