@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useRef } from 'react';
+import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
 import { isAbortError } from '../data/apiClient';
 import { sessionRepository } from '../data/sessionRepository';
 import { listWorkspaces } from '../data/workspaceRepository';
@@ -165,5 +165,9 @@ export function useWorkspacePolling(): WorkspacePollingHandle {
     void refreshNow();
   }, [refreshNow]);
 
-  return { state, retry, reload, refreshNow };
+  // Context 값으로 쓰이므로, 레이아웃이 다른 이유로 다시 그려도 화면이 따라 그리지 않게 묶어 둔다.
+  return useMemo(
+    () => ({ state, retry, reload, refreshNow }),
+    [state, retry, reload, refreshNow],
+  );
 }

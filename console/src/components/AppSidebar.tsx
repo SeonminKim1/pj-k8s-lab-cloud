@@ -85,14 +85,14 @@ export function AppSidebar({
 }: AppSidebarProps): ReactElement {
   const ready = load === 'ready';
   return (
-    <nav
+    <aside
       id={id}
-      aria-label="메뉴"
+      aria-label="사이드바"
       className={styles.sidebar}
       data-open={open}
       onKeyDown={onKeyDown}
     >
-      <div className={styles.menu}>
+      <nav aria-label="메뉴" className={styles.menu}>
         <p className={styles.group} id={`${id}-practice`}>
           실습 환경
         </p>
@@ -120,7 +120,7 @@ export function AppSidebar({
             </NavLink>
           </li>
         </ul>
-      </div>
+      </nav>
 
       <div className={styles.bottom}>
         <section className={styles.summary} aria-labelledby={`${id}-summary`}>
@@ -184,6 +184,6 @@ export function AppSidebar({
           </Button>
         </div>
       </div>
-    </nav>
+    </aside>
   );
 }

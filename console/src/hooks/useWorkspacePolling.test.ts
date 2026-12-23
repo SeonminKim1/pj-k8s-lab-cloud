@@ -114,6 +114,17 @@ afterEach(() => {
 });
 
 describe('처음 불러오기', () => {
+  it('상태가 그대로면 다시 그려도 같은 handle을 돌려준다(Context 값)', async () => {
+    listMock.mockResolvedValue([ws('a')]);
+    const { result, rerender } = renderHook(() => useWorkspacePolling(), {
+      wrapper,
+    });
+    await advance(0);
+    const first = result.current;
+    rerender();
+    expect(result.current).toBe(first);
+  });
+
   it('성공하면 목록을 보이고 폴링을 시작한다(멈춘 항목만 있으면 30초)', async () => {
     listMock.mockResolvedValue([ws('a')]);
     const { result } = renderHook(() => useWorkspacePolling(), { wrapper });

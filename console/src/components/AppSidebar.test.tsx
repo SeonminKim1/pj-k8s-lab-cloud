@@ -33,8 +33,9 @@ function summaryPanel(): HTMLElement {
 describe('메뉴', () => {
   it('지금 화면의 메뉴에 aria-current를 붙인다. Workspace는 /에서만', () => {
     renderSidebar({}, '/usage');
-    const nav = screen.getByRole('navigation', { name: '메뉴' });
-    expect(nav).toHaveAttribute('id', 'sidebar');
+    expect(
+      screen.getByRole('complementary', { name: '사이드바' }),
+    ).toHaveAttribute('id', 'sidebar');
     expect(screen.getByRole('link', { name: '사용량' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -151,10 +152,9 @@ describe('장식', () => {
 describe('좁은 화면', () => {
   it('펼침 상태를 data-open으로 CSS에 넘긴다', () => {
     renderSidebar({ open: true });
-    expect(screen.getByRole('navigation', { name: '메뉴' })).toHaveAttribute(
-      'data-open',
-      'true',
-    );
+    expect(
+      screen.getByRole('complementary', { name: '사이드바' }),
+    ).toHaveAttribute('data-open', 'true');
   });
 
   it('사이드바 안에서 누른 키를 올린다', async () => {

@@ -70,7 +70,7 @@ async function flush(): Promise<void> {
 }
 
 function sidebar(): HTMLElement {
-  return screen.getByRole('navigation', { name: '메뉴' });
+  return screen.getByRole('complementary', { name: '사이드바' });
 }
 function summary(): HTMLElement {
   return screen.getByRole('region', { name: '실행 현황' });
@@ -133,6 +133,17 @@ describe('구성', () => {
     const main = screen.getByRole('main');
     expect(skip).toHaveAttribute('href', `#${main.id}`);
     expect(main).toHaveAttribute('tabindex', '-1');
+  });
+
+  it('건너뛰기 링크는 주소를 바꾸지 않고 초점만 main으로 옮긴다', async () => {
+    renderLayout();
+    await flush();
+    const before = window.location.href;
+    await userEvent.click(
+      screen.getByRole('link', { name: '본문으로 건너뛰기' }),
+    );
+    expect(screen.getByRole('main')).toHaveFocus();
+    expect(window.location.href).toBe(before);
   });
 
   it('상단바에 그 달 금액을 보인다', async () => {

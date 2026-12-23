@@ -1,4 +1,10 @@
-import { useCallback, useMemo, useRef, type RefObject } from 'react';
+import {
+  useCallback,
+  useMemo,
+  useRef,
+  type MouseEvent,
+  type RefObject,
+} from 'react';
 import { summarizeWorkspaces } from '../lib/workspaceSummary';
 import type { MonthlyTotal } from '../types/usage';
 import type { WorkspaceSummary } from '../types/workspace';
@@ -26,6 +32,13 @@ export type ConsoleLayoutHandle = {
   summaryTitleRef: RefObject<HTMLHeadingElement | null>;
   /** 요약 패널의 "다시 시도": 초점을 제목으로 옮기고 목록 처음 불러오기를 다시 한다. */
   retrySummary: () => void;
+  /** 본문(`<main>`). 건너뛰기 링크의 초점 대상. */
+  mainRef: RefObject<HTMLElement | null>;
+  /**
+   * "본문으로 건너뛰기": 기본 동작(주소에 `#` 붙이기)을 막고 초점만 본문으로 옮긴다. 해시 이동은 방문 기록을
+   * 하나 늘리고 location을 바꿔 좁은 화면의 사이드바를 닫는다.
+   */
+  skipToMain: (event: MouseEvent<HTMLAnchorElement>) => void;
 };
 
 /** 레이아웃의 데이터와 흐름을 묶는다(page는 hook 하나만 부른다). */
@@ -36,6 +49,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
   const monthlyTotal = useMonthlyTotal();
   const sidebar = useSidebarDisclosure();
   const summaryTitleRef = useRef<HTMLHeadingElement>(null);
+  const mainRef = useRef<HTMLElement>(null);
 
   const items = polling.state.items;
   const summary = useMemo(
@@ -50,6 +64,11 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     retry();
   }, [retry]);
 
+  const skipToMain = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    mainRef.current?.focus();
+  }, []);
+
   return {
     user,
     polling,
@@ -58,5 +77,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     sidebar,
     summaryTitleRef,
     retrySummary,
+    mainRef,
+    skipToMain,
   };
 }

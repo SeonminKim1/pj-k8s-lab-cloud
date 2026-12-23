@@ -23,11 +23,17 @@ export function ConsoleLayoutPage(): ReactElement {
     sidebar,
     summaryTitleRef,
     retrySummary,
+    mainRef,
+    skipToMain,
   } = useConsoleLayout();
   return (
     <WorkspacePollingContext value={polling}>
       <div className={styles.layout}>
-        <a href={`#${MAIN_ID}`} className={styles.skipLink}>
+        <a
+          href={`#${MAIN_ID}`}
+          className={styles.skipLink}
+          onClick={skipToMain}
+        >
           본문으로 건너뛰기
         </a>
         <AppTopBar
@@ -51,7 +57,12 @@ export function ConsoleLayoutPage(): ReactElement {
             onLogout={user.logout}
             onKeyDown={sidebar.onKeyDown}
           />
-          <main id={MAIN_ID} tabIndex={-1} className={styles.main}>
+          <main
+            ref={mainRef}
+            id={MAIN_ID}
+            tabIndex={-1}
+            className={styles.main}
+          >
             <Outlet />
           </main>
         </div>
