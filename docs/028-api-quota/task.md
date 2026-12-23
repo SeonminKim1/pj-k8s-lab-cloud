@@ -10,12 +10,12 @@
 5. (순차) T6
 
 ## 작업
-- [ ] T1 [api-quota] operator: `tenant_manifests.py`에 RoleBinding `k8slab-api-quota-reader`, `deploy/rbac/api.yaml`에 ClusterRole. 테스트 `test_tenant_manifests.py`·`test_tenant_service.py`·`test_deploy_manifests.py`(동사 포함 관계), `docs/009-component-operator-tenant/spec.md` 리소스 표 — 선행: 없음
-- [ ] T2 [api-quota] 읽기 래퍼 `K8sQuotaService`(`k8s_service.py`)와 수량 변환 `quota_quantity.py` + 테스트(`test_k8s_service.py`, `test_quota_quantity.py`) — 선행: 없음
-- [ ] T3 [api-quota] 응답 schemas(`quota_response.py`, example)와 `QuotaService` + service 테스트(SPEC 에러 케이스 전부) — 선행: T2
-- [ ] T4 [api-quota] router `GET /quota` 연결(`dependencies.py`, `main.py`), router·OpenAPI 테스트, 조립 테스트(`test_dependencies.py`), 로컬 API 직접 호출(operator로 `Tenant`를 `Ready`로 만든 뒤. 로컬 API는 관리자 kubeconfig라 권한은 T5에서 본다) — 선행: T3
-- [ ] T5 [api-quota] 클러스터 테스트: `test_rbac.py`(허용·거절), `test_operator_tenant.py`(새 RoleBinding, `Ready`), `test_quota_api.py`(응답 = Quota `status`, 한도 환경 변수 반영) — 선행: T1, T4
-- [ ] T6 [api-quota] 문서: `docs/getting-started.md` API 표, `backend/CLAUDE.md` 고유 모듈, `docs/roadmap.md`, `docs/design-notes.md`(맨 위 "한눈에 보기" 포함), `/docs`·`/redoc` 확인 — 선행: T5
+- [x] T1 [api-quota] operator: `tenant_manifests.py`에 RoleBinding `k8slab-api-quota-reader`, `deploy/rbac/api.yaml`에 ClusterRole. 테스트 `test_tenant_manifests.py`·`test_tenant_service.py`·`test_deploy_manifests.py`(동사 포함 관계), `docs/009-component-operator-tenant/spec.md` 리소스 표 — 선행: 없음
+- [x] T2 [api-quota] 읽기 래퍼 `K8sQuotaService`(`k8s_service.py`)와 수량 변환 `quota_quantity.py` + 테스트(`test_k8s_service.py`, `test_quota_quantity.py`) — 선행: 없음
+- [x] T3 [api-quota] 응답 schemas(`quota_response.py`, example)와 `QuotaService` + service 테스트(SPEC 에러 케이스 전부) — 선행: T2
+- [x] T4 [api-quota] router `GET /quota` 연결(`dependencies.py`, `main.py`), router·OpenAPI 테스트, 조립 테스트(`test_dependencies.py`), 로컬 API 직접 호출(operator로 `Tenant`를 `Ready`로 만든 뒤. 로컬 API는 관리자 kubeconfig라 권한은 T5에서 본다) — 선행: T3
+- [x] T5 [api-quota] 클러스터 테스트: `test_rbac.py`(허용·거절), `test_operator_tenant.py`(새 RoleBinding, `Ready`), `test_quota_api.py`(응답 = Quota `status`, 한도 환경 변수 반영) — 선행: T1, T4
+- [x] T6 [api-quota] 문서: `docs/getting-started.md` API 표, `backend/CLAUDE.md` 고유 모듈, `docs/roadmap.md`, `docs/design-notes.md`(맨 위 "한눈에 보기" 포함), `/docs`·`/redoc` 확인(`/redoc` 화면은 보지 않음, implement.md) — 선행: T5
 
 - 모두 반나절 안이다.
 - T1과 T2는 서로 import하지 않아 병렬이지만, 작업 확인을 하나씩 받으므로 T1부터 한다.

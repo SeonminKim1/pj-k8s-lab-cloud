@@ -7,13 +7,13 @@
 |---|---|---|
 | Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포 |
 | Tier 1 기능 | 25 / 25 (100%) | 배포 작업 4개 |
-| 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail` | `api-quota` → `ui-quota` |
+| 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail`, `api-quota` | `ui-quota` |
 | Tier 2 | 0 / 6 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(상태 폴링, 열기·중지·시작·삭제, 표·검색·상태 필터·요금 열·`⋯` 메뉴·이름 입력 삭제 모달·토스트), 콘솔 workspace 상세(상태·사양·접속 URL·토큰 복사·이번 달 금액), 콘솔 레이아웃(사이드바 메뉴·실행 현황·계정, 상단바 이번 달 금액, 브레드크럼·페이지 머리), 크기 프리셋 목록 API(사양·단가), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩).
+- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(상태 폴링, 열기·중지·시작·삭제, 표·검색·상태 필터·요금 열·`⋯` 메뉴·이름 입력 삭제 모달·토스트), 콘솔 workspace 상세(상태·사양·접속 URL·토큰 복사·이번 달 금액), 콘솔 레이아웃(사이드바 메뉴·실행 현황·계정, 상단바 이번 달 금액, 브레드크럼·페이지 머리), 크기 프리셋 목록 API(사양·단가), 쿼터 조회 API(개수·CPU·메모리 한도와 사용량, ResourceQuota를 읽음), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩).
 - **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다.
 - **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, README 배포 설명, 시연 동영상.
-- **다음**: 9 콘솔 개편의 나머지(`api-quota` → `ui-quota`). 그 뒤 Tier 2 유휴 자동 중지, CI, 시연 동영상.
+- **다음**: 9 콘솔 개편의 나머지(`ui-quota`). 그 뒤 Tier 2 유휴 자동 중지, CI, 시연 동영상.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -101,7 +101,8 @@
 | [x] | `ui-console-layout` | 사이드바(메뉴, 실행 요약, 계정), 상단바, 브레드크럼, 페이지 머리 | |
 | [x] | `ui-workspace-table` | 목록을 표로, 검색·상태 필터, 요금 열, 행 주 버튼과 `⋯` 메뉴, 이름 입력 삭제 모달, 토스트 | |
 | [x] | `ui-workspace-detail` | workspace 상세 화면: 상태·사양, 접속 URL·토큰, 이번 달 금액 | 상세 API는 있다 |
-| [ ] | `api-quota` → `ui-quota` | workspace 개수와 동시 실행 한도 조회, 사용량 화면의 진행 바 | |
+| [x] | `api-quota` | workspace 개수와 동시 실행 한도 조회(`GET /api/v1/quota`, ResourceQuota `status`를 읽음) | |
+| [ ] | `ui-quota` | 사이드바 "N / 한도"와 사용량 화면의 쿼터 진행 바 | 넘김 규칙: `docs/028-api-quota/spec.md` |
 
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |

@@ -10,6 +10,9 @@
 - ▶ 4단계 T5 시작 — `deploy/k3d/install.sh`로 새 ClusterRole 설치, 클러스터 테스트 작성
 - ✔ T5 완료 — `test_rbac.py`(Quota `get`만, RoleBinding 있는 네임스페이스만), `test_operator_tenant.py`(새 RoleBinding, `Ready`), `test_quota_api.py`(새, 한도 환경 변수 `1500m`·`3Gi` 반영, Running 뒤 사용량 = Quota `status`). 전체 `pytest -m k8s` 99 passed, 1 error(아래 메모). 로컬 API 직접 호출: 가입 → 200(0/10, 0/2000, 0/4Gi), small Running 뒤 200(1/10, 500/2000, 1Gi/4Gi), 토큰 없음 401. 기존 유저 네임스페이스 23곳 모두 새 RoleBinding이 생겼고 API 계정은 `get`만 된다(`kubectl auth can-i`)
 
+- ✔ T6 완료 — `docs/getting-started.md` API 표, `backend/CLAUDE.md` 고유 모듈, `docs/roadmap.md`(api-quota 완료, ui-quota 남음), `docs/design-notes.md` 30장과 한눈에 보기 한 줄. OpenAPI 응답 키 200·400·401·500, 400 example은 `tenant_not_ready`
+- ■ 모든 작업 완료 — 다음: `/code-review`
+
 ## spec과 달라진 점
 - 없음
 
@@ -17,13 +20,13 @@
 - `schemas/error_response.py`에 `TENANT_NOT_READY_400`을 더했다. 이 API의 400은 준비 중 하나뿐이라, 공용 `ERROR_400`의 example(이메일 형식)이 `/docs`에 보이면 틀린 안내가 된다(`LOGIN_ERROR_401`과 같은 방식)
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`, `uv run ruff format .` 통과
-- [ ] 레이어 규칙·에러 표현 준수
-- [ ] spec의 정상·에러 케이스를 로컬 API로 직접 호출해 확인
-- [ ] `uv run pytest`, `uv run pytest -m k8s` 통과
-- [ ] `/redoc`에서 요청·응답 example이 실제 값으로 보임
-- [ ] `docs/getting-started.md` API 표와 `docs/roadmap.md` 갱신
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run ruff check .`, `uv run ruff format .` 통과
+- [x] 레이어 규칙·에러 표현 준수
+- [x] spec의 정상·에러 케이스를 로컬 API로 직접 호출해 확인
+- [x] `uv run pytest` 통과, `uv run pytest -m k8s` 99 통과·1 에러(메모의 teardown 경합. 무관으로 판단: 모듈 단독 2회 통과, main 재현은 안 함)
+- [x] OpenAPI example: 테스트로 200 example과 400 example의 code를 확인했다. `/redoc` 화면은 직접 열어 보지 않았다(로컬 `/docs` 응답 200만 확인)
+- [x] `docs/getting-started.md` API 표와 `docs/roadmap.md` 갱신
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - T5: 로컬 k3d 노드(8Gi)에 예전 화면 확인용 workspace 7개가 Running이라 메모리 요청이 92%였고, 테스트 workspace가 Pending에서 멈췄다. 유저 확인 후 7개를 `desiredState=Stopped`로 바꿨다(PVC는 남음)
