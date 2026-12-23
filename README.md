@@ -42,13 +42,13 @@
 API는 **원하는 상태(CR)만 기록**하고, operator가 클러스터를 그 상태로 맞춥니다.<br>
 PostgreSQL에는 유저와 과금 기록만 두고, workspace 목록 · 상태는 CR이 원본입니다.
 
-![전체 구성](docs/architecture/01-overview.png)
+![전체 구성](docs/architecture/01-overview.svg)
 
 ### ② workspace 생성 흐름
 operator가 Watch(+ 60초 재확인)로 CR을 받아 하위 리소스를 server-side apply하고,<br>
 Pod가 Ready가 되면 status를 `Running`으로 바꿉니다.
 
-![선언형 제어](docs/architecture/02-declarative-flow.png)
+![선언형 제어](docs/architecture/02-declarative-flow.svg)
 
 ### ③ workspace 상태
 상태는 이전 값과 상관없이 매번 다시 계산하므로, `Failed`도 원인이 사라지면 회복합니다.
@@ -70,7 +70,7 @@ stateDiagram-v2
 엘리스 클라우드 VM 한 대의 k3s에 올립니다. 와일드카드 인증서(`*.ws.k8slabs.cloud`) 한 장으로<br>
 workspace마다 새로 생기는 노트북 주소를 operator 수정 없이 HTTPS로 엽니다. 배포는 맥에서 `deploy/prod.sh release` 하나입니다([`deploy.md`](docs/deploy.md)).
 
-![배포 구조](docs/architecture/06-deployment.png)
+![배포 구조](docs/architecture/06-deployment.svg)
 
 ## 🗄 데이터 모델 (PostgreSQL)
 
@@ -139,7 +139,7 @@ erDiagram
 │   ├── roadmap.md           # 로드맵: 단계별 기능 순서와 진행
 │   ├── design-notes.md      # 설계 고민 기록: 문제 → 선택지 → 결정 → 대가 → 검증
 │   ├── getting-started.md   # 실행 방법: 로컬 실행, 테스트, 환경 변수, API · 화면 목록
-│   ├── architecture/        # 아키텍처 그림
+│   ├── architecture/        # 아키텍처 그림(SVG)과 원본(JSON), /arch-diagram으로 생성
 │   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement (23개)
 ├── .claude/                 # 서브모듈 ai-shared-dev-toolkit(직접 관리): SDD 스킬 · 스택 규칙
 └── CLAUDE.md                # 서비스 요구사항: 사람과 AI가 함께 따르는 규칙

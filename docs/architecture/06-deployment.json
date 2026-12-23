@@ -1,0 +1,45 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {"title": "배포 구조 — 도메인에서 VM 한 대의 k3s까지", "output": "06-deployment.html", "quality_profile": "showcase", "viewBox": [1240, 625], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "components": [
+  {"id": "mac", "type": "external", "label": "운영자 맥", "sublabel": "deploy/prod.sh", "pos": [16, 70], "size": [148, 64]},
+  {"id": "users", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [16, 210], "size": [116, 64]},
+  {"id": "cafe24", "type": "external", "label": "카페24", "sublabel": "도메인 구매", "pos": [16, 390], "size": [120, 64]},
+  {"id": "dns", "type": "cloud", "label": "Cloudflare", "sublabel": "DNS", "pos": [190, 390], "size": [136, 64]},
+  {"id": "le", "type": "security", "label": "Let's Encrypt", "sublabel": "인증서 발급", "pos": [16, 520], "size": [164, 64]},
+  {"id": "fw", "type": "security", "label": "방화벽", "sublabel": "80 · 443 · 22", "pos": [396, 210], "size": [158, 64]},
+  {"id": "traefik", "type": "cloud", "label": "Traefik", "sublabel": "HTTPS 종료", "pos": [594, 210], "size": [154, 64]},
+  {"id": "certmgr", "type": "security", "label": "cert-manager", "sublabel": "인증서 갱신", "pos": [594, 520], "size": [154, 64]},
+  {"id": "nb", "type": "frontend", "label": "JupyterLab", "sublabel": "실습 환경", "pos": [870, 70], "size": [140, 64]},
+  {"id": "api", "type": "backend", "label": "API", "sublabel": "FastAPI", "pos": [870, 210], "size": [140, 64]},
+  {"id": "console", "type": "frontend", "label": "콘솔", "sublabel": "React", "pos": [870, 310], "size": [140, 64]},
+  {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "kopf", "pos": [870, 410], "size": [140, 64]},
+  {"id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "유저 · 과금", "pos": [1046, 210], "size": [140, 64]},
+  {"id": "disk", "type": "database", "label": "VM 디스크", "sublabel": "local-path", "pos": [1046, 70], "size": [140, 64]}
+ ],
+ "boundaries": [
+  {"kind": "region", "label": "도메인 · 인증서", "wraps": ["cafe24", "dns", "le"], "pad": 12},
+  {"kind": "region", "label": "엘리스 클라우드 — VPC · 서브넷", "wraps": ["fw", "traefik", "certmgr", "nb", "api", "console", "operator", "db", "disk"], "pad": 50},
+  {"kind": "region", "label": "VM C-4 (4코어 · 8GB) — k3s 단일 노드", "wraps": ["traefik", "certmgr", "nb", "api", "console", "operator", "db", "disk"], "pad": 30},
+  {"kind": "security-group", "label": "user-{유저 ID}", "wraps": ["nb"], "pad": 12},
+  {"kind": "security-group", "label": "k8slab-system", "wraps": ["api", "console", "operator", "db"], "pad": 12}
+ ],
+ "connections": [
+  {"id": "ssh", "from": "mac", "to": "fw", "label": "SSH · 이미지 전송", "fromSide": "right", "toSide": "top", "via": [[475, 102]], "labelAt": [250, 102]},
+  {"id": "https", "from": "users", "to": "fw", "label": "② HTTPS", "variant": "emphasis"},
+  {"id": "lookup", "from": "users", "to": "dns", "label": "① 이름 조회", "variant": "dashed", "fromSide": "bottom", "toSide": "top", "via": [[74, 330], [258, 330]]},
+  {"id": "ns", "from": "cafe24", "to": "dns", "label": "네임서버", "variant": "dashed"},
+  {"id": "arec", "from": "dns", "to": "fw", "label": "A 레코드", "variant": "dashed", "fromSide": "right", "toSide": "bottom", "via": [[475, 422]], "labelAt": [475, 360]},
+  {"id": "in", "from": "fw", "to": "traefik", "variant": "emphasis"},
+  {"id": "r-nb", "from": "traefik", "to": "nb", "label": "*.ws.k8slabs.cloud", "variant": "emphasis", "fromSide": "top", "toSide": "left", "via": [[671, 102]], "labelAt": [782, 102]},
+  {"id": "r-api", "from": "traefik", "to": "api", "label": "k8slabs.cloud/api", "variant": "emphasis"},
+  {"id": "r-con", "from": "traefik", "to": "console", "label": "k8slabs.cloud", "variant": "emphasis", "fromSide": "bottom", "toSide": "left"},
+  {"id": "api-db", "from": "api", "to": "db"},
+  {"id": "op-db", "from": "operator", "to": "db", "fromSide": "right", "toSide": "bottom", "via": [[1116, 442]]},
+  {"id": "db-disk", "from": "db", "to": "disk", "variant": "dashed", "fromSide": "top", "toSide": "bottom"},
+  {"id": "nb-disk", "from": "nb", "to": "disk", "variant": "dashed"},
+  {"id": "cert", "from": "le", "to": "certmgr", "label": "와일드카드 인증서 (DNS-01)", "variant": "security", "labelAt": [455, 552]},
+  {"id": "tls", "from": "certmgr", "to": "traefik", "label": "TLS", "variant": "security", "fromSide": "top", "toSide": "bottom"}
+ ]
+}

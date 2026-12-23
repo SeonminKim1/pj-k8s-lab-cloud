@@ -3,7 +3,7 @@
 플랫폼 전체를 VM 한 대의 k3s에 올리는 절차다. 로컬 개발·테스트는 `docs/getting-started.md`에 있다.
 
 ## 구성
-![배포 구조](architecture/06-deployment.png)
+![배포 구조](architecture/06-deployment.svg)
 
 | 구성요소 | 위치 | 비고 |
 |---|---|---|

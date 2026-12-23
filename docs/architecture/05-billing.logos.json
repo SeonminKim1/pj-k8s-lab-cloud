@@ -1,0 +1,9 @@
+{
+ "nb": "jupyter",
+ "operator": "programming/language/python",
+ "seg": "onprem/database/postgresql",
+ "job": "programming/language/python",
+ "daily": "onprem/database/postgresql",
+ "api": "programming/framework/fastapi",
+ "user": "onprem/client/user"
+}

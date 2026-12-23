@@ -1,0 +1,13 @@
+{
+ "api": "programming/framework/fastapi",
+ "tenant": "k8s/others/crd",
+ "operator": "programming/language/python",
+ "traefik": "onprem/network/traefik",
+ "other": "k8s/compute/pod",
+ "ns": "k8s/group/ns",
+ "quota": "k8s/clusterconfig/quota",
+ "rb": "k8s/rbac/rb",
+ "limits": "k8s/clusterconfig/limits",
+ "netpol": "k8s/network/netpol",
+ "nb": "jupyter"
+}

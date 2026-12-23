@@ -1,0 +1,31 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {"title": "workspace — 하위 리소스와 접속 경로", "output": "04-workspace-resources.html", "quality_profile": "showcase", "viewBox": [1235, 440], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "components": [
+  {"id": "cr", "type": "cloud", "label": "Workspace CR", "sublabel": "type · size", "pos": [20, 50], "size": [160, 72], "tag": "desiredState"},
+  {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "kopf", "pos": [330, 50], "size": [140, 72], "tag": "finalizer"},
+  {"id": "user", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [20, 200], "size": [120, 72]},
+  {"id": "traefik", "type": "cloud", "label": "Traefik", "sublabel": "Ingress 컨트롤러", "pos": [280, 200], "size": [160, 72]},
+  {"id": "ing", "type": "cloud", "label": "Ingress", "sublabel": "workspace별 URL", "pos": [560, 200], "size": [150, 72]},
+  {"id": "svc", "type": "cloud", "label": "Service", "sublabel": "Pod로 연결", "pos": [770, 200], "size": [130, 72]},
+  {"id": "nb", "type": "frontend", "label": "JupyterLab Pod", "sublabel": "non-root", "pos": [1005, 200], "size": [186, 72], "tag": "readinessProbe"},
+  {"id": "deploy", "type": "backend", "label": "Deployment", "sublabel": "Running 1 · Stopped 0", "pos": [1005, 50], "size": [186, 72]},
+  {"id": "secret", "type": "security", "label": "Secret", "sublabel": "노트북 토큰", "pos": [760, 335], "size": [150, 72]},
+  {"id": "pvc", "type": "database", "label": "PVC", "sublabel": "작업 파일 · 중지해도 유지", "pos": [1005, 335], "size": [186, 72]}
+ ],
+ "boundaries": [
+  {"kind": "security-group", "label": "namespace user-{유저 ID} — 모두 ownerReferences로 CR에 묶임", "wraps": ["ing", "svc", "nb", "deploy", "secret", "pvc"], "pad": 16}
+ ],
+ "connections": [
+  {"id": "cr-operator", "from": "cr", "to": "operator", "label": "Watch", "variant": "emphasis"},
+  {"id": "operator-deploy", "from": "operator", "to": "deploy", "label": "5종 모두 server-side apply", "variant": "emphasis", "labelAt": [850, 73]},
+  {"id": "deploy-nb", "from": "deploy", "to": "nb"},
+  {"id": "user-traefik", "from": "user", "to": "traefik", "label": "URL + 토큰"},
+  {"id": "traefik-ing", "from": "traefik", "to": "ing"},
+  {"id": "ing-svc", "from": "ing", "to": "svc"},
+  {"id": "svc-nb", "from": "svc", "to": "nb"},
+  {"id": "secret-nb", "from": "secret", "to": "nb", "label": "참조로만", "variant": "dashed", "fromSide": "right", "toSide": "left"},
+  {"id": "pvc-nb", "from": "pvc", "to": "nb"}
+ ]
+}

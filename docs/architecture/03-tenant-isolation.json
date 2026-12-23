@@ -1,0 +1,30 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {"title": "테넌트 격리 — 가입하면 유저 전용 공간이 생긴다", "output": "03-tenant-isolation.html", "quality_profile": "showcase", "viewBox": [1300, 510], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "components": [
+  {"id": "api", "type": "backend", "label": "API", "sublabel": "가입", "pos": [20, 60], "size": [120, 64]},
+  {"id": "tenant", "type": "cloud", "label": "Tenant CR", "sublabel": "이름 = 유저 ID", "pos": [250, 60], "size": [160, 64]},
+  {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "kopf", "pos": [520, 60], "size": [140, 64]},
+  {"id": "traefik", "type": "cloud", "label": "Traefik", "sublabel": "노트북 접속", "pos": [250, 310], "size": [160, 64]},
+  {"id": "other", "type": "external", "label": "다른 유저 Pod", "sublabel": "실습 환경", "pos": [250, 410], "size": [160, 64]},
+  {"id": "ns", "type": "security", "label": "Namespace", "sublabel": "유저 전용", "pos": [880, 60], "size": [180, 64]},
+  {"id": "quota", "type": "security", "label": "ResourceQuota ×2", "sublabel": "실행 한도 · 개수 10", "pos": [1080, 60], "size": [190, 64]},
+  {"id": "rb", "type": "security", "label": "RoleBinding ×2", "sublabel": "Secret: API·operator", "pos": [880, 140], "size": [180, 64]},
+  {"id": "limits", "type": "security", "label": "LimitRange", "sublabel": "기본 requests/limits", "pos": [1080, 140], "size": [190, 64]},
+  {"id": "netpol", "type": "security", "label": "NetworkPolicy", "sublabel": "Traefik · operator만", "pos": [880, 220], "size": [180, 64]},
+  {"id": "nb", "type": "frontend", "label": "A의 JupyterLab", "sublabel": "실습 환경", "pos": [880, 310], "size": [180, 64]}
+ ],
+ "boundaries": [
+  {"kind": "security-group", "label": "namespace user-{A}", "wraps": ["ns", "quota", "rb", "limits", "netpol", "nb"], "pad": 16},
+  {"kind": "security-group", "label": "namespace user-{B}", "wraps": ["other"], "pad": 16}
+ ],
+ "connections": [
+  {"id": "api-tenant", "from": "api", "to": "tenant", "label": "1. 가입 때 생성"},
+  {"id": "tenant-operator", "from": "tenant", "to": "operator", "label": "2. Watch", "variant": "emphasis"},
+  {"id": "operator-ns", "from": "operator", "to": "ns", "label": "3. 멱등 생성 → 모두 되면 Ready", "variant": "emphasis", "labelAt": [762, 79]},
+  {"id": "traefik-nb", "from": "traefik", "to": "nb", "label": "허용", "labelAt": [500, 329]},
+  {"id": "operator-nb", "from": "operator", "to": "nb", "label": "허용", "fromSide": "bottom", "toSide": "left"},
+  {"id": "other-nb", "from": "other", "to": "nb", "label": "NetworkPolicy가 차단", "variant": "security", "fromSide": "right", "toSide": "bottom", "via": [[970, 442]], "labelAt": [640, 429]}
+ ]
+}

@@ -1,0 +1,25 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {"title": "과금 — 실제로 쓸 수 있었던 시간만 초 단위로", "output": "05-billing.html", "quality_profile": "showcase", "viewBox": [1235, 340], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "components": [
+  {"id": "nb", "type": "frontend", "label": "JupyterLab Pod", "sublabel": "실습 환경", "pos": [20, 50], "size": [174, 76]},
+  {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "열기: Ready가 된 시각", "pos": [310, 50], "size": [262, 76], "tag": "닫기: 중지 · 삭제 · 실패 · Ready 잃음"},
+  {"id": "seg", "type": "database", "label": "usage_segments", "sublabel": "시작~끝 · 단가 스냅샷", "pos": [745, 50], "size": [204, 76], "tag": "열린 구간 workspace당 1개"},
+  {"id": "job", "type": "messagebus", "label": "일 집계", "sublabel": "operator 주기 태스크", "pos": [1025, 132], "size": [190, 76], "tag": "UTC 날짜 · 멱등 upsert"},
+  {"id": "daily", "type": "database", "label": "daily_usage", "sublabel": "유저 · workspace · 날짜", "pos": [745, 214], "size": [204, 76], "tag": "단가 × 밀리초 정수 원본"},
+  {"id": "api", "type": "backend", "label": "사용량 API", "sublabel": "FastAPI", "pos": [371, 214], "size": [140, 76]},
+  {"id": "user", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [47, 214], "size": [120, 76]}
+ ],
+ "boundaries": [
+  {"kind": "region", "label": "PostgreSQL", "wraps": ["seg", "daily"], "pad": 16}
+ ],
+ "connections": [
+  {"id": "nb-operator", "from": "nb", "to": "operator", "label": "Ready 관찰", "variant": "emphasis"},
+  {"id": "operator-seg", "from": "operator", "to": "seg", "label": "구간 열기 · 닫기", "variant": "emphasis", "labelAt": [650, 75]},
+  {"id": "seg-job", "from": "seg", "to": "job", "label": "열린 구간은 잠정", "fromSide": "right", "toSide": "top", "via": [[1120, 88]], "labelAt": [1038, 75]},
+  {"id": "job-daily", "from": "job", "to": "daily", "label": "upsert", "fromSide": "bottom", "toSide": "right", "via": [[1120, 252]], "labelAt": [1038, 239]},
+  {"id": "daily-api", "from": "daily", "to": "api", "label": "일별 시간 · 금액", "labelAt": [620, 239]},
+  {"id": "api-user", "from": "api", "to": "user"}
+ ]
+}
