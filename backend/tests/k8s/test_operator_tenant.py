@@ -53,7 +53,7 @@ def _wait_ready(custom_api: client.CustomObjectsApi, name: str) -> None:
     ), _status(custom_api, name)
 
 
-# 만들면 10초 안에 Ready가 되고, 여섯 리소스가 SPEC 값과 라벨·소유자로 생긴다.
+# 만들면 10초 안에 Ready가 되고, 일곱 리소스가 SPEC 값과 라벨·소유자로 생긴다.
 def test_ready_with_resources(
     api_client: client.ApiClient,
     custom_api: client.CustomObjectsApi,
@@ -86,7 +86,24 @@ def test_ready_with_resources(
     assert [(s.name, s.namespace) for s in operator_binding.subjects] == [
         ("k8slab-operator", "k8slab-system")
     ]
-    for obj in (ns, quota, count_quota, limits, policy, binding, operator_binding):
+    # 쿼터 조회용 API 권한(api-quota). operator는 bind 없이 묶는다: Ready가 됐으면 권한 상승 검사를 통과한 것이다.
+    quota_binding = rbac.read_namespaced_role_binding(
+        "k8slab-api-quota-reader", namespace
+    )
+    assert quota_binding.role_ref.name == "k8slab-api-quota-reader"
+    assert [(s.name, s.namespace) for s in quota_binding.subjects] == [
+        ("k8slab-api", "k8slab-system")
+    ]
+    for obj in (
+        ns,
+        quota,
+        count_quota,
+        limits,
+        policy,
+        binding,
+        operator_binding,
+        quota_binding,
+    ):
         assert obj.metadata.labels["app.kubernetes.io/managed-by"] == "k8slab-operator"
         assert obj.metadata.labels["k8slab.io/tenant"] == tenant_name
         [owner] = obj.metadata.owner_references

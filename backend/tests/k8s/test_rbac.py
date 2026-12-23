@@ -10,6 +10,7 @@ from kubernetes.client.exceptions import ApiException
 from src.core.operator_settings import load_operator_settings
 from src.models.tenant_models import Tenant
 from src.services.tenant_manifests import (
+    API_QUOTA_READER_NAME,
     API_SECRET_READER_NAME,
     OPERATOR_SECRET_MANAGER_NAME,
     build_tenant_manifests,
@@ -337,6 +338,57 @@ def test_api_secret_only_get(
         assert not _allowed(
             api_sa_client, namespace=namespace, verb=verb, group="", resource="secrets"
         ), verb
+
+
+# 쿼터 조회(api-quota): operator가 만든 RoleBinding이 있는 유저 네임스페이스에서만 API 계정이 Quota를 `get`한다.
+# `list`·`watch`·쓰기는 그 네임스페이스에서도 거절되고, RoleBinding이 없는 다른 유저·시스템 네임스페이스는 `get`도
+# 거절된다. RoleBinding 전에는 객체가 없어도 404가 아니라 403이다(SPEC "Tenant를 먼저 읽는 이유").
+def test_api_quota_only_get_with_rolebinding(
+    api_client: client.ApiClient,
+    api_sa_client: client.ApiClient,
+    core_api: client.CoreV1Api,
+    user_id: str,
+    namespace: str,
+) -> None:
+    sa_core = client.CoreV1Api(api_sa_client)
+    with pytest.raises(ApiException) as exc_info:
+        sa_core.read_namespaced_resource_quota("user-quota", namespace)
+    assert exc_info.value.status == 403
+
+    core_api.create_namespaced_resource_quota(
+        namespace, {"metadata": {"name": "user-quota"}, "spec": {"hard": {"pods": "1"}}}
+    )
+    client.RbacAuthorizationV1Api(api_client).create_namespaced_role_binding(
+        namespace, _role_binding(user_id, API_QUOTA_READER_NAME)
+    )
+
+    def can_get() -> bool:
+        try:
+            sa_core.read_namespaced_resource_quota("user-quota", namespace)
+        except ApiException as error:
+            if error.status == 403:
+                return False
+            raise
+        return True
+
+    # RBAC 반영은 보통 즉시지만 캐시 지연을 짧게 허용한다.
+    assert wait_until(can_get, timeout_s=5)
+    for verb in ("list", "watch", "create", "update", "patch", "delete"):
+        assert not _allowed(
+            api_sa_client,
+            namespace=namespace,
+            verb=verb,
+            group="",
+            resource="resourcequotas",
+        ), verb
+    for other in (f"user-{new_test_name()}", "kube-system"):
+        assert not _allowed(
+            api_sa_client,
+            namespace=other,
+            verb="get",
+            group="",
+            resource="resourcequotas",
+        ), other
 
 
 # operator 계정의 Secret 권한은 operator가 만든 RoleBinding이 있는 유저 네임스페이스에서만이다
