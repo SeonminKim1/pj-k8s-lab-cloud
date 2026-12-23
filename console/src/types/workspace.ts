@@ -73,3 +73,28 @@ export type WorkspaceSizeList = {
   items: readonly WorkspaceSizeOption[];
   defaultSize: string;
 };
+
+/** 목록 상태 필터(SPEC "검색·필터"). `all` 말고는 URL `status` 값과 같다. */
+export type WorkspaceStatusFilter =
+  'all' | 'running' | 'pending' | 'stopped' | 'failed' | 'deleting';
+
+/**
+ * 요금 칸 하나(SPEC "요금 칸"). 단가는 정수 원/시간.
+ * - `none`: 비움("—") / `free`: "과금 없음" / `freeKeepFiles`: "과금 없음 · 파일 보존"
+ * - `perHour`: 과금 중 / `perHourPending`: 단가와 "준비되면 과금"
+ */
+export type PriceCell =
+  | { kind: 'none' }
+  | { kind: 'free' }
+  | { kind: 'freeKeepFiles' }
+  | { kind: 'perHour'; price: number }
+  | { kind: 'perHourPending'; price: number };
+
+/** 행의 동작 배치(SPEC "동작 배치"): 주 버튼 하나와 `⋯` 메뉴 항목. */
+export type RowActions = {
+  primary: { action: 'open' | 'start'; availability: ActionAvailability };
+  menu: readonly {
+    action: 'stop' | 'delete';
+    availability: ActionAvailability;
+  }[];
+};

@@ -1,0 +1,126 @@
+import { ErrorCode, type ErrorDetail } from '../errors/AppError';
+import type { ToastTone } from '../types/toast';
+
+/** 토스트를 띄우는 workspace 동작. */
+export type WorkspaceToastAction =
+  'create' | 'stop' | 'start' | 'delete' | 'open';
+
+/** 다시 시도할 수 있는 동작(SPEC "토스트": 중지·시작·삭제). */
+export type RetryableAction = 'stop' | 'start' | 'delete';
+
+/** 토스트의 다음 동작 종류. 함수는 hook이 붙인다(lib는 무엇을 붙일지만 정한다). */
+export type WorkspaceToastNext = 'retry' | 'usage' | null;
+
+/** 동작 토스트의 내용. */
+export type WorkspaceToastContent = {
+  key: string;
+  tone: ToastTone;
+  message: string;
+  next: WorkspaceToastNext;
+};
+
+const ACTION_LABELS: Readonly<Record<WorkspaceToastAction, string>> = {
+  create: '만들기',
+  stop: '중지',
+  start: '시작',
+  delete: '삭제',
+  open: '열기',
+};
+
+/** 동작의 화면 이름("중지" 등). 다음 동작 버튼 이름("lab1 중지 다시 시도")에도 쓴다. */
+export function actionLabel(action: WorkspaceToastAction): string {
+  return ACTION_LABELS[action];
+}
+
+/** 같은 workspace의 같은 동작 토스트는 하나만 남긴다(SPEC "쌓임"). */
+export function toastKey(name: string, action: WorkspaceToastAction): string {
+  return `${name}:${action}`;
+}
+
+/** 다시 시도할 수 있는 동작인지. */
+export function isRetryable(
+  action: WorkspaceToastAction,
+): action is RetryableAction {
+  return action === 'stop' || action === 'start' || action === 'delete';
+}
+
+/**
+ * 성공 토스트(SPEC "토스트" 첫 표). 결과를 미리 말하지 않고 "요청했어요"까지만 말한다.
+ * 열기는 새 탭이 열린 것이 결과라 null(띄우지 않는다).
+ */
+export function successToast(
+  name: string,
+  action: WorkspaceToastAction,
+): WorkspaceToastContent | null {
+  const key = toastKey(name, action);
+  switch (action) {
+    case 'create':
+      return {
+        key,
+        tone: 'info',
+        message: `${name}을(를) 만들고 있어요. 준비되면 열 수 있어요.`,
+        next: null,
+      };
+    case 'stop':
+      return {
+        key,
+        tone: 'info',
+        message: `${name} 중지를 요청했어요. 파일은 그대로 남고, 중지되면 과금도 멈춰요.`,
+        next: 'usage',
+      };
+    case 'start':
+      return {
+        key,
+        tone: 'info',
+        message: `${name} 시작을 요청했어요. 준비되면 과금이 시작돼요.`,
+        next: null,
+      };
+    case 'delete':
+      return {
+        key,
+        tone: 'info',
+        message: `${name} 삭제를 요청했어요. 정리가 끝나면 목록에서 사라져요.`,
+        next: null,
+      };
+    case 'open':
+      return null;
+  }
+}
+
+/** 다시 시도할 만한 에러인지: 네트워크·500처럼 같은 요청이 다음에는 될 수 있는 것. */
+function isTransient(error: ErrorDetail): boolean {
+  return (
+    error.code === ErrorCode.NETWORK_ERROR.code ||
+    error.code === ErrorCode.UNKNOWN_ERROR.code
+  );
+}
+
+/**
+ * 실패 토스트(SPEC "토스트" 둘째 표). 쌓이므로 이름과 동작을 앞에 붙인다. 중지·시작·삭제의 네트워크·500
+ * 실패에만 다시 시도를 붙인다.
+ */
+export function failureToast(
+  name: string,
+  action: WorkspaceToastAction,
+  error: ErrorDetail,
+): WorkspaceToastContent {
+  return {
+    key: toastKey(name, action),
+    tone: 'error',
+    message: `${name} ${actionLabel(action)}에 실패했어요. ${error.message}`,
+    next: isRetryable(action) && isTransient(error) ? 'retry' : null,
+  };
+}
+
+/** 다시 시도 시점에 그 동작이 꺼져 있거나 항목이 없을 때의 안내(SPEC "다시 시도"). */
+export function retrySkippedToast(
+  name: string,
+  action: RetryableAction,
+): WorkspaceToastContent {
+  return {
+    key: toastKey(name, action),
+    tone: 'info',
+    message: `${name}의 상태가 바뀌어 다시 시도하지 않았어요. 목록을 확인해 주세요.`,
+    next: null,
+  };
+}

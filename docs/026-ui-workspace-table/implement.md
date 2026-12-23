@@ -1,0 +1,21 @@
+# IMPLEMENT: ui-workspace-table
+
+## 진행 기록
+- ▶ 1단계 (병렬, 하나씩) T1 시작 — 요금 칸·필터·동작 배치·토스트 목록·토스트 문구의 타입과 순수 함수
+- ✔ T1 완료 — `types/workspace.ts`(`WorkspaceStatusFilter`, `PriceCell`, `RowActions`), `types/toast.ts`, `lib/workspaceTable.ts`(`priceCellOf`, `parseStatusFilter`, `normalizeQuery`, `matchesFilter`, `filterWorkspaces`, `isDefaultFilter`, `rowActions`), `lib/toastQueue.ts`, `lib/workspaceToast.ts` + 테스트 3파일. 확인 명령 통과(테스트 880개). 리뷰 반영: 넘칠 때 방금 붙인 토스트는 빼지 않게(실패 3개 + 성공 1개에서 성공이 바로 사라지던 경우), pending + 중지 요청이 중지 필터에 드는 시험 추가
+
+## spec과 달라진 점
+- 다시 시도를 건너뛸 때의 안내에 workspace 이름을 넣었다("`{name}`의 상태가 바뀌어 …"). 토스트는 쌓이므로 모든 동작 토스트에 이름을 넣는다는 규칙에 맞췄다. spec 수정함
+- 토스트가 넘칠 때 방금 붙인 것은 빼지 않는다. spec "쌓임" 수정함
+
+## 완료 체크리스트
+- [ ] `npm run lint`, `npm run format` 통과
+- [ ] 레이어 규칙·에러 표현 준수
+- [ ] spec의 정상·에러 케이스를 브라우저에서 확인(T10)
+- [ ] `npm test` 통과(규칙마다 테스트)
+- [ ] `npm run preview`, 360px·데스크톱, 브라우저 콘솔 에러·경고 없음
+- [ ] `docs/getting-started.md` 화면 표 등 문서 갱신
+- [ ] task.md 체크리스트 모두 완료
+
+## 메모
+- 이슈 트래커가 설정돼 있지 않아 이슈는 만들지 않는다.
