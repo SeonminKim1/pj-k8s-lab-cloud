@@ -13,6 +13,7 @@ import type { MonthlyTotal } from '../types/usage';
 import type { WorkspaceSizeOption, WorkspaceSummary } from '../types/workspace';
 import { useCurrentUser, type CurrentUserHandle } from './useCurrentUser';
 import { useMonthlyTotal } from './useMonthlyTotal';
+import { useQuota, type QuotaHandle } from './useQuota';
 import {
   useSidebarDisclosure,
   type SidebarDisclosure,
@@ -46,6 +47,8 @@ export type ConsoleLayoutHandle = {
    */
   runToastAction: (toast: Toast) => void;
   monthlyTotal: MonthlyTotal | null;
+  /** 쿼터(사이드바 전체 개수 줄, 사용량 화면). 화면에 Context로 넘긴다. */
+  quota: QuotaHandle;
   sidebar: SidebarDisclosure;
   /** 요약 패널 제목("실행 현황"). 요약 "다시 시도" 뒤 초점 대상. */
   summaryTitleRef: RefObject<HTMLHeadingElement | null>;
@@ -68,6 +71,10 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
   const { pathname } = useLocation();
   const toasts = useToasts();
   const monthlyTotal = useMonthlyTotal();
+  const quota = useQuota({
+    load: polling.state.load,
+    items: polling.state.items,
+  });
   const sidebar = useSidebarDisclosure();
   const summaryTitleRef = useRef<HTMLHeadingElement>(null);
   const mainRef = useRef<HTMLElement>(null);
@@ -134,6 +141,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     dismissToast,
     runToastAction,
     monthlyTotal,
+    quota,
     sidebar,
     summaryTitleRef,
     retrySummary,

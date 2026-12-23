@@ -1,6 +1,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMe } from '../data/authRepository';
+import { getQuota } from '../data/quotaRepository';
 import { sessionRepository } from '../data/sessionRepository';
 import { getUsage } from '../data/usageRepository';
 import {
@@ -19,6 +20,7 @@ vi.mock('../data/workspaceRepository', () => ({
 }));
 vi.mock('../data/usageRepository', () => ({ getUsage: vi.fn() }));
 vi.mock('../data/authRepository', () => ({ getMe: vi.fn() }));
+vi.mock('../data/quotaRepository', () => ({ getQuota: vi.fn() }));
 vi.mock('../data/sessionRepository', () => ({
   sessionRepository: { read: vi.fn(), save: vi.fn(), clear: vi.fn() },
 }));
@@ -27,6 +29,12 @@ const listMock = vi.mocked(listWorkspaces);
 const sizesMock = vi.mocked(listWorkspaceSizes);
 const usageMock = vi.mocked(getUsage);
 const meMock = vi.mocked(getMe);
+const quotaMock = vi.mocked(getQuota);
+const QUOTA = {
+  workspaces: { used: 3, limit: 10 },
+  cpuMillicores: { used: 1000, limit: 2000 },
+  memoryBytes: { used: 2 * 1024 ** 3, limit: 4 * 1024 ** 3 },
+};
 const readMock = vi.mocked(sessionRepository.read);
 
 function ws(name: string, status: WorkspaceStatus, size = 'small'): Workspace {
@@ -49,6 +57,7 @@ async function flush(): Promise<void> {
 beforeEach(() => {
   readMock.mockReturnValue({ accessToken: 'tok', expiresAt: Date.now() + 1e6 });
   meMock.mockResolvedValue({ id: 'u1', email: 'me@example.com' });
+  quotaMock.mockResolvedValue(QUOTA);
   usageMock.mockResolvedValue({
     month: { year: 2026, month: 12 },
     total: { usageMs: 0, amount: '10.00' },
@@ -77,7 +86,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.clearAllMocks();
-  for (const mock of [listMock, sizesMock, usageMock, meMock]) {
+  for (const mock of [listMock, sizesMock, usageMock, meMock, quotaMock]) {
     mock.mockReset();
   }
 });
@@ -103,6 +112,18 @@ describe('useConsoleLayout', () => {
       user: { id: 'u1', email: 'me@example.com' },
     });
     expect(result.current.monthlyTotal?.amount).toBe('10.00');
+  });
+
+  it('쿼터를 불러와 준다', async () => {
+    listMock.mockResolvedValue([]);
+    const { wrapper } = createNavigationHarness();
+    const { result } = renderHook(() => useConsoleLayout(), { wrapper });
+    await flush();
+    expect(quotaMock).toHaveBeenCalled();
+    expect(result.current.quota.state).toEqual({
+      status: 'ready',
+      quota: QUOTA,
+    });
   });
 
   it('크기 목록이 실패하면 실행 중이 있을 때 요금은 null이다', async () => {
