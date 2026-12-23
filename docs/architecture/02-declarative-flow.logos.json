@@ -1,0 +1,9 @@
+{
+ "user": "onprem/client/user",
+ "api": "programming/framework/fastapi",
+ "spec": "k8s/others/crd",
+ "status": "k8s/others/crd",
+ "operator": "programming/language/python",
+ "res": "k8s/compute/deploy",
+ "pod": "jupyter"
+}

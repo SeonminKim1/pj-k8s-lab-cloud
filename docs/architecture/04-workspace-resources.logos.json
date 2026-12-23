@@ -1,0 +1,12 @@
+{
+ "cr": "k8s/others/crd",
+ "operator": "programming/language/python",
+ "user": "onprem/client/user",
+ "traefik": "onprem/network/traefik",
+ "ing": "k8s/network/ing",
+ "svc": "k8s/network/svc",
+ "nb": "jupyter",
+ "deploy": "k8s/compute/deploy",
+ "secret": "k8s/podconfig/secret",
+ "pvc": "k8s/storage/pvc"
+}

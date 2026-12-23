@@ -1,0 +1,9 @@
+{
+ "users": "onprem/client/users",
+ "console": "programming/framework/react",
+ "api": "programming/framework/fastapi",
+ "apiserver": "k8s/controlplane/api",
+ "operator": "programming/language/python",
+ "nb": "jupyter",
+ "db": "onprem/database/postgresql"
+}

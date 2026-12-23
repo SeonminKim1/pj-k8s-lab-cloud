@@ -1,0 +1,29 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {"title": "선언형 제어 — workspace 생성 요청이 흘러가는 순서", "output": "02-declarative-flow.html", "quality_profile": "showcase", "viewBox": [1325, 365], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "components": [
+  {"id": "user", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [20, 95], "size": [116, 64]},
+  {"id": "api", "type": "backend", "label": "API", "sublabel": "CR만 쓰고 바로 응답", "pos": [236, 95], "size": [150, 64]},
+  {"id": "spec", "type": "cloud", "label": "spec", "sublabel": "원하는 상태 · API가 씀", "pos": [500, 95], "size": [190, 64]},
+  {"id": "status", "type": "cloud", "label": "status", "sublabel": "관찰 결과 · operator가 씀", "pos": [500, 245], "size": [190, 64]},
+  {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "kopf", "pos": [850, 95], "size": [140, 64]},
+  {"id": "res", "type": "backend", "label": "하위 리소스 5종", "sublabel": "Deployment · PVC 등", "pos": [1120, 95], "size": [174, 64]},
+  {"id": "pod", "type": "frontend", "label": "JupyterLab Pod", "sublabel": "실습 환경", "pos": [1120, 245], "size": [174, 64]}
+ ],
+ "boundaries": [
+  {"kind": "region", "label": "Workspace CR (kube-apiserver)", "wraps": ["spec", "status"], "pad": 16},
+  {"kind": "security-group", "label": "유저 네임스페이스", "wraps": ["res", "pod"], "pad": 16}
+ ],
+ "connections": [
+  {"id": "user-api", "from": "user", "to": "api", "label": "1. POST"},
+  {"id": "api-user", "from": "api", "to": "user", "label": "3. pending 응답", "fromSide": "top", "toSide": "top", "via": [[311, 45], [78, 45]]},
+  {"id": "api-spec", "from": "api", "to": "spec", "label": "2. spec 기록", "labelAt": [435, 114]},
+  {"id": "spec-operator", "from": "spec", "to": "operator", "label": "4. Watch · 60초 재확인", "variant": "emphasis", "labelAt": [778, 114]},
+  {"id": "operator-res", "from": "operator", "to": "res", "label": "5. apply (멱등)", "variant": "emphasis", "labelAt": [1047, 114]},
+  {"id": "res-pod", "from": "res", "to": "pod"},
+  {"id": "pod-operator", "from": "pod", "to": "operator", "label": "6. Ready 관찰", "variant": "emphasis", "fromSide": "left", "toSide": "bottom"},
+  {"id": "operator-status", "from": "operator", "to": "status", "label": "7. phase = Running", "variant": "emphasis", "fromSide": "bottom", "toSide": "right"},
+  {"id": "api-status", "from": "api", "to": "status", "label": "8. GET: status 읽기", "variant": "dashed", "fromSide": "bottom", "toSide": "left", "via": [[311, 277]], "labelAt": [400, 264]}
+ ]
+}

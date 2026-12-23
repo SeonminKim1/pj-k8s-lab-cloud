@@ -1,0 +1,19 @@
+{
+ "users": "onprem/client/users",
+ "console": "programming/framework/react",
+ "api": "programming/framework/fastapi",
+ "traefik": "onprem/network/traefik",
+ "crd": "k8s/others/crd",
+ "apiserver": "k8s/controlplane/api",
+ "db": "onprem/database/postgresql",
+ "operator": "programming/language/python",
+ "netpol": "k8s/network/netpol",
+ "rb": "k8s/rbac/rb",
+ "quota": "k8s/clusterconfig/quota",
+ "limits": "k8s/clusterconfig/limits",
+ "secret": "k8s/podconfig/secret",
+ "svc": "k8s/network/svc",
+ "ing": "k8s/network/ing",
+ "pod": "jupyter",
+ "pvc": "k8s/storage/pvc"
+}

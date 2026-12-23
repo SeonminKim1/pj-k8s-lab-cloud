@@ -1,0 +1,48 @@
+{
+ "schema_version": 1,
+ "diagram_type": "architecture",
+ "meta": {"title": "k8s-lab-cloud — 멀티테넌트 JupyterLab 실습 플랫폼", "output": "architecture.html", "quality_profile": "showcase", "viewBox": [1379, 550], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "components": [
+  {"id": "users", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [10, 255], "size": [100, 64]},
+  {"id": "console", "type": "frontend", "label": "콘솔", "sublabel": "React + TypeScript", "pos": [172, 255], "size": [166, 64]},
+  {"id": "api", "type": "backend", "label": "API", "sublabel": "FastAPI · JWT 인증", "pos": [172, 135], "size": [166, 64]},
+  {"id": "traefik", "type": "cloud", "label": "Traefik", "sublabel": "Ingress 컨트롤러", "pos": [172, 439], "size": [166, 64]},
+  {"id": "crd", "type": "cloud", "label": "CR", "sublabel": "Tenant · Workspace", "pos": [440, 55], "size": [166, 64]},
+  {"id": "apiserver", "type": "cloud", "label": "kube-apiserver", "sublabel": "spec / status", "pos": [440, 135], "size": [170, 64]},
+  {"id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "유저 · 과금", "pos": [440, 255], "size": [170, 64]},
+  {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "60초 재확인", "pos": [694, 135], "size": [140, 64]},
+  {"id": "netpol", "type": "security", "label": "NetworkPolicy", "sublabel": "Traefik · operator만", "pos": [950, 55], "size": [190, 64]},
+  {"id": "rb", "type": "security", "label": "RoleBinding ×2", "sublabel": "Secret 접근 권한", "pos": [1168, 55], "size": [174, 64]},
+  {"id": "quota", "type": "security", "label": "ResourceQuota ×2", "sublabel": "실행 한도 · 개수 10", "pos": [950, 135], "size": [190, 64]},
+  {"id": "limits", "type": "security", "label": "LimitRange", "sublabel": "requests/limits", "pos": [1168, 135], "size": [174, 64]},
+  {"id": "secret", "type": "security", "label": "Secret", "sublabel": "노트북 토큰", "pos": [950, 255], "size": [190, 64]},
+  {"id": "svc", "type": "cloud", "label": "Service", "sublabel": "Pod로 연결", "pos": [950, 347], "size": [190, 64]},
+  {"id": "ing", "type": "cloud", "label": "Ingress", "sublabel": "workspace별 URL", "pos": [950, 439], "size": [190, 64]},
+  {"id": "pod", "type": "frontend", "label": "JupyterLab Pod", "sublabel": "replicas 1 / 0", "pos": [1168, 347], "size": [174, 64]},
+  {"id": "pvc", "type": "database", "label": "PVC", "sublabel": "작업 파일", "pos": [1168, 439], "size": [174, 64]}
+ ],
+ "boundaries": [
+  {"kind": "region", "label": "k3s 클러스터 (엘리스 클라우드 VM · 로컬 k3d)", "wraps": ["console", "api", "traefik", "crd", "apiserver", "db", "operator", "netpol", "rb", "quota", "limits", "secret", "svc", "ing", "pod", "pvc"], "pad": 36},
+  {"kind": "region", "label": "① 요청", "wraps": ["console", "api"], "pad": 12},
+  {"kind": "region", "label": "② 원하는 상태", "wraps": ["crd", "apiserver"], "pad": 12},
+  {"kind": "region", "label": "③ 맞추기", "wraps": ["operator"], "pad": 12},
+  {"kind": "security-group", "label": "④ user-{유저 ID} · Tenant 격리 (가입 시)", "wraps": ["netpol", "rb", "quota", "limits"], "pad": 12},
+  {"kind": "security-group", "label": "④ user-{유저 ID} · Workspace (ownerReferences)", "wraps": ["secret", "svc", "ing", "pod", "pvc"], "pad": 12}
+ ],
+ "connections": [
+  {"id": "users-console", "from": "users", "to": "console"},
+  {"id": "console-api", "from": "console", "to": "api", "label": "REST"},
+  {"id": "api-apiserver", "from": "api", "to": "apiserver", "label": "CR 쓰기", "labelAt": [388, 154]},
+  {"id": "api-db", "from": "api", "to": "db", "label": "유저 · 사용량", "fromSide": "right", "toSide": "left"},
+  {"id": "apiserver-operator", "from": "apiserver", "to": "operator", "label": "Watch", "variant": "emphasis"},
+  {"id": "operator-quota", "from": "operator", "to": "quota", "label": "Tenant 반영", "variant": "emphasis", "labelAt": [890, 154]},
+  {"id": "operator-secret", "from": "operator", "to": "secret", "label": "Workspace 반영", "variant": "emphasis", "fromSide": "bottom", "toSide": "left"},
+  {"id": "operator-db", "from": "operator", "to": "db", "label": "사용 구간 · 일 집계", "variant": "emphasis", "fromSide": "bottom", "toSide": "right"},
+  {"id": "users-traefik", "from": "users", "to": "traefik", "label": "노트북 접속", "variant": "dashed", "fromSide": "bottom", "toSide": "left", "via": [[60, 471]], "labelAt": [60, 375]},
+  {"id": "traefik-ing", "from": "traefik", "to": "ing", "label": "URL + 토큰", "variant": "dashed"},
+  {"id": "ing-svc", "from": "ing", "to": "svc"},
+  {"id": "svc-pod", "from": "svc", "to": "pod"},
+  {"id": "secret-pod", "from": "secret", "to": "pod", "label": "참조", "fromSide": "right", "toSide": "top", "via": [[1255, 287]]},
+  {"id": "pvc-pod", "from": "pvc", "to": "pod"}
+ ]
+}

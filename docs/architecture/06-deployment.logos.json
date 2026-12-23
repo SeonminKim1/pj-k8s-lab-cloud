@@ -1,0 +1,16 @@
+{
+ "mac": "onprem/client/client",
+ "users": "onprem/client/users",
+ "cafe24": "onprem/network/internet",
+ "dns": "saas/cdn/cloudflare",
+ "le": "onprem/certificates/lets-encrypt",
+ "fw": "generic/network/firewall",
+ "traefik": "onprem/network/traefik",
+ "certmgr": "onprem/certificates/cert-manager",
+ "nb": "jupyter",
+ "api": "programming/framework/fastapi",
+ "console": "programming/framework/react",
+ "operator": "programming/language/python",
+ "db": "onprem/database/postgresql",
+ "disk": "k8s/storage/pv"
+}
