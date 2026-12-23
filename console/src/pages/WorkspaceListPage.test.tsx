@@ -410,7 +410,7 @@ describe('만들기', () => {
     const handle = renderPage({ load: 'ready', items: [] });
     await userEvent.click(createButton());
     createButton().blur();
-    act(() => createProps().onCreated());
+    act(() => createProps().onCreated('lab1'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(handle.reload).toHaveBeenCalledTimes(1);
     expect(createButton()).toHaveFocus();
