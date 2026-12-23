@@ -15,6 +15,16 @@
 - ✔ T6 완료 — `WorkspaceListPage`(브레드크럼·제목 "Workspace", 동작 "만들기", `section` `aria-labelledby`는 그대로 `workspace-list-title`), `UsagePage`(`section` + `PageHeader` "사용량", 동작 자리에 `UsageMonthNav`, 다시 시도 뒤 초점은 `h1`), `UsageMonthNav`(`h1`·`titleRef` 제거, 달 제목은 글자, 모르면 그리지 않음), 두 화면 CSS의 옛 제목 스타일 삭제. 테스트: 제목 이름 수정(App·목록·사용량), 빈 목록 시험은 브레드크럼 목록을 빼고 셈, 페이지 머리 시험 추가, `UsageMonthNav`의 `titleRef` 시험 삭제(`PageHeader` ref 시험이 대신). 갱신 실패로 들어올 때 안내는 기존 시험('갱신 실패: 마지막 목록과 안내를 함께 보인다')이 첫 렌더로 확인한다(주석 추가). 가짜 API(Playwright route)로 1280px 목록·사용량, 360px 사용량을 찍었다(`/tmp/shots/025/t6-*.png`, 머리글은 T7 전이라 옛 모양). 확인 명령 통과(테스트 803개). 리뷰 반영: 023 spec의 달 제목 문장 넷과 025 spec을 고쳤다, 빈 달 글자 요소를 그리지 않는다
 - ▶ T7 시작 — 레이아웃 조립
 - ✔ T7 완료 — `ConsoleLayoutPage`가 `useConsoleLayout` 하나를 부르고, 건너뛰기 링크(`#console-main`) → `AppTopBar` → `AppSidebar` + `<main id="console-main" tabIndex=-1>`을 `WorkspacePollingContext`로 감싼다(사이드바 id와 `aria-controls`는 같은 상수). `components/AppHeader.*` 삭제(`src`에 참조 없음). 768px 미만은 위아래로 쌓고, 이상은 옆으로 둔다. 넓은 화면에서 상단바(높이 56px)와 사이드바(폭 216px, 상단바 아래 높이)는 sticky로 고정한다. 테스트: `ConsoleLayoutPage.test.tsx`를 실제 hook + data mock으로 다시 썼다(구성, 건너뛰기, 금액·사용량 실패, 메뉴, 요약 행, 다시 시도 초점, 계정·401, 좁은 화면 토글·Esc·이동 시 닫힘·넓어지면 닫힘). `App.test.tsx`는 크기·사용량 요청을 끝나지 않는 promise로 기본 설정. 1280px 목록·사용량·스크롤, 360px 닫힘·펼침, 건너뛰기 링크를 찍었다(`/tmp/shots/025/t7-*.png`). 확인 명령 통과(테스트 813개, 첫 조각 308.77kB, gzip 98.17kB). 리뷰 반영: 사이드바가 본문 높이로 늘어나 요약·계정이 화면 밖으로 밀리던 것을 sticky로 고쳤고, 폭을 page CSS의 `nav` 선택자에서 `AppSidebar.module.css`로 옮겼다. 건너뛰기 링크의 초점 이동은 jsdom이 못 해서 T8에서 본다
+- ▶ T8 시작 — 브라우저 확인(로컬 k3d `k8s-lab` + API + operator, `OPERATOR_BILLING_INTERVAL_S=30`)
+- ✔ T8 완료 — Playwright로 새 유저를 가입시켜 실제 백엔드에 붙여 확인했다(dev `:5173`, preview `:4173`)
+  - 만들기 → 실행 중: 사이드바 "실행 중 1개 · 시간당 100원"과 카드 "실행 중"이 함께 보인다. 중지하면 5.4초 뒤 둘 다 "과금 중인 workspace 없음"·"중지됨"으로 바뀐다
+  - 목록 요청: 준비 중 12초에 2개(5초 주기 한 줄기), 사용량 화면 35초에 1개(30초 주기). 화면 이동 때 목록·크기 요청은 없다. 돌아오면 마지막 목록이 바로 보인다
+  - 사용량 요청: preview에서 사용량 화면으로 이동할 때 2개(레이아웃 1, 화면 1), 목록으로 돌아올 때 1개. 달 이동(쿼리만)은 화면 요청 1개뿐이다. dev에서 3개는 StrictMode의 effect 두 번 실행 때문이다
+  - 상단바 "12월 사용 0.04원" = 사용량 화면 월 합계 0.04원(집계 뒤 다시 이동해 비교)
+  - 요청 막기: 크기 목록을 막으면 "실행 중 1개"(요금 숨김), 본문은 그대로다. 사용량을 막으면 상단바 금액이 비고, 사용량 화면은 자기 에러와 "다시 시도"를 보인다. 사이드바는 그대로다
+  - 키보드: 첫 Tab이 "본문으로 건너뛰기", Enter로 초점이 `console-main`. 360px에서 메뉴 버튼 Enter로 펼침(`aria-expanded=true`), Esc로 닫히고 초점은 메뉴 버튼, 메뉴로 이동하면 닫힘, 로그아웃 Enter로 `/login`
+  - 콘솔 에러·경고: preview에서 없음. dev의 `ERR_FAILED`는 일부러 막은 요청뿐이다
+  - 스크린샷: `/tmp/shots/025/t8-*.png`(준비 중, 실행 중, 사용량, 크기·사용량 막음, 360px 펼침·이동 뒤, preview 사용량)
 
 ## spec과 달라진 점
 - T4: "좁은 화면"의 닫힘 조건을 "경로가 바뀌면"에서 "이동이 일어나면(같은 메뉴 다시 누름, 뒤로 가기, 쿼리만 바뀜 포함)"으로 넓혔다. 열었던 경로로 돌아왔을 때 다시 펼쳐지지 않게 하려는 것이다
