@@ -1,11 +1,16 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterEach } from 'vitest';
+import { installMatchMedia, resetMatchMedia } from './matchMedia';
 
 // vitest globals를 쓰지 않으므로 테스트마다 렌더링 결과를 직접 정리한다.
 afterEach(() => {
   cleanup();
+  resetMatchMedia();
 });
+
+// jsdom에는 matchMedia가 없다(좁은 화면 사이드바가 구독한다). 대체는 `matchMedia.ts`.
+if (typeof window.matchMedia !== 'function') installMatchMedia();
 
 // jsdom에는 <dialog>의 showModal·close가 없다(`open` getter만 있다). 열림 속성만 바꾸는 최소 대체를
 // 둔다. 이미 열린 대화상자에 showModal을 부르면 브라우저처럼 InvalidStateError를 던져, StrictMode

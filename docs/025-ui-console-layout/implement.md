@@ -9,8 +9,11 @@
 - ✔ T3 완료 — 새 `hooks/useWorkspacePollingContext.ts`(제공자 밖이면 예외). `useWorkspaceList.ts`는 폴링을 빼고 Context를 읽는다(`refreshNow`를 기다리는 곳 셋, 의존성은 안정된 `refreshNow`·`retry`·`reload`만, `state`는 폴링 상태와 동작 상태를 `useMemo`로 합침). `workspaceListReducer.ts`는 `busy`·`notice`만 남기고 `WorkspaceListState`를 두 상태의 합으로 바꿨다. `ConsoleLayoutPage.tsx`가 Context를 제공한다(T7 전까지 hook 둘). 테스트: 동작 시험은 `Host`(실제 폴링 제공) 안의 `ListProbe`만 켜고 끄는 감싸개로 옮겼고, 원본 이름 58줄이 두 파일에 모두 있는 것을 스크립트로 비교했다. 새 시험 4개(상태 합치기, retry·reload 전달, 목록 화면을 내려도 폴링 계속, 제공자 밖 예외). "동작 중 언마운트" 시험은 목록 쪽만 내리고 폴링이 이어지는 것까지 본다. reducer 시험 두 개('목록이 바뀌어도 처리 중은 유지된다', '목록 갱신은 알림을 지우지 않는다')는 reducer가 목록 동작을 받지 않아 일어날 수 없게 되어 지웠다. `ConsoleLayoutPage.test.tsx`에 폴링 mock 추가. 확인 명령 통과(테스트 755개). 리뷰: 고칠 것 없음. reducer 이름 `workspaceListReducer`는 목록 화면 hook(`useWorkspaceList`)의 상태라는 뜻으로 그대로 둔다
 - ▶ T5 시작 — 표시 전용 컴포넌트 `PageHeader`, `AppTopBar`, `AppSidebar`(아직 화면에 연결하지 않는다)
 - ✔ T5 완료 — `PageHeader`(브레드크럼 `ol`, 마지막 항목 `aria-current`, `h1` id·ref·`tabIndex=-1`, 동작 자리), `AppTopBar`(메뉴 버튼 `aria-expanded`·`aria-controls`, 768px 이상에서 숨김, 제품 이름만 말줄임, "12월 사용 1,234.50원"), `AppSidebar`(메뉴 `NavLink`, 개수는 `aria-hidden`, 요약 패널 다섯 행, "실행 현황" `h2` 초점 대상, 계정, `data-open`으로 768px 미만 접힘). 아이콘은 인라인 SVG 둘(`aria-hidden`). 테스트 23개. 확인 명령 통과(테스트 778개). 리뷰 반영: 브레드크럼 구분자를 `content: '/' / ''`로 바꿔 화면 읽기가 읽지 않게 했다, 시험 넷 추가(아이콘 `aria-hidden`, 실패 때 메뉴 개수 비움, `data-open`, 동작 없을 때 자리 없음), SPEC에 두 줄 추가(아래)
+- ▶ 3단계 (병렬, 하나씩) T4 시작 — 레이아웃 hook(크기 단가, 이번 달 금액, 좁은 화면 펼침)과 `useConsoleLayout`
+- ✔ T4 완료 — `useWorkspaceSizes`(실패 상태에서만 `pathname`이 바뀌면 다시), `useMonthlyTotal`(경로 이동마다, 쿼리만 바뀌면 안 부름, 직전 값 유지), `useSidebarDisclosure`(`location.key`가 바뀌면 렌더 중에 닫힘, 넓어지면 닫힘, Esc는 `onKeyDown`으로만), `useConsoleLayout`(다섯 hook을 묶고 요약을 `useMemo`로 계산, 요약 다시 시도는 초점을 제목으로). 테스트 도우미 `test/matchMedia.ts`(폭 하나를 흉내, 바뀔 때만 알림)·`test/navigationHarness.ts`(hook을 내리지 않고 경로만 옮김), `setup.ts`에 matchMedia 대체. 테스트 25개. 확인 명령 통과(테스트 803개). 리뷰 반영: 처음에는 "펼친 경로"로 펼침을 판단해 열었던 경로로 돌아오면(뒤로 가기, 브레드크럼) 다시 펼쳐졌다. 이동마다 바뀌는 `location.key`로 바꾸고 돌아오기·같은 경로 이동 시험을 더했다. matchMedia 대체는 값이 같으면 알리지 않게 했다
 
 ## spec과 달라진 점
+- T4: "좁은 화면"의 닫힘 조건을 "경로가 바뀌면"에서 "이동이 일어나면(같은 메뉴 다시 누름, 뒤로 가기, 쿼리만 바뀜 포함)"으로 넓혔다. 열었던 경로로 돌아왔을 때 다시 펼쳐지지 않게 하려는 것이다
 - T5: "구성"의 사이드바 메뉴에 "메뉴의 개수는 화면 읽기에서 숨긴다"를, "사이드바 요약 패널"에 "다시 시도"의 `aria-label` "실행 현황 다시 시도"를 더했다(구현하며 정한 것, spec.md에 반영)
 
 ## 완료 체크리스트
