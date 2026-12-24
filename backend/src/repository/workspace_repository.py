@@ -11,6 +11,7 @@ from src.models.k8s_names import namespace_for
 from src.models.workspace_models import (
     CRD_GROUP,
     CRD_VERSION,
+    IDLE_STOPPED_GENERATION_ANNOTATION,
     WORKSPACE_PLURAL,
     Workspace,
     WorkspaceDesiredState,
@@ -175,6 +176,45 @@ class WorkspaceRepository:
             )
         except ApiException as error:
             if error.status == 404:
+                return False
+            raise
+        return True
+
+    async def stop_idle(
+        self, *, namespace: str, name: str, resource_version: str, idle_generation: int
+    ) -> bool:
+        """유휴 자동 중지: `desiredState=Stopped`와 사유 annotation을 한 merge patch로 쓴다. operator만 부른다.
+
+        본문의 `metadata.resourceVersion`이 조건이 된다: 읽은 뒤 CR이 바뀌었으면(유저의 시작·중지 요청 등)
+        API 서버가 409로 거절한다. idle_generation은 이 patch로 오를 generation(읽은 값 + 1)이다.
+        409·404면 False(다음 반영에서 다시 판정한다), 성공하면 True. 그 밖의 실패는 올린다.
+        """
+        # 빈 값이면 조건 없는 patch가 되어 유저 요청을 덮어쓸 수 있다.
+        if not resource_version:
+            raise ValueError("resourceVersion 없이 유휴 자동 중지를 쓰지 않는다")
+        body = {
+            "metadata": {
+                "resourceVersion": resource_version,
+                "annotations": {
+                    IDLE_STOPPED_GENERATION_ANNOTATION: str(idle_generation)
+                },
+            },
+            "spec": {"desiredState": WorkspaceDesiredState.STOPPED.value},
+        }
+        try:
+            await call_k8s(
+                self._api.patch_namespaced_custom_object,
+                request_timeout_s=self._timeout,
+                group=CRD_GROUP,
+                version=CRD_VERSION,
+                namespace=namespace,
+                plural=WORKSPACE_PLURAL,
+                name=name,
+                body=body,
+                _content_type="application/merge-patch+json",
+            )
+        except ApiException as error:
+            if error.status in (404, 409):
                 return False
             raise
         return True

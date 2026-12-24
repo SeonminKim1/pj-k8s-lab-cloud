@@ -247,6 +247,7 @@ class FakeWorkspaceRepository:
         updated = current.model_copy(
             update={
                 "generation": current.generation + 1,
+                "resource_version": _next_resource_version(current.resource_version),
                 "spec": current.spec.model_copy(
                     update={"desired_state": desired_state}
                 ),
@@ -254,6 +255,28 @@ class FakeWorkspaceRepository:
         )
         namespace.workspaces[name] = updated
         return updated
+
+    async def stop_idle(
+        self, *, namespace: str, name: str, resource_version: str, idle_generation: int
+    ) -> bool:
+        """실제 API 서버처럼 resourceVersion이 다르면 거절(False)하고, 같으면 쓰고 generation·rv를 올린다."""
+        self.calls.append("stop_idle")
+        owner_id = namespace.removeprefix("user-")
+        workspaces = self.namespaces.get(owner_id)
+        current = None if workspaces is None else workspaces.workspaces.get(name)
+        if current is None or current.resource_version != resource_version:
+            return False
+        workspaces.workspaces[name] = current.model_copy(
+            update={
+                "generation": current.generation + 1,
+                "resource_version": _next_resource_version(current.resource_version),
+                "idle_stopped_generation": idle_generation,
+                "spec": current.spec.model_copy(
+                    update={"desired_state": WorkspaceDesiredState.STOPPED}
+                ),
+            }
+        )
+        return True
 
     async def delete(self, owner_id: str, name: str) -> None:
         self.calls.append("delete")
@@ -472,3 +495,8 @@ class FakeQuotaService:
         if self.error is not None:
             raise self.error
         return self.quotas.get((namespace, name))
+
+
+def _next_resource_version(resource_version: str) -> str:
+    """쓰기마다 오르는 resourceVersion(가짜). 숫자가 아니면 "1"부터."""
+    return str(int(resource_version) + 1) if resource_version.isdigit() else "1"

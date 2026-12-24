@@ -8,6 +8,7 @@ from kubernetes import client
 from src.models.workspace_models import (
     CRD_GROUP,
     CRD_VERSION,
+    IDLE_STOPPED_GENERATION_ANNOTATION,
     WORKSPACE_PLURAL,
     WorkspaceDesiredState,
     WorkspaceSize,
@@ -64,6 +65,65 @@ async def test_round_trip(
     )
     assert stopped.spec.desired_state is WorkspaceDesiredState.STOPPED
     assert stopped.generation == created.generation + 1
+
+    await repository.delete(user_id, "nb")
+    await _wait_until_gone(repository, user_id, "nb")
+
+
+# 유휴 자동 중지의 조건부 patch: 읽은 뒤 CR이 바뀌었으면 API 서버가 409로 거절하고 CR은 그대로다.
+# 맞는 resourceVersion이면 desiredState와 annotation이 함께 바뀌고 generation이 정확히 1 오른다.
+async def test_stop_idle_is_conditional(
+    repository: WorkspaceRepository,
+    custom_api: client.CustomObjectsApi,
+    namespace: str,
+    user_id: str,
+) -> None:
+    created = await repository.create(owner_id=user_id, name="nb", spec=_SPEC)
+    stale = created.resource_version
+    # 판정 뒤 누군가 CR을 바꾼 것처럼 resourceVersion만 올린다(라벨 추가).
+    custom_api.patch_namespaced_custom_object(
+        CRD_GROUP,
+        CRD_VERSION,
+        namespace,
+        WORKSPACE_PLURAL,
+        "nb",
+        {"metadata": {"labels": {"touched": "yes"}}},
+    )
+
+    assert (
+        await repository.stop_idle(
+            namespace=namespace,
+            name="nb",
+            resource_version=stale,
+            idle_generation=created.generation + 1,
+        )
+        is False
+    )
+    unchanged = await repository.get(user_id, "nb")
+    assert unchanged is not None
+    assert unchanged.spec.desired_state is WorkspaceDesiredState.RUNNING
+    assert unchanged.idle_stopped_generation is None
+
+    assert (
+        await repository.stop_idle(
+            namespace=namespace,
+            name="nb",
+            resource_version=unchanged.resource_version,
+            idle_generation=unchanged.generation + 1,
+        )
+        is True
+    )
+    stopped = await repository.get(user_id, "nb")
+    assert stopped is not None
+    assert stopped.generation == unchanged.generation + 1
+    assert stopped.idle_stopped is True
+    assert stopped.idle_stopped_generation == stopped.generation
+    raw = custom_api.get_namespaced_custom_object(
+        CRD_GROUP, CRD_VERSION, namespace, WORKSPACE_PLURAL, "nb"
+    )
+    assert raw["metadata"]["annotations"][IDLE_STOPPED_GENERATION_ANNOTATION] == str(
+        stopped.generation
+    )
 
     await repository.delete(user_id, "nb")
     await _wait_until_gone(repository, user_id, "nb")
