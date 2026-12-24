@@ -85,14 +85,15 @@
 | 기능 | 목적 |
 |---|---|
 | 유휴 자동 중지: operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인, N분 무활동이면 `desiredState=Stopped` | 비용 절감 |
-| 부하 측정: k3d에서 50~100개 동시 생성 → Running까지 p50/p95 | 병목 확인 |
+| API 스레드 풀 포화 실측: 가짜 쿠버네티스 호출에 지연을 넣고 동시 생성 요청 | 설계 기록 11.1의 대가 확인 |
 
-Tier 2 재검토(2026-12-24)에서 로그인 시도 제한·GPU 모사·operator 지표를 Tier 3으로 옮겼다(`docs/roadmap.md` "나중에").
+Tier 2 재검토(2026-12-24)에서 로그인 시도 제한·GPU 모사·operator 지표·부하 측정을 Tier 3으로 옮겼다(`docs/roadmap.md` "나중에").
 
 ### Tier 3 — 여유 있을 때
 - 로그인·가입 시도 제한(IP·이메일별): 공개할 때 해시 풀 고갈·무차별 대입 방지
 - GPU 모사: 확장 리소스 등록, `gpu` 프리셋, GPU Quota·단가
 - 관측: operator 지표 `/metrics`
+- 부하 측정: k3d에서 50~100개 동시 생성 → Running까지 p50/p95(노드 용량을 재게 되어 미룸)
 - Quota·limits가 노드 cgroup(`cpu.max`, `memory.max`)으로 걸리는지 확인
 - 선불 크레딧: 사용량만큼 차감, 0이면 자동 중지
 - SSE 상태 갱신

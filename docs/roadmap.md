@@ -14,7 +14,7 @@
 - **된 것**: Tier 1 기능 전부, 9 콘솔 개편, 10 검증 자동화(아래 표).
 - **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다. 배포 전에는 로컬 k3d에서 `npm run e2e`로 가입부터 삭제까지와 화면 겹침을 확인한다.
 - **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, 시연 동영상.
-- **다음**: 9·10의 콘솔 변경을 VM에 배포(`deploy/prod.sh release`)해 가입부터 열기까지 직접 써 보기 → E2E 배포 직후 실패 막기 → 유휴 자동 중지 → 부하 측정.
+- **다음**: 9·10의 콘솔 변경을 VM에 배포(`deploy/prod.sh release`)해 가입부터 열기까지 직접 써 보기 → E2E 배포 직후 실패 막기 → API 스레드 풀 포화 실측 → 유휴 자동 중지.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -121,8 +121,8 @@
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [ ] | E2E 배포 직후 실패 막기 (기능 아님) | `deploy/install.sh local` 직후 첫 `npm run e2e`가 가입에서 "서버에 연결하지 못했어요"로 실패한다(030·032에서 두 번). rollout은 끝났지만 API 연결이 잠깐 실패하고, 사전 점검(`e2e/preflight.ts`)은 `GET /workspaces` 401 한 번만 본다 | 사전 점검이 API를 몇 초 다시 시도하거나 `install.sh`가 rollout 뒤 API 응답을 기다린다. 원인(Traefik 엔드포인트 갱신, 옛 Pod 종료 등)부터 확인 |
+| [ ] | API 스레드 풀 포화 실측 (기능 아님) | 클러스터 없이 가짜 쿠버네티스 호출에 1초 지연을 넣고 workspace 생성 요청 20개를 동시에 보내, 지연이 풀 크기(4코어에서 8)씩 계단으로 늘어나는지 잰다 | `docs/design-notes.md` 11.1의 "대가"를 실측으로 확인해 상태를 "구현"으로 바꾼다. 결과는 11.1 "검증"에 적는다 |
 | [ ] | `component-idle-stop` | operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인해 N분 이상 활동이 없으면 desiredState=Stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 목록 표와 상세 화면 수정. operator가 `spec.desiredState`를 바꾸므로 유저의 시작 요청과 겹치는 경우를 PRD에서 정한다(`docs/design-notes.md` 5.7) |
-| [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 측정값만 기록. apiserver 지연을 넣었을 때 API 스레드 풀 포화(`docs/design-notes.md` 11.1)와 콘솔 폴링 부하(11.2)도 잰다 |
 
 ## 나중에
 Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 옮긴다.
@@ -132,10 +132,11 @@ Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 �
 | [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | 상시 공개 링크를 두지 않으므로 **공개할 때만** 필요(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
 | [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | 로컬·VM에 GPU가 없어 실제로 확인하기 어렵다 |
 | [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | 지표를 볼 모니터링 스택이 없다. operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
+| [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 노트북 Pod 기동 시간은 설계가 아니라 노드 용량·이미지 받기가 정하고, 유저 수십 명을 만들어야 해 준비가 크다. 스레드 풀 포화(11.1)는 Tier 2의 작은 실측으로 대신한다 |
 
 ## 결정됨
 - **콘솔 위치**: 같은 저장소의 `console/` (모노레포). 스택 import는 하위 폴더 `CLAUDE.md`마다 하나씩 둔다(루트 `CLAUDE.md` "저장소 구성"). 기획서·로드맵·기능 문서는 루트 `docs/` 한 곳.
 - **방향 전환(2026-12-16)**: 원하는 상태를 MongoDB에서 CRD로, DB를 PostgreSQL로, operator를 kopf로. 도메인 이름 job → workspace. 근거는 `docs/design-notes.md` 1.2.
 - **배포**: 엘리스 클라우드 C-4(4코어, 8GB) VM 한 대 + k3s. 로컬은 k3d.
-- **Tier 2 재검토(2026-12-24)**: 10을 마치고 Tier 2를 E2E 안정화·유휴 자동 중지·부하 측정 셋으로 줄였다. 로그인 시도 제한(상시 공개 링크 없음), GPU 프리셋(확인할 GPU 없음), operator 지표(볼 곳 없음)는 "나중에"로 옮겼다.
+- **Tier 2 재검토(2026-12-24)**: 10을 마치고 Tier 2를 E2E 안정화·API 스레드 풀 포화 실측·유휴 자동 중지 셋으로 줄였다. 로그인 시도 제한(상시 공개 링크 없음), GPU 프리셋(확인할 GPU 없음), operator 지표(볼 곳 없음), 부하 측정(노드 용량을 재게 됨, 11.1만 작게 실측)은 "나중에"로 옮겼다.
 - **단계 번호(2026-12-18)**: overview는 operator를 3단계로 따로 두어 9단계였고 roadmap은 8단계였다. roadmap 번호를 기준으로 통일했다(operator는 2단계 "전환"에 포함, metering·billing은 5·6단계로 나눔).
