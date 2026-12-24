@@ -24,7 +24,7 @@
 | 순서 (기간) | 한 일 | 문서 |
 |:---:|---|:---:|
 | 1. 설계<br>(12/9 · 1일) | 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정하고(설계 개요),<br>기능 순서를 정함(로드맵).<br>[`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로<br>백엔드 · 프론트 뼈대를 만들고, 서비스 요구사항을 `CLAUDE.md` 한 곳에 모아<br>사람과 AI가 같은 규칙으로 작업 | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
-| 2. 기능 구현<br>(12/10 ~ 12/24) | [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행<br>(기능 하나 = 문서 폴더 · 브랜치 · PR 하나).<br>기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드)<br>→ TASK(작업 순서) 문서를 쓰고, TASK 단위로 구현 · 커밋.<br>**단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고,<br>사람이 확인한 뒤 넘어감.** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
+| 2. 기능 구현<br>(12/10 ~ 12/25) | [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행<br>(기능 하나 = 문서 폴더 · 브랜치 · PR 하나).<br>기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드)<br>→ TASK(작업 순서) 문서를 쓰고, TASK 단위로 구현 · 커밋.<br>**단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고,<br>사람이 확인한 뒤 넘어감.** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
 | 3. 설계 기록<br>(기능마다) | 어려웠던 문제를 문제 → 선택지 → 결정 → 대가 → 검증 순서로 남김<br>(설계 고민 기록) | [`design-notes.md`](docs/design-notes.md) |
 
 ## ✨ 핵심 기능
@@ -36,7 +36,7 @@
 | **과금** | Pod가 Ready인 구간만 초 단위로 기록하고, UTC 일 단위로 멱등 집계합니다.<br>금액은 정수(`단가 × 밀리초`)로 저장해 float 오차가 없습니다 |
 | **workspace** | 만들기 · 열기 · 중지 · 시작 · 삭제. 크기 프리셋 3종, 중지하면 replicas 0(디스크 유지).<br>30분 동안 쓰지 않으면 operator가 자동으로 멈춥니다(실행 중인 셀은 쓰는 중으로 봅니다).<br>유저당 10개 제한은 ResourceQuota가 원자적으로 지킵니다 |
 | **노트북 접속** | workspace별 URL과 토큰.<br>토큰은 Secret에만 두고, 상세 API로 소유자에게만 보입니다 |
-| **콘솔** | 가입 · 로그인, workspace 표(검색 · 상태 필터 · 시간당 요금) · 상세 · 만들기,<br>월 사용량 차트, 쿼터(사이드바 · 사용량 카드).<br>자동으로 멈춘 workspace에는 목록 · 상세에 이유를 보여 줍니다 |
+| **콘솔** | 가입 · 로그인, workspace 표(검색 · 상태 · 크기 필터, 열 정렬, 시간당 요금) · 상세 · 만들기,<br>월 사용량 차트, 쿼터(사이드바 · 사용량 카드), 크기별로 더 실행할 수 있는 개수 안내.<br>실패 사유 · 자동 중지 이유는 목록 상태 칸의 짧은 글과 ⓘ 풍선, 상세에 보여 줍니다 |
 
 ## 🏗 아키텍처
 
@@ -117,7 +117,7 @@ erDiagram
 
 ## ✅ 테스트 및 검증
 
-- 백엔드 약 1,260개(실제 PostgreSQL · k3d 클러스터 통합 테스트 약 180개 포함), 콘솔 약 1,240개의 자동화 테스트.
+- 백엔드 약 1,400개(실제 PostgreSQL · k3d 클러스터 통합 테스트 약 180개 포함), 콘솔 약 1,440개의 자동화 테스트.
 - PR마다 GitHub Actions가 lint와 단위 · PostgreSQL 통합 테스트를 돌립니다. k3d 클러스터 테스트와 E2E 연기 테스트(가입부터 삭제까지, 360 · 1280px 화면 겹침 검사)는 배포 전에 로컬에서 돌립니다.
 - 보안 · 동시성 테스트는 코드를 일부러 망가뜨려 **테스트가 실제로 실패하는지**(변이 검사)도 확인했습니다.
 
@@ -144,7 +144,7 @@ erDiagram
 │   ├── design-notes.md      # 설계 고민 기록: 문제 → 선택지 → 결정 → 대가 → 검증
 │   ├── getting-started.md   # 실행 방법: 로컬 실행, 테스트, 환경 변수, API · 화면 목록
 │   ├── architecture/        # 아키텍처 그림(SVG)과 원본(JSON), /arch-diagram으로 생성
-│   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement (23개)
+│   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement
 ├── .claude/                 # 서브모듈 ai-shared-dev-toolkit(직접 관리): SDD 스킬 · 스택 규칙
 └── CLAUDE.md                # 서비스 요구사항: 사람과 AI가 함께 따르는 규칙
 ```
