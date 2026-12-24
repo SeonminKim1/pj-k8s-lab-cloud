@@ -519,16 +519,73 @@ describe('검색·필터', () => {
     expect(harness.location().path).toBe('/usage');
   });
 
-  it('거른 결과 없음: 안내와 조건 지우기(초점은 검색칸으로)', async () => {
-    renderPage({ load: 'ready', items }, { url: '/?q=zzz&status=running' });
+  it('거른 결과 없음: 안내 문장만, 조건 지우기는 조건 줄에(초점은 검색칸으로, 정렬은 남김)', async () => {
+    renderPage(
+      { load: 'ready', items },
+      { url: '/?q=zzz&status=running&sort=name' },
+    );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('조건에 맞는 workspace가 없어요.'),
-    ).toBeInTheDocument();
+    const empty = screen.getByText('조건에 맞는 workspace가 없어요.');
+    expect(empty.parentElement).not.toContainElement(
+      screen.getByRole('button', { name: '조건 지우기' }),
+    );
+    expect(screen.getAllByRole('button', { name: '조건 지우기' })).toHaveLength(
+      1,
+    );
     await userEvent.click(screen.getByRole('button', { name: '조건 지우기' }));
-    expect(harness.location().path).toBe('/');
+    expect(harness.location().path).toBe('/?sort=name');
     expect(rowNames()).toEqual(['Lab-A', 'b-lab', 'other']);
     expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('조건이 걸리고 결과가 있어도 조건 지우기가 보인다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?status=failed' });
+    expect(
+      screen.getByRole('button', { name: '조건 지우기' }),
+    ).toBeInTheDocument();
+  });
+
+  it('크기 필터: API 순서 뒤에 목록에만 있는 크기, 고르면 거르고 URL에 쓴다', async () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({ name: 'a', size: 'medium' }),
+        ws({ name: 'b', size: 'old' }),
+        ws({ name: 'c' }),
+      ],
+    });
+    const size = screen.getByRole('combobox', { name: '크기' });
+    expect(
+      within(size)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['모든 크기', ...SIZES.keys(), 'old']);
+    await userEvent.selectOptions(size, 'medium');
+    expect(rowNames()).toEqual(['a']);
+    expect(harness.location().path).toBe('/?size=medium');
+    expect(screen.getByText('3개 중 1개')).toBeInTheDocument();
+  });
+
+  it('URL의 모르는 크기는 크기 목록과 목록을 받은 뒤 지운다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?q=lab&size=gone' });
+    expect(harness.location().path).toBe('/?q=lab');
+    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('');
+  });
+
+  it('목록에만 있는 옛 크기는 지우지 않는다', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'a', size: 'old' })] },
+      { url: '/?size=old' },
+    );
+    expect(harness.location().path).toBe('/?size=old');
+    expect(rowNames()).toEqual(['a']);
+  });
+
+  it('크기 목록을 모르면(실패) 판정하지 않는다', () => {
+    sizes = null;
+    renderPage({ load: 'ready', items }, { url: '/?size=gone' });
+    expect(harness.location().path).toBe('/?size=gone');
+    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('gone');
   });
 
   it('틀린 status는 URL에서 지우고 전체로 보인다', () => {
@@ -762,7 +819,9 @@ describe('상세에서 삭제하고 옴', () => {
       state: null,
     });
     expect(screen.getByRole('searchbox')).toHaveValue('lab');
-    expect(screen.getByRole('combobox')).toHaveValue('running');
+    expect(screen.getByRole('combobox', { name: '상태' })).toHaveValue(
+      'running',
+    );
     // 폴링으로 다시 그려도 다시 띄우지 않는다.
     updateState({ items: [ws({ name: 'lab2' }), ws({ name: 'lab3' })] });
     expect(notifyDeleted).toHaveBeenCalledTimes(1);
