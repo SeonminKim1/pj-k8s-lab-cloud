@@ -7,7 +7,8 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
-import type { WorkspaceTableRow } from '../types/workspace';
+import type { TableStatusHint, WorkspaceTableRow } from '../types/workspace';
+import { InfoTip } from './InfoTip';
 import { PriceText } from './PriceText';
 import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
@@ -15,8 +16,23 @@ import { WorkspaceActions } from './WorkspaceActions';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
 
-/** 유휴 자동 중지 안내(036 SPEC "문구와 자리"). 유휴 시간은 바뀔 수 있어 적지 않는다. */
+/** 유휴 자동 중지의 짧은 사유와 풍선 문장(036 SPEC "문구와 자리", 038). 유휴 시간은 바뀔 수 있어 적지 않는다. */
+const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
+
+/** 상태 칸 안내의 짧은 사유·풍선 문장·ⓘ 이름(038 SPEC "상태 칸"). */
+function hintView(
+  name: string,
+  hint: TableStatusHint,
+): { short: string; text: string; label: string } {
+  return hint.kind === 'failure'
+    ? { short: hint.short, text: hint.text, label: `${name} 실패 사유` }
+    : {
+        short: IDLE_STOP_SHORT,
+        text: IDLE_STOP_TEXT,
+        label: `${name} 자동 중지 안내`,
+      };
+}
 
 export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
@@ -50,7 +66,7 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
   registerName,
   registerMenu,
 }: WorkspaceTableRowViewProps): ReactElement {
-  const { name, actions } = row;
+  const { name, actions, hint } = row;
   // `Link`는 받은 ref를 렌더마다 새로 합쳐 콜백 ref면 매번 null이 온다. ref 객체로 받고 마운트·이름 변경 때만 알린다.
   const nameRef = useRef<HTMLAnchorElement>(null);
   useLayoutEffect(() => {
@@ -61,6 +77,18 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
     (element: HTMLButtonElement | null) => registerMenu(name, element),
     [name, registerMenu],
   );
+  // ⓘ가 초점을 가진 채 사라지면(행은 남음) 이 렌더의 layout effect에서 이름 링크로 옮긴다(038 SPEC "초점").
+  // ⓘ의 언마운트 정리가 이 effect보다 먼저 돈다. 행 전체가 사라지면 이 effect가 없어 026 규칙(목록 제목)이 맡는다.
+  const hintLostFocusRef = useRef(false);
+  const onHintRemovedWithFocus = useCallback(() => {
+    hintLostFocusRef.current = true;
+  }, []);
+  useLayoutEffect(() => {
+    if (!hintLostFocusRef.current) return;
+    hintLostFocusRef.current = false;
+    nameRef.current?.focus({ preventScroll: true });
+  });
+  const view = hint === null ? null : hintView(name, hint);
   return (
     // 초점 규칙(화면 hook)이 초점이 든 행을 이 값으로 찾는다.
     <tr data-row-name={name}>
@@ -73,16 +101,26 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
           >
             {name}
           </Link>
-          {row.failureText !== null && (
-            <span className={styles.failure}>{row.failureText}</span>
-          )}
-          {row.idleStopped && (
-            <span className={styles.idle}>{IDLE_STOP_TEXT}</span>
-          )}
         </span>
       </th>
       <td>
-        <StatusBadge status={row.status} />
+        <span className={styles.status}>
+          <StatusBadge status={row.status} />
+          {view !== null && (
+            <>
+              {/* 가운뎃점은 읽지 않는다("가운뎃점"으로 소리 내는 화면 읽기 프로그램이 있다). */}
+              <span aria-hidden="true" className={styles.reason}>
+                ·
+              </span>
+              <span className={styles.reason}>{view.short}</span>
+              <InfoTip
+                label={view.label}
+                text={view.text}
+                onRemovedWithFocus={onHintRemovedWithFocus}
+              />
+            </>
+          )}
+        </span>
       </td>
       <td>
         <SizeTag size={row.size} />

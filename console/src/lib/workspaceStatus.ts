@@ -1,6 +1,7 @@
 import type {
   ActionAvailability,
   DisplayStatus,
+  TableStatusHint,
   Workspace,
   WorkspaceAction,
 } from '../types/workspace';
@@ -61,7 +62,7 @@ export function availableActions(
   };
 }
 
-const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
+export const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
   quota_exceeded:
     '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.',
   image_pull_failed:
@@ -73,6 +74,30 @@ const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
 };
 
 const UNKNOWN_FAILURE_MESSAGE = '알 수 없는 이유로 실패했어요.';
+
+/**
+ * 목록 상태 칸의 짧은 사유(038 SPEC "짧은 사유"). 문장 표(`FAILURE_MESSAGES`)와 코드 목록이 같고,
+ * 배지 옆 한 줄에 들어가게 띄어쓰기 포함 8자 안이다(테스트가 둘 다 지킨다).
+ */
+export const FAILURE_SHORT_LABELS: Readonly<Record<string, string>> = {
+  quota_exceeded: '실행 한도 초과',
+  image_pull_failed: '이미지 오류',
+  crash_loop: '계속 종료됨',
+  unschedulable: '자리 없음',
+  invalid_manifest: '설정 거절',
+  tenant_not_found: '계정 오류',
+};
+
+/** 모르는 코드와 null의 짧은 사유. "알 수 없음" 배지와 헷갈리지 않게 다른 말을 쓴다. */
+export const UNKNOWN_FAILURE_SHORT_LABEL = '기타 오류';
+
+/** 실패 사유 코드의 짧은 사유. 모르는 코드와 null은 공통 문구. */
+export function failureShortLabel(reason: string | null): string {
+  if (reason === null || !Object.hasOwn(FAILURE_SHORT_LABELS, reason)) {
+    return UNKNOWN_FAILURE_SHORT_LABEL;
+  }
+  return FAILURE_SHORT_LABELS[reason];
+}
 
 /**
  * 실패 사유 문구(SPEC "실패 사유 문구"). 모르는 코드와 null은 공통 문구.
@@ -102,6 +127,23 @@ export function isIdleStopped(
   if (ws.stopReason !== 'idle') return false;
   const display = toDisplayStatus(ws);
   return display === 'stopped' || display === 'stopping';
+}
+
+/**
+ * 목록 표 상태 칸의 안내(038 SPEC "상태 칸"). 표시 상태가 실패면 짧은 사유와 문장, 자동 중지
+ * 조건(`isIdleStopped`)이면 `idle`, 그 밖은 null. 두 경우는 겹치지 않는다(036).
+ */
+export function tableStatusHintOf(
+  ws: Pick<Workspace, 'status' | 'desiredState' | 'reason' | 'stopReason'>,
+): TableStatusHint | null {
+  if (toDisplayStatus(ws) === 'failed') {
+    return {
+      kind: 'failure',
+      short: failureShortLabel(ws.reason),
+      text: failureMessage(ws.reason),
+    };
+  }
+  return isIdleStopped(ws) ? { kind: 'idle' } : null;
 }
 
 /** 다음 목록 요청까지의 시간. 바뀌는 중인 항목이 하나라도 있으면 5초, 아니면 30초. */

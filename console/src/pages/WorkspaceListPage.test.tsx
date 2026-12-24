@@ -260,20 +260,26 @@ describe('행', () => {
     ]);
   });
 
-  it('실패면 배지와 이름 아래 사유 문구, 요금은 과금 없음', () => {
+  it('실패면 상태 칸에 배지·짧은 사유·ⓘ, 이름 칸은 이름만, 요금은 과금 없음', async () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
     });
     const el = row('lab1');
-    expect(within(el).getByText('실패')).toBeInTheDocument();
-    expect(within(el).getByRole('rowheader')).toHaveTextContent(
-      /노트북이 계속 종료되고 있어요/,
+    expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(
+      '실패·계속 종료됨',
     );
+    expect(within(el).getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     expect(within(el).getByText('과금 없음')).toBeInTheDocument();
+    await userEvent.click(
+      within(el).getByRole('button', { name: 'lab1 실패 사유' }),
+    );
+    expect(within(el).getByRole('status')).toHaveTextContent(
+      '노트북이 계속 종료되고 있어요. 중지했다가 다시 시작해 보세요.',
+    );
   });
 
-  it('유휴로 자동 중지됐으면 이름 아래 안내, 유저가 멈췄으면 없음', () => {
+  it('유휴로 자동 중지됐으면 상태 칸에 안내, 유저가 멈췄으면 없음', async () => {
     renderPage({
       load: 'ready',
       items: [
@@ -291,13 +297,58 @@ describe('행', () => {
         }),
       ],
     });
-    expect(within(row('lab1')).getByText('중지됨')).toBeInTheDocument();
+    expect(within(row('lab1')).getAllByRole('cell')[0]).toHaveTextContent(
+      '중지됨·자동 중지',
+    );
     expect(within(row('lab1')).getByRole('rowheader')).toHaveTextContent(
-      'lab1오래 쓰지 않아 자동으로 중지했어요.',
+      /^lab1$/,
     );
-    expect(within(row('lab2')).getByRole('rowheader')).toHaveTextContent(
-      /^lab2$/,
+    await userEvent.click(
+      within(row('lab1')).getByRole('button', { name: 'lab1 자동 중지 안내' }),
     );
+    expect(within(row('lab1')).getByRole('status')).toHaveTextContent(
+      '오래 쓰지 않아 자동으로 중지했어요.',
+    );
+    expect(within(row('lab2')).getAllByRole('cell')[0]).toHaveTextContent(
+      /^중지됨$/,
+    );
+    expect(
+      within(row('lab2')).queryByRole('button', { name: /자동 중지 안내/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('ⓘ에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
+    renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
+    });
+    within(row('lab1')).getByRole('button', { name: 'lab1 실패 사유' }).focus();
+    updateState({ items: [ws({ name: 'lab1' })] });
+    expect(
+      within(row('lab1')).getByRole('link', { name: 'lab1' }),
+    ).toHaveFocus();
+  });
+
+  it('초점이 ⓘ에 없으면 안내가 사라져도 초점을 옮기지 않는다', () => {
+    renderPage({
+      load: 'ready',
+      items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
+    });
+    updateState({ items: [ws({ name: 'lab1' })] });
+    expect(document.body).toHaveFocus();
+  });
+
+  it('ⓘ에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' }),
+        ws({ name: 'lab2' }),
+      ],
+    });
+    within(row('lab1')).getByRole('button', { name: 'lab1 실패 사유' }).focus();
+    updateState({ items: [ws({ name: 'lab2' })] });
+    expect(title()).toHaveFocus();
   });
 
   it('요금: 준비 중은 단가와 "준비되면 과금", 중지는 파일 보존', () => {

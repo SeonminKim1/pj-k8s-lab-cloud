@@ -18,22 +18,15 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* 실패 사유는 이름 아래 줄. 다음에 할 일이 들어 있다. */
-.failure {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--color-danger);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  line-height: 1.4;
+/* 상태 칸: 배지 · 짧은 사유 ⓘ를 한 줄로(038 SPEC "상태 칸"). */
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  white-space: nowrap;
 }
 
-/* 유휴 자동 중지 안내. 실패 사유와 같은 자리이고, 오류가 아니라 보조 글자색이다. */
-.idle {
-  display: block;
-  margin-top: var(--space-1);
+.reason {
   color: var(--color-text-sub);
-  font-size: var(--text-sm);
-  font-weight: 400;
-  line-height: 1.4;
+  font-size: var(--text-xs);
 }

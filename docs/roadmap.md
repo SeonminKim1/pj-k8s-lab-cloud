@@ -9,7 +9,7 @@
 | 9 콘솔 개편 | 완료 | 없음 |
 | 10 검증 자동화 | 완료 | 없음 |
 | Tier 2 (유휴 자동 중지 등) | 완료 | 없음 |
-| 콘솔 다듬기 | 진행 중 | `ui-workspace-status-hint`, `ui-workspace-capacity-guide`, `ui-workspace-list-tools` |
+| 콘솔 다듬기 | 진행 중 | `ui-workspace-capacity-guide`, `ui-workspace-list-tools` |
 
 - **배포**: 엘리스 클라우드 VM 한 대의 k3s에 HTTPS로 설치했다(`docs/deploy.md`).
   - 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다.
@@ -134,7 +134,7 @@ VM에서 목록 화면을 써 보니(2026-12-25) 계정 줄이 잘리고, 넓은
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [x] | `ui-console-polish` | 한 것: 상단바 사람 아이콘 계정 메뉴<br>(`⋯` 메뉴를 넓혀 씀, 사이드바 계정 줄 없앰),<br>본문 왼쪽 정렬·최대 1280px, 상태 필터 기본 모양 끄기<br>(WebKit이 높이를 무시함), 크기 태그, "JupyterLab 열기 ↗" | `docs/design-notes.md` 36,<br>`docs/037-ui-console-polish/spec.md` |
-| [ ] | `ui-workspace-status-hint` | 목록의 실패 사유와 자동 중지 안내를<br>이름 아래 줄에서 상태 칸의 ⓘ로 옮긴다 | 배지 문구는<br>SPEC에서 정함.<br>상세는 그대로 |
+| [x] | `ui-workspace-status-hint` | 한 것: 목록의 실패 사유·자동 중지 안내를<br>상태 칸의 짧은 사유와 누르면 여는 ⓘ 풍선으로<br>(`InfoTip`, ⓘ가 사라지면 이름 링크로 초점).<br>상세는 그대로 | `docs/design-notes.md` 37,<br>`docs/038-ui-workspace-status-hint/spec.md` |
 | [ ] | `ui-workspace-capacity-guide` | 표 아래 "알아 두기" 카드:<br>지금 더 시작할 수 있는 크기별 개수<br>(쿼터 · 크기 API로 계산),<br>요금 · 자동 중지 · 파일 보존 규칙, 표 바닥 요약 | API 변경 없음 |
 | [ ] | `ui-workspace-list-tools` | 열 머리 정렬<br>(이름 · 상태 · 요금 · 만든 시각, URL `sort`),<br>크기 필터, 결과 수와 필터 지우기 | 페이지네이션은<br>하지 않는다 |
 

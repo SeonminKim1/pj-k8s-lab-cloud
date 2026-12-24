@@ -131,15 +131,20 @@ export type WorkspaceDetailView = {
   canCopyToken: boolean;
 };
 
+/**
+ * 목록 표 상태 칸의 안내(038 SPEC "상태 칸"). 실패는 짧은 사유와 풍선 문장을 lib가 정하고,
+ * 자동 중지는 문구가 화면 쪽 상수라(036) 종류만 넘긴다.
+ */
+export type TableStatusHint =
+  { kind: 'failure'; short: string; text: string } | { kind: 'idle' };
+
 /** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
 export type WorkspaceTableRow = {
   name: string;
   size: string;
   status: DisplayStatus;
-  /** 실패 사유 문구. 실패가 아니면 null. */
-  failureText: string | null;
-  /** 유휴 자동 중지 안내를 보일지(036 SPEC "표시 조건"). */
-  idleStopped: boolean;
+  /** 상태 칸의 안내(짧은 사유 + ⓘ). 없으면 null. */
+  hint: TableStatusHint | null;
   /** 만든 시각(이미 보일 형식으로). */
   createdAtText: string;
   price: PriceCell;

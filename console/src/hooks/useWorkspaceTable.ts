@@ -19,8 +19,7 @@ import {
 } from '../lib/workspaceTable';
 import {
   availableActions,
-  failureTextOf,
-  isIdleStopped,
+  tableStatusHintOf,
   toDisplayStatus,
 } from '../lib/workspaceStatus';
 import {
@@ -115,8 +114,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
         name: ws.name,
         size: ws.size,
         status: toDisplayStatus(ws),
-        failureText: failureTextOf(ws),
-        idleStopped: isIdleStopped(ws),
+        hint: tableStatusHintOf(ws),
         createdAtText: formatLocalDateTime(ws.createdAt),
         price: priceCellOf({ ws, prices }),
         actions: rowActions(ws, busy.includes(ws.name)),
