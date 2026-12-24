@@ -28,6 +28,7 @@ SPEC: `docs/040-ui-workspace-list-tools/spec.md`. 목록 화면의 조건(URL)·
 | 정렬도 `useWorkspaceFilter`의 draft·URL 흐름에 넣는다 | BrowserRouter가 위치 변경을 늦게 반영하는 문제(026)를 이미 푸는 곳이다. 정렬만 URL 값으로 그리면 누른 직후 머리 화살표가 한 번 옛 값으로 그려진다 | 정렬용 hook을 따로(같은 draft 코드가 두 벌) |
 | 크기 판정은 hook이 받은 `validSizes`로, 값마다 한 번 | 크기 목록·목록 도착 시점이 다르다. 한 번만 보면 폴링으로 행이 사라져도 조건이 말없이 풀리지 않는다(SPEC 리뷰) | 렌더마다 판정(마지막 옛 크기 행이 지워지면 조건이 사라짐) |
 | 정렬은 거른 항목(`Workspace`)에 하고 행은 그 뒤에 만든다 | 정렬 키(만든 시각 `Date`, 서버 `status`)가 행(`createdAtText`, 표시 상태)보다 원본에 있다 | 행에 정렬 키를 더하기(행 타입이 커지고 표가 쓰지 않는 값이 생긴다) |
+| 정렬 머리는 공통 `Button`이 아니라 `<button>`을 직접 그린다(코드 리뷰에서 정함) | 머리 글자 모양 그대로(여백·높이·hover 배경 없음)여야 해 `Button`의 어느 종류와도 맞지 않는다. 메뉴 항목(`menuitem`)과 같은 예외다 | `Button`에 글자 모양 종류를 더하기(한 곳만 쓰는 종류가 024 표에 생긴다) |
 | `ActionMenu`는 따라가지 않고 닫는다 | 유저 결정. 위치 계산(위로·아래로)을 매 프레임 다시 하지 않아도 된다 | `InfoTip`처럼 따라가기 |
 | 초점 되돌리기 코드를 두지 않는다(T4에서 바꿈) | React 19의 커밋이 그 전에 초점을 가졌던 요소가 문서에 남아 있으면 `focus()`로 되돌린다(`react-dom-client`의 `priorFocusedElem`). 화면 hook에 같은 일을 하는 layout effect를 짰지만, 빼도 테스트가 그대로 통과해 쓸모가 없었다 | 화면 hook의 layout effect로 되돌리기(처음 계획) |
 

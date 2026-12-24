@@ -106,8 +106,8 @@ function sameConditions(a: Conditions, b: Conditions): boolean {
  * 검색·필터·정렬 조건(026·040 SPEC). URL `q`·`status`·`size`·`sort`에 두고, 쓰기는 `replace`(글자마다 방문 기록이
  * 쌓이지 않게)이고 기본값은 쿼리에서 뺀다. 반복된 값은 마지막 것을 쓰고, `q`는 200자에서 자른다.
  * - 모르는 `status`·`sort`, `sort=-created`, 빈 `size`·64자 이상 `size`는 그 쿼리만 바로 지운다
- * - URL에서 들어온 `size`는 `validSizes`가 생긴 뒤 값마다 한 번만 판정해 틀리면 지운다(화면 값도 모든 크기로).
- *   이 hook이 쓴 값과 이미 판정한 값은 다시 보지 않는다(폴링으로 행이 사라져도 조건이 말없이 풀리지 않게)
+ * - URL에서 들어온 `size`는 `validSizes`가 생긴 뒤 판정해 틀리면 지운다(화면 값도 모든 크기로). 이 hook이 쓴 값과
+ *   맞다고 판정한 값은 다시 보지 않는다(폴링으로 행이 사라져도 조건이 말없이 풀리지 않게)
  */
 export function useWorkspaceFilter({
   validSizes,
@@ -173,15 +173,25 @@ export function useWorkspaceFilter({
     }
   }
 
-  // 판정했거나 이 hook이 쓴 크기 값. 같은 값은 다시 판정하지 않는다. 판정은 렌더 중에 하고(effect에서 화면 값을
-  // 바꾸면 틀린 조건으로 한 번 더 그린다), URL 지우기만 effect로 한다.
-  const [judgedSizes, setJudgedSizes] = useState<ReadonlySet<string>>(
+  // 맞다고 판정했거나 이 hook이 쓴 크기 값. 이 값은 다시 판정하지 않는다(그 크기의 마지막 행이 폴링으로 지워져도
+  // 조건이 말없이 풀리지 않게). 틀린 값은 지운 뒤 링크로 다시 들어오면 다시 판정한다.
+  // 판정은 렌더 중에 하고(effect에서 화면 값을 바꾸면 틀린 조건으로 한 번 더 그린다), URL 지우기만 effect로 한다.
+  const [passedSizes, setPassedSizes] = useState<ReadonlySet<string>>(
     () => new Set(),
   );
+  // 틀려서 URL에서 지우는 중인 값. URL에서 빠지면 비운다.
   const [invalidSize, setInvalidSize] = useState<string | null>(null);
-  if (urlSize !== null && validSizes !== null && !judgedSizes.has(urlSize)) {
-    setJudgedSizes(new Set(judgedSizes).add(urlSize));
-    if (!validSizes.has(urlSize)) {
+  if (invalidSize !== null && urlSize !== invalidSize) {
+    setInvalidSize(null);
+  } else if (
+    urlSize !== null &&
+    validSizes !== null &&
+    urlSize !== invalidSize &&
+    !passedSizes.has(urlSize)
+  ) {
+    if (validSizes.has(urlSize)) {
+      setPassedSizes(new Set(passedSizes).add(urlSize));
+    } else {
       setInvalidSize(urlSize);
       // 화면 값은 이 hook이 쓴 URL 변경을 옮겨 받지 않으므로 함께 되돌린다.
       setDraft((current) =>
@@ -231,7 +241,7 @@ export function useWorkspaceFilter({
     (size: string | null) => {
       // 선택지에서 고른 값은 판정하지 않는다(SPEC "크기 값 검증").
       if (size !== null) {
-        setJudgedSizes((current) =>
+        setPassedSizes((current) =>
           current.has(size) ? current : new Set(current).add(size),
         );
       }

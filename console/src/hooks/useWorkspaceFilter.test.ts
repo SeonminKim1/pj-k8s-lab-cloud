@@ -235,5 +235,14 @@ describe('useWorkspaceFilter', () => {
       expect(result.current.filter.size).toBeNull();
       expect(location().path).toBe('/');
     });
+
+    it('지운 틀린 값이 같은 화면에서 링크로 다시 들어와도 지운다', () => {
+      const valid = new Set(['small']);
+      const { result, location, go } = renderFilter('/?size=bogus', valid);
+      expect(location().path).toBe('/');
+      act(() => go('/?size=bogus'));
+      expect(result.current.filter.size).toBeNull();
+      expect(location().path).toBe('/');
+    });
   });
 });
