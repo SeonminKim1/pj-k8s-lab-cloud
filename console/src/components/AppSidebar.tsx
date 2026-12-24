@@ -2,7 +2,7 @@ import type { KeyboardEventHandler, ReactElement, Ref } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { WorkspacePollingState } from '../lib/workspacePollingReducer';
 import { isQuotaReached, quotaRatio } from '../lib/quota';
-import { formatPricePerHour } from '../lib/workspaceSizeFormat';
+import { summaryRunningParts } from '../lib/workspaceSummary';
 import type { QuotaState } from '../types/quota';
 import type { WorkspaceSummary } from '../types/workspace';
 import styles from './AppSidebar.module.css';
@@ -61,14 +61,6 @@ function ChartIcon(): ReactElement {
       <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
     </svg>
   );
-}
-
-function runningText(summary: WorkspaceSummary): string {
-  if (summary.running === 0) return '과금 중인 workspace 없음';
-  const count = `실행 중 ${summary.running}개`;
-  return summary.pricePerHour === null
-    ? count
-    : `${count} · ${formatPricePerHour(summary.pricePerHour)}`;
 }
 
 /** 쿼터를 받았을 때의 전체 개수 줄: 큰 숫자 + "/ 한도 Workspace", 그 아래 진행 바. */
@@ -164,7 +156,7 @@ export function AppSidebar({
                   data-live={summary.running > 0}
                   aria-hidden="true"
                 />
-                {runningText(summary)}
+                {summaryRunningParts(summary).join(' · ')}
               </>
             )}
             {load === 'failed' && '현황을 불러오지 못했어요'}

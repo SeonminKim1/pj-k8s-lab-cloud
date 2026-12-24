@@ -3,6 +3,7 @@ import type {
   WorkspaceSizeOption,
   WorkspaceSummary,
 } from '../types/workspace';
+import { formatPricePerHour } from './workspaceSizeFormat';
 
 /** 크기 목록을 `size`별 시간당 단가로 바꾼다(`summarizeWorkspaces`의 `prices`). */
 export function pricesBySize(
@@ -38,4 +39,16 @@ export function summarizeWorkspaces({
     pricePerHour += price;
   }
   return { total: items.length, running: running.length, pricePerHour };
+}
+
+/**
+ * 요약의 실행 중 글자 조각(사이드바와 목록의 "알아 두기" 카드가 함께 쓴다, 039).
+ * 0개면 "과금 중인 workspace 없음", 아니면 "실행 중 n개"와 합계를 알 때만 "시간당 N원".
+ */
+export function summaryRunningParts(summary: WorkspaceSummary): string[] {
+  if (summary.running === 0) return ['과금 중인 workspace 없음'];
+  const count = `실행 중 ${summary.running}개`;
+  return summary.pricePerHour === null
+    ? [count]
+    : [count, formatPricePerHour(summary.pricePerHour)];
 }
