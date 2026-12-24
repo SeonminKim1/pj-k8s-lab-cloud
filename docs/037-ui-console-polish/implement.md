@@ -8,6 +8,9 @@
 - ■ 1단계 완료: 다음 2단계 T2(상단바 계정 메뉴).
 - ▶ 2단계 T2 시작: 계정을 사이드바에서 상단바 메뉴로 옮긴다.
 - ✔ T2 완료: `AppTopBar` 계정 메뉴(사람 아이콘, 상태별 머리·항목, 숨긴 설명 글자), `AppSidebar` 계정 줄 제거, `useConsoleLayout.showUsage`, `ConsoleLayoutPage` 연결. 테스트는 상단바 6개·레이아웃 3개로 바꾸고 사이드바는 "계정 없음" 하나로 줄였다. `npm test` 1275개 통과. 1440px Chromium, 360px Chromium·WebKit에서 메뉴를 열어 찍어 확인.
+- ■ 2단계 완료: 다음 3단계 T5(확인과 문서).
+- ▶ 3단계 T5 시작: 로컬 앱에 지금 코드를 올려 E2E를 돌리고 완료 항목과 문서를 맞춘다.
+- ✔ T5 완료: `deploy/install.sh local` 뒤 `npm run e2e` 2개 통과(연기 31초, 겹침 360px·1280px). 빌드 결과(preview)와 개발 서버에서 목록·상세 → 계정 메뉴 "사용량 보기"를 돌며 브라우저 콘솔을 모았다. 가입 직후 `GET /quota` 400(`tenant_not_ready`, 화면은 준비 중으로 처리) 말고 에러·경고 없음. web-design-guidelines 점검(아래 메모). 문서: 025·026·027 SPEC, `docs/ui-design.md`, `console/CLAUDE.md` 모듈 표, `docs/getting-started.md` 화면 표, `docs/design-notes.md` 36, `docs/roadmap.md`.
 
 ## spec과 달라진 점
 - 상단바 "금액과 계정 버튼 사이는 `--space-2`" → "다른 요소 사이와 같은 간격"으로 고쳤다. 상단바는 이미 요소 사이 간격을 한 값으로 두고(넓은 화면 12px, 400px 이하 8px) 이 사이만 따로 두면 규칙이 하나 늘어난다.
@@ -15,3 +18,7 @@
 ## 메모
 - `Button` 주석의 "안에 `aria-hidden` 요소를 두지 않는다"는 사용량 화면에만 해당하는 규칙이다(024 SPEC "사용량 화면의 장식", 025 SPEC). 계정 버튼과 열기 버튼의 아이콘·`↗`를 쓰려면 이 범위를 밝혀야 해서 주석을 고쳤다.
 - 상태 필터가 잘려 보인 원인: WebKit(Safari)은 기본 모양의 select에 준 높이·여백을 무시하고 macOS 작은 컨트롤로 그린다. 40px 검색칸 옆에서 작게 잘린 것처럼 보였다. Chromium도 화살표·높이가 검색칸과 달랐다. `appearance: none`으로 두 브라우저 모두 검색칸과 같은 모양이 됐다.
+- web-design-guidelines 점검(바뀐 화면 파일)에서 고치지 않은 지적:
+  - "이동은 `<a>`/`<Link>`": 계정 메뉴 "사용량 보기"는 버튼 항목이다. `ActionMenu` 항목 종류를 하나로 두려는 결정이고(PLAN "결정"), 같은 이동은 사이드바의 링크로도 할 수 있다.
+  - "브랜드 이름에 `translate="no"`": "JupyterLab"에 붙이지 않았다. 콘솔 전체에 아직 쓰지 않는 규칙이라 이 기능에서만 더하지 않는다.
+- 로컬 확인용으로 로컬 k3d 앱에 `shot-…@example.com` 계정 몇 개를 가입시켰다(workspace 없음).
