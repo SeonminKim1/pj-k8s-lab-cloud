@@ -238,10 +238,13 @@ describe('화면 상태', () => {
     expect(harness.location().path).toBe('/?q=lab&status=failed');
   });
 
-  it('표: 서버 순서대로 행을 그린다', () => {
+  it('표: 기본은 만든 시각 최신순(서버 순서)으로 행을 그린다', () => {
     renderPage({
       load: 'ready',
-      items: [ws({ name: 'lab2' }), ws({ name: 'lab1' })],
+      items: [
+        ws({ name: 'lab2', createdAt: new Date(2026, 11, 18) }),
+        ws({ name: 'lab1', createdAt: new Date(2026, 11, 17) }),
+      ],
     });
     expect(
       screen.getByRole('table', { name: 'workspace 목록' }),
@@ -970,5 +973,108 @@ describe('알아 두기 카드(039)', () => {
     expect(guide()).toHaveTextContent(
       '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.',
     );
+  });
+});
+
+/**
+ * 브라우저처럼 초점을 가진 노드를 옮기면 초점을 잃게 한다(jsdom은 잃지 않는다). 떼어 낸 뒤 blur해서 본문으로
+ * 보내고 다시 넣는다. React가 커밋 뒤 초점을 되돌리는지 본다(040 PLAN "결정").
+ */
+function loseFocusOnMove(): void {
+  const dropFocus = (node: Node): void => {
+    const active = document.activeElement;
+    if (
+      node.isConnected &&
+      active instanceof HTMLElement &&
+      node.contains(active)
+    ) {
+      node.parentNode?.removeChild(node);
+      active.blur();
+    }
+  };
+  const insertBefore = Node.prototype.insertBefore;
+  vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <
+    T extends Node,
+  >(this: Node, node: T, child: Node | null): T {
+    dropFocus(node);
+    return insertBefore.call(this, node, child) as T;
+  });
+  const appendChild = Node.prototype.appendChild;
+  vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function <
+    T extends Node,
+  >(this: Node, node: T): T {
+    dropFocus(node);
+    return appendChild.call(this, node) as T;
+  });
+}
+
+describe('정렬(040)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const items = [
+    ws({ name: 'lab-a', createdAt: new Date(2026, 11, 19) }),
+    ws({
+      name: 'lab-b',
+      status: 'stopped',
+      desiredState: 'stopped',
+      createdAt: new Date(2026, 11, 18),
+    }),
+    ws({ name: 'lab-c', status: 'failed', createdAt: new Date(2026, 11, 17) }),
+  ];
+
+  it('상태 머리를 누르면 실패가 먼저, aria-sort가 옮겨 가고 URL에 replace로 쓴다', async () => {
+    renderPage({ load: 'ready', items });
+    expect(rowNames()).toEqual(['lab-a', 'lab-b', 'lab-c']);
+    await userEvent.click(screen.getByRole('button', { name: '상태' }));
+    expect(rowNames()).toEqual(['lab-c', 'lab-a', 'lab-b']);
+    expect(screen.getByRole('columnheader', { name: '상태' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    expect(
+      screen.getByRole('columnheader', { name: '만든 시각' }),
+    ).not.toHaveAttribute('aria-sort');
+    expect(harness.location().path).toBe('/?sort=status');
+    expect(screen.getByRole('button', { name: '상태' })).toHaveFocus();
+  });
+
+  it('URL 정렬로 그리고 검색과 함께 쓴다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?sort=-name&q=lab-' });
+    expect(rowNames()).toEqual(['lab-c', 'lab-b', 'lab-a']);
+  });
+
+  it('요금 머리는 과금 중 비싼 것부터', async () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({ name: 'cheap', createdAt: new Date(2026, 11, 19) }),
+        ws({
+          name: 'big',
+          size: 'medium',
+          createdAt: new Date(2026, 11, 18),
+        }),
+      ],
+    });
+    await userEvent.click(screen.getByRole('button', { name: '요금' }));
+    expect(rowNames()).toEqual(['big', 'cheap']);
+  });
+
+  it('폴링으로 행 순서가 바뀌어 초점을 가진 행이 옮겨져도 초점이 남는다(React가 되돌린다)', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'a' }), ws({ name: 'b' })] },
+      { url: '/?sort=status' },
+    );
+    expect(rowNames()).toEqual(['a', 'b']);
+    const link = within(row('a')).getByRole('link', { name: 'a' });
+    link.focus();
+    loseFocusOnMove();
+    // b가 실패해 앞으로 온다(React는 a의 행을 뒤로 옮긴다).
+    updateState({
+      items: [ws({ name: 'a' }), ws({ name: 'b', status: 'failed' })],
+    });
+    expect(rowNames()).toEqual(['b', 'a']);
+    expect(link).toHaveFocus();
   });
 });

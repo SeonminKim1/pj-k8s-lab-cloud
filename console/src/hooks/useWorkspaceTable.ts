@@ -21,6 +21,7 @@ import {
   isDefaultFilter,
   priceCellOf,
   rowActions,
+  sortWorkspaces,
 } from '../lib/workspaceTable';
 import {
   availableActions,
@@ -48,7 +49,7 @@ export type DeleteDialogTarget = {
 export type WorkspaceTableHandle = {
   list: WorkspaceListHandle;
   filter: WorkspaceFilterHandle;
-  /** 조건에 맞는 행(서버 순서). */
+  /** 조건에 맞는 행(정렬 순서). */
   rows: readonly WorkspaceTableRow[];
   /** 전체 항목 수. */
   total: number;
@@ -132,7 +133,11 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
 
   const rows = useMemo<WorkspaceTableRow[]>(
     () =>
-      filterWorkspaces(items, filter.filter).map((ws) => ({
+      sortWorkspaces({
+        items: filterWorkspaces(items, filter.filter),
+        sort: filter.sort,
+        prices,
+      }).map((ws) => ({
         name: ws.name,
         size: ws.size,
         status: toDisplayStatus(ws),
@@ -141,7 +146,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
         price: priceCellOf({ ws, prices }),
         actions: rowActions(ws, busy.includes(ws.name)),
       })),
-    [items, busy, filter.filter, prices],
+    [items, busy, filter.filter, filter.sort, prices],
   );
 
   const registerName = useCallback(

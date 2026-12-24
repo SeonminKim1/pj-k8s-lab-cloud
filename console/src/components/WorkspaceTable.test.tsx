@@ -3,7 +3,11 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import type { RowActions, WorkspaceTableRow } from '../types/workspace';
+import type {
+  RowActions,
+  WorkspaceSort,
+  WorkspaceTableRow,
+} from '../types/workspace';
 import { WorkspaceTable } from './WorkspaceTable';
 
 const RUNNING_ACTIONS: RowActions = {
@@ -32,8 +36,16 @@ function wrapper({ children }: { children: ReactNode }): ReactNode {
   return <MemoryRouter>{children}</MemoryRouter>;
 }
 
-function renderTable(rows: WorkspaceTableRow[]) {
+/** 기본 정렬(만든 시각 최신순). */
+const DEFAULT_SORT: WorkspaceSort = { column: 'created', direction: 'desc' };
+
+function renderTable(
+  rows: WorkspaceTableRow[],
+  sort: WorkspaceSort = DEFAULT_SORT,
+) {
   const handlers = {
+    sort,
+    onSortChange: vi.fn(),
     onOpen: vi.fn(),
     onStart: vi.fn(),
     onStop: vi.fn(),
@@ -254,6 +266,8 @@ describe('WorkspaceTable', () => {
     rerender(
       <WorkspaceTable
         rows={[row()]}
+        sort={DEFAULT_SORT}
+        onSortChange={vi.fn()}
         onOpen={vi.fn()}
         onStart={vi.fn()}
         onStop={vi.fn()}
@@ -268,6 +282,8 @@ describe('WorkspaceTable', () => {
 
   it('행이 그대로면 다시 그려도 null을 올리지 않는다(폴링)', () => {
     const handlers = {
+      sort: DEFAULT_SORT,
+      onSortChange: vi.fn(),
       onOpen: vi.fn(),
       onStart: vi.fn(),
       onStop: vi.fn(),
@@ -286,5 +302,52 @@ describe('WorkspaceTable', () => {
     );
     expect(handlers.registerName).not.toHaveBeenCalledWith('lab1', null);
     expect(handlers.registerMenu).not.toHaveBeenCalledWith('lab1', null);
+  });
+
+  describe('정렬 머리(040)', () => {
+    it('이름·상태·요금·만든 시각 머리만 버튼이고 이름은 열 이름 그대로', () => {
+      renderTable([row()]);
+      const table = screen.getByRole('table', { name: 'workspace 목록' });
+      const headers = within(table).getAllByRole('columnheader');
+      expect(
+        headers.map(
+          (th) => within(th).queryByRole('button')?.textContent ?? null,
+        ),
+      ).toEqual(['이름', '상태', null, '요금', '만든 시각', null]);
+    });
+
+    it('기본 정렬이면 만든 시각에만 aria-sort descending', () => {
+      renderTable([row()]);
+      const sorted = screen
+        .getAllByRole('columnheader')
+        .filter((th) => th.hasAttribute('aria-sort'));
+      expect(sorted).toHaveLength(1);
+      expect(sorted[0]).toHaveTextContent('만든 시각');
+      expect(sorted[0]).toHaveAttribute('aria-sort', 'descending');
+    });
+
+    it('정렬된 열을 따라 aria-sort가 옮겨 간다', () => {
+      renderTable([row()], { column: 'status', direction: 'asc' });
+      expect(
+        screen.getByRole('columnheader', { name: '상태' }),
+      ).toHaveAttribute('aria-sort', 'ascending');
+      expect(
+        screen.getByRole('columnheader', { name: '만든 시각' }),
+      ).not.toHaveAttribute('aria-sort');
+    });
+
+    it('머리를 누르면(클릭·Enter·Space) 그 열로 onSortChange', async () => {
+      const user = userEvent.setup();
+      const { onSortChange } = renderTable([row()]);
+      await user.click(screen.getByRole('button', { name: '요금' }));
+      expect(onSortChange).toHaveBeenLastCalledWith('price');
+      screen.getByRole('button', { name: '이름' }).focus();
+      await user.keyboard('{Enter}');
+      expect(onSortChange).toHaveBeenLastCalledWith('name');
+      screen.getByRole('button', { name: '상태' }).focus();
+      await user.keyboard(' ');
+      expect(onSortChange).toHaveBeenLastCalledWith('status');
+      expect(screen.getByRole('button', { name: '상태' })).toHaveFocus();
+    });
   });
 });
