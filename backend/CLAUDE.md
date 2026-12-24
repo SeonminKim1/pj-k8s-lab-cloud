@@ -23,7 +23,7 @@
   - **레이어 규칙의 예외**: 라우터는 `CurrentUser`(`models.User`)를 받되 읽거나 반환하지 않고 서비스에 그대로 넘긴다
 - `src/core/auth_settings.py`: JWT 설정(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`). lifespan 맨 앞에서 읽어 `app.state.auth_settings`에 둔다. 잘못되면 기동 실패
 - `src/core/exception/validation.py`: 요청 검증 에러(422) → 필드별 `ErrorEnum`(400) 표. 새 필드에 전용 코드가 필요하면 `VALIDATION_FIELD_ERRORS`에 추가한다. 엔드포인트와 상관없이 필드 이름으로만 찾으므로 다른 의미의 필드에 `email`·`password`를 쓰지 않는다. `name`은 `workspace_invalid_name`이다(다른 리소스에 이름 필드가 생기면 표를 다시 본다)
-- `src/core/openapi.py`: OpenAPI에서 422를 지운다(`main.py`가 `app.openapi`에 연결)
+- `src/core/openapi.py`: OpenAPI에서 422를 지운다(`main.py`가 `app.openapi`에 연결). `render_openapi`가 스냅샷 형식(들여쓰기 2, 한글 그대로, 끝 줄바꿈)을 정하고, `scripts/export_openapi.py`가 `openapi.json`에 쓴다. `tests/test_openapi_snapshot.py`가 글자 단위로 비교한다. 스냅샷은 손으로 고치지 않는다. 문서 모양(응답 스키마·상태 코드·경로)을 바꾸면 스냅샷을 다시 만들고 콘솔 `npm test`도 돌린다
 - `src/schemas/error_response.py`: 에러 응답 문서(`ERROR_400`·`ERROR_401`·`ERROR_404`·`ERROR_500`)와 500 본문 상수. 한 가지 에러만 내는 엔드포인트는 그 example을 가진 전용 문서를 쓴다(`LOGIN_ERROR_401`, 쿼터 조회의 `TENANT_NOT_READY_400`). 공용 example이 다른 에러를 안내하지 않게 한다. workspace 라우터는 401·500만 라우터 수준에 두고, 400은 입력을 검증하는 엔드포인트에, 404는 이름으로 찾는 상세·삭제·중지·시작에만 붙인다. `ERROR_404`의 example은 workspace다(다른 리소스가 404를 내면 나눈다)
 - `src/schemas/common_response.py`: 응답 시각 타입 `ResponseDatetime`(UTC·밀리초·`Z`). 응답의 시각 필드는 이 타입을 쓴다
 - `src/core/clock.py`: 현재 시각(`Clock`). 서비스에 생성자로 주입한다. 밀리초 맞춤은 `truncate_to_millis`에서만 한다

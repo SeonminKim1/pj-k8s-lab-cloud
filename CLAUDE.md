@@ -21,6 +21,7 @@
 - 기능 문서·브랜치·커밋은 폴더와 상관없이 하나의 흐름이다. API와 화면을 함께 바꾸는 변경은 한 PR에 담을 수 있지만, 기능 문서는 접두사 규칙대로 나눈다.
 - **README는 소개용이다**: 서비스 소개·핵심 기능·아키텍처·데이터 모델·기술적 고민만 짧게 둔다. 실행 방법·환경 변수·API 표·화면 표는 `docs/getting-started.md`에 둔다(SDD의 "README 갱신 대상"은 `docs/getting-started.md`의 표를 고친다).
 - 콘솔은 백엔드 API 계약(OpenAPI)을 따른다. 화면 작업 중 API를 바꿔야 하면 백엔드 기능을 먼저 고친다.
+- 계약은 `backend/openapi.json`(스냅샷)으로 커밋한다. API를 바꾸면 같은 PR에서 스냅샷을 다시 만들고(`uv run python -m scripts.export_openapi`), 콘솔 대조 테스트(`npm test`)가 통과하도록 콘솔 예시(`console/src/test/apiExamples.ts`)와 코드를 맞춘다(`docs/031-api-openapi-snapshot/spec.md`).
 
 ## 공통 모듈
 - SDD 방식: `sdd-feat` (`.claude/skills/sdd-feat/process.md`). 기능 문서는 `docs/NNN-<feature-name>/`. spec-kit(`sdd-speckit`)은 쓰지 않는다.
