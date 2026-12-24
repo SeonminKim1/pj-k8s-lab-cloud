@@ -22,7 +22,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  margin: 0 0 var(--space-5);
+  margin: 0 0 var(--space-2);
   color: var(--color-text);
   font-size: var(--text-lg);
   font-weight: 800;
@@ -31,6 +31,15 @@
 
 .brand svg {
   color: var(--color-brand);
+}
+
+/* 서비스 소개 한 줄. 브랜드 줄과 한 묶음이고 제목·폼보다 약하게 둔다. */
+.intro {
+  margin: 0 0 var(--space-5);
+  color: var(--color-text-sub);
+  font-size: var(--text-md);
+  /* 한글 낱말 중간("실행 중/인")에서 줄이 바뀌지 않게 한다. */
+  word-break: keep-all;
 }
 
 .title {
