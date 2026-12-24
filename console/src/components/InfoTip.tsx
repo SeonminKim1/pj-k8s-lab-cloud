@@ -29,6 +29,29 @@ const GAP = 4;
 const EDGE = 8;
 
 /**
+ * 풍선 위치. 왼쪽 끝을 버튼에 맞추고 오른쪽이 모자라면 화면 오른쪽 끝에서 EDGE 안쪽에 맞춘다.
+ * 아래에 들어가면 아래, 아니면 위. 어느 쪽에도 안 들어가면(낮은 화면) 자리가 넓은 쪽에 높이를 묶어 둔다(안에서 스크롤).
+ */
+function placeBubble(
+  button: DOMRect,
+  bubble: { width: number; height: number },
+): CSSProperties {
+  const left = Math.max(
+    Math.min(button.left, window.innerWidth - EDGE - bubble.width),
+    EDGE,
+  );
+  const below = window.innerHeight - button.bottom - GAP;
+  const above = button.top - GAP;
+  const top = button.bottom + GAP;
+  const bottom = window.innerHeight - button.top + GAP;
+  if (bubble.height <= below) return { top, left };
+  if (bubble.height <= above) return { bottom, left };
+  return below >= above
+    ? { top, left, maxHeight: Math.max(below - EDGE, 0) }
+    : { bottom, left, maxHeight: Math.max(above - EDGE, 0) };
+}
+
+/**
  * 누르면 여는 설명 풍선(toggletip, 038 SPEC "ⓘ 버튼과 풍선"). 마우스 올리기에는 반응하지 않는다.
  * - 초점은 버튼에 그대로 둔다(풍선 안에는 누를 것이 없다)
  * - 풍선은 늘 그려 둔 `role="status"` 영역 안에 그린다. 열 때는 영역이 빈 채로 두고 다음 틱에 문장을 채워,
@@ -64,24 +87,36 @@ export function InfoTip({
   }, [open]);
 
   // 풍선이 그려진 뒤(문장이 들어간 높이로) 위치를 정한다. 문장이 바뀌면 다시 잰다.
+  // 열린 동안에는 매 프레임 버튼 자리를 보고, 폴링으로 행이 움직이면 따라간다(화면 기준 위치라 저절로 따라가지 않는다).
+  const lastPlacementRef = useRef('');
   useLayoutEffect(() => {
     if (!shown) return;
-    const button = buttonRef.current;
-    const bubble = bubbleRef.current;
-    if (button === null || bubble === null) return;
-    const rect = button.getBoundingClientRect();
-    const box = bubble.getBoundingClientRect();
-    // 왼쪽 끝을 버튼에 맞추고, 오른쪽이 모자라면 화면 오른쪽 끝에서 EDGE 안쪽에 맞춘다.
-    const left = Math.max(
-      Math.min(rect.left, window.innerWidth - EDGE - box.width),
-      EDGE,
-    );
-    const fitsBelow = rect.bottom + GAP + box.height <= window.innerHeight;
-    setPosition(
-      fitsBelow || rect.top < box.height + GAP
-        ? { top: rect.bottom + GAP, left }
-        : { bottom: window.innerHeight - rect.top + GAP, left },
-    );
+    const place = (): void => {
+      const button = buttonRef.current;
+      const bubble = bubbleRef.current;
+      if (button === null || bubble === null) return;
+      const box = bubble.getBoundingClientRect();
+      // 높이를 묶어 둔 뒤에도 원래 높이로 판단한다(테두리 포함).
+      const height = Math.max(
+        box.height,
+        bubble.scrollHeight + box.height - bubble.clientHeight,
+      );
+      const next = placeBubble(button.getBoundingClientRect(), {
+        width: box.width,
+        height,
+      });
+      const key = JSON.stringify(next);
+      if (key === lastPlacementRef.current) return;
+      lastPlacementRef.current = key;
+      setPosition(next);
+    };
+    lastPlacementRef.current = '';
+    place();
+    let frame = requestAnimationFrame(function follow() {
+      place();
+      frame = requestAnimationFrame(follow);
+    });
+    return () => cancelAnimationFrame(frame);
   }, [shown, text]);
 
   // 열린 동안 Esc(초점과 무관)·바깥 누르기·스크롤·창 크기 변경에 닫는다.
@@ -89,10 +124,19 @@ export function InfoTip({
     if (!open) return;
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
-      event.preventDefault();
-      // 바깥(모달 등)의 Esc 처리로 번지지 않게 한다. capture 단계라 그보다 먼저 받는다.
-      event.stopPropagation();
+      const active = document.activeElement;
+      const ours =
+        active === null ||
+        active === document.body ||
+        buttonRef.current?.contains(active) === true ||
+        regionRef.current?.contains(active) === true;
       close();
+      // 초점이 ⓘ에 있거나 어디에도 없으면(마우스로 연 Safari) 이 Esc는 풍선 것이다. 바깥(모달 등)으로 번지지 않게
+      // capture 단계에서 막는다. 초점이 다른 컴포넌트에 있으면 그쪽 Esc 처리도 그대로 받게 둔다.
+      if (ours) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
     };
     const onPointerDown = (event: PointerEvent): void => {
       const target = event.target;
@@ -101,7 +145,16 @@ export function InfoTip({
       if (regionRef.current?.contains(target)) return;
       close();
     };
-    const onScrollOrResize = (): void => close();
+    const onScrollOrResize = (event: Event): void => {
+      // 높이를 묶은 풍선 안의 스크롤은 무시한다.
+      if (
+        event.target instanceof Node &&
+        regionRef.current?.contains(event.target)
+      ) {
+        return;
+      }
+      close();
+    };
     window.addEventListener('keydown', onKeyDown, true);
     document.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('scroll', onScrollOrResize, true);

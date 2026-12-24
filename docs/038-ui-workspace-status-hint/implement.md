@@ -9,8 +9,10 @@
 | T4 E2E와 문서 | 완료 | `deploy/install.sh local` 뒤 `npm run e2e` 2 passed(목록 풍선 단계 추가). 로컬 배포 빌드에서 세 브라우저 × 360·1280px 풍선·Esc·초점·넘침·콘솔 확인. web-design-guidelines 점검: 지적 없음 |
 
 ## spec과 달라진 점
-- 없음
+- `/code-review` 반영(SPEC도 고침): 열린 동안 행이 움직이면 풍선이 따라간다(열린 동안 매 프레임 버튼 자리를 본다), 낮은 화면에서는 넓은 쪽에 높이를 묶는다, Esc 번짐 막기는 초점이 ⓘ에 있거나 어디에도 없을 때만.
+- 각 수정을 하나씩 빼면 `InfoTip` 테스트가 실패한다. 세 브라우저 × 360·1280px에서 위 행이 사라질 때 풍선이 55px 함께 올라가고 버튼과 4px 간격을 지킨다.
 
 ## 메모
+- `vi.useFakeTimers()`가 rAF까지 바꿨다 되돌리면 jsdom의 rAF가 다시 돌지 않는다. rAF를 쓰는 컴포넌트 테스트는 `toFake: ['setTimeout', 'clearTimeout']`로 좁힌다.
 - `InfoTip`의 Tab 닫기는 버튼의 keydown에서만 받는다. blur로 받으면 풍선 글자를 누를 때(초점이 body로 감) 닫혀 버린다.
 - `FAILURE_MESSAGES`를 export했다. 짧은 사유 표와 코드 목록이 같은지 테스트가 비교하려고.

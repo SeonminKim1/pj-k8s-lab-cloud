@@ -21,4 +21,6 @@
   line-height: 1.5;
   white-space: normal;
   overflow-wrap: anywhere;
+  /* 낮은 화면에서 높이를 묶으면(컴포넌트가 max-height를 준다) 안에서 스크롤한다. */
+  overflow-y: auto;
 }

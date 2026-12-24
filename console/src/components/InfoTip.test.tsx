@@ -61,7 +61,8 @@ describe('InfoTip', () => {
   });
 
   it('누르면 다음 틱에 문장을 채우고, 초점은 버튼에 둔다', async () => {
-    vi.useFakeTimers();
+    // rAF는 진짜로 둔다(가짜로 바꿨다 되돌리면 jsdom의 rAF가 다시 돌지 않는다).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { button, region } = renderTip();
     button.focus();
     fireEvent.click(button);
@@ -75,7 +76,8 @@ describe('InfoTip', () => {
   });
 
   it('채우기 전에 닫으면 문장을 넣지 않는다', () => {
-    vi.useFakeTimers();
+    // rAF는 진짜로 둔다(가짜로 바꿨다 되돌리면 jsdom의 rAF가 다시 돌지 않는다).
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
     const { button, region } = renderTip();
     fireEvent.click(button);
     fireEvent.click(button);
@@ -231,6 +233,73 @@ describe('InfoTip', () => {
     );
     expect(bubble().style.bottom).toBe('144px');
     expect(bubble().style.top).toBe('');
+  });
+
+  it('열린 동안 폴링으로 행이 움직이면 풍선이 버튼을 따라간다', async () => {
+    const { button, region } = renderTip();
+    mockBoxes(button, { x: 100, y: 300 }, { width: 200, height: 60 });
+    await openTip(button);
+    const bubble = region.firstElementChild as HTMLElement;
+    expect(bubble.style.top).toBe('334px');
+    // 몇 프레임이 지난 뒤에도 계속 따라가는지 본다.
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    // 위 행이 사라져 한 행(55px) 올라갔다.
+    vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+      DOMRect.fromRect({ x: 100, y: 245, width: 30, height: 30 }),
+    );
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(bubble.style.top).toBe('279px');
+  });
+
+  it('위·아래 어디에도 안 들어가면 넓은 쪽에 높이를 묶어 둔다', async () => {
+    const { button, region } = renderTip();
+    const height = window.innerHeight;
+    // 아래가 위보다 넓다.
+    mockBoxes(button, { x: 100, y: 100 }, { width: 280, height: height * 2 });
+    await openTip(button);
+    const bubble = region.firstElementChild as HTMLElement;
+    expect(bubble.style.top).toBe('134px');
+    expect(bubble.style.maxHeight).toBe(`${height - 134 - 8}px`);
+  });
+
+  it('위가 더 넓으면 위로 띄우고 높이를 묶는다', async () => {
+    const { button, region } = renderTip();
+    const height = window.innerHeight;
+    mockBoxes(
+      button,
+      { x: 100, y: height - 100 },
+      { width: 280, height: height * 2 },
+    );
+    await openTip(button);
+    const bubble = region.firstElementChild as HTMLElement;
+    expect(bubble.style.bottom).toBe('104px');
+    expect(bubble.style.maxHeight).toBe(`${height - 100 - 4 - 8}px`);
+  });
+
+  it('풍선 안의 스크롤에는 닫지 않는다', async () => {
+    const { button, region } = renderTip();
+    await openTip(button);
+    fireEvent.scroll(region.firstElementChild as HTMLElement);
+    expect(region).toHaveTextContent(TEXT);
+  });
+
+  it('초점이 다른 컴포넌트에 있으면 Esc로 닫되 그쪽으로도 보낸다', async () => {
+    const outer = vi.fn();
+    window.addEventListener('keydown', outer);
+    const { button, region } = renderTip();
+    await openTip(button);
+    const other = screen.getByRole('button', { name: '다음 버튼' });
+    other.focus();
+    fireEvent.keyDown(other, { key: 'Escape' });
+    expect(region).toBeEmptyDOMElement();
+    expect(outer).toHaveBeenCalledTimes(1);
+    window.removeEventListener('keydown', outer);
   });
 
   it('초점을 가진 채 사라지면 onRemovedWithFocus를 부른다', () => {
