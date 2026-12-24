@@ -14,12 +14,20 @@ function renderFilter(path = '/') {
 describe('useWorkspaceFilter', () => {
   it('쿼리가 없으면 빈 검색과 전체', () => {
     const { result } = renderFilter();
-    expect(result.current.filter).toEqual({ query: '', status: 'all' });
+    expect(result.current.filter).toEqual({
+      query: '',
+      status: 'all',
+      size: null,
+    });
   });
 
   it('URL의 q·status를 읽는다(반복되면 마지막 값)', () => {
     const { result } = renderFilter('/?q=a&q=Lab&status=running&status=failed');
-    expect(result.current.filter).toEqual({ query: 'Lab', status: 'failed' });
+    expect(result.current.filter).toEqual({
+      query: 'Lab',
+      status: 'failed',
+      size: null,
+    });
   });
 
   it('q는 200자에서 자른다', () => {
@@ -29,7 +37,11 @@ describe('useWorkspaceFilter', () => {
 
   it('모르는 status는 전체로 보고 URL에서 status만 지운다(replace)', () => {
     const { result, location } = renderFilter('/?q=lab&status=bogus');
-    expect(result.current.filter).toEqual({ query: 'lab', status: 'all' });
+    expect(result.current.filter).toEqual({
+      query: 'lab',
+      status: 'all',
+      size: null,
+    });
     expect(location().path).toBe('/?q=lab');
   });
 
@@ -64,7 +76,11 @@ describe('useWorkspaceFilter', () => {
     const { result, location } = renderFilter('/?q=lab&status=failed&x=1');
     act(() => result.current.clear());
     expect(location().path).toBe('/?x=1');
-    expect(result.current.filter).toEqual({ query: '', status: 'all' });
+    expect(result.current.filter).toEqual({
+      query: '',
+      status: 'all',
+      size: null,
+    });
   });
 
   it('쓰기는 방문 기록을 늘리지 않는다(replace): 뒤로 가면 목록 전 화면', () => {

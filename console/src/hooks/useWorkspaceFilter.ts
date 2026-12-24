@@ -84,7 +84,7 @@ export function useWorkspaceFilter(): WorkspaceFilterHandle {
   // 옛 값으로 돌아간다. 이 hook이 쓴 URL 변경에는 state 표시를 달고, 표시가 없는 변경(처음 진입, 링크)만
   // draft에 옮긴다.
   const urlFilter = useMemo<WorkspaceFilter>(
-    () => ({ query: urlQuery, status: parsedStatus ?? 'all' }),
+    () => ({ query: urlQuery, status: parsedStatus ?? 'all', size: null }),
     [urlQuery, parsedStatus],
   );
   const [draft, setDraft] = useState(urlFilter);
@@ -114,7 +114,7 @@ export function useWorkspaceFilter(): WorkspaceFilterHandle {
     [update],
   );
   const clear = useCallback(() => {
-    setDraft({ query: '', status: 'all' });
+    setDraft({ query: '', status: 'all', size: null });
     update({ q: '', status: 'all' });
   }, [update]);
 

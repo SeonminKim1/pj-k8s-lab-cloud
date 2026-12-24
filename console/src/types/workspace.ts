@@ -83,6 +83,15 @@ export type WorkspaceSizeList = {
 export type WorkspaceStatusFilter =
   'all' | 'running' | 'pending' | 'stopped' | 'failed' | 'deleting';
 
+/** 목록 표에서 정렬할 수 있는 열(040 SPEC "열과 방향"). */
+export type WorkspaceSortColumn = 'name' | 'status' | 'price' | 'created';
+
+/** 목록 표의 정렬. 기본은 만든 시각 내림(최신순). */
+export type WorkspaceSort = {
+  column: WorkspaceSortColumn;
+  direction: 'asc' | 'desc';
+};
+
 /**
  * 요금 칸 하나(SPEC "요금 칸"). 단가는 정수 원/시간.
  * - `none`: 비움("—") / `free`: "과금 없음" / `freeKeepFiles`: "과금 없음 · 파일 보존"
