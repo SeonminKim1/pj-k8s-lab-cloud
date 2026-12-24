@@ -3,17 +3,30 @@
 }
 
 /* 화면 기준 위치. 표의 가로 스크롤 영역(overflow)에 잘리지 않는다. top·right는 컴포넌트가 정한다. */
-.menu {
+.popup {
   position: fixed;
   z-index: 20;
-  display: flex;
-  flex-direction: column;
   min-width: 140px;
-  padding: var(--space-1);
+  max-width: 280px;
   border: 1px solid var(--color-line);
   border-radius: var(--radius-md);
   background: var(--color-bg);
   box-shadow: var(--shadow-overlay);
+}
+
+/* 머리(계정 메뉴의 이메일): 항목이 아니다. 긴 이메일은 아무 글자에서나 줄을 바꾼다(037 SPEC). */
+.header {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--color-line);
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.menu {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-1);
 }
 
 .item {

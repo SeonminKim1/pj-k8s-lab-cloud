@@ -185,15 +185,16 @@ describe('ActionMenu', () => {
     );
     vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(
       function (this: HTMLElement) {
-        return this.getAttribute('role') === 'menu'
+        // 위치를 잡는 상자는 `role="menu"`를 바로 담은 바깥 상자다(머리가 있으면 그 높이도 들어간다).
+        return this.querySelector(':scope > [role="menu"]') !== null
           ? DOMRect.fromRect({ width: 140, height: 80 })
           : DOMRect.fromRect();
       },
     );
     await user.click(button);
-    const menu = screen.getByRole('menu');
-    expect(menu.style.bottom).toBe('44px');
-    expect(menu.style.top).toBe('');
+    const popup = screen.getByRole('menu').parentElement;
+    expect(popup?.style.bottom).toBe('44px');
+    expect(popup?.style.top).toBe('');
     vi.restoreAllMocks();
   });
 
@@ -249,5 +250,60 @@ describe('ActionMenu', () => {
     );
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
+  });
+
+  describe('버튼 내용·머리·설명(계정 메뉴)', () => {
+    function renderAccount(header?: string) {
+      render(
+        <>
+          <p id="me">me@example.com</p>
+          <ActionMenu
+            label="계정 메뉴"
+            trigger={<svg data-testid="person" aria-hidden="true" />}
+            buttonSize="icon"
+            header={header}
+            describedBy="me"
+            items={items()}
+          />
+        </>,
+      );
+      return screen.getByRole('button', { name: '계정 메뉴' });
+    }
+
+    it('버튼 안에 받은 내용을 그리고 설명을 단다', () => {
+      const button = renderAccount('me@example.com');
+      expect(button).toContainElement(screen.getByTestId('person'));
+      expect(button).not.toHaveTextContent('⋯');
+      expect(button).toHaveAccessibleDescription('me@example.com');
+    });
+
+    it('머리는 menu 바깥이라 항목 이동에 끼지 않는다', async () => {
+      const user = userEvent.setup();
+      const button = renderAccount('긴-이메일@example.com');
+      await user.click(button);
+      const menu = screen.getByRole('menu', { name: '계정 메뉴' });
+      const header = screen.getByText('긴-이메일@example.com');
+      expect(menu).not.toContainElement(header);
+      expect(screen.getAllByRole('menuitem')).toHaveLength(2);
+      expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
+      await user.keyboard('{ArrowUp}');
+      expect(screen.getByRole('menuitem', { name: 'lab1 삭제' })).toHaveFocus();
+    });
+
+    it('머리를 눌러도 닫히지 않는다', async () => {
+      const user = userEvent.setup();
+      const button = renderAccount('me2@example.com');
+      await user.click(button);
+      await user.click(screen.getByText('me2@example.com'));
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('머리를 주지 않으면 머리가 없다(⋯ 메뉴)', async () => {
+      const user = userEvent.setup();
+      const { button } = renderMenu();
+      await user.click(button);
+      const popup = screen.getByRole('menu').parentElement;
+      expect(popup?.children).toHaveLength(1);
+    });
   });
 });
