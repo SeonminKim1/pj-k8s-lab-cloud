@@ -1063,3 +1063,18 @@ async def test_idle_cancel_propagates(
 
     with pytest.raises(asyncio.CancelledError):
         await service.reconcile(_workspace())
+
+
+# 구간 기록이 일시적 DB 오류로 실패해 곧 다시 반영하면(PENDING) 노트북에 묻지 않는다.
+# DB가 끊긴 동안 재시도 주기(2초)마다 노트북·CR 요청이 나가지 않게, 원래 주기의 반영에서만 확인한다.
+async def test_idle_not_checked_when_usage_retry(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    metering: FakeMetering,
+    idle: FakeIdleService,
+) -> None:
+    k8s.pods = [_READY_POD]
+    metering.error = OperationalError("UPDATE", {}, Exception("connection refused"))
+
+    assert await service.reconcile(_workspace()) is ReconcileOutcome.PENDING
+    assert idle.calls == []

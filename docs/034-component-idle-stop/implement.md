@@ -32,3 +32,4 @@
 - [x] task.md 체크리스트 모두 완료
 
 ## 메모
+- `/code-review` 반영(nit 5건): 구간 기록 재시도(`PENDING`)면 유휴 확인을 건너뜀, 초 설정 상한 1년(큰 값의 `timedelta` 넘침을 시작 때 막음), spec "상태 변경" 표의 `/api/kernels` 문장 바로잡음, rbac의 tenants 주석에 잘못 붙은 유휴 중지 문구 제거, daemon 종료 대기에 노트북 요청 2번(5초씩)을 더함. 앞의 둘은 변이로 테스트가 잡는 것을 확인. pytest 1209 통과

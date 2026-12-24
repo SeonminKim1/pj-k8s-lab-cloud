@@ -169,6 +169,10 @@ def test_label_with_empty_value(monkeypatch: pytest.MonkeyPatch) -> None:
         ("OPERATOR_BILLING_INTERVAL_S", "inf"),
         ("OPERATOR_IDLE_TIMEOUT_S", "0"),
         ("OPERATOR_IDLE_TIMEOUT_S", "nan"),
+        # 1년을 넘으면 거절한다(아주 큰 값은 반영 중 `timedelta`가 넘친다).
+        ("OPERATOR_IDLE_TIMEOUT_S", "31536001"),
+        ("OPERATOR_IDLE_TIMEOUT_S", "1e15"),
+        ("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "1e15"),
         ("OPERATOR_NOTEBOOK_ENDPOINT", "127.0.0.1:8080"),
         ("OPERATOR_NOTEBOOK_ENDPOINT", "ftp://nb.example.com"),
         ("OPERATOR_NOTEBOOK_ENDPOINT", "http://"),
@@ -213,3 +217,9 @@ def test_notebook_endpoint(
 ) -> None:
     monkeypatch.setenv("OPERATOR_NOTEBOOK_ENDPOINT", value)
     assert load_operator_settings().notebook_endpoint == expected
+
+
+# 초 설정의 상한은 1년(경계값은 받는다).
+def test_seconds_upper_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPERATOR_IDLE_TIMEOUT_S", "31536000")
+    assert load_operator_settings().idle_timeout_s == 31536000

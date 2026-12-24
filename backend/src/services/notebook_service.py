@@ -20,6 +20,8 @@ MAX_RESPONSE_BYTES = 64 * 1024
 # 커널 목록 조회가 활동으로 기록되지 않게 붙인다(실측: 없으면 조회가 `last_activity`를 갱신한다).
 _NO_TRACK_PATHS = frozenset({"/api/kernels"})
 _READ_CHUNK_BYTES = 8 * 1024
+# 노트북 요청 하나의 전체 시간(SPEC 고정값). operator 종료 대기도 이 값으로 계산한다.
+NOTEBOOK_TIMEOUT_S = 5.0
 
 
 def notebook_url(
@@ -40,7 +42,7 @@ class NotebookService:
         session: aiohttp.ClientSession,
         *,
         endpoint: str | None,
-        timeout_s: float = 5.0,
+        timeout_s: float = NOTEBOOK_TIMEOUT_S,
     ) -> None:
         self._session = session
         self._endpoint = endpoint

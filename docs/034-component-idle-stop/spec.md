@@ -34,7 +34,7 @@
 - **터미널·백그라운드 프로세스는 재지 않는다**: JupyterLab 터미널에서 도는 작업이나 셀이 띄운 백그라운드 프로세스는 busy 커널이 아니다. 출력이 없으면 유휴 시간 뒤 멈춘다.
 
 ## 처리 흐름
-반영이 status를 쓰고 metering `record`까지 마친 뒤 부른다(`GONE`이면 부르지 않는다).
+반영이 status를 쓰고 metering `record`까지 마친 뒤 부른다. 반영 결과가 `SETTLED`일 때만 부른다(`GONE`이면 CR이 없고, `PENDING`이면 구간 기록이 일시적 DB 오류로 실패해 재시도 주기로 곧 다시 반영하므로 그때마다 노트북에 묻지 않는다).
 
 1. 트리거 조건이 아니면 끝낸다.
 2. 이번 반영이 apply에 쓴 노트북 토큰을 쓴다(`Tenant`가 `Ready`인 반영은 apply 전에 Secret에서 이 CR uid 소유의 토큰을 읽는다). Secret을 다시 읽지 않는다.
@@ -81,7 +81,7 @@
 |---|---|
 | `Workspace` CR | `spec.desiredState`(`Running` → `Stopped`만)와 annotation `k8slab.io/idle-stopped-generation`. status는 이 기능이 쓰지 않는다(다음 반영이 쓴다) |
 | `usage_segments` | 이 기능이 직접 쓰지 않는다. metering이 끝 사유 `idle`로 닫는다 |
-| 노트북 | 읽기만. 단, `/api/kernels` 호출은 Jupyter에 활동으로 기록된다(위 판정) |
+| 노트북 | 읽기만. `/api/kernels`는 `?no_track_activity=1`을 붙여 활동으로 기록되지 않게 한다(위 판정). `/api/status`는 원래 기록되지 않는다 |
 
 - 요청량: `Running` workspace마다 반영 주기에 노트북 요청 하나. 유휴 후보일 때 노트북 요청 하나, CR 조회 하나, patch 하나가 더해진다.
 
@@ -103,7 +103,7 @@
 ## 설정
 | 환경 변수 | 기본값 | 뜻 |
 |---|---|---|
-| `OPERATOR_IDLE_TIMEOUT_S` | 1800 | 유휴 시간(초). 양수. 모든 유저에게 같다. 실제로 멈추는 것은 이 시간 뒤 최대 한 반영 주기 안이다 |
+| `OPERATOR_IDLE_TIMEOUT_S` | 1800 | 유휴 시간(초). 0보다 크고 1년(31536000) 이하. 모든 유저에게 같다. 실제로 멈추는 것은 이 시간 뒤 최대 한 반영 주기 안이다 |
 | `OPERATOR_NOTEBOOK_ENDPOINT` | 빈 값 | 위 "노트북 주소". 값이 있으면 `http://` 또는 `https://`로 시작하는 주소여야 한다(아니면 시작 실패) |
 
 ## 의존 리소스

@@ -13,8 +13,7 @@ kind: ClusterRole
 metadata:
   name: k8slab-operator
 rules:
-  # kopf watch, annotations(진행 상태)·finalizer, 유휴 자동 중지(spec.desiredState·annotation 조건부 patch,
-  # docs/034-component-idle-stop/spec.md. 새 권한 없음)
+  # kopf watch, annotations(진행 상태)·finalizer
   - apiGroups: [k8slab.io]
     resources: [tenants]
     verbs: [get, list, watch, patch]

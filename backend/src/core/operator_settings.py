@@ -104,16 +104,22 @@ def _positive_int(name: str, default: str) -> int:
     return int(raw)
 
 
+# 초 설정의 상한(1년). 더 큰 값은 쓸 일이 없고, 아주 큰 값은 `timedelta`·시각 계산이 반영 중에 넘친다
+# (시작 때 막지 않으면 에러 로그만 남고 기능이 조용히 멈춘다).
+MAX_SECONDS = 365 * 24 * 3600
+
+
 def _positive_seconds(name: str, default: str) -> float:
-    """0보다 큰 유한한 숫자(초)."""
+    """0보다 크고 1년 이하인 유한한 숫자(초)."""
     raw = os.getenv(name, default)
+    message = f"{name}는 0보다 크고 {MAX_SECONDS} 이하인 숫자(초)여야 합니다."
     try:
         value = float(raw)
     except ValueError:
-        raise RuntimeError(f"{name}는 0보다 큰 숫자(초)여야 합니다.") from None
+        raise RuntimeError(message) from None
     # float()는 "nan"·"inf"도 받으므로 유한한 양수만 허용한다.
-    if not math.isfinite(value) or value <= 0:
-        raise RuntimeError(f"{name}는 0보다 큰 숫자(초)여야 합니다.")
+    if not math.isfinite(value) or value <= 0 or value > MAX_SECONDS:
+        raise RuntimeError(message)
     return value
 
 

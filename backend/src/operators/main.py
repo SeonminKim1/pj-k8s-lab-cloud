@@ -33,6 +33,7 @@ from src.operators.workspace_handlers import (
     MEMO_WORKSPACE_SERVICE,
     register_workspace_handlers,
 )
+from src.services.notebook_service import NOTEBOOK_TIMEOUT_S
 
 MEMO_API_CLIENT = "api_client"
 MEMO_ENGINE = "engine"
@@ -60,9 +61,12 @@ async def configure(settings: kopf.OperatorSettings, memo: kopf.Memo, **_: Any) 
     settings.persistence.diffbase_storage = kopf.AnnotationsDiffBaseStorage(
         prefix=CRD_GROUP
     )
-    # 삭제·종료 때 반영 중이던 daemon이 끝나기를 기다리는 시간. 반영 한 번은 요청 10번 안쪽이다.
+    # 삭제·종료 때 반영 중이던 daemon이 끝나기를 기다리는 시간. 반영 한 번은 쿠버네티스 요청 10번 안쪽과
+    # 유휴 확인의 노트북 요청 2번(`/api/status`·`/api/kernels`)이다(유휴 확인의 CR 조회·patch는 10번 안에 든다).
     # 기본값(None)은 거의 기다리지 않아, 반영 중이던 daemon의 finalizer가 60초 뒤 다시 확인될 때까지 남는다.
-    settings.background.instant_exit_timeout = SETTINGS.request_timeout_s * 10
+    settings.background.instant_exit_timeout = (
+        SETTINGS.request_timeout_s * 10 + NOTEBOOK_TIMEOUT_S * 2
+    )
     # 사용 구간을 기록할 DB(API와 같은 `DATABASE_URL`). 시작 때 닿는지 확인한다. 반영 중 끊김과 달리
     # 설정 오류일 가능성이 커 operator를 끝낸다. 일반 예외는 kopf가 startup handler를 계속 다시 돌리므로
     # PermanentError로 바꾼다(재시작은 배포의 재시작 정책). 메시지에 접속 정보는 싣지 않는다.

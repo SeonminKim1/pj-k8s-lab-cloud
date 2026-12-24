@@ -170,9 +170,11 @@ class WorkspaceReconcileService:
         )
         # 7. 유휴 확인: 실제로 쓸 수 있는 notebook을 이번 반영이 spec대로 맞췄을 때만(SPEC "트리거 조건").
         # token은 Tenant가 Ready일 때만 있다. apply 거절이 있으면 phase가 늘 Failed다(상태 표 2행).
+        # Running인데 PENDING이면 구간 기록이 일시적 DB 오류로 실패해 곧(재시도 주기) 다시 반영한다.
+        # 그때마다 노트북에 묻지 않고 원래 주기의 반영에서만 확인한다.
         # 멈추면 그 patch의 watch 이벤트가 다음 반영을 깨운다.
         if (
-            outcome is not ReconcileOutcome.GONE
+            outcome is ReconcileOutcome.SETTLED
             and phase is WorkspacePhase.RUNNING
             and token is not None
             and workspace.spec.type in IDLE_CHECK_TYPES
