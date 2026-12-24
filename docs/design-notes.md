@@ -32,6 +32,7 @@
 - 과금 기록 실패가 **클러스터 반영(중지·status)을 막지 않게** status를 쓴 뒤 기록하고 곧 다시 맞추게 했다. 삭제만 닫은 뒤에 finalizer를 떼고, DB에 닿지 않으면 operator가 시작하지 않게 했다. DB 오류에도 status를 쓰는 단위 테스트, 잘못된 DB URL이면 operator가 끝나는 클러스터 테스트, 테스트 DB에 붙은 operator로 기존 클러스터 테스트 91개 재통과로 확인했다(17.3).
 - 유휴 자동 중지에서 **유저와 operator가 같은 `spec.desiredState`를 쓰는 경합**을 다시 읽기 + resourceVersion 조건 patch로 풀고, 같은 patch의 generation annotation으로 과금 끝 사유(`idle`)를 정했다. 낡은 resourceVersion 거절을 클러스터 테스트로, 판정 중 중지 → 시작을 단위 테스트로 확인했다(35.3).
 - 응답의 멈춘 이유(`stop_reason`)를 과금과 같은 annotation 판단으로 내보내고, 삭제 시작이 generation을 올려 `idle`이 `user`로 바뀌는 것을 실측으로 확인해 정리 중에는 null로 뒀다. 클러스터 테스트에서 유휴 중지 → `idle`, 시작 → null, 유저 중지 → `user`를 API로 확인했다(35.5).
+- 콘솔은 그 값과 화면의 표시 상태를 함께 봐 "중지됨·중지 중"일 때만 자동 중지 안내를 보인다(실패·삭제 중 안내와 겹치지 않음). 로컬 k3d 배포에서 목록·상세(360px 포함)에 보이고 시작하면 사라짐을 브라우저로 확인했다(35.5).
 
 ### 보안·멀티테넌시
 - kopf operator로 `Tenant`마다 유저 네임스페이스·Quota·LimitRange·NetworkPolicy·RoleBinding을 server-side apply로 맞췄다. **operator 서비스 계정 토큰으로 실제 실행 명령을 띄우는 클러스터 테스트**로 생성 0.23초 뒤 Ready, 네임스페이스 삭제 후 회복, 손으로 바꾼 값 되돌림을 확인하고, 권한 하나를 빼면 테스트가 실패함을 확인했다(7장).
@@ -1022,3 +1023,4 @@ MongoDB 시기의 기록이다. 응답 규칙은 `api-workspace`로 그대로 �
 - **결정**: 문자열. 나중에 사유가 늘어도 필드를 바꾸지 않는다. 판단은 과금과 같은 `Workspace.idle_stopped` 하나를 쓴다. 정리 중이면 null로 둔다. 그대로 두면 유휴로 멈춘 것을 지우는 순간 `user`로 바뀌어 보인다. 남은 시간은 operator의 판정 시각을 CR에 써야 해 빼기로 했다(유저 결정).
 - **대가**: 유휴 중지 직후 유저가 누른 중지는 바뀌는 것이 없어 응답도 `idle`이다(35.3과 같은 규칙). 이 기능 전에 멈춘 workspace는 모두 `user`다.
 - **검증**: k3d에서 finalizer를 단 Workspace를 지우면 generation이 1 → 2로 오르는 것을 확인했다. 단위 테스트는 표의 행마다와 정리 중 null을 보고, 정리 중 분기를 빼면 라우터 테스트가 실패한다. 클러스터 테스트(유휴 20초)에서 API 서비스 계정 권한의 목록이 유휴 중지 뒤 `idle`, 시작 뒤 null, 유저 중지 뒤 `user`이고 중지 응답도 `user`다.
+- **콘솔 표시**(`ui-workspace-idle-reason`): 서버 값만 보지 않고 화면의 표시 상태가 중지됨·중지 중일 때만 안내를 보인다. 서버가 `idle`을 줘도 실패·삭제 중·알 수 없음이면 그 상태의 안내가 먼저다. 모르는 `stop_reason`은 안내 없이 그린다(목록 전체를 실패로 만들지 않는다). 문구에 유휴 시간(30분)을 쓰지 않는다(operator 환경 변수라 바뀐다). 로컬 k3d 배포에서 확인했다.

@@ -100,6 +100,18 @@ describe('WorkspaceTable', () => {
     );
   });
 
+  it('유휴 자동 중지 안내는 이름 칸 아래 줄에 보인다', () => {
+    renderTable([row({ status: 'stopped', idleStopped: true })]);
+    expect(screen.getByRole('rowheader')).toHaveTextContent(
+      'lab1오래 쓰지 않아 자동으로 중지했어요.',
+    );
+  });
+
+  it('idleStopped가 아니면 안내가 없다', () => {
+    renderTable([row({ status: 'stopped' })]);
+    expect(screen.getByRole('rowheader')).toHaveTextContent(/^lab1$/);
+  });
+
   it('desired running이면 열기를 누르면 onOpen', async () => {
     const { onOpen } = renderTable([row()]);
     await userEvent.click(

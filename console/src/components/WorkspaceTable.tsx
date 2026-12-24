@@ -14,6 +14,9 @@ import { WorkspaceActions } from './WorkspaceActions';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
 
+/** 유휴 자동 중지 안내(036 SPEC "문구와 자리"). 유휴 시간은 바뀔 수 있어 적지 않는다. */
+const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
+
 export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
   onOpen: (name: string) => void;
@@ -71,6 +74,9 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
           </Link>
           {row.failureText !== null && (
             <span className={styles.failure}>{row.failureText}</span>
+          )}
+          {row.idleStopped && (
+            <span className={styles.idle}>{IDLE_STOP_TEXT}</span>
           )}
         </span>
       </th>
