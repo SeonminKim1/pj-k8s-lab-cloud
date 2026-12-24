@@ -56,16 +56,16 @@ describe('메뉴', () => {
     );
   });
 
-  it('Workspace 메뉴에 전체 개수를 보이되 링크 이름에는 넣지 않는다', () => {
+  it('Workspace 메뉴에는 개수를 보이지 않는다(요약 패널의 전체 개수 줄과 같은 값이라)', () => {
     renderSidebar({ summary: { total: 3, running: 0, pricePerHour: 0 } });
     const link = screen.getByRole('link', { name: 'Workspace' });
-    expect(link).toHaveTextContent('Workspace3');
+    expect(link).toHaveTextContent(/^Workspace$/);
     expect(link).toHaveAttribute('aria-current', 'page');
   });
 });
 
 describe('요약 패널', () => {
-  it('처음 불러오는 중이면 실행 줄·개수를 비운다(메뉴 개수도 없다)', () => {
+  it('처음 불러오는 중이면 실행 줄·개수를 비운다', () => {
     renderSidebar({ load: 'loading' });
     expect(summaryPanel()).toHaveTextContent(/^실행 현황사용량 보기$/);
     expect(screen.getByRole('link', { name: 'Workspace' })).toHaveTextContent(

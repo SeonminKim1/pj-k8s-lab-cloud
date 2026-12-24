@@ -90,10 +90,21 @@ export function WorkspaceListPage(): ReactElement {
         </div>
       )}
 
+      {/* 빈 목록은 할 일 하나를 그 자리에 둔다(ui-design.md "빈 목록"). 주 버튼은 머리의 만들기 하나다. */}
       {ready && state.items.length === 0 && (
-        <p className={styles.text}>
-          아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.
-        </p>
+        <div className={styles.empty}>
+          <p className={styles.text}>
+            아직 workspace가 없어요. 만들면 브라우저에서 바로 JupyterLab을 열 수
+            있어요.
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setCreating(true)}
+          >
+            workspace 만들기
+          </Button>
+        </div>
       )}
 
       {hasItems && (
