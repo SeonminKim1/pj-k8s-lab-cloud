@@ -24,7 +24,24 @@
 - [x] task.md 체크리스트 모두 완료
 
 ## 메모
-- 검사기는 PLAN에서 100줄 안쪽으로 봤지만 Prettier 서식과 주석을 포함해 311줄이 됐다. 규칙은 SPEC 표 그대로다.
-- `ApiExample` 타입은 검사기(`scripts/openapiContract.ts`)에 두고, 예시 모음이 `import type`으로 쓴다(PLAN의 "import 없는 순수 데이터"에서 타입 import 하나만 예외. 사용자 확인).
+- 검사기는 PLAN에서 100줄 안쪽으로 봤지만 Prettier 서식과 주석을 포함해 311줄(리뷰 반영 뒤 348줄)이 됐다. 규칙은 SPEC 표 그대로다.
+- `ApiExample` 타입은 처음에 검사기(`scripts/openapiContract.ts`)에 두었다가, 리뷰에서 스택 규칙("`scripts/`는 앱과 함께 쓰는 타입을 `src/types/`에서 import")에 어긋난다는 지적을 받아 `src/types/apiExample.ts`로 옮겼다.
 - 가입·생성·중지·시작 응답은 콘솔이 본문을 읽지 않는다(`readBody: false`). 이 예시들은 상태 코드와 응답 모양만 계약에 묶는다.
 - 이슈 트래커가 설정돼 있지 않아 이슈를 만들지 않았다.
+
+## 변경: 2026-12-24 리뷰 반영
+`/code-review`의 nit 8건 중 7건을 반영했다.
+
+| 지적 | 반영 |
+|---|---|
+| 0000~0099년 날짜를 날짜가 아니라고 봄(`Date.UTC`가 1900년대로 바꿈) | `setUTCFullYear`로 연도를 그대로 넣는다. 테스트 추가 |
+| JS로 컴파일되지 않는 `pattern`이 예외로 테스트 전체를 멈춤 | "지원하지 않는 pattern"으로 알린다. 테스트 추가 |
+| `required`에만 있는 필드를 보지 않음 | `required`도 돈다. 테스트 추가 |
+| `type: object` 없이 `properties`만 있으면 객체 규칙을 건너뜀 | `properties`·`required`가 있어도 본다. 테스트 추가 |
+| nullable 필드를 한쪽 값으로만 대조 | 목록 응답 예시에 실패 항목(사유 문자열, `url` null)을 더하고, 저장소 테스트도 그 예시를 쓴다 |
+| 인자 3개를 위치로 받는 메서드(스택 규칙 위반) | `check({ schema, value, path })`처럼 객체 하나로 받는다 |
+| `src/`가 `scripts/`의 타입을 import(스택 규칙 위반) | `ApiExample`을 `src/types/apiExample.ts`로 옮겼다 |
+| 경로·쿼리 파라미터를 대조하지 않음 | 반영하지 않음. 범위 밖임을 PRD 범위 제외와 SPEC에 적었다(콘솔이 보내는 파라미터는 `month` 하나이고 경로 문자열은 저장소 테스트가 단언한다) |
+
+확인: 검사기 테스트 23개(새 4개는 고치기 전에 실패), `npm test` 1,233개, lint·typecheck·build 통과.
+

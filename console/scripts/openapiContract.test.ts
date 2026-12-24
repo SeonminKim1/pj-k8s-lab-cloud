@@ -1,9 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  checkErrorResponses,
-  checkExample,
-  type ApiExample,
-} from './openapiContract.ts';
+import type { ApiExample } from '../src/types/apiExample.ts';
+import { checkErrorResponses, checkExample } from './openapiContract.ts';
 
 /*
  * 대조 규칙(docs/031-api-openapi-snapshot/spec.md "대조 규칙")을 작은 가짜 문서로 확인한다.
@@ -392,6 +389,47 @@ describe('checkErrorResponses', () => {
     expect(checkErrorResponses(doc)).toEqual([
       'DELETE /api/v1/items/{name} 404: ErrorResponse가 아니다',
       'DELETE /api/v1/items/{name} 500: ErrorResponse가 아니다',
+    ]);
+  });
+});
+
+describe('checkExample: 리뷰에서 찾은 경계', () => {
+  const withError = (schema: unknown) => ({
+    ...document,
+    components: {
+      schemas: { ...document.components.schemas, ErrorResponse: schema },
+    },
+  });
+  const check = (schema: unknown, body: unknown) =>
+    checkExample(withError(schema), { schema: 'ErrorResponse', body });
+
+  it('0000~0099년 날짜도 날짜다(Date.UTC는 0~99를 1900년대로 바꾼다)', () => {
+    expect(checkExample(document, itemExample({ day: '0050-01-01' }))).toEqual(
+      [],
+    );
+  });
+
+  it('JS가 컴파일하지 못하는 pattern은 예외 대신 문제로 알린다', () => {
+    expect(check({ type: 'string', pattern: '^[a-z]+\\Z' }, 'abc')).toEqual([
+      'ErrorResponse $: 지원하지 않는 pattern ^[a-z]+\\Z',
+    ]);
+  });
+
+  it('properties에 없는 필수 필드도 짚는다', () => {
+    expect(
+      check({ type: 'object', required: ['id'], properties: {} }, {}),
+    ).toEqual(['ErrorResponse $: 필수 필드 id가 없다']);
+  });
+
+  it('type 없이 properties만 있어도 객체 규칙을 본다', () => {
+    expect(
+      check(
+        { properties: { a: { type: 'string' } }, required: ['a'] },
+        { b: 1 },
+      ),
+    ).toEqual([
+      'ErrorResponse $: 필수 필드 a가 없다',
+      'ErrorResponse $: 스키마에 없는 필드 b',
     ]);
   });
 });

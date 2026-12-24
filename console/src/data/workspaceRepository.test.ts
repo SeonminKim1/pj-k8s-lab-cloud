@@ -12,6 +12,7 @@ import {
 } from './workspaceRepository';
 import {
   createWorkspaceRequestExample,
+  failedWorkspaceResponseExample,
   workspaceDetailResponseExample,
   workspaceResponseExample,
   workspaceSizeExample,
@@ -66,9 +67,7 @@ describe('listWorkspaces', () => {
 
   it('실패 사유와 url null을 그대로 옮긴다', async () => {
     requestMock.mockResolvedValue({
-      items: [
-        { ...item, status: 'failed', reason: 'quota_exceeded', url: null },
-      ],
+      items: [failedWorkspaceResponseExample()],
     });
     const [ws] = await listWorkspaces('tok');
     expect(ws).toMatchObject({

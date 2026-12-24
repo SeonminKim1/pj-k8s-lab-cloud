@@ -22,7 +22,7 @@ PRD: `docs/031-api-openapi-snapshot/prd.md`. 새 API는 없다. 기존 API 전�
 ## 대조 테스트 (콘솔)
 
 ### 예시 모음
-- 콘솔 테스트가 쓰는 **올바른** 서버 응답·요청 본문을 한 모듈에 모은다. 항목마다 operation(메서드 + 스냅샷의 경로 키 그대로, 예: `GET /api/v1/workspaces/{name}`), 방향(요청/응답), 응답이면 상태 코드를 붙인다. 에러 본문 예시만 operation 없이 스키마 이름(`ErrorResponse`)을 붙인다.
+- 콘솔 테스트가 쓰는 **올바른** 서버 응답·요청 본문을 한 모듈(`src/test/apiExamples.ts`, 타입은 `src/types/apiExample.ts`)에 모은다. 항목마다 operation(메서드 + 스냅샷의 경로 키 그대로, 예: `GET /api/v1/workspaces/{name}`), 방향(요청/응답), 응답이면 상태 코드를 붙인다. 에러 본문 예시만 operation 없이 스키마 이름(`ErrorResponse`)을 붙인다.
 - 예시는 스키마의 **모든** 필드를 채운다(선택 필드 포함). 빠진 선택 필드는 이름이 바뀌어도 대조가 잡지 못하기 때문이다.
 - 데이터 계층 테스트(`src/data/*Repository.test.ts`, `apiClient.test.ts`)는 응답을 이 예시로 흉내 내고, 요청 본문이 있는 operation은 콘솔이 보낸 본문이 요청 예시와 같은지 단언한다. 그래서 콘솔이 읽는 필드는 응답 예시에 있고(없으면 응답 검증에서 실패), 콘솔이 보내는 필드는 요청 예시와 같다.
 - E2E 겹침 검사(`e2e/layout.spec.ts`)의 가짜 목록 항목도 목록 응답 예시에서 만든다. E2E는 `npm test`에 들지 않으므로 이 부분은 `npm run typecheck`로만 확인된다.
@@ -68,6 +68,10 @@ PRD: `docs/031-api-openapi-snapshot/prd.md`. 새 API는 없다. 기존 API 전�
 - `minLength`·`maxLength`·`pattern`·`minimum`도 스키마에 있으면 지킨다. 주석 키워드(`title`, `description`, `default`, `examples`, `example`)는 무시한다. `$ref` 옆에 붙은 주석 키워드도 무시한다.
 - 지금 본문 스키마의 `format`은 `date` 하나다(`created_at`은 형식 없는 문자열). `date-time`은 백엔드가 쓰기 시작할 때를 위해 둔다. `pattern`은 지금 쿼리 파라미터에만 있다.
 - 스키마에 처음 보는 키워드나 `format` 값이 나오면 무시하지 않고 실패한다. 백엔드가 새 제약을 더했는데 대조가 모르고 지나가지 않게 한다. 키워드는 스키마 노드에서만 보고, `properties` 안의 필드 이름은 키워드로 보지 않는다.
+- 객체 규칙은 `type: object`가 없어도 `properties`·`required`가 있으면 본다. `required`에만 있고 `properties`에 없는 필드도 빠지면 실패다.
+- `pattern`이 JS로 컴파일되지 않으면(Python 전용 문법 `\Z` 등) 예외로 멈추지 않고 "지원하지 않는 pattern"으로 실패한다.
+- nullable 필드는 두 쪽을 모두 예시로 둔다(목록 응답에 실행 중 항목과 실패 항목: 사유 문자열, `url` null).
+- 경로·쿼리 파라미터는 대조하지 않는다(PRD 범위 제외).
 - `integer`는 `Number.isInteger`로 본다. JSON 파싱 뒤에는 `1.0`과 `1`을 구분할 수 없다.
 
 ### 실패 메시지

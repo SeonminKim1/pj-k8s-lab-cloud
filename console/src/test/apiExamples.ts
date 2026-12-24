@@ -1,4 +1,4 @@
-import type { ApiExample } from '../../scripts/openapiContract.ts';
+import type { ApiExample } from '../types/apiExample.ts';
 
 /*
  * 서버와 주고받는 본문의 올바른 예시 모음(docs/031-api-openapi-snapshot/spec.md "예시 모음").
@@ -61,6 +61,18 @@ export function workspaceResponseExample(): {
     reason: null,
     url: 'http://w1.127.0.0.1.sslip.io:8080/',
     created_at: '2026-12-17T09:30:00.000Z',
+  };
+}
+
+/** 실패한 workspace. nullable 필드의 다른 쪽(사유 문자열, `url` null)을 계약에 묶는다. */
+export function failedWorkspaceResponseExample(): ReturnType<
+  typeof workspaceResponseExample
+> {
+  return {
+    ...workspaceResponseExample(),
+    status: 'failed',
+    reason: 'quota_exceeded',
+    url: null,
   };
 }
 
@@ -204,7 +216,9 @@ export const API_EXAMPLES: readonly ApiExample[] = [
     operation: 'GET /api/v1/workspaces',
     direction: 'response',
     status: 200,
-    body: { items: [workspaceResponseExample()] },
+    body: {
+      items: [workspaceResponseExample(), failedWorkspaceResponseExample()],
+    },
   },
   {
     operation: 'POST /api/v1/workspaces',

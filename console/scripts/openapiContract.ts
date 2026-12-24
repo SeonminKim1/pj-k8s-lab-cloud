@@ -4,17 +4,10 @@
  * 스키마에 없는 필드와 빠진 선택 필드도 실패이고, 모르는 키워드·format을 만나면 지나치지 않고 실패한다.
  */
 
-/** 예시 하나. operation은 스냅샷의 경로 키 그대로(`GET /api/v1/workspaces/{name}`). */
-export type ApiExample =
-  | { operation: string; direction: 'request'; body: unknown }
-  | {
-      operation: string;
-      direction: 'response';
-      status: number;
-      /** 본문 없는 응답(204)은 생략한다. */
-      body?: unknown;
-    }
-  | { schema: string; body: unknown };
+import type { ApiExample } from '../src/types/apiExample.ts';
+
+/** 스키마 노드 하나와 그 자리의 값. `path`는 실패 메시지의 JSON 경로(`$.items[0].name`). */
+type Target = { schema: unknown; value: unknown; path: string };
 
 type Node = Record<string, unknown>;
 
@@ -68,12 +61,23 @@ function isRealDate(text: string): boolean {
     Number(match[2]),
     Number(match[3]),
   ];
-  const date = new Date(Date.UTC(year, month - 1, day));
+  // Date.UTC는 0~99년을 1900년대로 바꾸므로 setUTCFullYear로 연도를 그대로 넣는다.
+  const date = new Date(0);
+  date.setUTCFullYear(year, month - 1, day);
   return (
     date.getUTCFullYear() === year &&
     date.getUTCMonth() === month - 1 &&
     date.getUTCDate() === day
   );
+}
+
+/** 백엔드(Python) 정규식을 JS로 컴파일한다. `\Z`처럼 JS에 없는 문법이면 null. */
+function compilePattern(pattern: string): RegExp | null {
+  try {
+    return new RegExp(pattern, 'u');
+  } catch {
+    return null;
+  }
 }
 
 /** JSON 타입 판정. `integer`는 `Number.isInteger`라 파싱 뒤의 `1.0`과 `1`은 구분하지 못한다. */
@@ -113,13 +117,13 @@ class Checker {
   }
 
   /** 스키마 노드 하나와 값을 대조한다. */
-  check(schema: unknown, value: unknown, path: string): void {
+  check({ schema, value, path }: Target): void {
     if (!isNode(schema)) {
       this.report(path, '스키마가 객체가 아니다');
       return;
     }
     if ('$ref' in schema) {
-      this.checkRef(schema, value, path);
+      this.checkRef({ schema, value, path });
       return;
     }
     for (const key of Object.keys(schema)) {
@@ -130,7 +134,7 @@ class Checker {
     if (Array.isArray(schema.anyOf)) {
       const matched = schema.anyOf.some((option) => {
         const trial = new Checker(this.document, this.label);
-        trial.check(option, value, path);
+        trial.check({ schema: option, value, path });
         return trial.problems.length === 0;
       });
       if (!matched) this.report(path, 'anyOf 중 맞는 스키마가 없다');
@@ -145,7 +149,7 @@ class Checker {
     if (Array.isArray(schema.enum) && !schema.enum.includes(value)) {
       this.report(path, `허용 값(${schema.enum.join(', ')})이 아니다`);
     }
-    if (typeof value === 'string') this.checkString(schema, value, path);
+    if (typeof value === 'string') this.checkString({ schema, value, path });
     if (
       typeof value === 'number' &&
       typeof schema.minimum === 'number' &&
@@ -155,15 +159,25 @@ class Checker {
     }
     if (Array.isArray(value) && 'items' in schema) {
       value.forEach((item, index) =>
-        this.check(schema.items, item, `${path}[${index}]`),
+        this.check({
+          schema: schema.items,
+          value: item,
+          path: `${path}[${index}]`,
+        }),
       );
     }
-    if (isNode(value) && schema.type === 'object') {
-      this.checkObject(schema, value, path);
+    // type 없이 properties·required만 있어도 객체 규칙을 본다.
+    if (
+      isNode(value) &&
+      (schema.type === 'object' ||
+        'properties' in schema ||
+        'required' in schema)
+    ) {
+      this.checkObject({ schema, value, path });
     }
   }
 
-  private checkRef(schema: Node, value: unknown, path: string): void {
+  private checkRef({ schema, value, path }: Target & { schema: Node }): void {
     for (const key of Object.keys(schema)) {
       if (key !== '$ref' && !ANNOTATION_KEYWORDS.has(key)) {
         this.report(path, `$ref 옆의 모르는 키워드 ${key}`);
@@ -181,10 +195,14 @@ class Checker {
       this.report(path, `$ref ${ref}를 찾을 수 없다`);
       return;
     }
-    this.check(target, value, path);
+    this.check({ schema: target, value, path });
   }
 
-  private checkString(schema: Node, value: string, path: string): void {
+  private checkString({
+    schema,
+    value,
+    path,
+  }: Target & { schema: Node; value: string }): void {
     // Python의 len과 같게 코드 포인트로 센다.
     const length = [...value].length;
     if (typeof schema.minLength === 'number' && length < schema.minLength) {
@@ -193,11 +211,13 @@ class Checker {
     if (typeof schema.maxLength === 'number' && length > schema.maxLength) {
       this.report(path, `길이가 ${schema.maxLength}보다 길다`);
     }
-    if (
-      typeof schema.pattern === 'string' &&
-      !new RegExp(schema.pattern, 'u').test(value)
-    ) {
-      this.report(path, `패턴 ${schema.pattern}와 맞지 않는다`);
+    if (typeof schema.pattern === 'string') {
+      const pattern = compilePattern(schema.pattern);
+      if (pattern === null) {
+        this.report(path, `지원하지 않는 pattern ${schema.pattern}`);
+      } else if (!pattern.test(value)) {
+        this.report(path, `패턴 ${schema.pattern}와 맞지 않는다`);
+      }
     }
     if (schema.format === undefined) return;
     if (schema.format === 'date') {
@@ -213,9 +233,22 @@ class Checker {
   }
 
   /** 필수·선택 필드가 모두 있고 스키마에 없는 필드가 없는지 본 뒤 필드마다 내려간다. */
-  private checkObject(schema: Node, value: Node, path: string): void {
+  private checkObject({
+    schema,
+    value,
+    path,
+  }: Target & { schema: Node; value: Node }): void {
     const properties = isNode(schema.properties) ? schema.properties : {};
     const required = Array.isArray(schema.required) ? schema.required : [];
+    for (const name of required) {
+      if (
+        typeof name === 'string' &&
+        !(name in properties) &&
+        !(name in value)
+      ) {
+        this.report(path, `필수 필드 ${name}가 없다`);
+      }
+    }
     for (const name of Object.keys(properties)) {
       if (name in value) continue;
       this.report(
@@ -231,7 +264,11 @@ class Checker {
     }
     for (const [name, propertySchema] of Object.entries(properties)) {
       if (name in value)
-        this.check(propertySchema, value[name], `${path}.${name}`);
+        this.check({
+          schema: propertySchema,
+          value: value[name],
+          path: `${path}.${name}`,
+        });
     }
   }
 }
@@ -254,7 +291,7 @@ export function checkExample(document: unknown, example: ApiExample): string[] {
       example.schema,
     );
     if (schema === undefined) return [`${label}: 스냅샷에 스키마가 없다`];
-    checker.check(schema, example.body, '$');
+    checker.check({ schema, value: example.body, path: '$' });
     return checker.problems;
   }
 
@@ -280,7 +317,7 @@ export function checkExample(document: unknown, example: ApiExample): string[] {
     return hasBody ? [`${label}: 스냅샷에는 본문이 없다`] : [];
   }
   if (!hasBody) return [`${label}: 스냅샷에는 본문이 있는데 예시에 없다`];
-  checker.check(schema, example.body, '$');
+  checker.check({ schema, value: example.body, path: '$' });
   return checker.problems;
 }
 
