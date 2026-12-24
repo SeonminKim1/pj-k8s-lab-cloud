@@ -84,9 +84,9 @@
 ### Tier 2 — 확장
 | 기능 | 목적 | 상태 |
 |---|---|---|
-| 유휴 자동 중지: operator가 반영할 때 JupyterLab `/api/status`의 마지막 활동 시각과 busy 커널을 확인해 30분 무활동이면 `desiredState=Stopped`(구간은 `idle`) | 비용 절감 | 구현 |
+| 유휴 자동 중지: operator가 반영할 때 JupyterLab `/api/status`의<br>마지막 활동 시각과 busy 커널을 확인해<br>30분 무활동이면 `desiredState=Stopped`(구간은 `idle`) | 비용 절감 | 구현 |
 | 유휴 중지 표시: API 응답(`stop_reason`)과 콘솔에 자동 중지 안내 | 멈춘 이유를 유저가 알게 | 구현 |
-| API 스레드 풀 포화 실측: 가짜 쿠버네티스 호출에 지연을 넣고 동시 생성 요청 | 설계 기록 11.1의 대가 확인 | 구현 |
+| API 스레드 풀 포화 실측:<br>가짜 쿠버네티스 호출에 지연을 넣고 동시 생성 요청 | 설계 기록 11.1의 대가 확인 | 구현 |
 
 Tier 2 재검토(2026-12-24)에서 로그인 시도 제한·GPU 모사·operator 지표·부하 측정을 Tier 3으로 옮겼다(`docs/roadmap.md` "나중에").
 

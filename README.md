@@ -16,16 +16,16 @@
 |:---:|---|
 | 기간 · 인원 | 2026.12.09 ~ 진행 중 · 1인 |
 | 담당 | 설계, 백엔드(API · operator), 프론트(콘솔), 클러스터 구성 전체 |
-| 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md)) · 엘리스 클라우드 VM(k3s)에 HTTPS로 배포([`deploy.md`](docs/deploy.md)) |
-| 개발 방식 | SDD(Spec-Driven Development): 기능마다 문서로 먼저 합의한 뒤 구현.<br>**직접 만들고 관리하는 Claude Code 스킬 모음**인 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을 `.claude/` 서브모듈로 붙여 진행.<br>이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영 |
+| 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md))<br>엘리스 클라우드 VM(k3s)에 HTTPS로 배포([`deploy.md`](docs/deploy.md)) |
+| 개발 방식 | SDD(Spec-Driven Development): 기능마다 문서로 먼저 합의한 뒤 구현.<br>**직접 만들고 관리하는 Claude Code 스킬 모음**인 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을<br>`.claude/` 서브모듈로 붙여 진행. 이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영 |
 
 ## 🧭 개발 흐름과 문서
 
 | 순서 (기간) | 한 일 | 문서 |
 |:---:|---|:---:|
-| 1. 설계 · 규칙 · 로드맵<br>(12/9 · 1일) | 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정하고(설계 개요), 기능 순서를 정함(로드맵).<br>[`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로 백엔드 · 프론트 뼈대를 만들고,<br>서비스 요구사항을 `CLAUDE.md` 한 곳에 모아 사람과 AI가 같은 규칙으로 작업 | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
-| 2. 기능 구현<br>(12/10 ~ 12/24 · 약 2주 반) | [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행(기능 하나 = 문서 폴더 · 브랜치 · PR 하나).<br>기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드) → TASK(작업 순서) 문서를 쓰고, TASK 단위로 구현 · 커밋.<br>**단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고, 사람이 확인한 뒤 넘어감.** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
-| 3. 설계 기록<br>(기능마다) | 어려웠던 문제를 문제 → 선택지 → 결정 → 대가 → 검증 순서로 남김(설계 고민 기록) | [`design-notes.md`](docs/design-notes.md) |
+| 1. 설계<br>(12/9 · 1일) | 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정하고(설계 개요),<br>기능 순서를 정함(로드맵).<br>[`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로<br>백엔드 · 프론트 뼈대를 만들고, 서비스 요구사항을 `CLAUDE.md` 한 곳에 모아<br>사람과 AI가 같은 규칙으로 작업 | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
+| 2. 기능 구현<br>(12/10 ~ 12/24) | [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행<br>(기능 하나 = 문서 폴더 · 브랜치 · PR 하나).<br>기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드)<br>→ TASK(작업 순서) 문서를 쓰고, TASK 단위로 구현 · 커밋.<br>**단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고,<br>사람이 확인한 뒤 넘어감.** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
+| 3. 설계 기록<br>(기능마다) | 어려웠던 문제를 문제 → 선택지 → 결정 → 대가 → 검증 순서로 남김<br>(설계 고민 기록) | [`design-notes.md`](docs/design-notes.md) |
 
 ## ✨ 핵심 기능
 
@@ -109,10 +109,10 @@ erDiagram
 
 | # | 문제 | 해결 · 검증 |
 |:---:|---|---|
-| 1 | 개수 한도가 가끔 뚫려<br>11번째 생성이 통과 | 한 Quota의 개수가 PVC · Pod 삭제 때 낮게 다시 세어지는 것을 찾아 개수 전용 Quota로 분리.<br>재현 **6번 중 4번 → 0번** ([13.1](docs/design-notes.md#131-quota-개수-한도가-가끔-뚫린다--구현)) |
-| 2 | 이름이 겹쳐 거절된 생성도<br>Quota를 잡아먹음 | 거절된 요청이 사용량을 **약 5분(302초 실측)** 잡는 것을 클러스터 테스트 실패에서 찾음.<br>생성 전 이름 조회로 막고, 조회를 빼면 테스트가 실패함을 확인 ([9.1](docs/design-notes.md#91-이름이-겹쳐-거절된-생성도-quota를-쓴다--구현)) |
-| 3 | `kubectl delete`에서 GC와 finalizer가<br>서로를 기다려 멈춤 | operator가 소유 uid와 precondition으로 직접 삭제.<br>**두 삭제 방식 모두** 클러스터 테스트로 확인 ([10.1](docs/design-notes.md#101-삭제를-gc에-맡기면-kubectl-delete가-멈춘다--구현)) |
-| 4 | operator가 꺼진 사이<br>과금 구간의 끝 시각을 모름 | 시작은 Pod의 Ready 전이 시각, 끝을 모르면 마지막 확인 시각으로 닫음(**덜 청구하는 쪽**).<br>operator를 끈 채 Pod를 바꾸는 클러스터 테스트로 확인 ([17.1](docs/design-notes.md#171-끝-시각을-무엇으로-정하나--구현)) |
+| 1 | 개수 한도가 가끔 뚫려<br>11번째 생성이 통과 | 한 Quota의 개수가 PVC · Pod 삭제 때 낮게 다시 세어지는 것을 찾아<br>개수 전용 Quota로 분리.<br>재현 **6번 중 4번 → 0번** ([13.1](docs/design-notes.md#131-quota-개수-한도가-가끔-뚫린다--구현)) |
+| 2 | 이름이 겹쳐 거절된 생성도<br>Quota를 잡아먹음 | 거절된 요청이 사용량을 **약 5분(302초 실측)** 잡는 것을<br>클러스터 테스트 실패에서 찾음.<br>생성 전 이름 조회로 막고, 조회를 빼면 테스트가 실패함을 확인 ([9.1](docs/design-notes.md#91-이름이-겹쳐-거절된-생성도-quota를-쓴다--구현)) |
+| 3 | `kubectl delete`에서<br>GC와 finalizer가<br>서로를 기다려 멈춤 | operator가 소유 uid와 precondition으로 직접 삭제.<br>**두 삭제 방식 모두** 클러스터 테스트로 확인 ([10.1](docs/design-notes.md#101-삭제를-gc에-맡기면-kubectl-delete가-멈춘다--구현)) |
+| 4 | operator가 꺼진 사이<br>과금 구간의 끝 시각을 모름 | 시작은 Pod의 Ready 전이 시각,<br>끝을 모르면 마지막 확인 시각으로 닫음(**덜 청구하는 쪽**).<br>operator를 끈 채 Pod를 바꾸는 클러스터 테스트로 확인 ([17.1](docs/design-notes.md#171-끝-시각을-무엇으로-정하나--구현)) |
 | 5 | 가입(DB)과 `Tenant` CR 생성을<br>한 트랜잭션으로 묶을 수 없음 | 가입은 성공시키고 workspace 생성 때 멱등으로 보정.<br>공식 클라이언트에 숨은 재시도(타임아웃의 4배 대기)를 실측으로 찾아 꺼서,<br>클러스터가 닿지 않아도 가입이 **1.07초**에 끝남 ([4.5](docs/design-notes.md#45-가입과-tenant-생성은-한-트랜잭션이-아니다--구현)) |
 
 ## ✅ 테스트 및 검증
