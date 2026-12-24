@@ -1,14 +1,14 @@
 {
  "schema_version": 1,
  "diagram_type": "architecture",
- "meta": {"title": "전체 구성 — 누가 무엇을 하나", "output": "01-overview.html", "quality_profile": "showcase", "viewBox": [1298, 410], "feedback_links": false, "legend": {"mode": "hidden"}},
+ "meta": {"title": "전체 구성 — 누가 무엇을 하나", "output": "01-overview.html", "quality_profile": "showcase", "viewBox": [1358, 410], "feedback_links": false, "legend": {"mode": "hidden"}},
  "components": [
   {"id": "users", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [24, 215], "size": [100, 72]},
   {"id": "console", "type": "frontend", "label": "콘솔", "sublabel": "React", "pos": [164, 215], "size": [116, 72]},
   {"id": "api", "type": "backend", "label": "API", "sublabel": "원하는 상태를 기록", "pos": [344, 215], "size": [140, 72]},
   {"id": "apiserver", "type": "cloud", "label": "kube-apiserver", "sublabel": "CR = 원하는 상태", "pos": [590, 215], "size": [170, 72]},
   {"id": "operator", "type": "messagebus", "label": "operator (kopf)", "sublabel": "클러스터를 맞춤", "pos": [832, 215], "size": [178, 72]},
-  {"id": "nb", "type": "frontend", "label": "JupyterLab", "sublabel": "실습 환경", "pos": [1104, 215], "size": [136, 72]},
+  {"id": "nb", "type": "frontend", "label": "JupyterLab", "sublabel": "실습 환경", "pos": [1164, 215], "size": [136, 72]},
   {"id": "db", "type": "database", "label": "PostgreSQL", "sublabel": "유저 · 과금", "pos": [832, 30], "size": [178, 72]}
  ],
  "boundaries": [
@@ -20,9 +20,9 @@
   {"id": "rest", "from": "console", "to": "api", "label": "REST"},
   {"id": "cr", "from": "api", "to": "apiserver", "label": "CR 쓰기", "labelAt": [515, 238]},
   {"id": "watch", "from": "apiserver", "to": "operator", "label": "Watch", "variant": "emphasis"},
-  {"id": "apply", "from": "operator", "to": "nb", "label": "리소스 생성", "variant": "emphasis", "labelAt": [1049, 238]},
+  {"id": "apply", "from": "operator", "to": "nb", "label": "리소스 생성 · 유휴 확인", "variant": "emphasis", "labelAt": [1080, 238]},
   {"id": "usage", "from": "operator", "to": "db", "label": "사용 구간 · 일 집계", "variant": "emphasis", "fromSide": "top", "toSide": "bottom", "labelAt": [921, 138]},
   {"id": "query", "from": "api", "to": "db", "label": "유저 · 사용량 조회", "fromSide": "top", "toSide": "left", "via": [[414, 66]]},
-  {"id": "access", "from": "users", "to": "nb", "label": "노트북 접속", "fromSide": "bottom", "toSide": "bottom", "via": [[74, 365], [1172, 365]]}
+  {"id": "access", "from": "users", "to": "nb", "label": "노트북 접속", "fromSide": "bottom", "toSide": "bottom", "via": [[74, 365], [1232, 365]]}
  ]
 }

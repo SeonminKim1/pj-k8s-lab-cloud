@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='utf-8'?>
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1298 410" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-diagram-type="architecture" data-reader-fit="authored-height" style="--flow-cycle: 8.800s; width: 1298px; height: 410px; min-width: 0px;" width="1298" height="410" data-theme="light"><style>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1358 410" role="img" lang="en" aria-labelledby="archify-diagram-title archify-diagram-description" data-animation="trace" data-preset="classic" data-quality-profile="showcase" data-node-ui="" data-diagram-type="architecture" data-reader-fit="authored-height" style="--flow-cycle: 8.964s; width: 1358px; height: 410px; min-width: 0px;" width="1358" height="410" data-theme="light"><style>
 /*
 JetBrains Mono variable WOFF2 subsets from Google Fonts service revision v24.
 These fixed bytes are shared by the viewer and its SVG/raster exports.
@@ -561,137 +561,137 @@ svg[data-preset="editorial"] { --flow-halo-peak: 0.07; --flow-glow-peak: 0.28; -
 }
 @keyframes archify-relay-ripple { 
   0% { r: 2px; opacity: var(--flow-peak, 0.6); }
-  15.496%, 100% { r: 20px; opacity: 0; }
+  15.213%, 100% { r: 20px; opacity: 0; }
 }
 @keyframes archify-relay-comet-0 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.736% { opacity: var(--flow-peak, 0.9); }
-  8.678% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  11.983%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.704% { opacity: var(--flow-peak, 0.9); }
+  8.519% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  11.765%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-0 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  8.678% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.273%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.519% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  26.775%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-1 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.736% { opacity: var(--flow-peak, 0.9); }
-  8.678% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  11.983%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.704% { opacity: var(--flow-peak, 0.9); }
+  8.519% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  11.765%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-1 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  8.678% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.273%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.519% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  26.775%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-2 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.736% { opacity: var(--flow-peak, 0.9); }
-  8.678% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  11.983%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.704% { opacity: var(--flow-peak, 0.9); }
+  8.519% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  11.765%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-2 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  8.678% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.273%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.519% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  26.775%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-3 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.736% { opacity: var(--flow-peak, 0.9); }
-  8.678% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  11.983%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.704% { opacity: var(--flow-peak, 0.9); }
+  8.519% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  11.765%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-3 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  8.678% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.273%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.519% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  26.775%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-4 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.736% { opacity: var(--flow-peak, 0.9); }
-  8.678% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  11.983%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.231% { opacity: var(--flow-peak, 0.9); }
+  11.156% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  14.402%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-4 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  8.678% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.273%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  11.156% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  29.412%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-5 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  1.736% { opacity: var(--flow-peak, 0.9); }
-  8.678% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  11.983%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  1.704% { opacity: var(--flow-peak, 0.9); }
+  8.519% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  11.765%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-5 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  8.678% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  27.273%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  8.519% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  26.775%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-6 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.479% { opacity: var(--flow-peak, 0.9); }
-  30.992% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  34.298%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.434% { opacity: var(--flow-peak, 0.9); }
+  30.426% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  33.671%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-6 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  30.992% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  49.587%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  30.426% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  48.682%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-comet-7 { 
   0% { stroke-dashoffset: calc(var(--flow-len, 0px) + var(--flow-shift, 0px)); opacity: 0; animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  2.479% { opacity: var(--flow-peak, 0.9); }
-  30.992% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
-  34.298%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
+  2.434% { opacity: var(--flow-peak, 0.9); }
+  30.426% { stroke-dashoffset: var(--flow-shift, 0px); opacity: var(--flow-peak, 0.9); }
+  33.671%, 100% { stroke-dashoffset: var(--flow-shift, 0px); opacity: 0; }
 }
 @keyframes archify-relay-wake-7 { 
   0% { stroke-dashoffset: var(--flow-len, 0px); opacity: var(--flow-peak, 0.3); animation-timing-function: cubic-bezier(0.45, 0.05, 0.35, 1); }
-  30.992% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
-  49.587%, 100% { stroke-dashoffset: 0px; opacity: 0; }
+  30.426% { stroke-dashoffset: 0px; opacity: var(--flow-peak, 0.3); }
+  48.682%, 100% { stroke-dashoffset: 0px; opacity: 0; }
 }
 @keyframes archify-relay-node-0 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
   0% { filter: var(--ambient-node-base-filter, none); }
-  2.479%, 8.678% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  24.793% { filter: var(--ambient-node-base-filter, none); }
+  2.434%, 8.519% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  24.341% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-1 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  8.678% { filter: var(--ambient-node-base-filter, none); }
-  11.157%, 17.355% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  33.471% { filter: var(--ambient-node-base-filter, none); }
+  8.519% { filter: var(--ambient-node-base-filter, none); }
+  10.953%, 17.039% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  32.86% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-2 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  30.992% { filter: var(--ambient-node-base-filter, none); }
-  33.471%, 39.669% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  55.785% { filter: var(--ambient-node-base-filter, none); }
+  30.426% { filter: var(--ambient-node-base-filter, none); }
+  32.86%, 38.945% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  54.767% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-3 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  19.421% { filter: var(--ambient-node-base-filter, none); }
-  21.901%, 28.099% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  44.215% { filter: var(--ambient-node-base-filter, none); }
+  19.067% { filter: var(--ambient-node-base-filter, none); }
+  21.501%, 27.586% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  43.408% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-4 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  30.165% { filter: var(--ambient-node-base-filter, none); }
-  32.645%, 38.843% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  54.959% { filter: var(--ambient-node-base-filter, none); }
+  29.615% { filter: var(--ambient-node-base-filter, none); }
+  32.049%, 38.134% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  53.955% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-5 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  51.653% { filter: var(--ambient-node-base-filter, none); }
-  54.132%, 60.331% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  76.446% { filter: var(--ambient-node-base-filter, none); }
+  50.71% { filter: var(--ambient-node-base-filter, none); }
+  53.144%, 59.229% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  75.051% { filter: var(--ambient-node-base-filter, none); }
 }
 @keyframes archify-relay-node-6 { 
   0%, 100% { filter: var(--ambient-node-base-filter, none); }
-  40.909% { filter: var(--ambient-node-base-filter, none); }
-  43.388%, 49.587% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
-  65.702% { filter: var(--ambient-node-base-filter, none); }
+  40.162% { filter: var(--ambient-node-base-filter, none); }
+  42.596%, 48.682% { filter: var(--ambient-node-base-filter,) drop-shadow(0 0 10px var(--arrow-emphasis)); }
+  64.503% { filter: var(--ambient-node-base-filter, none); }
 }
 svg[data-node-ui] [data-node-id] &gt; rect:not(.c-mask) { stroke-width: 1.25px; }
 :is([data-theme="dark"] svg[data-node-ui], svg[data-node-ui][data-theme="dark"]) [data-node-id] &gt; rect:not(.c-mask).c-frontend { fill: color-mix(in srgb, var(--frontend-stroke) 13%, var(--mask)); stroke: color-mix(in srgb, var(--frontend-stroke) 72%, var(--mask)); }
@@ -713,7 +713,7 @@ svg[data-node-ui] g[data-edge-from] &gt; rect.c-mask:not(.c-pill) { rx: 7px; str
 svg[data-node-ui][data-preset="blueprint"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 2px; }
 svg[data-node-ui][data-preset="editorial"] :is([data-graph-role="structural-frame-label-mask"], g[data-edge-from] &gt; rect.c-mask:not(.c-pill), .phase-chip) { rx: 3px; }
 :root, svg { --bg: #f4f5f7; --grid: #e9edf2; --canvas-dot: #e2e7ec; --text: #111827; --text-muted: #5b6474; --text-dim: #9aa3b2; --text-faint: #6b7280; --text-heading: color-mix(in srgb, #5b6474 70%, #111827); --panel: #ffffff; --panel-border: #e5e7eb; --lane-fill: rgba(248, 250, 252, 0.65); --lane-stroke: #cbd5e1; --arrow: #64748b; --arrow-emphasis: #059669; --arrow-security: #b43b57; --arrow-dashed: #6d4fc2; --edge-label: #5b6474; --mask: #ffffff; --sigil-fill-mix: 11%; --sigil-stroke-mix: 88%; --frontend-fill: rgba(34, 211, 238, 0.15); --frontend-stroke: #0891b2; --backend-fill: rgba(52, 211, 153, 0.18); --backend-stroke: #059669; --database-fill: rgba(167, 139, 250, 0.2); --database-stroke: #7c3aed; --cloud-fill: rgba(251, 191, 36, 0.18); --cloud-stroke: #d97706; --security-fill: rgba(251, 113, 133, 0.15); --security-stroke: #e11d48; --messagebus-fill: rgba(251, 146, 60, 0.15); --messagebus-stroke: #ea580c; --external-fill: rgba(148, 163, 184, 0.18); --external-stroke: #64748b; --frontend-card-fill: color-mix(in srgb, #0891b2 6%, #ffffff); --backend-card-fill: color-mix(in srgb, #059669 6%, #ffffff); --database-card-fill: color-mix(in srgb, #7c3aed 5%, #ffffff); --cloud-card-fill: color-mix(in srgb, #d97706 5%, #ffffff); --security-card-fill: color-mix(in srgb, #e11d48 5%, #ffffff); --messagebus-card-fill: color-mix(in srgb, #ea580c 6%, #ffffff); --external-card-fill: color-mix(in srgb, #64748b 6%, #ffffff); --toolbar-bg: rgba(255, 255, 255, 0.92); --toolbar-border: #cbd5e1; --toolbar-text: #334155; --toolbar-hover: #ffffff; --toolbar-menu-bg: #ffffff; --reader-accent: #077f9c; --sketch-region-fill: ; --sketch-region-stroke: ; --sketch-sg-fill: ; --sketch-sg-stroke: ; --sketch-hachure-opacity: ; --sketch-hachure-fill-opacity: ; --sketch-hachure-extra-display: ; --sketch-hachure-extra-fill-opacity: ; --sketch-edge-width: ; --sketch-soft-shadow-color: ; --sketch-soft-shadow-opacity: ; --sketch-shadow: ; --sketch-ink: ; --archify-active-label-clip: ; --archify-read-pill: ; --flow-cycle: ; --flow-halo-peak: ; --flow-glow-peak: ; --flow-tail-peak: ; --flow-head-peak: ; --flow-wake-peak: ; --flow-ripple-peak: ; --flow-peak: ; }
-</style><rect x="0" y="0" width="1298" height="410" fill="#f4f5f7" /><metadata id="archify-software-notices">NOTICE
+</style><rect x="0" y="0" width="1358" height="410" fill="#f4f5f7" /><metadata id="archify-software-notices">NOTICE
 Archify
 Copyright (c) 2026 tt-a1i (Archify)
 Copyright (c) 2025 Cocoon AI
@@ -1149,9 +1149,9 @@ opened. The complete license is preserved in
         <rect width="100%" height="100%" fill="url(#grid)" />
 
         
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="쿠버네티스 (k3s)" x="546" y="171" width="738" height="136" rx="12" class="c-region" stroke-width="1" />
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="region" data-composition-frame-id="0" data-composition-frame-label="쿠버네티스 (k3s)" x="546" y="171" width="798" height="136" rx="12" class="c-region" stroke-width="1" />
 
-        <rect data-graph-role="structural-frame" data-composition-frame-kind="security-group" data-composition-frame-id="1" data-composition-frame-label="유저 네임스페이스" x="1088" y="191" width="168" height="116" rx="8" class="c-security-group" stroke-width="1" />
+        <rect data-graph-role="structural-frame" data-composition-frame-kind="security-group" data-composition-frame-id="1" data-composition-frame-label="유저 네임스페이스" x="1148" y="191" width="168" height="116" rx="8" class="c-security-group" stroke-width="1" />
 
         
         <g data-graph-role="automatic-crossover" style="--step:0">
@@ -1171,15 +1171,15 @@ opened. The complete license is preserved in
           <path data-edge-from="apiserver" data-edge-to="operator" data-edge-label="Watch" data-edge-key="3" data-edge-id="watch" data-composition-points="760,251;832,251" data-composition-crossover="halo" data-composition-independent="true" d="M 760 251 L 832 251" class="a-emphasis" data-animate="edge" style="--step: 3;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)" />
         </g>
         <g data-graph-role="automatic-crossover" style="--step:4">
-          <path data-graph-role="automatic-crossover-underlay" d="M 1010 251 L 1104 251" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />
-          <path data-edge-from="operator" data-edge-to="nb" data-edge-label="리소스 생성" data-edge-key="4" data-edge-id="apply" data-composition-points="1010,251;1104,251" data-composition-crossover="halo" d="M 1010 251 L 1104 251" class="a-emphasis" data-animate="edge" style="--step: 4;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)" />
+          <path data-graph-role="automatic-crossover-underlay" d="M 1010 251 L 1164 251" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />
+          <path data-edge-from="operator" data-edge-to="nb" data-edge-label="리소스 생성 · 유휴 확인" data-edge-key="4" data-edge-id="apply" data-composition-points="1010,251;1164,251" data-composition-crossover="halo" d="M 1010 251 L 1164 251" class="a-emphasis" data-animate="edge" style="--step: 4;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)" />
         </g>
         <g data-graph-role="automatic-crossover" style="--step:5">
           <path data-graph-role="automatic-crossover-underlay" d="M 921 215 L 921 102" fill="none" stroke="var(--mask)" stroke-width="5.8" stroke-linecap="round" stroke-linejoin="round" pointer-events="none" />
           <path data-edge-from="operator" data-edge-to="db" data-edge-label="사용 구간 · 일 집계" data-edge-key="5" data-edge-id="usage" data-composition-points="921,215;921,102" data-composition-crossover="halo" d="M 921 215 L 921 102" class="a-emphasis" data-animate="edge" style="--step: 5;" stroke-width="1.8" marker-start="url(#edge-port-emphasis)" marker-end="url(#arrowhead-emphasis)" />
         </g>
         <path data-edge-from="api" data-edge-to="db" data-edge-label="유저 · 사용량 조회" data-edge-key="6" data-edge-id="query" data-composition-points="414,215;414,66;832,66" d="M 414 215 L 414 78 Q 414 66 426 66 L 832 66" class="a-default" data-animate="edge" style="--step: 6;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)" />
-        <path data-edge-from="users" data-edge-to="nb" data-edge-label="노트북 접속" data-edge-key="7" data-edge-id="access" data-composition-points="74,287;74,365;1172,365;1172,287" d="M 74 287 L 74 353 Q 74 365 86 365 L 1160 365 Q 1172 365 1172 353 L 1172 287" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)" />
+        <path data-edge-from="users" data-edge-to="nb" data-edge-label="노트북 접속" data-edge-key="7" data-edge-id="access" data-composition-points="74,287;74,365;1232,365;1232,287" d="M 74 287 L 74 353 Q 74 365 86 365 L 1220 365 Q 1232 365 1232 353 L 1232 287" class="a-default" data-animate="edge" style="--step: 7;" stroke-width="1.5" marker-start="url(#edge-port-default)" marker-end="url(#arrowhead)" />
 
         
         <g id="node-users" data-node-id="users" data-node-label="유저" tabindex="0" role="button" aria-label="Focus 유저, 브라우저, Architecture component" aria-pressed="false" data-node-kind="external" data-node-sublabel="브라우저" data-node-context="Architecture component" data-node-card="">
@@ -1224,11 +1224,11 @@ opened. The complete license is preserved in
 
         <g id="node-nb" data-node-id="nb" data-node-label="JupyterLab" tabindex="0" role="button" aria-label="Focus JupyterLab, 실습 환경, 쿠버네티스 (k3s) › 유저 네임스페이스" aria-pressed="false" data-node-kind="frontend" data-node-sublabel="실습 환경" data-node-context="쿠버네티스 (k3s) › 유저 네임스페이스" data-node-card="">
           <title>JupyterLab · 실습 환경 · 쿠버네티스 (k3s) › 유저 네임스페이스</title>
-          <rect x="1104" y="215" width="136" height="72" rx="8" class="c-mask" />
-          <rect x="1104" y="215" width="136" height="72" rx="8" class="c-frontend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-2;" stroke-width="1.5" />
-          <text data-node-label="" x="1150.0" y="246.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="118">JupyterLab</text>
-          <text x="1150.0" y="263" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="118">실습 환경</text>
-        <image x="1113.0" y="236.0" width="30" height="30" href="data:image/png;base64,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" /></g>
+          <rect x="1164" y="215" width="136" height="72" rx="8" class="c-mask" />
+          <rect x="1164" y="215" width="136" height="72" rx="8" class="c-frontend" data-animate="node" style="--step: 5; --flow-node-name: archify-relay-node-2;" stroke-width="1.5" />
+          <text data-node-label="" x="1210.0" y="246.5" class="t-primary" font-size="14" font-weight="600" text-anchor="start" data-card-width="118">JupyterLab</text>
+          <text x="1210.0" y="263" class="t-muted" font-size="10.5" text-anchor="start" data-card-width="118">실습 환경</text>
+        <image x="1173.0" y="236.0" width="30" height="30" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAACACAYAAADDPmHLAAAXLElEQVR4nO2deZBcV3WHv/ted0/3LNLMaEaSLVuWsWTjRbawbDbb2ICBYAIBG1FhMV5wRJVT+YOEUKkklagqRaoAVyDlKqriJI4wUA6YmCSQmGIJS2wgNl6EZdkgL2ixthnN1j1b93v3pO6b8/Bza0YaydPbzPu5usbqfuu95579ngMpUqRIkSJFihQpUqRIkSJFihQpUqRIkWKRwzT6AZYAuoA2oAPwoTANuQkYHQfKjX64lABqO7YF4AxgOWRWgOTAFCE4Ch1HYPwoUGn0Q6aozbh2gn8tyIXKBRKwk8B+yD0E5V+5Lxr5oCkWHu3gXwdyCZA9dpytzEy6Nwn2a8BeYIoGwGvETRc5umbYvpw/++Q7eAY8f0ZE+JuP5RD1Q0oACw8n93tmRMCJOKznQbga8oVGceOUABYeXeCvnt+h1nGC1TDlLIQMDUBKAAuPPLDsJM/JpQSweDAO4eDJn9MYJbAhbKeW+OE2MucdINdm6c2O02kLdFpDm1eJZDNGyOFhMIhUmJY8FStUTIaSKVP0pyl1nceQ2XbKplkJGJjnsRbsEcCZhc4yWDQEYNT7FWvBVh0e0wt5E5m5tmELGXoolCZpy+yjEGTpkjJnk2EFln4jdJoZxQxj6EDc9BPiMUHIhCdMmpABhAFjODL5DC8Ub2EqzBMsL1FmiilzH+E8H6sE+SMwNQmZwnFMfAEvALMHwoasfmqkeTrzpgPfv5owXEcm0461Jax9DHhsIYhAtuCzmkypxLKsx/KgwrrQ40oPXm+hH4k08FeCcWPYK8IBA48a+HlnwD42UOYAIXcRmOOvWKcHXAneVWCdfHfKXnKsRd3AR8B+HRgCAhYJAVwAbMbzroyUTOv8HZGu6aj8Obq772ZoaOxULy5byI22s1GEK43hKoFVxtCF4BvH0SLm/grfS5RHGKxYKu4vwrMYHjcej5UNT/bdzcF5EoHzB3SrWRhjBMxuCH8CDC4mT+AafP8KRN4w4/9+GdxgTWLtP6jna/RkLnzkI6zPZrgY2OQT/e3G0i1OgzYR16kpjGFKhDEMo05UCDwcWH5U9Dl49nY3oceeomPgPs7M69O/R/TdR/TTkJVfKx2gmzDswfOqJz8ekHZ1kgzMhwAiVt9DZ3GKVYFhs4FLjOViMZzz2yvWCSLRis4j9Amscbf2fSa7Q14Yv5XdHXdzoPoUnWCn4ef0fR0XOAxMNEMksBZD+DbgNXjeq+c8wtrvAo8DLggyt3J3Ox2TAb3BFJvFcIO4yZ8ZyKaCgUPW8O1Mhns6AkYZp3ISCmPDsdAcYGoe4c0THjP4KTozA1yPsNkzvKOZo1YCq41wq63wzjGPz2QL7ARepEWw0OO6HN+/FpG3qhJ0LKy9A9gHFKt/km1kxp5lHT5/gmGjQKeRGfu96WEIEEYx/CKw/GTFPXyDJcgBJvC8PYThk8CFKvNjeejk3q9V6z3G7i3dzOri85wtHm/2DBdi6MXWXrlbMEg0litEuCjrkR+5CfGEH3VNMtLMImGhCaBCpfIC2WyFMHST14/nuXsEBMFB4CFguFoEFG+h3wqXW7gCwzsihUtaM05hYI0zTQVOE8NUaQWPyFaGzV2NzfyZC6aG1+0glzsbkQLGTFIuP6suz2Ps+rGOSN6/J/IfLBYYxAiHET5XCXmi96u8eAK/QUNQa90qycLD2SZ/pJMPe5YPAGsXYWzCCrxohB1TOT676p8iE7Cp0DDlemwrfVLmWuBmA6eLRLGDk4LAtIEpsQzhsd+5bn2fMWsZQxiyMOVlmfShYitzR9u8LHkb0CUhHeJR8ISeSAdxHkbLajH0Go8zVM6fLBzrHzbCT8Z9vrD6LI6+gkDT4iCAwY+yxofXei6MA5uqOMWsMEJZnBcORpzt7SYbjwERJpAoAncUy5BvmAx8Jl1UL+iiMt5BeXQ54UXb5na87NxG7rSj5HMj5KcN2Zyl0+bospDPBHRb6DA+p3vQFVqWeYa1IpxmDD0iUcDr+M8+4+07Iob7Mzm+0T7MUXPf4nQEnRDyTtpGV3OFWN7nwdvnPhAxhlA8pgiZxDBihAMC+wSe9ixPdvWz13z+WL2iFjhyO53ZaVZ4ZVaHHpd5lovwWGdmvHvOHT2T1TN3HCI0MBj6/HXWY1dnk4iDuhPA0K1c6VtuQLjueMcJTEQrHX7oeTzYVeIXzbJqYhy8hf6sT19byMU25IN4rOdEHMEFlTy+vHw7/8pSIgD5Ov7Af9Ofh08jnCfORKw+Bsqe8LR1IViPH1s41J1jmGEmm23yE7EKj2XkSiU6gjKn+UFkybxBDG9iNhgCC4+Elv/ou4dvsmQI4Fa6xgJuMh4fxMnOhJNHJIoOPmoNOzKGx/0pxtrzDLWaX122kCtmWEaBFWHAqzFcZoRLMfSbl0dHSwYemw65o289uxupFNbF7JKtZMfKkTa9SVx2jovduxi7YRrLXvF5WoIovPrL3q/g/AUtCTPDpQZlG0ODzzLmZ7BeFEnmTDGch7MuZtAphrVZn4v4DXsalQ8YPXOtb+Aie+O3sVKmeZ/1+IR+7bTicYE9Hnyha4Id5r5Ik190OLCVvmzAumwYWTzXRrEND88IFTHszfncnvc50ChPoanHALRbLjYV/hw4U79+lAwP+CHf61jHoNnW2KSIWiIKbW/BY5R88QzOIOTTYjjbeUrFMmV87s5UuK/jKzhX+eIjgKGbeJcxXG6EGzwXBzD8Xc6yqy3Pfu5ishndo7VUGkud9NoKm63HdZ7hbcZlCAl/dng5j224c2GTZhuuAwzcSlcmYKOB9SL8BsO3smUeb+tkwNwVRQeXFMyMQjsw+FGe9A05l6IuHpuM5by+iSijyOkDi4MAZBve6HP0WcOrnPJjPB4ur+Ters9QMi7hcgmj7x5eHPmQC51HabOrbYZzJWC3wN56c0RTY83fKT7niHC4+0vcVat7tSpkG17xWTaIz8eNx47pfu7v/+yxiTK1RO1i7sPOfU9HDr68fILtNbtPC8Nsw3atZ3eQ5e+Mz57MId5S92eoxUVFMAN/SEfHFMvaiww2oxevmSBbyTJOoVSmreu+eW8ra144Ajj0ySg4kiJFihQpmhbNmm7fjDgdIg/eSmAXsLuRe/oWCostB6+WOAM4X93ZBxfL4kkJYP5YrRzAJa86BTclgDngK2G5AXK+banyO7jftE7erLF+d0xWf68+xteP+z7Q/4+vGSNM/J5ERj9h4pjZEO8/rCSePa/PFPtNMnqcp8fMFsmL7xcTSvzOyetWH598t/h+Xi0riNSCii8HXqs7Yb+i26Er+kLn6m/O2+Xi/k9UnRsf8zv6+56qY9y28I26ucRtMr1MV+UlugvJDdQLuvH0h4nzujT59BrA7Vp6SmV4NdzKvl6v9X3gkFY6uU1Xfrf+e5e+l9Vjvqu7gGO4Y64AXqfbwj393e0ZfEDPTcZCCnr8Zfre/8dMvuSrdHv5Z/Rc2woiYAVwng5m8vpuEHqBS3UCJ2chgPiYc3XARmZhw69JrJDLdVJKemyfTnQsq13eXVkTLgb0+3799+6qa7tVvkqJpKQEVNEJyOu7xCsyTmdzE1IdwTtXCdVdZ0yJJVQd4hI990HdJRWf67jJaTpu7pwPOxe6EsZYLcVNLQggq5PfXvXgRn/r1gGZbdNnfEy7rqLq52vTCXEDtkEnwxHTb3QwSzrQ/VqpxP09rPeLE05WKpEVqnYqtSsB9WnJlkqCHe9RIsjp8w0nVuRAYmUuU07xan32PbqiA72e44rrtEDGLuUe6PkZHbcVSuhF5RTuU7MwcSsqgZ4S0Vpd4c/qIKET+0bgKl1B1yh7HtAB3akcIjbpdiWue5qKF4cfJ+r2uGt/CaKta69TAvgfPaZaz3Ac6Q1KnPcC30sc49j6L4A/1ZV+WMUBSpxTSmBuU+1zwNeVsEdrPZitiu8kZHEMN2kPA99WhWpjojaPk7n/qX/PU0JJ4kwVLw7PV8no+eIKJaQDOrlJAglUN9mrXOyixG+xkhmXmP+qvltNJ79VOUCMXybYehJHdQWVE3IUZcG/Uk7Qq2y2XSd6uf67T/USx5pPNkfPXWuNsvGKcozZ0KuiIllNNC6pF6iPIVaca45WJoDSHGZkqDJzXAe7IyHvK0ocvoqRdcAzqvz1qCx+5hRkrtHzszqZPSouZkOvrvgk902aiu4565YK38oEMJc9nRzIpD0e41ElirNVROxWc6tPiWbHKRRwMrqiPZ28453vqqOg5upsz+3OlcVKAAv5YuY433u66kXNqGIVAZylVsL5Cd9Dt7LepGI4X8QVUKxew/ka/pEWQD0JQFTTlQSrnKPVyrzs3hXKqqtlZWzO9aipVs3OJ1TGD6q2vlYVwGCOVTnfdxtSAnDipGXS3OtpBQSqHQc6ObFnzVQ5Yt44Z4Gpl8OZePFOmyQcO79SWfHDc2jSe9UkzAPv1fs6zf9/T8IMrSbScb3uhBLn1a0gYuv5gFZX3YDa4Wu1ruCvdVBX6UrMz5MDnK8c5ZB+ynr+hfpbUdn9bEmWA7raRZ02jovsT8hn5rAu4qKPG/W5w4T72b3fz5TA3TXfrMrmQIJT5VRXGNXvnUNpSYmAcXVutOmEv121Yl+Jok8H09nSM5XA54YTI69Xa+AZvfal6unrVG3/+Tn23cUl3cfVBNytxHk82/+QEkE8wZv1+Y4kRMejCRF0rr7X3oSjp13NzefV3EwSQBwsqmtaeCNY1H0a9LhGV+p1Oji71HnyMx08RyTHKxtzJ/Ahdeo43zu6Gt3E/wj41nE2XVZ0wp9UInrqBKsfvW5BCcDZ+O/T750o+S/9/yENIjkfxQ167fjZSDzjbIQ2oedP1JMIahFkcC/+fn2JT+hAJ+1aL9FJs0vl+Kh+JnTSepWlV6r89e9Wme1W2Ef0WnmdmNipM65/jzeQ7WoF3KLnfh54eh7KW1aP79VrTCWUymorpDPhYMrosVPKRSb0veL7xe+R17EaqxcRLDQHWK4vntUVNZuzxurLTyrFH9SBCBMvPZ+WK1bl+6gOoJ+4xokGb62Kix51KR+ep+Ze0U8pEbuvvpfoc4zq8w3o8wWJfIDZ3iUm2rpiIQkgdq706QvFGv/xYBdob3ycPHIieKpfnKNRwwkNJk3U6H4xsTctFoIAjLKuC5Q9r1YWFmvEzYI41+ADav8XVGlzn7rvyl1MBOC07t9Vk86qMudaw/y8nj7tecDZ7n+lBOqSRx7RkO2S3rW0EARQ1Fj3UdWmh1VG1mL1P6Wrtf0UJm5Ks3DKarY9qwrjkt6pvBAEUFZ5P67K1HQNV/6gKlFxcufJPucTceXOOULJDUPcCMvUuUjEQhBAoNq8+7wMspXlDFNawEpfTrc41YZTcUJG00Hc5J9FfnQ88hROL4pYgPwRbSOT3DZZiJIkUhwHhzrpLR1mrUxGUcpFEgw6hJgs42XDjcM3c3PN7tPCEFdF5UNsaA/5ixCuDryXpbe1uCv4QgKzj++Lxx8by6bhm1g25XFvs1XLbhRkC53FPVwsWW71DIGrg9xXnJcDrDU4gJvkyR4OYikayHvC5QXDJeymM5J5SxhDW1g+UWCDhFEW8UYrDIpwqBGFNGqaD7D6DsbF5yHx2IHhUs/yl8U8G0t5VkRVMZYgy5ettHsdvLZi+IOoOR4UQsOD5UwUi6g7ah4NnO7lB+2DDAu809XYJ+Bu8Xh4pBwVSr6fJQLZSrb0HOutx6eMiaKdrgHltAdfylmebN9e3+JQdS0VO/lh1pQz3GTgo4lOH84b94KBf5MMDy7/52PNyMWAA1tp7wg5PQy43od3i2G5gawRAhH2LcvzMYY50qii2DXnAK7unXgMhz4/DUPeagyrjNBmPPqiNjGGd0lAvyueaD32rtz+stBqS098e8AFXoULBc7MGC4TYaUrnaYYsoYf0MZQIyui1yUhxHyZ8dGPscMIOwV6jMHXcvHdIlxjhDMzLkPI8nDpNqRjmhLnMNlq1oI4vaYj6hrSVhpnTRjyFhHe4rqLYl7aC+k4IIb9UuG7XEUQpbYs+n4BW/AHu1iVDbjTaLHkWQ4LjeGIMdybmeY7eZ9BfMJm7hsgrkXMx6OFlB0P2CDCBitRXuJ7sHRE7eyTMIgIP7WGb/Zuj7KWGoq6Vrlw+sDYzbzOCO+Xmeye6qcR95/rHCImUoqcefSIb/jBsnEea7Z6g4c+SUd+hJVmiqvEj5peuu3fedfx1Mn5YyZ/Bs8jfHVZnq81QzPJ+jeNup3OsSJvEo/rzcwu3jkOjLiBq6lfNMJRa6LMmsME7Pd9ngqm2ds9ykHzQH185we20p4N6M6U6ZcsGz3Lmd5MCnq3zISauzF0HqfjaYgwbDPcgeXxnu1RcmzDUfekUPNFSoM38kJWeMJ4URVxlx187KA5PcGlXQn5qL+QRB26jhgvas3aYTKsLq7kxdLNjNuAyYzHpJ2kbHsIwjJBt0dIkWnuo3KiAswS9/7Zh8dp5IoBOT9Dm+tsUjZkM9BVCVmOpVf8SJFzO3tdF5B1yG/7I895F9cdRVz0UXiiYtkZ5Orv8p0LDSt0VPogq4Icv+dMQ+2/d9LEKMKkMdHA7hfD8yIMGtdb0KdoKpQky5G2CkfFvCQ6rCMM9+IBxngzhFfJUvBDCqFPgYB+I/RZj5WuvY0n9BnDBa4f8Hz6G86CEDPTI2gKtvVfx4D5QPPoM6bRTZZG27nZg9+Xma3VNYeBw+K4i9BuXupuXjtI5N9/Ytrjb5rRxG14qTPXTWwkiPSB64yJqnfUGjOrz8lqU8P3d82jLQPW5+/LHk/0j/FCM1oyDa8QYu6mGAoPY6LNHC5Pr9aYKTVXy8mHUCwHyPDvrnF04JpCNeHkNwUHiDH6MdZLhU3GtVgyrHfsWebWqJsZJWe+WsODtsK/9HZwuBnMvaYngKSzKGf5W5wzxdB+ih27GwErhmkRdrjJX7G9NeoDNBUBxM6i0o30h1neS8gmA2+l2WEQ1+cY+ELOZ2dbO/vqndy5aAgg5gTjGfokQ2/ocQHC7cZEO3qaKpFEnE9fGBB4yG/jO105fsURis3msWw5AkgSQrEQedreYQyXYTgrMhdfasHamNUulAV2imGnZ3jRWnYOLGNnI/r+tSoBeIl7z0s7Hr6Rq72ZDZ0X47FBPDqMJYfUXKOP4OITxu0pkGh1D4hENQe/P1Hg8Okt3AOxEQTgct8LiSJOIydTGcs5j8YKbLKGd5uZ/fd99XDoGKfceTwvIc/Ybu5fcecp709YkgSQ1T2EG7R+TlzmPeYAh7WSRnUV7TmJYKSD9myGNhvQIx6bCaK6fGdhflsL+JVgwkhUMuaQwA5P2OUJT5czTHa3E/BFxhdLy9t6EEC/TrqrBtKeKImaxLRO/IhuLC3OmyNsIzO2j2UidPs+BWvolIAuCaNo3RpjKAjkxdJtoCCue7dLw3YmGzNb06P4gY3uPSbCgZxhTxhSCjNM+2MUO89hnM8xsRg7ntaaANxKX687cl3odD576R/TKtun5DzZuY3c6QcoyDRn+LBGDO3G0kaGHlMhLz7tnqUiIVOSUaVNGDXCiAkYCw0Huivsb1bPXSsRQFw9801aNGI+EN3D94Bu4GyplLBWhFfj1X+p1gE6GaLJKLeYrZ9AihYigDZl/XEPnpMhAlfDJyWAFiYAowpf0t4/GbjJb8VAUMuhlgTQ9gp0jGSHrhQ1RC0HuWlDoClqTwBx3btTtZvHmqzC2KJFLTmAc7KMnCInOLBA9QNTNJAA4urgJ9MBI66y6XwAKQdocQIIE2Xj5ksEVtm/S65oudBqK6IesQCX7u0CNG6/3PGKQpS1vq5LDl3y9fsWEwH4OvFxDX1HEJkqlr9PP3GDx0UXdFnq4eC4nnB/ovWrrxM9rWJiRC2HJRGEWeoZQXEPXqq6bqdIkSJFihQpUqRIkSJFihQpUqRIkSJFChYa/w9KQBPHurMKqAAAAABJRU5ErkJggg==" /></g>
 
         <g id="node-db" data-node-id="db" data-node-label="PostgreSQL" tabindex="0" role="button" aria-label="Focus PostgreSQL, 유저 · 과금, Architecture component" aria-pressed="false" data-node-kind="database" data-node-sublabel="유저 · 과금" data-node-context="Architecture component" data-node-card="">
           <title>PostgreSQL · 유저 · 과금 · Architecture component</title>
@@ -1252,9 +1252,9 @@ opened. The complete license is preserved in
           <rect x="779" y="231" width="34" height="14" rx="7" class="c-mask c-pill c-pill-emphasis" />
           <text x="796" y="241" class="t-edge-emphasis" font-size="10" font-weight="500" text-anchor="middle">Watch</text>
         </g>
-        <g data-edge-from="operator" data-edge-to="nb" data-edge-label="리소스 생성" data-edge-key="4" data-edge-id="apply">
-          <rect x="1017.6" y="228" width="62.8" height="14" rx="7" class="c-mask c-pill c-pill-emphasis" />
-          <text x="1049" y="238" class="t-edge-emphasis" font-size="9.6" font-weight="500" text-anchor="middle">리소스 생성</text>
+        <g data-edge-from="operator" data-edge-to="nb" data-edge-label="리소스 생성 · 유휴 확인" data-edge-key="4" data-edge-id="apply">
+          <rect x="1019.8" y="228" width="120.39999999999999" height="14" rx="7" class="c-mask c-pill c-pill-emphasis" />
+          <text x="1080" y="238" class="t-edge-emphasis" font-size="9" font-weight="500" text-anchor="middle">리소스 생성 · 유휴 확인</text>
         </g>
         <g data-edge-from="operator" data-edge-to="db" data-edge-label="사용 구간 · 일 집계" data-edge-key="5" data-edge-id="usage">
           <rect x="870.4" y="128" width="101.2" height="14" rx="7" class="c-mask c-pill c-pill-emphasis" />
@@ -1265,8 +1265,8 @@ opened. The complete license is preserved in
           <text x="623" y="56" class="t-edge-default" font-size="9.1" font-weight="500" text-anchor="middle">유저 · 사용량 조회</text>
         </g>
         <g data-edge-from="users" data-edge-to="nb" data-edge-label="노트북 접속" data-edge-key="7" data-edge-id="access">
-          <rect x="591.6" y="345" width="62.8" height="14" rx="7" class="c-mask c-pill c-pill-default" />
-          <text x="623" y="355" class="t-edge-default" font-size="9.6" font-weight="500" text-anchor="middle">노트북 접속</text>
+          <rect x="621.6" y="345" width="62.8" height="14" rx="7" class="c-mask c-pill c-pill-default" />
+          <text x="653" y="355" class="t-edge-default" font-size="9.6" font-weight="500" text-anchor="middle">노트북 접속</text>
         </g>
 
         
@@ -1276,8 +1276,8 @@ opened. The complete license is preserved in
         </g>
 
         <g data-graph-role="structural-frame-label" data-composition-frame-id="1" data-composition-frame-kind="security-group" data-composition-frame-label="유저 네임스페이스">
-          <rect data-graph-role="structural-frame-label-mask" x="1092" y="195" width="101.8" height="16" rx="3" class="c-mask" />
-          <text data-boundary-label="" x="1096" y="208" class="t-security" font-size="9" font-weight="600">유저 네임스페이스</text>
+          <rect data-graph-role="structural-frame-label-mask" x="1152" y="195" width="101.8" height="16" rx="3" class="c-mask" />
+          <text data-boundary-label="" x="1156" y="208" class="t-security" font-size="9" font-weight="600">유저 네임스페이스</text>
         </g>
 
         
