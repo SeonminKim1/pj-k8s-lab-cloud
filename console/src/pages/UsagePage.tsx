@@ -34,7 +34,8 @@ export function UsagePage(): ReactElement {
 
   // 다시 시도를 누르면 버튼이 사라지므로 초점을 같은 영역의 제목 "월 사용량"으로 옮겨 탭 순서를 잃지 않게 한다.
   const handleRetry = (): void => {
-    titleRef.current?.focus();
+    // 다른 화면의 제목 초점과 같게 스크롤은 옮기지 않는다(제목은 버튼 바로 위라 이미 보인다).
+    titleRef.current?.focus({ preventScroll: true });
     reload();
   };
 

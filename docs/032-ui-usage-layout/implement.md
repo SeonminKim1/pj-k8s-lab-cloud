@@ -29,6 +29,9 @@
 - `.title:focus { outline: none }`은 `:focus-visible` 테두리가 대신한다(쿼터 영역과 같은 방식).
 - 고치지 않은 것: 제목의 `text-wrap: balance`(두 단어 제목이라 줄바꿈 과부하가 없다), `scroll-margin-top`(제목은 링크 대상이 아니다. 다시 시도 뒤 초점은 바로 위 `h2`라 상단바에 가리지 않는다).
 
+## 리뷰 반영
+- `/code-review`(nit 1건): "다시 시도" 뒤 `h2` 초점에 `preventScroll: true`를 붙였다. 목록·상세의 제목 초점과 같은 규칙이다. 같은 종류 지적이 020 리뷰에도 있었다.
+
 ## spec과 달라진 점
 - 없음
 
