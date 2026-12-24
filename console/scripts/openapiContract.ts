@@ -236,7 +236,8 @@ class Checker {
   }
 }
 
-function exampleLabel(example: ApiExample): string {
+/** 예시를 가리키는 이름(실패 메시지와 테스트 이름). */
+export function exampleLabel(example: ApiExample): string {
   if ('schema' in example) return example.schema;
   return example.direction === 'request'
     ? `${example.operation} 요청`

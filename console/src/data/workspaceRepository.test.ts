@@ -10,21 +10,19 @@ import {
   startWorkspace,
   stopWorkspace,
 } from './workspaceRepository';
+import {
+  createWorkspaceRequestExample,
+  workspaceDetailResponseExample,
+  workspaceResponseExample,
+  workspaceSizeExample,
+  workspaceSizeListResponseExample,
+} from '../test/apiExamples';
 
 vi.mock('./apiClient', () => ({ requestJson: vi.fn() }));
 
 const requestMock = vi.mocked(requestJson);
 
-const item = {
-  name: 'ml-practice',
-  type: 'notebook',
-  size: 'small',
-  desired_state: 'running',
-  status: 'running',
-  reason: null,
-  url: 'http://w1.127.0.0.1.sslip.io:8080/',
-  created_at: '2026-12-17T09:30:00.000Z',
-};
+const item = workspaceResponseExample();
 
 beforeEach(() => {
   requestMock.mockReset();
@@ -136,7 +134,7 @@ describe('listWorkspaces', () => {
 
 describe('getWorkspace', () => {
   it('이름을 인코딩해 상세를 부르고 토큰을 더한다', async () => {
-    requestMock.mockResolvedValue({ ...item, token: 'nb-token' });
+    requestMock.mockResolvedValue(workspaceDetailResponseExample());
     await expect(
       getWorkspace({ name: 'a/b?c', token: 'tok' }),
     ).resolves.toMatchObject({
@@ -201,20 +199,11 @@ describe('중지·시작·삭제', () => {
   });
 });
 
-const sizeItem = {
-  size: 'small',
-  cpu_millicores: 500,
-  memory_bytes: 1073741824,
-  storage_bytes: 5368709120,
-  price_per_hour: 100,
-};
+const sizeItem = workspaceSizeExample();
 
 describe('listWorkspaceSizes', () => {
   it('토큰을 실어 부르고 항목을 순서대로 좁힌다', async () => {
-    requestMock.mockResolvedValue({
-      items: [sizeItem, { ...sizeItem, size: 'medium', price_per_hour: 200 }],
-      default_size: 'small',
-    });
+    requestMock.mockResolvedValue(workspaceSizeListResponseExample());
     const signal = new AbortController().signal;
     await expect(listWorkspaceSizes({ token: 'tok', signal })).resolves.toEqual(
       {
@@ -309,13 +298,14 @@ describe('createWorkspace', () => {
   it('notebook 타입으로 보내고 본문은 읽지 않는다', async () => {
     requestMock.mockResolvedValue(undefined);
     const signal = new AbortController().signal;
+    const { name, size } = createWorkspaceRequestExample();
     await expect(
-      createWorkspace({ name: 'lab1', size: 'medium', token: 'tok', signal }),
+      createWorkspace({ name, size, token: 'tok', signal }),
     ).resolves.toBeUndefined();
     expect(requestMock).toHaveBeenCalledWith({
       method: 'POST',
       path: '/workspaces',
-      body: { name: 'lab1', type: 'notebook', size: 'medium' },
+      body: createWorkspaceRequestExample(),
       token: 'tok',
       signal,
       readBody: false,

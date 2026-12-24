@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { requestJson } from './apiClient';
+import { quotaResponseExample } from '../test/apiExamples';
 import { getQuota } from './quotaRepository';
 
 vi.mock('./apiClient', () => ({ requestJson: vi.fn() }));
@@ -9,13 +10,7 @@ const requestMock = vi.mocked(requestJson);
 
 const GIB = 1024 ** 3;
 
-function body(): Record<string, Record<string, unknown>> {
-  return {
-    workspaces: { used: 3, limit: 10 },
-    cpu_millicores: { used: 1500, limit: 2000 },
-    memory_bytes: { used: 3 * GIB, limit: 4 * GIB },
-  };
-}
+const body = quotaResponseExample;
 
 beforeEach(() => {
   requestMock.mockReset();
