@@ -1037,7 +1037,7 @@ describe('알아 두기 카드(039)', () => {
 
 /**
  * 브라우저처럼 초점을 가진 노드를 옮기면 초점을 잃게 한다(jsdom은 잃지 않는다). 떼어 낸 뒤 blur해서 본문으로
- * 보내고 다시 넣는다. React가 커밋 뒤 초점을 되돌리는지 본다(040 PLAN "결정").
+ * 보내고 다시 넣는다. React가 커밋 뒤 초점을 되돌리는지 본다(040 plan.md "변경: 초점 되돌리기 코드를 두지 않는다").
  */
 function loseFocusOnMove(): void {
   const dropFocus = (node: Node): void => {
