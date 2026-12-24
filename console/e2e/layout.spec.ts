@@ -21,10 +21,12 @@ const NAME_MAX_LENGTH = 30;
 // `-`가 있으면 그 자리에서 줄바꿈돼 검사가 약해지므로 한 덩어리로, 넓은 글자(w)로 채운다.
 const FAILED_NAME = 'wfail'.padEnd(NAME_MAX_LENGTH, 'w');
 const RUNNING_NAME = 'wrun'.padEnd(NAME_MAX_LENGTH, 'w');
-// 사유 문구 중 가장 긴 것(`src/lib/workspaceStatus.ts` `FAILURE_MESSAGES`).
+// 사유 문구 중 가장 긴 것(`src/lib/workspaceStatus.ts` `FAILURE_MESSAGES`). 짧은 사유(`FAILURE_SHORT_LABELS`)도
+// 이 코드가 가장 길다(038 SPEC "의존 리소스").
 const FAILURE_REASON = 'quota_exceeded';
 const FAILURE_TEXT =
   '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.';
+const FAILURE_SHORT = '실행 한도 초과';
 const TABLE_REGION = 'workspace 목록 표';
 const VIEWPORTS = [
   { width: 360, height: 800 },
@@ -85,8 +87,9 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
       // 화면이 제대로 그려졌는지 먼저 본다(응답 모양이 틀려 에러 화면이면 잴 것이 없어 거짓으로 통과한다).
       const region = page.getByRole('region', { name: TABLE_REGION });
       await expect(region.locator('tbody tr')).toHaveCount(2);
-      await expect(region.getByText(FAILURE_TEXT)).toBeVisible();
+      await expect(region.getByText(FAILURE_SHORT)).toBeVisible();
 
+      // 행 검사는 풍선을 닫은 채로 한다(풍선은 행 안의 요소라 다음 행과 겹쳐 잡힌다, 038 SPEC).
       const problems = [
         ...findPageOverflow(await measurePageWidth(page)),
         ...(await measureTableRows(page, TABLE_REGION)).flatMap(
@@ -94,6 +97,27 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
         ),
       ];
       expect.soft(problems, `${viewport.width}px 목록`).toEqual([]);
+    });
+
+    await test.step(`${viewport.width}px 목록 실패 사유 풍선`, async () => {
+      // 연 뒤에는 표를 다시 재지 않고 풍선 상자만 화면 안인지 본다.
+      await page
+        .getByRole('button', { name: `${FAILED_NAME} 실패 사유` })
+        .click();
+      const bubble = page.getByText(FAILURE_TEXT);
+      await expect(bubble).toBeVisible();
+      const box = await bubble.boundingBox();
+      const problems = [
+        ...findPageOverflow(await measurePageWidth(page)),
+        ...(box === null
+          ? ['실패 사유 풍선을 재지 못했다']
+          : findEscapes({ label: '창', box: { x: 0, y: 0, ...viewport } }, [
+              { label: '실패 사유 풍선', box },
+            ])),
+      ];
+      expect.soft(problems, `${viewport.width}px 풍선`).toEqual([]);
+      await page.keyboard.press('Escape');
+      await expect(bubble).toBeHidden();
     });
 
     await test.step(`${viewport.width}px 상세`, async () => {
