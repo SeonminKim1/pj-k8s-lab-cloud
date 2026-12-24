@@ -4,9 +4,19 @@ import type {
   Workspace,
   WorkspaceStatus,
 } from '../types/workspace';
+import type { WorkspaceSort } from '../types/workspace';
 import {
+  DEFAULT_SORT,
   filterWorkspaces,
   isDefaultFilter,
+  nextSort,
+  parseSizeParam,
+  parseSortParam,
+  priceSortValue,
+  sizeFilterOptions,
+  sortParamOf,
+  sortWorkspaces,
+  STATUS_SORT_RANK,
   matchesFilter,
   normalizeQuery,
   parseStatusFilter,
@@ -165,14 +175,24 @@ describe('matchesFilter', () => {
   const lab = ws('my-lab', 'running');
 
   it('빈 검색과 전체는 모두 맞는다', () => {
-    expect(matchesFilter(lab, { query: '', status: 'all' })).toBe(true);
-    expect(matchesFilter(lab, { query: '   ', status: 'all' })).toBe(true);
+    expect(matchesFilter(lab, { query: '', status: 'all', size: null })).toBe(
+      true,
+    );
+    expect(
+      matchesFilter(lab, { query: '   ', status: 'all', size: null }),
+    ).toBe(true);
   });
 
   it('이름에 들어 있으면 맞는다(대소문자·앞뒤 공백 무시)', () => {
-    expect(matchesFilter(lab, { query: ' LAB ', status: 'all' })).toBe(true);
-    expect(matchesFilter(lab, { query: 'y-l', status: 'all' })).toBe(true);
-    expect(matchesFilter(lab, { query: 'other', status: 'all' })).toBe(false);
+    expect(
+      matchesFilter(lab, { query: ' LAB ', status: 'all', size: null }),
+    ).toBe(true);
+    expect(
+      matchesFilter(lab, { query: 'y-l', status: 'all', size: null }),
+    ).toBe(true);
+    expect(
+      matchesFilter(lab, { query: 'other', status: 'all', size: null }),
+    ).toBe(false);
   });
 
   it.each<[string, Workspace, boolean]>([
@@ -180,9 +200,9 @@ describe('matchesFilter', () => {
     ['시작 중', ws('a', 'stopped', 'running'), true],
     ['실행 중', ws('a', 'running'), false],
   ])('준비 중 필터: %s → %s', (_title, item, expected) => {
-    expect(matchesFilter(item, { query: '', status: 'pending' })).toBe(
-      expected,
-    );
+    expect(
+      matchesFilter(item, { query: '', status: 'pending', size: null }),
+    ).toBe(expected);
   });
 
   it.each<[string, Workspace, boolean]>([
@@ -191,39 +211,56 @@ describe('matchesFilter', () => {
     ['중지됨', ws('a', 'stopped', 'stopped'), true],
     ['시작 중', ws('a', 'stopped', 'running'), false],
   ])('중지 필터: %s → %s', (_title, item, expected) => {
-    expect(matchesFilter(item, { query: '', status: 'stopped' })).toBe(
-      expected,
-    );
+    expect(
+      matchesFilter(item, { query: '', status: 'stopped', size: null }),
+    ).toBe(expected);
   });
 
   it('실행 중·실패·삭제 중 필터는 그 표시 상태만', () => {
     expect(
-      matchesFilter(ws('a', 'running'), { query: '', status: 'running' }),
+      matchesFilter(ws('a', 'running'), {
+        query: '',
+        status: 'running',
+        size: null,
+      }),
     ).toBe(true);
     expect(
       matchesFilter(ws('a', 'running', 'stopped'), {
         query: '',
         status: 'running',
+        size: null,
       }),
     ).toBe(false);
     expect(
-      matchesFilter(ws('a', 'failed'), { query: '', status: 'failed' }),
+      matchesFilter(ws('a', 'failed'), {
+        query: '',
+        status: 'failed',
+        size: null,
+      }),
     ).toBe(true);
     expect(
-      matchesFilter(ws('a', 'deleting'), { query: '', status: 'deleting' }),
+      matchesFilter(ws('a', 'deleting'), {
+        query: '',
+        status: 'deleting',
+        size: null,
+      }),
     ).toBe(true);
   });
 
   it('알 수 없음은 전체에만 들어간다', () => {
     const unknown = ws('a', 'running', 'unknown');
-    expect(matchesFilter(unknown, { query: '', status: 'all' })).toBe(true);
-    expect(matchesFilter(unknown, { query: '', status: 'running' })).toBe(
-      false,
-    );
+    expect(
+      matchesFilter(unknown, { query: '', status: 'all', size: null }),
+    ).toBe(true);
+    expect(
+      matchesFilter(unknown, { query: '', status: 'running', size: null }),
+    ).toBe(false);
   });
 
   it('검색과 필터를 모두 만족해야 한다', () => {
-    expect(matchesFilter(lab, { query: 'lab', status: 'stopped' })).toBe(false);
+    expect(
+      matchesFilter(lab, { query: 'lab', status: 'stopped', size: null }),
+    ).toBe(false);
   });
 });
 
@@ -235,7 +272,7 @@ describe('filterWorkspaces', () => {
       ws('a-lab', 'running'),
     ];
     expect(
-      filterWorkspaces(items, { query: 'lab', status: 'all' }).map(
+      filterWorkspaces(items, { query: 'lab', status: 'all', size: null }).map(
         (item) => item.name,
       ),
     ).toEqual(['b-lab', 'a-lab']);
@@ -244,9 +281,15 @@ describe('filterWorkspaces', () => {
 
 describe('isDefaultFilter', () => {
   it('공백 검색과 전체는 기본값', () => {
-    expect(isDefaultFilter({ query: '  ', status: 'all' })).toBe(true);
-    expect(isDefaultFilter({ query: 'a', status: 'all' })).toBe(false);
-    expect(isDefaultFilter({ query: '', status: 'failed' })).toBe(false);
+    expect(isDefaultFilter({ query: '  ', status: 'all', size: null })).toBe(
+      true,
+    );
+    expect(isDefaultFilter({ query: 'a', status: 'all', size: null })).toBe(
+      false,
+    );
+    expect(isDefaultFilter({ query: '', status: 'failed', size: null })).toBe(
+      false,
+    );
   });
 });
 
@@ -297,5 +340,262 @@ describe('rowActions', () => {
       { action: 'stop', availability: 'disabled' },
       { action: 'delete', availability: 'disabled' },
     ]);
+  });
+});
+
+describe('크기 거르기', () => {
+  it('고른 크기와 정확히 같은 항목만 맞는다', () => {
+    const filter = { query: '', status: 'all', size: 'small' } as const;
+    expect(matchesFilter(ws('a', 'running', 'running', 'small'), filter)).toBe(
+      true,
+    );
+    expect(
+      matchesFilter(ws('a', 'running', 'running', 'small-x'), filter),
+    ).toBe(false);
+  });
+
+  it('크기를 고르면 기본값이 아니다', () => {
+    expect(isDefaultFilter({ query: '', status: 'all', size: 'small' })).toBe(
+      false,
+    );
+  });
+});
+
+describe('parseSizeParam', () => {
+  it('없으면 모든 크기, 지우지 않는다', () => {
+    expect(parseSizeParam(null)).toEqual({ value: null, shouldClear: false });
+  });
+
+  it('크기 이름은 그대로', () => {
+    expect(parseSizeParam('small')).toEqual({
+      value: 'small',
+      shouldClear: false,
+    });
+    expect(parseSizeParam('a'.repeat(63)).shouldClear).toBe(false);
+  });
+
+  it('빈 값·64자 이상은 모든 크기로 보고 지운다', () => {
+    expect(parseSizeParam('')).toEqual({ value: null, shouldClear: true });
+    expect(parseSizeParam('a'.repeat(64))).toEqual({
+      value: null,
+      shouldClear: true,
+    });
+  });
+});
+
+describe('sizeFilterOptions', () => {
+  it('API 순서 → 목록에만 있는 크기 이름순 → 없는 고른 값', () => {
+    expect(
+      sizeFilterOptions({
+        apiSizes: ['small', 'medium', 'large'],
+        itemSizes: ['xl', 'medium', 'big', 'xl'],
+        selected: 'zzz',
+      }),
+    ).toEqual(['small', 'medium', 'large', 'big', 'xl', 'zzz']);
+  });
+
+  it('크기 목록을 모르면 목록 항목의 크기만 이름순', () => {
+    expect(
+      sizeFilterOptions({
+        apiSizes: null,
+        itemSizes: ['small', 'large', 'small'],
+        selected: null,
+      }),
+    ).toEqual(['large', 'small']);
+  });
+
+  it('고른 값이 이미 있으면 더하지 않는다', () => {
+    expect(
+      sizeFilterOptions({
+        apiSizes: ['small'],
+        itemSizes: [],
+        selected: 'small',
+      }),
+    ).toEqual(['small']);
+  });
+});
+
+describe('parseSortParam·sortParamOf', () => {
+  it.each(['name', '-name', 'status', '-status', 'price', '-price', 'created'])(
+    '%s는 읽고 다시 같은 값으로 쓴다',
+    (value) => {
+      const parsed = parseSortParam(value);
+      expect(parsed.shouldClear).toBe(false);
+      expect(sortParamOf(parsed.value)).toBe(value);
+    },
+  );
+
+  it('없으면 기본(최신순), 쿼리에서 뺀다', () => {
+    expect(parseSortParam(null)).toEqual({
+      value: DEFAULT_SORT,
+      shouldClear: false,
+    });
+    expect(sortParamOf(DEFAULT_SORT)).toBeNull();
+  });
+
+  it.each(['-created', '', 'size', '-', '--name', 'Name'])(
+    '%j는 기본으로 보고 지운다',
+    (value) => {
+      expect(parseSortParam(value)).toEqual({
+        value: DEFAULT_SORT,
+        shouldClear: true,
+      });
+    },
+  );
+});
+
+describe('nextSort', () => {
+  it('다른 열은 처음 방향: 요금만 내림', () => {
+    expect(nextSort(DEFAULT_SORT, 'name')).toEqual({
+      column: 'name',
+      direction: 'asc',
+    });
+    expect(nextSort(DEFAULT_SORT, 'status')).toEqual({
+      column: 'status',
+      direction: 'asc',
+    });
+    expect(nextSort(DEFAULT_SORT, 'price')).toEqual({
+      column: 'price',
+      direction: 'desc',
+    });
+    expect(nextSort({ column: 'name', direction: 'asc' }, 'created')).toEqual(
+      DEFAULT_SORT,
+    );
+  });
+
+  it('같은 열은 방향을 바꾸고, 만든 시각 오름에서 누르면 기본으로', () => {
+    expect(nextSort({ column: 'name', direction: 'asc' }, 'name')).toEqual({
+      column: 'name',
+      direction: 'desc',
+    });
+    const oldest = nextSort(DEFAULT_SORT, 'created');
+    expect(oldest).toEqual({ column: 'created', direction: 'asc' });
+    expect(nextSort(oldest, 'created')).toEqual(DEFAULT_SORT);
+  });
+});
+
+describe('STATUS_SORT_RANK', () => {
+  it('봐야 할 순서', () => {
+    expect(STATUS_SORT_RANK).toEqual({
+      failed: 1,
+      pending: 2,
+      starting: 2,
+      running: 3,
+      stopping: 4,
+      stopped: 5,
+      deleting: 6,
+      unknown: 7,
+    });
+  });
+});
+
+describe('priceSortValue', () => {
+  it('과금 중만 단가, 그 밖은 0', () => {
+    expect(
+      priceSortValue({ ws: ws('a', 'running', 'running', 'medium'), prices }),
+    ).toBe(1200);
+    expect(priceSortValue({ ws: ws('a', 'pending'), prices })).toBe(0);
+    expect(priceSortValue({ ws: ws('a', 'stopped', 'stopped'), prices })).toBe(
+      0,
+    );
+    expect(priceSortValue({ ws: ws('a', 'running'), prices: null })).toBe(0);
+  });
+});
+
+describe('sortWorkspaces', () => {
+  function at(item: Workspace, iso: string): Workspace {
+    return { ...item, createdAt: new Date(iso) };
+  }
+  function names(items: readonly Workspace[], sort: WorkspaceSort): string[] {
+    return sortWorkspaces({ items, sort, prices }).map((item) => item.name);
+  }
+
+  const items = [
+    at(ws('c', 'stopped', 'stopped'), '2026-12-03T00:00:00.000Z'),
+    at(ws('a', 'running', 'running', 'medium'), '2026-12-01T00:00:00.000Z'),
+    at(ws('d', 'failed'), '2026-12-02T00:00:00.000Z'),
+    at(ws('b', 'running'), '2026-12-04T00:00:00.000Z'),
+  ];
+
+  it('이름 오름·내림', () => {
+    expect(names(items, { column: 'name', direction: 'asc' })).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
+    expect(names(items, { column: 'name', direction: 'desc' })).toEqual([
+      'd',
+      'c',
+      'b',
+      'a',
+    ]);
+  });
+
+  it('상태 오름은 실패 먼저, 내림은 반대', () => {
+    expect(names(items, { column: 'status', direction: 'asc' })).toEqual([
+      'd',
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(names(items, { column: 'status', direction: 'desc' })).toEqual([
+      'c',
+      'b',
+      'a',
+      'd',
+    ]);
+  });
+
+  it('같은 값은 방향과 상관없이 만든 시각 최신 → 이름 오름', () => {
+    const same = [
+      at(ws('y', 'stopped', 'stopped'), '2026-12-01T00:00:00.000Z'),
+      at(ws('x', 'stopped', 'stopped'), '2026-12-01T00:00:00.000Z'),
+      at(ws('z', 'stopped', 'stopped'), '2026-12-02T00:00:00.000Z'),
+    ];
+    expect(names(same, { column: 'status', direction: 'asc' })).toEqual([
+      'z',
+      'x',
+      'y',
+    ]);
+    expect(names(same, { column: 'status', direction: 'desc' })).toEqual([
+      'z',
+      'x',
+      'y',
+    ]);
+  });
+
+  it('요금 내림은 과금 중 비싼 것부터, 0끼리는 최신순', () => {
+    expect(names(items, { column: 'price', direction: 'desc' })).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ]);
+    expect(names(items, { column: 'price', direction: 'asc' })).toEqual([
+      'c',
+      'd',
+      'b',
+      'a',
+    ]);
+  });
+
+  it('만든 시각: 기본은 최신순, 오름은 오래된 순이고 같은 밀리초는 이름 오름', () => {
+    expect(names(items, DEFAULT_SORT)).toEqual(['b', 'c', 'd', 'a']);
+    const tie = [
+      at(ws('n', 'running'), '2026-12-01T00:00:00.000Z'),
+      at(ws('m', 'running'), '2026-12-01T00:00:00.000Z'),
+    ];
+    expect(names(tie, { column: 'created', direction: 'asc' })).toEqual([
+      'm',
+      'n',
+    ]);
+    expect(names(tie, DEFAULT_SORT)).toEqual(['m', 'n']);
+  });
+
+  it('입력 배열을 바꾸지 않는다', () => {
+    const before = items.map((item) => item.name);
+    names(items, { column: 'name', direction: 'asc' });
+    expect(items.map((item) => item.name)).toEqual(before);
   });
 });

@@ -115,22 +115,26 @@ export function WorkspaceListPage(): ReactElement {
             status={filter.filter.status}
             onQueryChange={filter.setQuery}
             onStatusChange={filter.setStatus}
+            size={filter.filter.size}
+            sizeOptions={view.sizeOptions}
+            onSizeChange={filter.setSize}
             total={view.total}
             shown={view.rows.length}
             showCount={view.filtered}
+            onClear={view.clearFilter}
             searchInputRef={view.searchInputRef}
           />
           {view.rows.length === 0 ? (
             <div className={styles.empty}>
+              {/* 조건 지우기는 조건 줄에 있다(040 SPEC "조건 줄"). */}
               <p className={styles.text}>조건에 맞는 workspace가 없어요.</p>
-              <Button variant="secondary" size="sm" onClick={view.clearFilter}>
-                조건 지우기
-              </Button>
             </div>
           ) : (
             <div onFocus={view.onTableFocus} onBlur={view.onTableBlur}>
               <WorkspaceTable
                 rows={view.rows}
+                sort={filter.sort}
+                onSortChange={filter.toggleSort}
                 // await 없이 부른다: 빈 탭을 클릭 핸들러 안에서 동기로 열어야 한다.
                 onOpen={open}
                 onStart={start}

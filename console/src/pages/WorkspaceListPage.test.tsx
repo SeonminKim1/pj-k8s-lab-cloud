@@ -238,10 +238,13 @@ describe('화면 상태', () => {
     expect(harness.location().path).toBe('/?q=lab&status=failed');
   });
 
-  it('표: 서버 순서대로 행을 그린다', () => {
+  it('표: 기본은 만든 시각 최신순(서버 순서)으로 행을 그린다', () => {
     renderPage({
       load: 'ready',
-      items: [ws({ name: 'lab2' }), ws({ name: 'lab1' })],
+      items: [
+        ws({ name: 'lab2', createdAt: new Date(2026, 11, 18) }),
+        ws({ name: 'lab1', createdAt: new Date(2026, 11, 17) }),
+      ],
     });
     expect(
       screen.getByRole('table', { name: 'workspace 목록' }),
@@ -516,16 +519,73 @@ describe('검색·필터', () => {
     expect(harness.location().path).toBe('/usage');
   });
 
-  it('거른 결과 없음: 안내와 조건 지우기(초점은 검색칸으로)', async () => {
-    renderPage({ load: 'ready', items }, { url: '/?q=zzz&status=running' });
+  it('거른 결과 없음: 안내 문장만, 조건 지우기는 조건 줄에(초점은 검색칸으로, 정렬은 남김)', async () => {
+    renderPage(
+      { load: 'ready', items },
+      { url: '/?q=zzz&status=running&sort=name' },
+    );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
-    expect(
-      screen.getByText('조건에 맞는 workspace가 없어요.'),
-    ).toBeInTheDocument();
+    const empty = screen.getByText('조건에 맞는 workspace가 없어요.');
+    expect(empty.parentElement).not.toContainElement(
+      screen.getByRole('button', { name: '조건 지우기' }),
+    );
+    expect(screen.getAllByRole('button', { name: '조건 지우기' })).toHaveLength(
+      1,
+    );
     await userEvent.click(screen.getByRole('button', { name: '조건 지우기' }));
-    expect(harness.location().path).toBe('/');
+    expect(harness.location().path).toBe('/?sort=name');
     expect(rowNames()).toEqual(['Lab-A', 'b-lab', 'other']);
     expect(screen.getByRole('searchbox')).toHaveFocus();
+  });
+
+  it('조건이 걸리고 결과가 있어도 조건 지우기가 보인다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?status=failed' });
+    expect(
+      screen.getByRole('button', { name: '조건 지우기' }),
+    ).toBeInTheDocument();
+  });
+
+  it('크기 필터: API 순서 뒤에 목록에만 있는 크기, 고르면 거르고 URL에 쓴다', async () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({ name: 'a', size: 'medium' }),
+        ws({ name: 'b', size: 'old' }),
+        ws({ name: 'c' }),
+      ],
+    });
+    const size = screen.getByRole('combobox', { name: '크기' });
+    expect(
+      within(size)
+        .getAllByRole('option')
+        .map((option) => option.textContent),
+    ).toEqual(['모든 크기', ...SIZES.keys(), 'old']);
+    await userEvent.selectOptions(size, 'medium');
+    expect(rowNames()).toEqual(['a']);
+    expect(harness.location().path).toBe('/?size=medium');
+    expect(screen.getByText('3개 중 1개')).toBeInTheDocument();
+  });
+
+  it('URL의 모르는 크기는 크기 목록과 목록을 받은 뒤 지운다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?q=lab&size=gone' });
+    expect(harness.location().path).toBe('/?q=lab');
+    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('');
+  });
+
+  it('목록에만 있는 옛 크기는 지우지 않는다', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'a', size: 'old' })] },
+      { url: '/?size=old' },
+    );
+    expect(harness.location().path).toBe('/?size=old');
+    expect(rowNames()).toEqual(['a']);
+  });
+
+  it('크기 목록을 모르면(실패) 판정하지 않는다', () => {
+    sizes = null;
+    renderPage({ load: 'ready', items }, { url: '/?size=gone' });
+    expect(harness.location().path).toBe('/?size=gone');
+    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('gone');
   });
 
   it('틀린 status는 URL에서 지우고 전체로 보인다', () => {
@@ -759,7 +819,9 @@ describe('상세에서 삭제하고 옴', () => {
       state: null,
     });
     expect(screen.getByRole('searchbox')).toHaveValue('lab');
-    expect(screen.getByRole('combobox')).toHaveValue('running');
+    expect(screen.getByRole('combobox', { name: '상태' })).toHaveValue(
+      'running',
+    );
     // 폴링으로 다시 그려도 다시 띄우지 않는다.
     updateState({ items: [ws({ name: 'lab2' }), ws({ name: 'lab3' })] });
     expect(notifyDeleted).toHaveBeenCalledTimes(1);
@@ -970,5 +1032,108 @@ describe('알아 두기 카드(039)', () => {
     expect(guide()).toHaveTextContent(
       '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.',
     );
+  });
+});
+
+/**
+ * 브라우저처럼 초점을 가진 노드를 옮기면 초점을 잃게 한다(jsdom은 잃지 않는다). 떼어 낸 뒤 blur해서 본문으로
+ * 보내고 다시 넣는다. React가 커밋 뒤 초점을 되돌리는지 본다(040 plan.md "변경: 초점 되돌리기 코드를 두지 않는다").
+ */
+function loseFocusOnMove(): void {
+  const dropFocus = (node: Node): void => {
+    const active = document.activeElement;
+    if (
+      node.isConnected &&
+      active instanceof HTMLElement &&
+      node.contains(active)
+    ) {
+      node.parentNode?.removeChild(node);
+      active.blur();
+    }
+  };
+  const insertBefore = Node.prototype.insertBefore;
+  vi.spyOn(Node.prototype, 'insertBefore').mockImplementation(function <
+    T extends Node,
+  >(this: Node, node: T, child: Node | null): T {
+    dropFocus(node);
+    return insertBefore.call(this, node, child) as T;
+  });
+  const appendChild = Node.prototype.appendChild;
+  vi.spyOn(Node.prototype, 'appendChild').mockImplementation(function <
+    T extends Node,
+  >(this: Node, node: T): T {
+    dropFocus(node);
+    return appendChild.call(this, node) as T;
+  });
+}
+
+describe('정렬(040)', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const items = [
+    ws({ name: 'lab-a', createdAt: new Date(2026, 11, 19) }),
+    ws({
+      name: 'lab-b',
+      status: 'stopped',
+      desiredState: 'stopped',
+      createdAt: new Date(2026, 11, 18),
+    }),
+    ws({ name: 'lab-c', status: 'failed', createdAt: new Date(2026, 11, 17) }),
+  ];
+
+  it('상태 머리를 누르면 실패가 먼저, aria-sort가 옮겨 가고 URL에 replace로 쓴다', async () => {
+    renderPage({ load: 'ready', items });
+    expect(rowNames()).toEqual(['lab-a', 'lab-b', 'lab-c']);
+    await userEvent.click(screen.getByRole('button', { name: '상태' }));
+    expect(rowNames()).toEqual(['lab-c', 'lab-a', 'lab-b']);
+    expect(screen.getByRole('columnheader', { name: '상태' })).toHaveAttribute(
+      'aria-sort',
+      'ascending',
+    );
+    expect(
+      screen.getByRole('columnheader', { name: '만든 시각' }),
+    ).not.toHaveAttribute('aria-sort');
+    expect(harness.location().path).toBe('/?sort=status');
+    expect(screen.getByRole('button', { name: '상태' })).toHaveFocus();
+  });
+
+  it('URL 정렬로 그리고 검색과 함께 쓴다', () => {
+    renderPage({ load: 'ready', items }, { url: '/?sort=-name&q=lab-' });
+    expect(rowNames()).toEqual(['lab-c', 'lab-b', 'lab-a']);
+  });
+
+  it('요금 머리는 과금 중 비싼 것부터', async () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({ name: 'cheap', createdAt: new Date(2026, 11, 19) }),
+        ws({
+          name: 'big',
+          size: 'medium',
+          createdAt: new Date(2026, 11, 18),
+        }),
+      ],
+    });
+    await userEvent.click(screen.getByRole('button', { name: '요금' }));
+    expect(rowNames()).toEqual(['big', 'cheap']);
+  });
+
+  it('폴링으로 행 순서가 바뀌어 초점을 가진 행이 옮겨져도 초점이 남는다(React가 되돌린다)', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'a' }), ws({ name: 'b' })] },
+      { url: '/?sort=status' },
+    );
+    expect(rowNames()).toEqual(['a', 'b']);
+    const link = within(row('a')).getByRole('link', { name: 'a' });
+    link.focus();
+    loseFocusOnMove();
+    // b가 실패해 앞으로 온다(React는 a의 행을 뒤로 옮긴다).
+    updateState({
+      items: [ws({ name: 'a' }), ws({ name: 'b', status: 'failed' })],
+    });
+    expect(rowNames()).toEqual(['b', 'a']);
+    expect(link).toHaveFocus();
   });
 });

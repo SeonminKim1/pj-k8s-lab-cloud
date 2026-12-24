@@ -3,6 +3,8 @@ import type {
   PriceCell,
   RowActions,
   Workspace,
+  WorkspaceSort,
+  WorkspaceSortColumn,
   WorkspaceStatusFilter,
 } from '../types/workspace';
 import { availableActions, toDisplayStatus } from './workspaceStatus';
@@ -67,33 +69,242 @@ export function normalizeQuery(query: string): string {
   return query.slice(0, QUERY_MAX_LENGTH).trim().toLowerCase();
 }
 
-/** 거르기 조건. `query`는 URL 값 그대로다(비교할 때 `normalizeQuery`). */
+/** 거르기 조건. `query`는 URL 값 그대로다(비교할 때 `normalizeQuery`). `size`가 null이면 모든 크기. */
 export type WorkspaceFilter = {
   query: string;
   status: WorkspaceStatusFilter;
+  size: string | null;
 };
 
-/** 항목 하나가 조건에 맞는지(검색과 필터를 모두 만족). 빈 검색은 모두 맞는다. */
+/** 거르기에 쓰는 항목 값. */
+type FilterTarget = Pick<
+  Workspace,
+  'name' | 'status' | 'desiredState' | 'size'
+>;
+
+/** 항목 하나가 조건에 맞는지(검색·상태·크기를 모두 만족). 빈 검색은 모두 맞는다. */
 export function matchesFilter(
-  ws: Pick<Workspace, 'name' | 'status' | 'desiredState'>,
+  ws: FilterTarget,
   filter: WorkspaceFilter,
 ): boolean {
   const query = normalizeQuery(filter.query);
   if (query !== '' && !ws.name.toLowerCase().includes(query)) return false;
+  if (filter.size !== null && ws.size !== filter.size) return false;
   if (filter.status === 'all') return true;
   return FILTER_STATUSES[filter.status].includes(toDisplayStatus(ws));
 }
 
 /** 조건에 맞는 항목만 서버 순서 그대로 돌려준다. */
-export function filterWorkspaces<
-  T extends Pick<Workspace, 'name' | 'status' | 'desiredState'>,
->(items: readonly T[], filter: WorkspaceFilter): T[] {
+export function filterWorkspaces<T extends FilterTarget>(
+  items: readonly T[],
+  filter: WorkspaceFilter,
+): T[] {
   return items.filter((ws) => matchesFilter(ws, filter));
 }
 
-/** 조건이 기본값(빈 검색, 전체)인지. 기본값이면 "N개 중 M개"를 보이지 않는다. */
+/** 조건이 기본값(빈 검색, 전체, 모든 크기)인지. 기본값이면 "N개 중 M개"·"조건 지우기"를 보이지 않는다. */
 export function isDefaultFilter(filter: WorkspaceFilter): boolean {
-  return normalizeQuery(filter.query) === '' && filter.status === 'all';
+  return (
+    normalizeQuery(filter.query) === '' &&
+    filter.status === 'all' &&
+    filter.size === null
+  );
+}
+
+/** URL `size`로 받는 크기 이름의 최대 길이. 이 길이 이상이면 크기 이름일 수 없어 바로 지운다(040 SPEC). */
+export const SIZE_PARAM_MAX_LENGTH = 63;
+
+/** URL 값을 읽은 결과. `shouldClear`면 호출하는 쪽이 그 쿼리만 URL에서 지운다. */
+export type ParsedParam<T> = { value: T; shouldClear: boolean };
+
+/** URL `size`를 읽는다. 없으면 모든 크기(null), 빈 값·64자 이상이면 모든 크기로 보고 지운다. */
+export function parseSizeParam(
+  value: string | null,
+): ParsedParam<string | null> {
+  if (value === null) return { value: null, shouldClear: false };
+  if (value === '' || value.length > SIZE_PARAM_MAX_LENGTH) {
+    return { value: null, shouldClear: true };
+  }
+  return { value, shouldClear: false };
+}
+
+/** `sizeFilterOptions`의 입력. */
+export type SizeFilterOptionsInput = {
+  /** 크기 목록 API의 크기 이름(API 순서). 받기 전·실패면 null. */
+  apiSizes: readonly string[] | null;
+  /** 목록 항목의 크기(중복 가능). */
+  itemSizes: readonly string[];
+  /** 지금 고른 크기(null = 모든 크기). */
+  selected: string | null;
+};
+
+/**
+ * 크기 필터 선택지("모든 크기" 뒤의 크기 이름, 040 SPEC "선택지 순서"): 크기 목록 API 순서, 그 뒤에 목록에만 있는
+ * 크기를 이름순, 고른 값이 없으면 끝에.
+ */
+export function sizeFilterOptions({
+  apiSizes,
+  itemSizes,
+  selected,
+}: SizeFilterOptionsInput): string[] {
+  const options = [...(apiSizes ?? [])];
+  const known = new Set(options);
+  const extra = [...new Set(itemSizes)]
+    .filter((size) => !known.has(size))
+    .sort(compareText);
+  options.push(...extra);
+  if (selected !== null && !options.includes(selected)) options.push(selected);
+  return options;
+}
+
+/** 기본 정렬: 만든 시각 내림(최신순, 서버 순서). URL에서 뺀다. */
+export const DEFAULT_SORT: WorkspaceSort = {
+  column: 'created',
+  direction: 'desc',
+};
+
+const SORT_COLUMNS: readonly WorkspaceSortColumn[] = [
+  'name',
+  'status',
+  'price',
+  'created',
+];
+
+/** URL `sort` 값으로. 기본 정렬이면 null(쿼리에서 뺀다). */
+export function sortParamOf(sort: WorkspaceSort): string | null {
+  if (isDefaultSort(sort)) return null;
+  return sort.direction === 'desc' ? `-${sort.column}` : sort.column;
+}
+
+function isDefaultSort(sort: WorkspaceSort): boolean {
+  return (
+    sort.column === DEFAULT_SORT.column &&
+    sort.direction === DEFAULT_SORT.direction
+  );
+}
+
+/** URL `sort`를 읽는다. 없으면 기본. 모르는 값·빈 값·기본값(`-created`)을 적은 경우는 기본으로 보고 지운다. */
+export function parseSortParam(
+  value: string | null,
+): ParsedParam<WorkspaceSort> {
+  if (value === null) return { value: DEFAULT_SORT, shouldClear: false };
+  const desc = value.startsWith('-');
+  const column = SORT_COLUMNS.find(
+    (candidate) => candidate === (desc ? value.slice(1) : value),
+  );
+  if (column === undefined) return { value: DEFAULT_SORT, shouldClear: true };
+  const sort: WorkspaceSort = { column, direction: desc ? 'desc' : 'asc' };
+  return { value: sort, shouldClear: isDefaultSort(sort) };
+}
+
+/** 열을 처음 누를 때의 방향: 요금은 내림(비싼 것부터), 그 밖은 오름. 만든 시각은 기본이 내림이라 누르면 오름이 된다. */
+const FIRST_DIRECTION: Readonly<
+  Record<WorkspaceSortColumn, WorkspaceSort['direction']>
+> = {
+  name: 'asc',
+  status: 'asc',
+  price: 'desc',
+  created: 'desc',
+};
+
+/** 열 머리를 눌렀을 때의 다음 정렬(040 SPEC "누르기"): 같은 열이면 방향을 바꾸고, 다른 열이면 그 열의 처음 방향. */
+export function nextSort(
+  current: WorkspaceSort,
+  column: WorkspaceSortColumn,
+): WorkspaceSort {
+  if (current.column === column) {
+    return {
+      column,
+      direction: current.direction === 'asc' ? 'desc' : 'asc',
+    };
+  }
+  return { column, direction: FIRST_DIRECTION[column] };
+}
+
+/** 상태 정렬 순위(040 SPEC "상태 순위"). 작을수록 먼저 봐야 할 상태다. */
+export const STATUS_SORT_RANK: Readonly<Record<DisplayStatus, number>> = {
+  failed: 1,
+  pending: 2,
+  starting: 2,
+  running: 3,
+  stopping: 4,
+  stopped: 5,
+  deleting: 6,
+  unknown: 7,
+};
+
+/** 요금 정렬 값: 지금 과금 중(`perHour`)이면 시간당 단가, 그 밖은 0(사이드바 합계와 같은 기준). */
+export function priceSortValue(input: PriceCellInput): number {
+  const cell = priceCellOf(input);
+  return cell.kind === 'perHour' ? cell.price : 0;
+}
+
+/** 문자 코드 순 비교(이름은 소문자·숫자·`-`뿐이라 사전순과 같다). */
+function compareText(a: string, b: string): number {
+  if (a === b) return 0;
+  return a < b ? -1 : 1;
+}
+
+/** 정렬에 쓰는 항목 값. */
+type SortTarget = Pick<
+  Workspace,
+  'name' | 'status' | 'desiredState' | 'size' | 'createdAt'
+>;
+
+/** `sortWorkspaces`의 입력. */
+export type SortWorkspacesInput<T extends SortTarget> = {
+  items: readonly T[];
+  sort: WorkspaceSort;
+  /** 크기별 시간당 단가(`priceCellOf`와 같다). */
+  prices: ReadonlyMap<string, number> | null;
+};
+
+/**
+ * 정렬한 새 배열(040 SPEC "정렬"). 같은 값이면 방향과 상관없이 만든 시각 최신 → 이름 오름으로 잇는다
+ * (폴링마다 같은 값끼리 순서가 바뀌지 않게).
+ */
+export function sortWorkspaces<T extends SortTarget>({
+  items,
+  sort,
+  prices,
+}: SortWorkspacesInput<T>): T[] {
+  const keyed = items.map((ws) => ({
+    ws,
+    key: sortKeyOf({ ws, sort, prices }),
+  }));
+  const sign = sort.direction === 'asc' ? 1 : -1;
+  keyed.sort((a, b) => {
+    const primary =
+      typeof a.key === 'string' && typeof b.key === 'string'
+        ? compareText(a.key, b.key)
+        : Number(a.key) - Number(b.key);
+    if (primary !== 0) return primary * sign;
+    const created = b.ws.createdAt.getTime() - a.ws.createdAt.getTime();
+    if (created !== 0) return created;
+    return compareText(a.ws.name, b.ws.name);
+  });
+  return keyed.map(({ ws }) => ws);
+}
+
+function sortKeyOf({
+  ws,
+  sort,
+  prices,
+}: {
+  ws: SortTarget;
+  sort: WorkspaceSort;
+  prices: ReadonlyMap<string, number> | null;
+}): string | number {
+  switch (sort.column) {
+    case 'name':
+      return ws.name;
+    case 'status':
+      return STATUS_SORT_RANK[toDisplayStatus(ws)];
+    case 'price':
+      return priceSortValue({ ws, prices });
+    case 'created':
+      return ws.createdAt.getTime();
+  }
 }
 
 /**

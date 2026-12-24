@@ -50,23 +50,29 @@ async function defaultSize(page: Page): Promise<string> {
  * 항목은 계약과 대조한 목록 응답 예시(`src/test/apiExamples.ts`)에서 화면에 필요한 값만 바꿔 만든다.
  */
 async function fakeWorkspaceList(page: Page, size: string): Promise<void> {
-  const createdAt = new Date().toISOString();
-  const item = (name: string, status: string, reason: string | null) => ({
+  const now = Date.now();
+  const item = (
+    name: string,
+    status: string,
+    reason: string | null,
+    minutesAgo: number,
+  ) => ({
     ...workspaceResponseExample(),
     name,
     size,
     status,
     reason,
     url: null,
-    created_at: createdAt,
+    created_at: new Date(now - minutesAgo * 60_000).toISOString(),
   });
   await page.route('**/api/v1/workspaces', async (route) => {
     if (route.request().method() !== 'GET') return route.fallback();
     await route.fulfill({
       json: {
         items: [
-          item(FAILED_NAME, 'failed', FAILURE_REASON),
-          item(RUNNING_NAME, 'running', null),
+          // 서버 순서(최신순)에서 실패가 뒤에 오게 해 상태 정렬이 순서를 바꾸는지 본다(040).
+          item(RUNNING_NAME, 'running', null, 1),
+          item(FAILED_NAME, 'failed', FAILURE_REASON, 2),
         ],
       },
     });
@@ -83,7 +89,8 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
     await page.setViewportSize(viewport);
 
     await test.step(`${viewport.width}px 목록`, async () => {
-      await page.goto('/');
+      // 검색 조건을 걸어 조건 줄의 "N개 중 M개"·"조건 지우기"까지 넘침 검사에 넣는다(040).
+      await page.goto('/?q=w');
       // 화면이 제대로 그려졌는지 먼저 본다(응답 모양이 틀려 에러 화면이면 잴 것이 없어 거짓으로 통과한다).
       const region = page.getByRole('region', { name: TABLE_REGION });
       await expect(region.locator('tbody tr')).toHaveCount(2);
@@ -101,6 +108,18 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
         ),
       ];
       expect.soft(problems, `${viewport.width}px 목록`).toEqual([]);
+    });
+
+    await test.step(`${viewport.width}px 목록 상태 정렬`, async () => {
+      const region = page.getByRole('region', { name: TABLE_REGION });
+      const firstRow = region.locator('tbody tr').first();
+      await expect(firstRow.getByRole('rowheader')).toHaveText(RUNNING_NAME);
+      await region.getByRole('button', { name: '상태' }).click();
+      await expect(firstRow.getByRole('rowheader')).toHaveText(FAILED_NAME);
+      await expect(
+        region.getByRole('columnheader', { name: '상태' }),
+      ).toHaveAttribute('aria-sort', 'ascending');
+      await expect(page).toHaveURL(/sort=status/);
     });
 
     await test.step(`${viewport.width}px 목록 실패 사유 풍선`, async () => {

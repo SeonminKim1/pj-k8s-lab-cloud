@@ -21,6 +21,8 @@ import {
   isDefaultFilter,
   priceCellOf,
   rowActions,
+  sizeFilterOptions,
+  sortWorkspaces,
 } from '../lib/workspaceTable';
 import {
   availableActions,
@@ -48,11 +50,13 @@ export type DeleteDialogTarget = {
 export type WorkspaceTableHandle = {
   list: WorkspaceListHandle;
   filter: WorkspaceFilterHandle;
-  /** 조건에 맞는 행(서버 순서). */
+  /** 조건에 맞는 행(정렬 순서). */
   rows: readonly WorkspaceTableRow[];
   /** 전체 항목 수. */
   total: number;
-  /** 조건이 기본값이 아니면 true("N개 중 M개"를 보인다). */
+  /** 크기 필터의 "모든 크기" 뒤 선택지(040 SPEC "선택지 순서"). */
+  sizeOptions: readonly string[];
+  /** 조건이 기본값이 아니면 true("N개 중 M개"·"조건 지우기"를 보인다). */
   filtered: boolean;
   titleRef: RefObject<HTMLHeadingElement | null>;
   searchInputRef: RefObject<HTMLInputElement | null>;
@@ -93,11 +97,29 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
   }, []);
 
   const list = useWorkspaceList({ onActionStarted });
-  const filter = useWorkspaceFilter();
   const prices = useWorkspacePricesContext();
   const quota = useQuotaContext().state;
   const sizes = useWorkspaceSizesContext();
-  const { items, busy } = list.state;
+  const { items, busy, load } = list.state;
+  // URL `size` 판정 기준: 크기 목록과 목록 항목을 모두 받았을 때만(040 SPEC "크기 값 검증").
+  const validSizes = useMemo(
+    () =>
+      sizes === null || load !== 'ready'
+        ? null
+        : new Set([...sizes.keys(), ...items.map((ws) => ws.size)]),
+    [sizes, load, items],
+  );
+  const filter = useWorkspaceFilter({ validSizes });
+  const selectedSize = filter.filter.size;
+  const sizeOptions = useMemo(
+    () =>
+      sizeFilterOptions({
+        apiSizes: sizes === null ? null : [...sizes.keys()],
+        itemSizes: items.map((ws) => ws.size),
+        selected: selectedSize,
+      }),
+    [sizes, items, selectedSize],
+  );
 
   // 사이드바와 같은 함수로 센다(레이아웃 요약은 Context가 없어 한 번 더 부른다, 039 PLAN).
   const guide = useMemo(
@@ -132,7 +154,11 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
 
   const rows = useMemo<WorkspaceTableRow[]>(
     () =>
-      filterWorkspaces(items, filter.filter).map((ws) => ({
+      sortWorkspaces({
+        items: filterWorkspaces(items, filter.filter),
+        sort: filter.sort,
+        prices,
+      }).map((ws) => ({
         name: ws.name,
         size: ws.size,
         status: toDisplayStatus(ws),
@@ -141,7 +167,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
         price: priceCellOf({ ws, prices }),
         actions: rowActions(ws, busy.includes(ws.name)),
       })),
-    [items, busy, filter.filter, prices],
+    [items, busy, filter.filter, filter.sort, prices],
   );
 
   const registerName = useCallback(
@@ -259,6 +285,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     list,
     filter,
     rows,
+    sizeOptions,
     total: items.length,
     filtered: !isDefaultFilter(filter.filter),
     titleRef,

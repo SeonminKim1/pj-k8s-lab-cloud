@@ -58,6 +58,8 @@ const GAP = 4;
  * - Esc는 닫고 버튼으로 초점. Tab·바깥 누르기는 닫기만 한다
  * - 항목을 고르면 닫고 버튼으로 초점을 준 뒤 `onSelect`를 부른다(그 안에서 초점을 다시 옮겨도 된다)
  * - 열린 동안 항목 구성이 바뀌면(폴링으로 항목이 사라짐) 닫는다. 켜짐만 바뀌면 그대로 둔다
+ * - 열린 동안 버튼 자리가 1px 이상 바뀌면 닫는다(040 SPEC "`⋯` 메뉴"). 행은 `memo`라 위 행이 사라지거나 정렬로 옮겨져도
+ *   다시 그려지지 않을 수 있어 매 프레임 잰다. 원인(정렬, 열 폭, 위쪽 알림)과 상관없이 닫는다
  */
 export function ActionMenu({
   label,
@@ -94,6 +96,19 @@ export function ActionMenu({
     if (focusButton) ownButtonRef.current?.focus({ preventScroll: true });
   }, []);
 
+  // 저절로 닫을 때(항목 구성·버튼 자리가 바뀜) 초점을 버튼으로 옮길지: 메뉴 안에 있었거나 본문으로 빠졌으면.
+  const closeKeepingFocus = useCallback(() => {
+    const active = document.activeElement;
+    const focusLost =
+      active === null ||
+      active === document.body ||
+      menuRef.current?.contains(active) === true;
+    close(focusLost);
+  }, [close]);
+
+  // 열 때 잰 버튼 자리(화면 기준). 위치를 정하는 layout effect가 채운다.
+  const anchorRef = useRef<{ top: number; left: number } | null>(null);
+
   const focusItem = (index: number): void => {
     itemRefs.current[index]?.focus({ preventScroll: true });
   };
@@ -120,6 +135,7 @@ export function ActionMenu({
     const menu = menuRef.current;
     if (button === null || menu === null) return;
     const rect = button.getBoundingClientRect();
+    anchorRef.current = { top: rect.top, left: rect.left };
     const menuHeight = menu.getBoundingClientRect().height;
     // 오른쪽 끝을 버튼에 맞춘다. 메뉴 버튼은 표의 마지막(오른쪽) 열이나 상단바 오른쪽 끝(계정)에 있어 왼쪽으로
     // 넘치지 않는다는 전제다.
@@ -136,13 +152,32 @@ export function ActionMenu({
   // 열린 동안 항목 구성이 바뀌면 닫는다. 초점이 메뉴 안에 있었거나 사라진 항목과 함께 빠졌으면 버튼으로.
   useEffect(() => {
     if (!open || itemKeys === openedKeysRef.current) return;
-    const active = document.activeElement;
-    const focusLost =
-      active === null ||
-      active === document.body ||
-      menuRef.current?.contains(active) === true;
-    close(focusLost);
-  }, [open, itemKeys, close]);
+    closeKeepingFocus();
+  }, [open, itemKeys, closeKeepingFocus]);
+
+  // 열린 동안 매 프레임 버튼 자리를 열 때 자리와 비교해 바뀌면 닫는다. `open`에만 기대므로 위치를 정한 뒤
+  // 다시 그려져도(`setPosition`) 기준을 다시 재거나 루프를 다시 시작하지 않는다.
+  useEffect(() => {
+    if (!open) return;
+    let frame = 0;
+    const check = (): void => {
+      const anchor = anchorRef.current;
+      const button = ownButtonRef.current;
+      if (anchor !== null && button !== null) {
+        const rect = button.getBoundingClientRect();
+        if (
+          Math.abs(rect.top - anchor.top) >= 1 ||
+          Math.abs(rect.left - anchor.left) >= 1
+        ) {
+          closeKeepingFocus();
+          return;
+        }
+      }
+      frame = requestAnimationFrame(check);
+    };
+    frame = requestAnimationFrame(check);
+    return () => cancelAnimationFrame(frame);
+  }, [open, closeKeepingFocus]);
 
   // 열린 동안 바깥 누르기·스크롤·창 크기 변경에 닫는다.
   useEffect(() => {

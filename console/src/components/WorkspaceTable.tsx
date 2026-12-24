@@ -7,7 +7,12 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
-import type { TableStatusHint, WorkspaceTableRow } from '../types/workspace';
+import type {
+  TableStatusHint,
+  WorkspaceSort,
+  WorkspaceSortColumn,
+  WorkspaceTableRow,
+} from '../types/workspace';
 import { InfoTip } from './InfoTip';
 import { PriceText } from './PriceText';
 import { SizeTag } from './SizeTag';
@@ -36,6 +41,10 @@ function hintView(
 
 export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
+  /** 지금 정렬(행은 이미 이 순서다). 머리 화살표·`aria-sort`만 그린다. */
+  sort: WorkspaceSort;
+  /** 정렬할 수 있는 열 머리를 누름(040 SPEC "누르기"). */
+  onSortChange: (column: WorkspaceSortColumn) => void;
   onOpen: (name: string) => void;
   onStart: (name: string) => void;
   onStop: (name: string) => void;
@@ -49,7 +58,10 @@ export type WorkspaceTableProps = {
   registerMenu: (name: string, element: HTMLButtonElement | null) => void;
 };
 
-type WorkspaceTableRowViewProps = Omit<WorkspaceTableProps, 'rows'> & {
+type WorkspaceTableRowViewProps = Omit<
+  WorkspaceTableProps,
+  'rows' | 'sort' | 'onSortChange'
+> & {
   row: WorkspaceTableRow;
 };
 
@@ -144,12 +156,72 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
   );
 });
 
+/** 화살표 모양: 오름 ↑, 내림 ↓, 정렬되지 않음 ↕. */
+const SORT_ARROW_PATHS = {
+  asc: 'M6 10V2M3 5l3-3 3 3',
+  desc: 'M6 2v8M3 7l3 3 3-3',
+  none: 'M3 4.5l3-3 3 3M3 7.5l3 3 3-3',
+} as const;
+
+type SortHeaderProps = {
+  column: WorkspaceSortColumn;
+  label: string;
+  sort: WorkspaceSort;
+  onSortChange: (column: WorkspaceSortColumn) => void;
+  className?: string;
+};
+
+/**
+ * 정렬할 수 있는 열 머리(040 SPEC "표 머리"). 버튼은 글자와 화살표만 감싸고, 정렬된 열의 `th`에만 `aria-sort`를 둔다.
+ * 화살표는 장식이라 읽지 않는다(방향은 `aria-sort`로 알린다).
+ */
+function SortHeader({
+  column,
+  label,
+  sort,
+  onSortChange,
+  className,
+}: SortHeaderProps): ReactElement {
+  const direction = sort.column === column ? sort.direction : null;
+  return (
+    <th
+      scope="col"
+      className={className}
+      aria-sort={
+        direction === null
+          ? undefined
+          : direction === 'asc'
+            ? 'ascending'
+            : 'descending'
+      }
+    >
+      <button
+        type="button"
+        className={styles.sortButton}
+        onClick={() => onSortChange(column)}
+      >
+        {label}
+        <svg
+          className={direction === null ? styles.sortIdle : styles.sortActive}
+          viewBox="0 0 12 12"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d={SORT_ARROW_PATHS[direction ?? 'none']} />
+        </svg>
+      </button>
+    </th>
+  );
+}
+
 /**
  * workspace 표(SPEC "표시 데이터", "동작 배치"). 표시 전용이고 누르면 콜백으로 올린다.
  * 좁은 화면에서는 표 영역만 가로로 스크롤하고 이름 열은 왼쪽에 고정한다.
  */
 export function WorkspaceTable({
   rows,
+  sort,
+  onSortChange,
   onOpen,
   onStart,
   onStop,
@@ -169,13 +241,32 @@ export function WorkspaceTable({
         <caption className={table.caption}>workspace 목록</caption>
         <thead>
           <tr>
-            <th scope="col" className={table.sticky}>
-              이름
-            </th>
-            <th scope="col">상태</th>
+            <SortHeader
+              column="name"
+              label="이름"
+              sort={sort}
+              onSortChange={onSortChange}
+              className={table.sticky}
+            />
+            <SortHeader
+              column="status"
+              label="상태"
+              sort={sort}
+              onSortChange={onSortChange}
+            />
             <th scope="col">크기</th>
-            <th scope="col">요금</th>
-            <th scope="col">만든 시각</th>
+            <SortHeader
+              column="price"
+              label="요금"
+              sort={sort}
+              onSortChange={onSortChange}
+            />
+            <SortHeader
+              column="created"
+              label="만든 시각"
+              sort={sort}
+              onSortChange={onSortChange}
+            />
             <th scope="col">동작</th>
           </tr>
         </thead>
