@@ -5,6 +5,7 @@ from kubernetes.client import CustomObjectsApi
 from kubernetes.client.exceptions import ApiException
 
 from src.models.workspace_models import (
+    IDLE_STOPPED_GENERATION_ANNOTATION,
     WorkspaceDesiredState,
     WorkspacePhase,
     WorkspaceReason,
@@ -275,3 +276,58 @@ async def test_patch_status_missing_and_errors(
     ) is False
     with pytest.raises(ApiException):
         await repository.patch_status(namespace="user-u1", name="nb", status=status)
+
+
+# 유휴 자동 중지: 다시 읽은 resourceVersion을 조건으로 desiredState와 annotation을 한 merge patch로 쓴다.
+async def test_stop_idle(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result("patch_namespaced_custom_object", _obj())
+
+    stopped = await repository.stop_idle(
+        namespace="user-alice", name="nb", resource_version="42", idle_generation=3
+    )
+
+    assert stopped is True
+    method, kwargs = api.calls[0]
+    assert method == "patch_namespaced_custom_object"
+    assert kwargs["namespace"] == "user-alice"
+    assert kwargs["name"] == "nb"
+    assert kwargs["_request_timeout"] == _TIMEOUT
+    assert kwargs["_content_type"] == "application/merge-patch+json"
+    assert kwargs["body"] == {
+        "metadata": {
+            "resourceVersion": "42",
+            "annotations": {IDLE_STOPPED_GENERATION_ANNOTATION: "3"},
+        },
+        "spec": {"desiredState": "Stopped"},
+    }
+
+
+# 그 사이 바뀌었으면(409) 또는 없으면(404) False. 그 밖의 실패는 올린다.
+async def test_stop_idle_conflict_and_errors(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    api.set_result(
+        "patch_namespaced_custom_object",
+        api_error(409),
+        api_error(404),
+        api_error(422),
+    )
+    args = {"namespace": "user-alice", "name": "nb", "resource_version": "42"}
+
+    assert await repository.stop_idle(**args, idle_generation=3) is False
+    assert await repository.stop_idle(**args, idle_generation=3) is False
+    with pytest.raises(ApiException):
+        await repository.stop_idle(**args, idle_generation=3)
+
+
+# resourceVersion이 비어 있으면 조건 없는 patch가 되므로 보내지 않는다(유저 요청을 덮어쓸 수 있다).
+async def test_stop_idle_requires_resource_version(
+    api: FakeCustomObjectsApi, repository: WorkspaceRepository
+) -> None:
+    with pytest.raises(ValueError, match="resourceVersion"):
+        await repository.stop_idle(
+            namespace="user-alice", name="nb", resource_version="", idle_generation=3
+        )
+    assert api.calls == []

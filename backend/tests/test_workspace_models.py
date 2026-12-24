@@ -6,6 +6,7 @@ from pydantic import ValidationError
 
 from src.models.workspace_models import (
     CRD_API_VERSION,
+    IDLE_STOPPED_GENERATION_ANNOTATION,
     SIZE_PRESETS,
     Workspace,
     WorkspaceDesiredState,
@@ -27,8 +28,8 @@ def _k8s_object(**metadata_overrides: Any) -> dict[str, Any]:
         "uid": "3f1c2d4e-0000-4000-8000-000000000001",
         "generation": 2,
         "creationTimestamp": "2026-12-17T01:02:03Z",
-        "resourceVersion": "12345",  # 모델에 없는 필드는 무시한다
-        "managedFields": [],
+        "resourceVersion": "12345",
+        "managedFields": [],  # 모델에 없는 필드는 무시한다
     }
     metadata.update(metadata_overrides)
     return {
@@ -54,6 +55,8 @@ def test_from_k8s() -> None:
     assert workspace.namespace == "user-alice"
     assert workspace.uid == "3f1c2d4e-0000-4000-8000-000000000001"
     assert workspace.generation == 2
+    assert workspace.resource_version == "12345"
+    assert workspace.idle_stopped_generation is None
     assert workspace.created_at == datetime(2026, 12, 17, 1, 2, 3, tzinfo=UTC)
     assert workspace.deleting is False
     assert workspace.deletion_timestamp is None
@@ -176,3 +179,53 @@ def test_workspace_reasons() -> None:
         "invalid_manifest",
         "tenant_not_found",
     ]
+
+
+# resourceVersion이 없는 객체(테스트·가짜가 만든 것)도 읽는다. 조건부 patch에는 쓸 수 없는 빈 값이다.
+def test_from_k8s_without_resource_version() -> None:
+    obj = _k8s_object()
+    del obj["metadata"]["resourceVersion"]
+    assert Workspace.from_k8s(obj).resource_version == ""
+
+
+# 유휴 자동 중지 annotation은 ASCII 숫자만 정수로 읽고, 그 밖은 None이다(손으로 고친 값을 믿지 않는다).
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("3", 3),
+        ("10", 10),
+        ("abc", None),
+        ("", None),
+        (" 3", None),
+        ("-1", None),
+        ("٣", None),
+    ],
+)
+def test_idle_stopped_generation(value: str, expected: int | None) -> None:
+    obj = _k8s_object(
+        annotations={IDLE_STOPPED_GENERATION_ANNOTATION: value, "other": "x"}
+    )
+    assert Workspace.from_k8s(obj).idle_stopped_generation == expected
+
+
+# 유휴 자동 중지: desiredState가 Stopped이고 annotation이 지금 generation과 같을 때만이다(SPEC "중지 사유와 metering").
+@pytest.mark.parametrize(
+    ("desired_state", "annotation", "expected"),
+    [
+        ("Stopped", "2", True),
+        # 유저가 다시 시작·중지해 generation이 올랐다(옛 annotation).
+        ("Stopped", "1", False),
+        ("Running", "2", False),
+        ("Stopped", None, False),
+    ],
+)
+def test_idle_stopped(
+    desired_state: str, annotation: str | None, expected: bool
+) -> None:
+    obj = _k8s_object(
+        annotations={}
+        if annotation is None
+        else {IDLE_STOPPED_GENERATION_ANNOTATION: annotation}
+    )
+    obj["spec"]["desiredState"] = desired_state
+    assert Workspace.from_k8s(obj).idle_stopped is expected

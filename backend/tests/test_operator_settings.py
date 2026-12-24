@@ -18,6 +18,8 @@ _ENV_NAMES = [
     "WORKSPACE_URL_PORT",
     "OPERATOR_USAGE_SWEEP_INTERVAL_S",
     "OPERATOR_BILLING_INTERVAL_S",
+    "OPERATOR_IDLE_TIMEOUT_S",
+    "OPERATOR_NOTEBOOK_ENDPOINT",
 ]
 
 
@@ -46,6 +48,8 @@ def test_defaults() -> None:
         workspace_url_port=8080,
         usage_sweep_interval_s=300.0,
         billing_interval_s=300.0,
+        idle_timeout_s=1800.0,
+        notebook_endpoint=None,
     )
 
 
@@ -66,6 +70,8 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("WORKSPACE_URL_PORT", "443")
     monkeypatch.setenv("OPERATOR_USAGE_SWEEP_INTERVAL_S", "4")
     monkeypatch.setenv("OPERATOR_BILLING_INTERVAL_S", "30")
+    monkeypatch.setenv("OPERATOR_IDLE_TIMEOUT_S", "20")
+    monkeypatch.setenv("OPERATOR_NOTEBOOK_ENDPOINT", "http://127.0.0.1:8080")
     settings = load_operator_settings()
     assert settings.quota_cpu == "1500m"
     assert settings.quota_memory == "3G"
@@ -82,6 +88,8 @@ def test_env_overrides(monkeypatch: pytest.MonkeyPatch) -> None:
     assert settings.workspace_url_port == 443
     assert settings.usage_sweep_interval_s == 4.0
     assert settings.billing_interval_s == 30.0
+    assert settings.idle_timeout_s == 20.0
+    assert settings.notebook_endpoint == "http://127.0.0.1:8080"
 
 
 # 포트를 비우면 scheme의 기본 포트(URL에 포트를 넣지 않는다)다.
@@ -159,6 +167,22 @@ def test_label_with_empty_value(monkeypatch: pytest.MonkeyPatch) -> None:
         ("OPERATOR_BILLING_INTERVAL_S", "0"),
         ("OPERATOR_BILLING_INTERVAL_S", "-5"),
         ("OPERATOR_BILLING_INTERVAL_S", "inf"),
+        ("OPERATOR_IDLE_TIMEOUT_S", "0"),
+        ("OPERATOR_IDLE_TIMEOUT_S", "nan"),
+        # 1년을 넘으면 거절한다(아주 큰 값은 반영 중 `timedelta`가 넘친다).
+        ("OPERATOR_IDLE_TIMEOUT_S", "31536001"),
+        ("OPERATOR_IDLE_TIMEOUT_S", "1e15"),
+        ("WORKSPACE_UNSCHEDULABLE_TIMEOUT_S", "1e15"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "127.0.0.1:8080"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "ftp://nb.example.com"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://nb.example.com/api"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://nb.example.com/"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://nb.example.com?x=1"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://nb.example.com#x"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://user:pw@nb.example.com"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", "http://nb.example.com:99999"),
+        ("OPERATOR_NOTEBOOK_ENDPOINT", " http://nb.example.com"),
     ],
 )
 def test_invalid_values(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
@@ -177,3 +201,25 @@ def test_usage_sweep_interval_must_cover_two_reconciles(
     monkeypatch.setenv("OPERATOR_USAGE_SWEEP_INTERVAL_S", "119.9")
     with pytest.raises(RuntimeError, match="OPERATOR_USAGE_SWEEP_INTERVAL_S"):
         load_operator_settings()
+
+
+# 노트북 주소는 scheme과 호스트(포트 선택)만 받는다. 빈 값은 클러스터 안 Service 주소다(SPEC "노트북 주소").
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [
+        ("", None),
+        ("http://127.0.0.1:8080", "http://127.0.0.1:8080"),
+        ("https://nb.example.com", "https://nb.example.com"),
+    ],
+)
+def test_notebook_endpoint(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: str | None
+) -> None:
+    monkeypatch.setenv("OPERATOR_NOTEBOOK_ENDPOINT", value)
+    assert load_operator_settings().notebook_endpoint == expected
+
+
+# 초 설정의 상한은 1년(경계값은 받는다).
+def test_seconds_upper_bound(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("OPERATOR_IDLE_TIMEOUT_S", "31536000")
+    assert load_operator_settings().idle_timeout_s == 31536000

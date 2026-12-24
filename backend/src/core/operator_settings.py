@@ -2,13 +2,14 @@
 
 값의 의미와 기본값은 `docs/009-component-operator-tenant/spec.md`, `docs/011-component-operator-workspace/spec.md`,
 `docs/013-domain-workspace-notebook/spec.md`, `docs/016-component-metering/spec.md`,
-`docs/017-component-billing-daily/spec.md`의 "설정"이 기준이다.
+`docs/017-component-billing-daily/spec.md`, `docs/034-component-idle-stop/spec.md`의 "설정"이 기준이다.
 """
 
 import math
 import os
 import re
 from dataclasses import dataclass
+from urllib.parse import urlsplit
 
 from kubernetes.utils import parse_quantity
 
@@ -31,6 +32,7 @@ DEFAULT_RETRY_S = "2"
 DEFAULT_UNSCHEDULABLE_TIMEOUT_S = "300"
 DEFAULT_USAGE_SWEEP_INTERVAL_S = "300"
 DEFAULT_BILLING_INTERVAL_S = "300"
+DEFAULT_IDLE_TIMEOUT_S = "1800"
 # 훑기 주기는 반영 주기의 이 배수 이상이어야 한다. 반영 중인 workspace의 구간은 마지막 확인 시각이
 # 반영 주기마다 오르므로, 훑기의 "오래됨" 기준(= 훑기 주기)이 이보다 길면 반영 중인 구간을 닫지 않는다.
 USAGE_SWEEP_MIN_RECONCILE_MULTIPLE = 2
@@ -75,6 +77,11 @@ class OperatorSettings:
     usage_sweep_interval_s: float = float(DEFAULT_USAGE_SWEEP_INTERVAL_S)
     # 일 집계 주기(component-billing-daily). 집계는 잠금으로 하나만 돌아 하한은 양수뿐이다.
     billing_interval_s: float = float(DEFAULT_BILLING_INTERVAL_S)
+    # 유휴 자동 중지(component-idle-stop): 활동 없이 이만큼 지나면 멈춘다. 모든 유저에게 같다.
+    idle_timeout_s: float = float(DEFAULT_IDLE_TIMEOUT_S)
+    # 노트북에 붙는 주소. None이면 클러스터 안 Service 주소, 값이 있으면 그 주소에 Host 헤더를 붙인다
+    # (클러스터 밖 operator, 클러스터 테스트).
+    notebook_endpoint: str | None = None
 
 
 def _quantity(name: str, default: str) -> str:
@@ -97,16 +104,22 @@ def _positive_int(name: str, default: str) -> int:
     return int(raw)
 
 
+# 초 설정의 상한(1년). 더 큰 값은 쓸 일이 없고, 아주 큰 값은 `timedelta`·시각 계산이 반영 중에 넘친다
+# (시작 때 막지 않으면 에러 로그만 남고 기능이 조용히 멈춘다).
+MAX_SECONDS = 365 * 24 * 3600
+
+
 def _positive_seconds(name: str, default: str) -> float:
-    """0보다 큰 유한한 숫자(초)."""
+    """0보다 크고 1년 이하인 유한한 숫자(초)."""
     raw = os.getenv(name, default)
+    message = f"{name}는 0보다 크고 {MAX_SECONDS} 이하인 숫자(초)여야 합니다."
     try:
         value = float(raw)
     except ValueError:
-        raise RuntimeError(f"{name}는 0보다 큰 숫자(초)여야 합니다.") from None
+        raise RuntimeError(message) from None
     # float()는 "nan"·"inf"도 받으므로 유한한 양수만 허용한다.
-    if not math.isfinite(value) or value <= 0:
-        raise RuntimeError(f"{name}는 0보다 큰 숫자(초)여야 합니다.")
+    if not math.isfinite(value) or value <= 0 or value > MAX_SECONDS:
+        raise RuntimeError(message)
     return value
 
 
@@ -155,6 +168,33 @@ def _optional_port(name: str, default: str) -> int | None:
     return int(raw)
 
 
+def _optional_endpoint(name: str) -> str | None:
+    """빈 값(None)이거나 `http(s)://호스트[:포트]`. 경로·쿼리·조각·사용자 정보는 받지 않는다."""
+    raw = os.getenv(name, "")
+    if raw == "":
+        return None
+    error = RuntimeError(
+        f"{name}는 빈 값이거나 http(s)://호스트[:포트] 형식이어야 합니다(경로 없이)."
+    )
+    try:
+        parts = urlsplit(raw)
+        port = parts.port  # 범위를 벗어나면 ValueError
+    except ValueError:
+        raise error from None
+    if (
+        parts.scheme not in _URL_SCHEMES
+        or not parts.hostname
+        or parts.path
+        or parts.query
+        or parts.fragment
+        or parts.username is not None
+        or raw != raw.strip()
+        or (port is not None and port == 0)
+    ):
+        raise error
+    return raw
+
+
 def load_operator_settings() -> OperatorSettings:
     """환경 변수를 읽어 설정을 만든다. 하나라도 틀리면 RuntimeError."""
     reconcile_interval_s = _positive_seconds(
@@ -199,4 +239,8 @@ def load_operator_settings() -> OperatorSettings:
         billing_interval_s=_positive_seconds(
             "OPERATOR_BILLING_INTERVAL_S", DEFAULT_BILLING_INTERVAL_S
         ),
+        idle_timeout_s=_positive_seconds(
+            "OPERATOR_IDLE_TIMEOUT_S", DEFAULT_IDLE_TIMEOUT_S
+        ),
+        notebook_endpoint=_optional_endpoint("OPERATOR_NOTEBOOK_ENDPOINT"),
     )

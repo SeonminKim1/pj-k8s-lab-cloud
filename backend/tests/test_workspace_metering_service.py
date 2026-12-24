@@ -9,6 +9,7 @@ from src.core.operator_settings import OperatorSettings
 from src.models.usage_segment_models import UsageEndReason
 from src.models.workspace_models import (
     Workspace,
+    WorkspaceDesiredState,
     WorkspacePhase,
     WorkspaceSize,
     WorkspaceSpec,
@@ -370,6 +371,80 @@ async def test_leaving_running_closes(
 
     [segment] = segments.segments
     assert (segment.end_reason, segment.ended_at) == (reason, ended)
+
+
+def _stopped(workspace: Workspace, *, idle_generation: int | None) -> Workspace:
+    """중지된 CR. 유휴 자동 중지 annotation 값(그 patch로 오른 generation)을 정한다."""
+    spec = workspace.spec.model_copy(
+        update={"desired_state": WorkspaceDesiredState.STOPPED}
+    )
+    return workspace.model_copy(
+        update={
+            "spec": spec,
+            "generation": 3,
+            "idle_stopped_generation": idle_generation,
+        }
+    )
+
+
+# 유휴 자동 중지(annotation = 지금 generation)로 Stopped가 되면 `idle`로 닫는다. 끝 시각 규칙은 같다.
+# annotation이 어긋나면(그 뒤 유저가 시작·중지함) 또는 없으면 유저 중지 `stopped`다.
+@pytest.mark.parametrize(
+    ("idle_generation", "reason"),
+    [
+        (3, UsageEndReason.IDLE),
+        (2, UsageEndReason.STOPPED),
+        (None, UsageEndReason.STOPPED),
+    ],
+)
+async def test_stopped_reason_idle(
+    service: WorkspaceMeteringService,
+    segments: FakeUsageSegmentRepository,
+    workspace: Workspace,
+    idle_generation: int | None,
+    reason: UsageEndReason,
+) -> None:
+    segments.put(
+        workspace_uid=workspace.uid, started_at=_T0, last_seen_at=_T0 + 5 * _MINUTE
+    )
+    stopped = _stopped(workspace, idle_generation=idle_generation)
+    await _record(service, stopped, phase=WorkspacePhase.STOPPED)
+
+    [segment] = segments.segments
+    assert (segment.end_reason, segment.ended_at) == (reason, _NOW)
+
+
+# 앞 반영의 닫기가 실패해 이전 phase가 이미 Stopped여도 사유는 `idle`이다(끝은 모름 → 마지막 확인).
+async def test_stopped_reason_idle_when_already_stopped(
+    service: WorkspaceMeteringService,
+    segments: FakeUsageSegmentRepository,
+    workspace: Workspace,
+) -> None:
+    segments.put(
+        workspace_uid=workspace.uid, started_at=_T0, last_seen_at=_T0 + 5 * _MINUTE
+    )
+    stopped = _stopped(workspace, idle_generation=3)
+    await _record(
+        service, stopped, phase=WorkspacePhase.STOPPED, previous=WorkspacePhase.STOPPED
+    )
+
+    [segment] = segments.segments
+    assert (segment.end_reason, segment.ended_at) == (
+        UsageEndReason.IDLE,
+        _T0 + 5 * _MINUTE,
+    )
+
+
+# 유휴 자동 중지 뒤라도 이번 phase가 Failed면 사유는 `failed`다(사유를 바꾸는 것은 Stopped뿐).
+async def test_idle_stopped_but_failed(
+    service: WorkspaceMeteringService,
+    segments: FakeUsageSegmentRepository,
+    workspace: Workspace,
+) -> None:
+    segments.put(workspace_uid=workspace.uid, started_at=_T0)
+    stopped = _stopped(workspace, idle_generation=3)
+    await _record(service, stopped, phase=WorkspacePhase.FAILED, tenant_found=False)
+    assert segments.segments[0].end_reason is UsageEndReason.FAILED
 
 
 # tenant_not_found(Pod를 관찰하지 않음)로 Failed가 되면 지금으로 닫는다.

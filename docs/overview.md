@@ -27,7 +27,7 @@
 | 배포 플랫폼 | 엘리스 클라우드 C-4(4코어, 8GB) VM 한 대 + k3s | VM 위 k3s만. 클라우드 회사 API는 쓰지 않는다 | 배포 절차(`docs/deploy.md`): VM, 방화벽, 공인 IP(접속 URL), 디스크, Quota 값 |
 | 실습 환경(타입) | JupyterLab(`notebook`) | 계속 떠 있는 웹 환경 하나. Pod 하나(replicas 0/1), Ready가 되면 쓸 수 있음, 작업 파일은 PVC | CRD의 `spec.type` enum, 타입 → 매니페스트 렌더러 등록(이미지·포트·readiness 경로·작업 디렉터리), 접속 인증 방식(Jupyter는 토큰 등) |
 
-- **Jupyter에 묶인 곳**: 노트북 토큰·접속 URL(`domain-workspace-notebook`), 유휴 판정에 쓰는 JupyterLab `/api/status`(Tier 2). 타입을 늘리면 타입별로 인증과 활동 측정 방법을 정한다.
+- **Jupyter에 묶인 곳**: 노트북 토큰·접속 URL(`domain-workspace-notebook`), 유휴 판정에 쓰는 JupyterLab `/api/status`·`/api/kernels`(`component-idle-stop`). 타입을 늘리면 타입별로 인증과 활동 측정 방법을 정한다.
 - **reconcile 흐름·상태·과금은 타입을 모른다.** 렌더러가 만든 매니페스트를 apply하고 Ready를 본다. operator에 타입 전용 분기를 넣지 않는다.
 - **맞지 않는 워크로드**: 한 번 돌고 끝나는 배치 작업(상태에 `Completed`가 없다), 여러 Pod가 함께 도는 환경. 필요하면 상태 모델부터 다시 정한다.
 
@@ -84,7 +84,8 @@
 ### Tier 2 — 확장
 | 기능 | 목적 |
 |---|---|
-| 유휴 자동 중지: operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인, N분 무활동이면 `desiredState=Stopped` | 비용 절감 |
+| 유휴 자동 중지: operator가 반영할 때 JupyterLab `/api/status`의 마지막 활동 시각과 busy 커널을 확인해 30분 무활동이면 `desiredState=Stopped`(구간은 `idle`, 구현) | 비용 절감 |
+| 유휴 중지 표시: API 응답과 콘솔에 "유휴로 자동 중지됨" | 멈춘 이유를 유저가 알게 |
 | API 스레드 풀 포화 실측: 가짜 쿠버네티스 호출에 지연을 넣고 동시 생성 요청 | 설계 기록 11.1의 대가 확인 |
 
 Tier 2 재검토(2026-12-24)에서 로그인 시도 제한·GPU 모사·operator 지표·부하 측정을 Tier 3으로 옮겼다(`docs/roadmap.md` "나중에").

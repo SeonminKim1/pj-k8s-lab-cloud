@@ -40,7 +40,8 @@ rules:
     verbs: [bind]
     resourceNames: [k8slab-api-secret-reader, k8slab-operator-secret-manager]
   # --- Workspace ---
-  # kopf watch, annotations(진행 상태)·finalizer
+  # kopf watch, annotations(진행 상태)·finalizer, 유휴 자동 중지(spec.desiredState·annotation 조건부 patch,
+  # docs/034-component-idle-stop/spec.md. 새 권한 없음)
   - apiGroups: [k8slab.io]
     resources: [workspaces]
     verbs: [get, list, watch, patch]

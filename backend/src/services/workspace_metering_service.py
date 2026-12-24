@@ -115,6 +115,10 @@ class WorkspaceMeteringService:
         reason = _CLOSE_REASONS.get(phase)
         if segment is None or reason is None:
             return
+        # 유휴 자동 중지(annotation = 지금 generation)면 사유만 바꾼다. 끝 시각 규칙은 유저 중지와 같다
+        # (`docs/034-component-idle-stop/spec.md` "중지 사유와 metering").
+        if phase is WorkspacePhase.STOPPED and workspace.idle_stopped:
+            reason = UsageEndReason.IDLE
         ended_at = end_time(
             previous_phase=previous_phase,
             phase=phase,

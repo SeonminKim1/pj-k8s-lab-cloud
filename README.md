@@ -34,7 +34,7 @@
 | **선언형 제어** | API는 CR(`Tenant`, `Workspace`)에 원하는 상태만 쓰고 바로 응답합니다.<br>operator가 하위 리소스를 맞추므로, 이벤트를 놓치거나 재시작해도 결국 일치합니다 |
 | **멀티테넌트 격리** | 가입하면 유저 전용 네임스페이스에 Quota · LimitRange · NetworkPolicy · RoleBinding이 생깁니다.<br>API에는 Pod를 직접 만들 권한이 없습니다 |
 | **과금** | Pod가 Ready인 구간만 초 단위로 기록하고, UTC 일 단위로 멱등 집계합니다.<br>금액은 정수(`단가 × 밀리초`)로 저장해 float 오차가 없습니다 |
-| **workspace** | 만들기 · 열기 · 중지 · 시작 · 삭제. 크기 프리셋 3종, 중지하면 replicas 0(디스크 유지).<br>유저당 10개 제한은 ResourceQuota가 원자적으로 지킵니다 |
+| **workspace** | 만들기 · 열기 · 중지 · 시작 · 삭제. 크기 프리셋 3종, 중지하면 replicas 0(디스크 유지).<br>30분 동안 쓰지 않으면 operator가 자동으로 멈춥니다(실행 중인 셀은 쓰는 중으로 봅니다).<br>유저당 10개 제한은 ResourceQuota가 원자적으로 지킵니다 |
 | **노트북 접속** | workspace별 URL과 토큰.<br>토큰은 Secret에만 두고, 상세 API로 소유자에게만 보입니다 |
 | **콘솔** | 가입 · 로그인, workspace 표(검색 · 상태 필터 · 시간당 요금) · 상세 · 만들기,<br>월 사용량 차트, 쿼터(사이드바 · 사용량 카드) |
 
@@ -60,7 +60,7 @@ stateDiagram-v2
     direction LR
     [*] --> Pending: 생성
     Pending --> Running: Pod Ready (과금 시작)
-    Running --> Stopped: 중지
+    Running --> Stopped: 중지 · 30분 유휴
     Stopped --> Pending: 시작
     Running --> Pending: Ready 잃음
     Pending --> Failed: 한도 초과 등

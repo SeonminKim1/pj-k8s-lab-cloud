@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from typing import Any
 
 from src.core.auth_settings import AuthSettings
 from src.models.k8s_names import namespace_for
@@ -181,13 +182,18 @@ class FakeWorkspaceRepository:
         deleting: bool = False,
         created_at: datetime | None = None,
         url: str | None = None,
+        generation: int = 1,
+        resource_version: str = "1",
+        idle_stopped_generation: int | None = None,
     ) -> Workspace:
-        """테스트가 CR을 직접 넣는다(operator가 쓴 status·정리 중 상태 포함)."""
+        """테스트가 CR을 직접 넣는다(operator가 쓴 status·정리 중 상태·유휴 중지 annotation 포함)."""
         workspace = Workspace(
             name=name,
             namespace=namespace_for(owner_id),
             uid=f"uid-{owner_id}-{name}",
-            generation=1,
+            generation=generation,
+            resource_version=resource_version,
+            idle_stopped_generation=idle_stopped_generation,
             created_at=created_at or self._tick(),
             deleting=deleting,
             spec=spec,
@@ -242,6 +248,7 @@ class FakeWorkspaceRepository:
         updated = current.model_copy(
             update={
                 "generation": current.generation + 1,
+                "resource_version": _next_resource_version(current.resource_version),
                 "spec": current.spec.model_copy(
                     update={"desired_state": desired_state}
                 ),
@@ -249,6 +256,31 @@ class FakeWorkspaceRepository:
         )
         namespace.workspaces[name] = updated
         return updated
+
+    async def stop_idle(
+        self, *, namespace: str, name: str, resource_version: str, idle_generation: int
+    ) -> bool:
+        """실제 API 서버처럼 resourceVersion이 다르면 거절(False)하고, 같으면 쓰고 generation·rv를 올린다."""
+        self.calls.append("stop_idle")
+        if not resource_version:
+            # 실제 저장소처럼 조건 없는 patch를 거절한다.
+            raise ValueError("resourceVersion 없이 유휴 자동 중지를 쓰지 않는다")
+        owner_id = namespace.removeprefix("user-")
+        workspaces = self.namespaces.get(owner_id)
+        current = None if workspaces is None else workspaces.workspaces.get(name)
+        if current is None or current.resource_version != resource_version:
+            return False
+        workspaces.workspaces[name] = current.model_copy(
+            update={
+                "generation": current.generation + 1,
+                "resource_version": _next_resource_version(current.resource_version),
+                "idle_stopped_generation": idle_generation,
+                "spec": current.spec.model_copy(
+                    update={"desired_state": WorkspaceDesiredState.STOPPED}
+                ),
+            }
+        )
+        return True
 
     async def delete(self, owner_id: str, name: str) -> None:
         self.calls.append("delete")
@@ -296,6 +328,38 @@ class FakeSecretService:
         if self.error is not None:
             raise self.error
         return self.tokens.get((namespace, name, owner_uid))
+
+
+class FakeNotebookService:
+    """메모리 노트북 클라이언트(`NotebookService` 대역). HTTP 규칙은 실제 클래스의 테스트가 본다.
+
+    `responses`의 키는 경로(`/api/status`·`/api/kernels`)이고, 없으면 실패처럼 None이다.
+    `calls`에 (네임스페이스, 이름, 호스트, 토큰, 경로)를 남긴다.
+    """
+
+    def __init__(self) -> None:
+        self.responses: dict[str, Any] = {}
+        self.calls: list[tuple[str, str, str, str, str]] = []
+
+    async def get_json(
+        self, *, workspace: Workspace, host: str, token: str, path: str
+    ) -> Any | None:
+        self.calls.append((workspace.namespace, workspace.name, host, token, path))
+        return self.responses.get(path)
+
+
+class FakeIdleService:
+    """`WorkspaceIdleService` 대역. 부른 인자(workspace, host, token)를 기록하고, 정한 예외를 던진다."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[Workspace, str, str]] = []
+        self.error: BaseException | None = None
+
+    async def check(self, workspace: Workspace, *, host: str, token: str) -> bool:
+        self.calls.append((workspace, host, token))
+        if self.error is not None:
+            raise self.error
+        return False
 
 
 class FakeUsageSegmentRepository:
@@ -467,3 +531,8 @@ class FakeQuotaService:
         if self.error is not None:
             raise self.error
         return self.quotas.get((namespace, name))
+
+
+def _next_resource_version(resource_version: str) -> str:
+    """쓰기마다 오르는 resourceVersion(가짜). 숫자가 아니면 "1"부터."""
+    return str(int(resource_version) + 1) if resource_version.isdigit() else "1"

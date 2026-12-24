@@ -124,6 +124,6 @@ status를 쓴 뒤(`_record`), 결과가 `GONE`이 아닐 때 부른다.
 ## 다른 기능에 넘기는 규칙
 | 기능 | 지켜야 할 것 |
 |---|---|
-| `component-idle-stop` | 먼저 `idle`로 닫고 `desiredState`를 바꾸면, 그 사이 옛 spec으로 돌던 반영이 구간을 다시 열고 뒤의 `stopped`가 그것을 닫는다(짧은 구간이 남는다). 그래서 metering이 `Stopped`를 닫을 때 사유를 알 수 있게, `desiredState`와 같은 patch에 중지 사유를 남기는 방법(예: generation을 담은 annotation)을 idle-stop에서 정한다 |
+| `component-idle-stop` | 034에서 정함: `desiredState: Stopped`와 같은 patch에 annotation `k8slab.io/idle-stopped-generation`(그 patch로 오를 generation)을 남기고, metering은 phase `Stopped`이고 annotation = 지금 generation이면 `idle`로 닫는다(`docs/034-component-idle-stop/spec.md` "중지 사유와 metering") |
 | `component-billing-daily` | 닫힌 구간과 열린 구간(마지막 확인 시각까지 잠정)을 집계한다(017에서 바뀜). 같은 workspace의 구간은 `interrupted`로 끊겼다 다시 열릴 수 있다(겹치지 않음은 DB가 보장) |
 | 배포 | operator Deployment에 `DATABASE_URL`과 DB 접속을 허용한다(같은 DB 계정, 권한 분리는 배포에서). operator 재시작 정책이 있어야 DB 연결 실패로 끝난 operator가 다시 뜬다 |

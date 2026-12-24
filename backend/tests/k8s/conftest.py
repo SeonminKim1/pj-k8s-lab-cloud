@@ -39,6 +39,9 @@ OPERATOR_TEST_ENV = {
     "OPERATOR_RECONCILE_INTERVAL_S": "2",
     "OPERATOR_RETRY_S": "0.5",
     "DATABASE_URL": DATABASE_TEST_URL,
+    # 클러스터 밖 operator는 `*.svc` 이름을 풀 수 없어 노트북에 Traefik(k3d 8080)으로 붙는다
+    # (`docs/034-component-idle-stop/spec.md` "노트북 주소"). 모든 모듈의 operator가 Running workspace마다 묻는다.
+    "OPERATOR_NOTEBOOK_ENDPOINT": "http://127.0.0.1:8080",
 }
 KOPF_FINALIZER = "kopf.zalando.org/KopfFinalizerMarker"
 # 하위 프로세스에 넘기지 않는 operator 설정(테스트가 기본값을 기대한다).
@@ -54,6 +57,8 @@ _OPERATOR_ENV_NAMES = frozenset(
         "WORKSPACE_UNSCHEDULABLE_TIMEOUT_S",
         "OPERATOR_USAGE_SWEEP_INTERVAL_S",
         "OPERATOR_BILLING_INTERVAL_S",
+        "OPERATOR_IDLE_TIMEOUT_S",
+        "OPERATOR_NOTEBOOK_ENDPOINT",
     }
 )
 # 권한 거절 줄. 상태 코드는 괄호로 감싼 `(403)`만 본다(ApiException·`K8sRejectedError` 표기).
