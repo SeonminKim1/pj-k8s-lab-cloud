@@ -6,14 +6,15 @@
 | 구분 | 완료 | 남음 |
 |---|---|---|
 | Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포 |
-| Tier 1 기능 | 25 / 25 (100%) | 배포 작업 4개 |
+| Tier 1 기능 | 25 / 25 (100%) | 배포 작업 2개(README 배포 설명, 시연 동영상) |
 | 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail`, `api-quota`, `ui-quota` | 없음 |
-| Tier 2 | 0 / 6 | 전부 |
+| 10 검증 자동화 | 없음 | CI, `component-e2e-smoke`, `api-openapi-snapshot`, `ui-usage-layout`, `ui-auth-intro` |
+| Tier 2 | 0 / 5 | 전부 |
 
 - **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(상태 폴링, 열기·중지·시작·삭제, 표·검색·상태 필터·요금 열·`⋯` 메뉴·이름 입력 삭제 모달·토스트), 콘솔 workspace 상세(상태·사양·접속 URL·토큰 복사·이번 달 금액), 콘솔 레이아웃(사이드바 메뉴·실행 현황·계정, 상단바 이번 달 금액, 브레드크럼·페이지 머리), 크기 프리셋 목록 API(사양·단가), 쿼터 조회 API(개수·CPU·메모리 한도와 사용량, ResourceQuota를 읽음), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩), 콘솔 쿼터(사이드바 "N / 한도 Workspace"와 사용량 화면의 개수·CPU·메모리 카드).
 - **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다.
 - **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, README 배포 설명, 시연 동영상.
-- **다음**: Tier 2 유휴 자동 중지. 그 뒤 CI, 시연 동영상.
+- **다음**: 10 검증 자동화의 CI. 10의 나머지와 Tier 2 유휴 자동 중지의 순서는 CI 뒤에 정한다.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -78,13 +79,13 @@
 | [x] | `api-usage` | 자기 사용량 조회. 일별 시간·금액, 이번 달 합계 | 월 선택(`month`, UTC), workspace별 합계(첫·마지막 날짜로 구분), 금액은 문자열 `Decimal`. 합계마다 한 번만 반올림 |
 
 ### 7 console — 완료
-| ✔ | feature-name | 시작 문장 | 비고 |
-|---|---|---|---|
-| [x] | `ui-login` | 가입·로그인, 토큰 보관(`localStorage`), 401이면 원래 경로와 함께 로그인 화면, 로그인 필요 라우트 | 다음 화면은 `RequireAuth` 아래에 두고 `useAuthFailure`를 쓴다(`docs/019-ui-login/spec.md` "다른 기능에 넘기는 규칙") |
-| [x] | `ui-workspace-list` | 환경 목록(상태 배지), 열기·중지·시작·삭제. 상태 폴링, 실패 사유 표시 | 폴링 주기가 곧 apiserver 부하다(`docs/design-notes.md` 11.2). 새 화면은 `ConsoleLayoutPage` 아래에 두고, 생성 뒤 목록 갱신은 `useWorkspaceList`의 폴링에 맡긴다 |
-| [x] | `api-workspace-sizes` | `GET /api/v1/workspace-sizes`. 크기별 사양(밀리코어·바이트 정수)과 시간당 단가, 기본 크기. 값은 `SIZE_PRESETS`·`UNIT_PRICES`를 그대로 읽는다 | `ui-workspace-create`가 가격을 보고 고르게 하려고 먼저 한다(2026-12-21 결정) |
-| [x] | `ui-workspace-create` | 노트북 만들기(크기 선택) → 준비 중 → "열기" 활성화 | 목록 화면의 "만들기" 버튼으로 여는 대화상자(열 때만 마운트하는 별도 page). 크기 선택지는 `api-workspace-sizes`로 그린다. 처리 중 닫기·결과 모름은 목록을 다시 읽는다 |
-| [x] | `ui-usage` | 일별 시간·금액 차트, 이번 달 합계 | 월 선택은 URL `?month=`(UTC). 차트는 recharts로 그리고 사용량 화면만 지연 로딩(`docs/design-notes.md` 24.1). 금액은 문자열 그대로 보인다 |
+| ✔ | feature-name | 한 것 |
+|---|---|---|
+| [x] | `ui-login` | 가입·로그인, 토큰 보관, 401이면 원래 경로와 함께 로그인 화면, 로그인 필요 라우트 |
+| [x] | `ui-workspace-list` | 목록과 상태 폴링(5초·30초), 열기·중지·시작·삭제, 실패 사유 |
+| [x] | `api-workspace-sizes` | `GET /api/v1/workspace-sizes`: 크기별 사양과 시간당 단가, 기본 크기 |
+| [x] | `ui-workspace-create` | 크기·가격을 보고 고르는 만들기 대화상자 |
+| [x] | `ui-usage` | 월 단위 일별 금액 차트(지연 로딩), 합계, workspace별 합계 |
 
 ### 8 배포 (기능 아님)
 - [x] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리(로컬 k3d로 검증한 뒤 2026-12-23 VM에 설치, 인증서·HTTPS 확인). 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")
@@ -92,27 +93,38 @@
 - [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(관점별 `docs/architecture/01-overview.svg`·`02-declarative-flow.svg`)은 반영됨. 구성이 바뀌면 `/arch-diagram`으로 다시 그린다
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)
 
-### 9 콘솔 개편
-배포한 콘솔을 보니 화면마다 스타일이 다르고 화면 사이 흐름이 없었다(2026-12-23). 목업 v5로 방향을 정했다: 뼈대는 클라우드 콘솔 관례(사이드바, 표, 상세, 쿼터)를 따르고, 실습 서비스에 맞는 정보(시간당 요금, 중지 시 파일 보존, 실패 이유와 다음 동작)를 얹는다. 실시간으로 올라가는 요금 표시는 하지 않는다.
+### 9 콘솔 개편 — 완료
+배포한 콘솔의 화면마다 스타일이 다르고 화면 사이 흐름이 없어(2026-12-23), 클라우드 콘솔 관례에 시간당 요금·쿼터를 얹는 방향으로 바꿨다(`docs/ui-design.md`).
+
+| ✔ | feature-name | 한 것 |
+|---|---|---|
+| [x] | `ui-design-system` | 디자인 값(색·간격·글꼴)과 Button·Badge·입력칸, 기존 화면 교체 |
+| [x] | `ui-console-layout` | 사이드바(메뉴, 실행 현황, 계정), 상단바(이번 달 금액), 페이지 머리 |
+| [x] | `ui-workspace-table` | 목록을 표로: 검색·상태 필터, 요금 열, `⋯` 메뉴, 이름 입력 삭제 모달, 토스트 |
+| [x] | `ui-workspace-detail` | 상세 화면: 상태·사양, 접속 URL·토큰 복사, 이번 달 금액 |
+| [x] | `api-quota` | `GET /api/v1/quota`: 개수·CPU·메모리의 사용량과 한도(ResourceQuota `status`) |
+| [x] | `ui-quota` | 사이드바 "N / 한도 Workspace"와 사용량 화면의 쿼터 카드 |
+| [x] | 디자인 리뷰 (기능 아님) | `frontend-design`·`web-design-guidelines`로 전체 화면 점검. 표 첫 열 겹침 버그와 작은 다듬기 4개를 고침(PR #42) |
+
+### 10 검증 자동화
+테스트 리뷰(2026-12-24)에서 나온 빈틈을 메운다. 테스트 2,400여 개가 사람이 기억할 때만 돌고, 표 겹침 버그는 테스트를 모두 통과한 채 남아 있었다.
 
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [x] | `ui-design-system` | 디자인 값(색·간격·글꼴)과 Button·Badge·입력칸, 기존 화면을 새 디자인으로 교체 | 동작은 바꾸지 않는다. Modal·Toast·Table은 처음 쓰는 기능에서 만든다 |
-| [x] | `ui-console-layout` | 사이드바(메뉴, 실행 요약, 계정), 상단바, 브레드크럼, 페이지 머리 | |
-| [x] | `ui-workspace-table` | 목록을 표로, 검색·상태 필터, 요금 열, 행 주 버튼과 `⋯` 메뉴, 이름 입력 삭제 모달, 토스트 | |
-| [x] | `ui-workspace-detail` | workspace 상세 화면: 상태·사양, 접속 URL·토큰, 이번 달 금액 | 상세 API는 있다 |
-| [x] | `api-quota` | workspace 개수와 동시 실행 한도 조회(`GET /api/v1/quota`, ResourceQuota `status`를 읽음) | |
-| [x] | `ui-quota` | 사이드바 "N / 한도 Workspace"와 사용량 화면의 "지금 쓰는 한도" 카드(개수·CPU·메모리, 남은 양, 한도에 닿으면 주의색). 쿼터는 목록이 바뀌었거나 30초가 지난 목록 응답에서만 다시 부른다 | 넘김 규칙: `docs/028-api-quota/spec.md` |
+| [ ] | CI (기능 아님) | GitHub Actions로 PR·main push마다 백엔드 lint·단위·통합(PostgreSQL 서비스), 콘솔 lint·format·typecheck·test·build | public 저장소라 무료. k3d 클러스터 테스트(약 6분)는 로컬에 남긴다 |
+| [ ] | `component-e2e-smoke` | Playwright로 가입 → 만들기 → 실행 → 중지 → 사용량을 로컬 k3d에서 확인하고, 360px·1280px에서 최대 길이 이름·실패 사유가 다른 요소와 겹치지 않는지 본다 | 배포 전 로컬에서 실행 |
+| [ ] | `api-openapi-snapshot` | 백엔드 OpenAPI를 파일로 커밋해 바뀌면 테스트가 실패하게 하고, 콘솔 응답 예시를 그것과 대조한다 | 지금은 손으로 대조해 어긋남 0개 |
+| [ ] | `ui-usage-layout` | 사용량 화면의 달 이동을 "월 합계" 쪽으로 옮겨 쿼터 카드와 나눈다 | 디자인 리뷰에서 미룸 |
+| [ ] | `ui-auth-intro` | 로그인·가입 화면에 서비스가 무엇인지 한 줄 | 디자인 리뷰에서 미룸 |
 
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | 상시 공개 링크를 두지 않으므로 **공개할 때만** 필요(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
-| [ ] | `component-idle-stop` | operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인해 N분 이상 활동이 없으면 desiredState=Stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 `ui-workspace-list` 수정. operator가 `spec.desiredState`를 바꾸므로 유저의 시작 요청과 겹치는 경우를 PRD에서 정한다(`docs/design-notes.md` 5.7) |
+| [ ] | `component-idle-stop` | operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인해 N분 이상 활동이 없으면 desiredState=Stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 목록 표와 상세 화면 수정. operator가 `spec.desiredState`를 바꾸므로 유저의 시작 요청과 겹치는 경우를 PRD에서 정한다(`docs/design-notes.md` 5.7) |
 | [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
 | [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
 | [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 측정값만 기록. apiserver 지연을 넣었을 때 API 스레드 풀 포화(`docs/design-notes.md` 11.1)와 콘솔 폴링 부하(11.2)도 잰다 |
-| [ ] | CI (기능 아님) | GitHub Actions에서 단위 테스트와 k3d 클러스터 테스트 실행 | 테스트(pytest·Vitest)는 이미 있다 |
 
 ## 결정됨
 - **콘솔 위치**: 같은 저장소의 `console/` (모노레포). 스택 import는 하위 폴더 `CLAUDE.md`마다 하나씩 둔다(루트 `CLAUDE.md` "저장소 구성"). 기획서·로드맵·기능 문서는 루트 `docs/` 한 곳.
