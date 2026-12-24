@@ -262,6 +262,9 @@ class FakeWorkspaceRepository:
     ) -> bool:
         """실제 API 서버처럼 resourceVersion이 다르면 거절(False)하고, 같으면 쓰고 generation·rv를 올린다."""
         self.calls.append("stop_idle")
+        if not resource_version:
+            # 실제 저장소처럼 조건 없는 patch를 거절한다.
+            raise ValueError("resourceVersion 없이 유휴 자동 중지를 쓰지 않는다")
         owner_id = namespace.removeprefix("user-")
         workspaces = self.namespaces.get(owner_id)
         current = None if workspaces is None else workspaces.workspaces.get(name)
