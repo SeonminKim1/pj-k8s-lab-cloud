@@ -8,7 +8,21 @@
       {
         "allowConstantExport": true
       }
+    ],
+    "max-params": [
+      "error",
+      {
+        "max": 2
+      }
     ]
   },
-  "ignorePatterns": [".claude", "dist", "test-results", "playwright-report"]
+  "ignorePatterns": [".claude", "dist", "test-results", "playwright-report"],
+  "overrides": [
+    {
+      "files": ["**/*.test.ts", "**/*.test.tsx", "e2e/**/*.spec.ts"],
+      "rules": {
+        "max-params": "off"
+      }
+    }
+  ]
 }
