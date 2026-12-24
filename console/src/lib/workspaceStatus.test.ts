@@ -5,12 +5,16 @@ import type {
   WorkspaceStatus,
 } from '../types/workspace';
 import {
+  FAILURE_MESSAGES,
+  FAILURE_SHORT_LABELS,
   FAST_POLL_MS,
   SLOW_POLL_MS,
   availableActions,
   failureMessage,
+  failureShortLabel,
   failureTextOf,
   isIdleStopped,
+  tableStatusHintOf,
   isTransitioning,
   nextPollDelayMs,
   toDisplayStatus,
@@ -242,6 +246,95 @@ describe('isIdleStopped', () => {
     expect(isIdleStopped({ status, desiredState, stopReason: 'idle' })).toBe(
       false,
     );
+  });
+});
+
+describe('failureShortLabel', () => {
+  it.each([
+    ['quota_exceeded', '실행 한도 초과'],
+    ['image_pull_failed', '이미지 오류'],
+    ['crash_loop', '계속 종료됨'],
+    ['unschedulable', '자리 없음'],
+    ['invalid_manifest', '설정 거절'],
+    ['tenant_not_found', '계정 오류'],
+  ])('%s → %s', (reason, label) => {
+    expect(failureShortLabel(reason)).toBe(label);
+  });
+
+  it.each([null, 'something_new', 'toString', '__proto__'])(
+    '모르는 코드·null(%s)은 "기타 오류"',
+    (reason) => {
+      expect(failureShortLabel(reason)).toBe('기타 오류');
+    },
+  );
+
+  it('짧은 사유와 문장은 코드 목록이 같다(한쪽에만 더하면 실패)', () => {
+    expect(Object.keys(FAILURE_SHORT_LABELS).sort()).toEqual(
+      Object.keys(FAILURE_MESSAGES).sort(),
+    );
+  });
+
+  it('짧은 사유는 띄어쓰기 포함 8자 안이다(배지 옆 한 줄)', () => {
+    for (const label of [...Object.values(FAILURE_SHORT_LABELS), '기타 오류']) {
+      expect([...label].length).toBeLessThanOrEqual(8);
+    }
+  });
+});
+
+describe('tableStatusHintOf', () => {
+  it('표시 상태가 실패면 짧은 사유와 문장', () => {
+    expect(
+      tableStatusHintOf({
+        status: 'failed',
+        desiredState: 'running',
+        reason: 'quota_exceeded',
+        stopReason: null,
+      }),
+    ).toEqual({
+      kind: 'failure',
+      short: '실행 한도 초과',
+      text: '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.',
+    });
+  });
+
+  it('실패의 모르는 사유는 "기타 오류"와 공통 문장', () => {
+    expect(
+      tableStatusHintOf({
+        status: 'failed',
+        desiredState: 'stopped',
+        reason: null,
+        stopReason: 'idle',
+      }),
+    ).toEqual({
+      kind: 'failure',
+      short: '기타 오류',
+      text: '알 수 없는 이유로 실패했어요.',
+    });
+  });
+
+  it.each<[WorkspaceStatus, DesiredState]>([
+    ['stopped', 'stopped'],
+    ['running', 'stopped'],
+  ])('유휴 자동 중지(%s, desired %s)면 idle', (status, desiredState) => {
+    expect(
+      tableStatusHintOf({
+        status,
+        desiredState,
+        reason: null,
+        stopReason: 'idle',
+      }),
+    ).toEqual({ kind: 'idle' });
+  });
+
+  it.each<[WorkspaceStatus, DesiredState, 'idle' | 'user' | null]>([
+    ['stopped', 'stopped', 'user'],
+    ['running', 'running', null],
+    ['pending', 'running', null],
+    ['deleting', 'stopped', 'idle'],
+  ])('그 밖(%s, desired %s, %s)은 null', (status, desiredState, stopReason) => {
+    expect(
+      tableStatusHintOf({ status, desiredState, reason: null, stopReason }),
+    ).toBeNull();
   });
 });
 
