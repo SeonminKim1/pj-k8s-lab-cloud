@@ -186,10 +186,11 @@ describe('상세 화면', () => {
     const main = screen.getByRole('main');
     expect(within(main).getByText('실행 중')).toBeInTheDocument();
     expect(
-      within(main).getByRole('button', { name: 'lab1 열기, 새 탭' }),
+      within(main).getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
     ).toBeEnabled();
 
     const overview = screen.getByRole('region', { name: '개요' });
+    expect(within(overview).getByText('small')).toBeInTheDocument();
     expect(overview).toHaveTextContent('0.5 vCPU');
     expect(overview).toHaveTextContent('1 GiB');
     expect(overview).toHaveTextContent('5 GiB');

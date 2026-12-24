@@ -260,4 +260,47 @@ describe('useConsoleLayout', () => {
     expect(sizesMock).toHaveBeenCalledTimes(1);
     expect(meMock).toHaveBeenCalledTimes(1);
   });
+
+  describe('계정 메뉴 "사용량 보기"(037)', () => {
+    beforeEach(() => {
+      listMock.mockResolvedValue([]);
+    });
+
+    it('다른 화면에서는 /usage로 옮기고 뒤로 가면 돌아온다', async () => {
+      const harness = createNavigationHarness('/');
+      const { result } = renderHook(() => useConsoleLayout(), {
+        wrapper: harness.wrapper,
+      });
+      await flush();
+      act(() => result.current.showUsage());
+      expect(harness.location().path).toBe('/usage');
+      harness.go(-1);
+      expect(harness.location().path).toBe('/');
+    });
+
+    it('이미 /usage면 기록을 늘리지 않는다(뒤로 가면 전 화면)', async () => {
+      const harness = createNavigationHarness('/');
+      const { result } = renderHook(() => useConsoleLayout(), {
+        wrapper: harness.wrapper,
+      });
+      await flush();
+      harness.go('/usage');
+      act(() => result.current.showUsage());
+      expect(harness.location().path).toBe('/usage');
+      harness.go(-1);
+      expect(harness.location().path).toBe('/');
+    });
+
+    it('지난 달(/usage?month=…)에서는 이번 달 /usage로 옮긴다', async () => {
+      const harness = createNavigationHarness('/usage?month=2026-11');
+      const { result } = renderHook(() => useConsoleLayout(), {
+        wrapper: harness.wrapper,
+      });
+      await flush();
+      act(() => result.current.showUsage());
+      expect(harness.location().path).toBe('/usage');
+      harness.go(-1);
+      expect(harness.location().path).toBe('/usage?month=2026-11');
+    });
+  });
 });

@@ -3,7 +3,6 @@ import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
-import { ErrorCode } from '../errors/AppError';
 import { workspaceMenuCurrent } from '../lib/workspaceDetail';
 import { AppSidebar, type AppSidebarProps } from './AppSidebar';
 
@@ -15,9 +14,6 @@ function renderSidebar(patch: Partial<AppSidebarProps> = {}, path = '/') {
     summary: { total: 0, running: 0, pricePerHour: 0 },
     quota: { status: 'loading' },
     onRetrySummary: vi.fn(),
-    user: { status: 'ready', user: { id: 'u1', email: 'me@example.com' } },
-    onRetryUser: vi.fn(),
-    onLogout: vi.fn(),
     workspaceMenuCurrent: workspaceMenuCurrent(path),
     ...patch,
   };
@@ -157,30 +153,13 @@ describe('요약 패널', () => {
 });
 
 describe('계정', () => {
-  it('이메일(전체는 title)과 로그아웃', async () => {
-    const props = renderSidebar();
-    expect(screen.getByText('me@example.com')).toHaveAttribute(
-      'title',
-      'me@example.com',
-    );
-    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }));
-    expect(props.onLogout).toHaveBeenCalledTimes(1);
-  });
-
-  it('불러오는 중이면 이메일 자리를 비우고 로그아웃은 누를 수 있다', () => {
-    renderSidebar({ user: { status: 'loading' } });
-    expect(screen.queryByText('me@example.com')).toBeNull();
-    expect(screen.getByRole('button', { name: '로그아웃' })).toBeEnabled();
-  });
-
-  it('실패면 "내 정보 다시 시도"', async () => {
-    const props = renderSidebar({
-      user: { status: 'error', error: ErrorCode.NETWORK_ERROR },
-    });
-    await userEvent.click(
-      screen.getByRole('button', { name: '내 정보 다시 시도' }),
-    );
-    expect(props.onRetryUser).toHaveBeenCalledTimes(1);
+  it('사이드바에는 계정 줄이 없다(상단바 계정 메뉴로 옮김, 037)', () => {
+    renderSidebar();
+    const aside = screen.getByRole('complementary', { name: '사이드바' });
+    expect(aside).not.toHaveTextContent('로그아웃');
+    expect(
+      screen.queryByRole('button', { name: '로그아웃' }),
+    ).not.toBeInTheDocument();
   });
 });
 

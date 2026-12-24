@@ -13,8 +13,8 @@
  * 768px 경계는 AppTopBar·ConsoleLayoutPage와 같다.
  */
 /*
- * 넓은 화면: 고정 폭으로 상단바(56px, AppTopBar와 같다) 아래에 붙어 있다. 본문이 길어도 요약 패널과
- * 계정이 화면 안에 남고, 메뉴가 화면보다 길면 사이드바만 스크롤한다.
+ * 넓은 화면: 고정 폭으로 상단바(56px, AppTopBar와 같다) 아래에 붙어 있다. 본문이 길어도 요약 패널이
+ * 화면 안에 남고, 메뉴가 화면보다 길면 사이드바만 스크롤한다.
  */
 @media (min-width: 768px) {
   .sidebar {
@@ -203,23 +203,4 @@
 .usageLink:focus-visible {
   outline: var(--focus-ring);
   outline-offset: var(--focus-ring-offset);
-}
-
-.account {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-  padding-top: var(--space-3);
-  border-top: 1px solid var(--color-line);
-}
-
-/* 긴 이메일은 한 줄에서 말줄임으로 자르고 전체는 title로 보인다. */
-.email {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  color: var(--color-text-sub);
-  font-size: var(--text-xs);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }

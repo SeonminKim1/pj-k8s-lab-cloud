@@ -19,7 +19,7 @@ export type WorkspaceActionsProps = {
 };
 
 /**
- * workspace 동작 배치(026 SPEC "동작 배치"): 주 버튼(열기 또는 시작) 하나와 `⋯` 메뉴(중지·삭제).
+ * workspace 동작 배치(026 SPEC "동작 배치"): 주 버튼("JupyterLab 열기 ↗" 또는 시작) 하나와 `⋯` 메뉴(중지·삭제).
  * 목록 표의 행과 상세 화면 머리가 함께 쓴다. 버튼 이름에 workspace 이름을 넣는다.
  */
 export function WorkspaceActions({
@@ -57,11 +57,13 @@ export function WorkspaceActions({
         <Button
           variant="primary"
           size={size}
-          aria-label={`${name} 열기, 새 탭`}
+          aria-label={`${name} JupyterLab 열기, 새 탭`}
           disabled={primary.availability !== 'enabled'}
           onClick={() => onOpen(name)}
         >
-          열기
+          JupyterLab 열기
+          {/* 새 탭 표시. 이름에 "새 탭"이 있어 읽지 않는다(037 SPEC "열기 버튼"). */}
+          <span aria-hidden="true">↗</span>
         </Button>
       ) : (
         <Button

@@ -49,6 +49,30 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* 계정 메뉴는 줄어들지 않는다(제품 이름만 줄어든다, 037 SPEC "상단바"). */
+.account {
+  flex-shrink: 0;
+}
+
+.personIcon {
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+}
+
+/* 계정 버튼의 설명(이메일 등). 화면 읽기에만 있다. */
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 /* 좁은 화면에서만 보인다. 768px 경계는 ConsoleLayoutPage·AppSidebar와 같다. */
 .menuButton {
   flex-shrink: 0;

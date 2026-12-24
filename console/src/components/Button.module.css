@@ -37,6 +37,13 @@
   line-height: 1;
 }
 
+/* 상단바의 아이콘 버튼(계정 메뉴). 아이콘은 20px SVG다. */
+.icon {
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0;
+}
+
 .block {
   width: 100%;
 }

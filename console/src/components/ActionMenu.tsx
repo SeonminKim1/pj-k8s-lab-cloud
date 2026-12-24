@@ -9,8 +9,9 @@ import {
   type CSSProperties,
   type KeyboardEvent,
   type ReactElement,
+  type ReactNode,
 } from 'react';
-import { Button } from './Button';
+import { Button, type ButtonSize } from './Button';
 import styles from './ActionMenu.module.css';
 
 /** 메뉴 항목 하나. 꺼진 항목도 보이고 초점을 받지만 고를 수 없다(`aria-disabled`). */
@@ -31,14 +32,28 @@ export type ActionMenuProps = {
   items: readonly ActionMenuItem[];
   /** 메뉴 버튼 요소를 받는 콜백 ref. 화면이 초점을 되돌릴 때 쓴다(SPEC "초점"). */
   buttonRef?: (element: HTMLButtonElement | null) => void;
+  /** 버튼 안 내용(아이콘). 기본 `⋯`. 이름은 늘 `label`이다. */
+  trigger?: ReactNode;
+  /** 버튼 크기. 표는 `iconSm`(기본), 상단바는 `icon`. */
+  buttonSize?: Extract<ButtonSize, 'iconSm' | 'icon'>;
+  /**
+   * 메뉴 상자 맨 위의 글자(계정 메뉴의 이메일). `role="menu"` 바깥이라 항목 이동에 끼지 않고, 눌러도 닫히지 않는다.
+   * 메뉴를 열면 초점이 항목으로 가 읽히지 않으므로, 같은 글자를 `describedBy`로도 준다.
+   */
+  header?: ReactNode;
+  /** 버튼의 `aria-describedby`(늘 있는 요소의 id). */
+  describedBy?: string;
+  /** 바깥 요소의 배치용 클래스(바깥 여백, 줄어들지 않기). */
+  className?: string;
 };
 
 /** 메뉴와 버튼 사이 간격(px). `--space-1`과 같다. */
 const GAP = 4;
 
 /**
- * `⋯` 메뉴 버튼(SPEC "반응형·접근성 > `⋯` 메뉴"). 메뉴는 화면 기준 위치(`position: fixed`)에 띄워 표의 가로
- * 스크롤 영역에 잘리지 않는다. 그 대신 스크롤·창 크기 변경에 닫는다(버튼과 떨어지지 않게).
+ * `⋯` 메뉴 버튼(026 SPEC "반응형·접근성 > `⋯` 메뉴"). 상단바 계정 메뉴도 이것이다(037 SPEC "계정 메뉴").
+ * 위치를 잡는 상자 안에 머리(`header`)와 `role="menu"`를 둔다(`menu` 안에는 항목만).
+ * 메뉴는 화면 기준 위치(`position: fixed`)에 띄워 표의 가로 스크롤 영역에 잘리지 않는다. 그 대신 스크롤·창 크기 변경에 닫는다(버튼과 떨어지지 않게).
  * - 열면 첫 켜진 항목, 모두 꺼졌으면 첫 항목에 초점. 위·아래 화살표(끝에서 돌아감), Home·End
  * - Esc는 닫고 버튼으로 초점. Tab·바깥 누르기는 닫기만 한다
  * - 항목을 고르면 닫고 버튼으로 초점을 준 뒤 `onSelect`를 부른다(그 안에서 초점을 다시 옮겨도 된다)
@@ -48,12 +63,18 @@ export function ActionMenu({
   label,
   items,
   buttonRef,
+  trigger = '⋯',
+  buttonSize = 'iconSm',
+  header,
+  describedBy,
+  className,
 }: ActionMenuProps): ReactElement {
   const [open, setOpen] = useState(false);
   // 열 때 처음 초점을 줄 곳: 첫 항목 쪽(`first`) 또는 마지막(`last`, 위 화살표로 열었을 때).
   const openFromRef = useRef<'first' | 'last'>('first');
   const [position, setPosition] = useState<CSSProperties>({});
   const ownButtonRef = useRef<HTMLButtonElement | null>(null);
+  // 위치를 잡는 바깥 상자(머리 + menu). 재기·바깥 누르기·자신의 스크롤·초점 판정이 모두 이것을 쓴다.
   const menuRef = useRef<HTMLDivElement>(null);
   const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
   const buttonId = useId();
@@ -100,7 +121,8 @@ export function ActionMenu({
     if (button === null || menu === null) return;
     const rect = button.getBoundingClientRect();
     const menuHeight = menu.getBoundingClientRect().height;
-    // 오른쪽 끝을 버튼에 맞춘다. 메뉴 버튼은 표의 마지막(오른쪽) 열에 있어 왼쪽으로 넘치지 않는다는 전제다.
+    // 오른쪽 끝을 버튼에 맞춘다. 메뉴 버튼은 표의 마지막(오른쪽) 열이나 상단바 오른쪽 끝(계정)에 있어 왼쪽으로
+    // 넘치지 않는다는 전제다.
     const right = Math.max(window.innerWidth - rect.right, 0);
     const fitsBelow = rect.bottom + GAP + menuHeight <= window.innerHeight;
     setPosition(
@@ -211,50 +233,60 @@ export function ActionMenu({
   };
 
   return (
-    <div className={styles.root}>
+    <div className={className ? `${styles.root} ${className}` : styles.root}>
       <Button
         ref={setButton}
         id={buttonId}
         variant="ghost"
-        size="iconSm"
+        size={buttonSize}
         aria-label={label}
+        aria-describedby={describedBy}
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? menuId : undefined}
         onClick={() => (open ? close(false) : openMenu('first'))}
         onKeyDown={onButtonKeyDown}
       >
-        ⋯
+        {trigger}
       </Button>
       {open && (
-        <div
-          ref={menuRef}
-          id={menuId}
-          role="menu"
-          aria-labelledby={buttonId}
-          className={styles.menu}
-          style={position}
-          onKeyDown={onMenuKeyDown}
-        >
-          {items.map((item, index) => (
-            <button
-              key={item.key}
-              ref={(element) => {
-                itemRefs.current[index] = element;
-              }}
-              type="button"
-              role="menuitem"
-              tabIndex={-1}
-              aria-label={item.ariaLabel}
-              aria-disabled={item.disabled || undefined}
-              className={
-                item.danger ? `${styles.item} ${styles.danger}` : styles.item
-              }
-              onClick={() => select(item)}
+        <div ref={menuRef} className={styles.popup} style={position}>
+          {header !== undefined && (
+            // 머리를 눌러도 초점이 항목에 남게 한다(초점이 body로 가면 키보드로 닫거나 옮길 수 없다).
+            <div
+              className={styles.header}
+              onMouseDown={(event) => event.preventDefault()}
             >
-              {item.label}
-            </button>
-          ))}
+              {header}
+            </div>
+          )}
+          <div
+            id={menuId}
+            role="menu"
+            aria-labelledby={buttonId}
+            className={styles.menu}
+            onKeyDown={onMenuKeyDown}
+          >
+            {items.map((item, index) => (
+              <button
+                key={item.key}
+                ref={(element) => {
+                  itemRefs.current[index] = element;
+                }}
+                type="button"
+                role="menuitem"
+                tabIndex={-1}
+                aria-label={item.ariaLabel}
+                aria-disabled={item.disabled || undefined}
+                className={
+                  item.danger ? `${styles.item} ${styles.danger}` : styles.item
+                }
+                onClick={() => select(item)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
       )}
     </div>

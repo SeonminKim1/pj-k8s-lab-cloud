@@ -34,8 +34,37 @@
   max-width: 320px;
 }
 
-.select {
+.selectBox {
+  position: relative;
+  display: inline-flex;
   flex: 0 0 auto;
+}
+
+/*
+ * 기본 모양을 끈다(037 SPEC "상태 필터"). WebKit은 기본 모양에서 높이·여백을 무시하고 작은 컨트롤로 그려 검색칸
+ * 옆에서 잘려 보였다. 오른쪽 여백은 화살표 자리, 최소 폭은 가장 긴 선택지("준비 중")가 들어가는 폭이다.
+ */
+.select {
+  min-width: 112px;
+  padding-right: 36px;
+  appearance: none;
+  cursor: pointer;
+}
+
+.chevron {
+  position: absolute;
+  top: 50%;
+  right: var(--space-3);
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  color: var(--color-text-sub);
+  pointer-events: none;
 }
 
 .search:focus,

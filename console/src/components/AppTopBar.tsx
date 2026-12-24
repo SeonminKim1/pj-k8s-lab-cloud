@@ -1,6 +1,13 @@
-import type { KeyboardEventHandler, ReactElement, Ref } from 'react';
+import {
+  useId,
+  type KeyboardEventHandler,
+  type ReactElement,
+  type Ref,
+} from 'react';
+import type { CurrentUserState } from '../hooks/useCurrentUser';
 import { formatAmount, formatMonthUsageLabel } from '../lib/usageFormat';
 import type { MonthlyTotal } from '../types/usage';
+import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import styles from './AppTopBar.module.css';
 import { BrandMark } from './BrandMark';
 import { Button } from './Button';
@@ -16,10 +23,44 @@ export type AppTopBarProps = {
   onToggleMenu: () => void;
   /** 메뉴 버튼에서 누른 키(Esc로 닫기). */
   onMenuKeyDown?: KeyboardEventHandler<HTMLButtonElement>;
+  /** 내 정보 조회 상태(401은 hook이 로그인 화면으로 보내므로 오지 않는다). */
+  user: CurrentUserState;
+  onRetryUser: () => void;
+  /** 계정 메뉴의 "사용량 보기"(`/usage`로 이동). */
+  onShowUsage: () => void;
+  onLogout: () => void;
 };
 
+/** 계정 메뉴 머리 글자(037 SPEC "계정 메뉴" 표). */
+function accountHeader(user: CurrentUserState): string {
+  switch (user.status) {
+    case 'loading':
+      return '불러오는 중…';
+    case 'ready':
+      return user.user.email;
+    case 'error':
+      return '내 정보를 불러오지 못했어요';
+  }
+}
+
+function PersonIcon(): ReactElement {
+  return (
+    <svg
+      className={styles.personIcon}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <circle cx="12" cy="8" r="4" />
+      <path d="M4 20c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
+    </svg>
+  );
+}
+
 /**
- * 상단바: 좁은 화면의 메뉴 버튼, 제품 이름, 오른쪽 끝의 그 달 금액(SPEC "구성", "상단바 이번 달 금액").
+ * 상단바: 좁은 화면의 메뉴 버튼, 제품 이름, 그 달 금액(025 SPEC "구성", "상단바 이번 달 금액"), 오른쪽 끝의
+ * 계정 메뉴(037 SPEC "계정 메뉴"). 메뉴를 열면 초점이 항목으로 가 머리가 읽히지 않으므로, 같은 글자를 늘 있는
+ * 숨긴 글자로 두고 계정 버튼의 설명으로 준다(불러오는 중에는 설명 없음).
  * 메뉴 버튼은 768px 이상에서 CSS로 숨긴다. 금액은 `role="status"`가 아니다(화면 이동마다 읽지 않게).
  */
 export function AppTopBar({
@@ -29,7 +70,33 @@ export function AppTopBar({
   menuButtonRef,
   onToggleMenu,
   onMenuKeyDown,
+  user,
+  onRetryUser,
+  onShowUsage,
+  onLogout,
 }: AppTopBarProps): ReactElement {
+  const descriptionId = useId();
+  const header = accountHeader(user);
+  const described = user.status !== 'loading';
+  const accountItems: ActionMenuItem[] = [
+    ...(user.status === 'error'
+      ? [
+          {
+            key: 'retry',
+            label: '내 정보 다시 시도',
+            disabled: false,
+            onSelect: onRetryUser,
+          },
+        ]
+      : []),
+    {
+      key: 'usage',
+      label: '사용량 보기',
+      disabled: false,
+      onSelect: onShowUsage,
+    },
+    { key: 'logout', label: '로그아웃', disabled: false, onSelect: onLogout },
+  ];
   return (
     <header className={styles.bar}>
       <Button
@@ -60,6 +127,20 @@ export function AppTopBar({
           </>
         )}
       </p>
+      <ActionMenu
+        label="계정 메뉴"
+        trigger={<PersonIcon />}
+        buttonSize="icon"
+        className={styles.account}
+        header={header}
+        describedBy={described ? descriptionId : undefined}
+        items={accountItems}
+      />
+      {described && (
+        <span id={descriptionId} className={styles.hidden}>
+          {header}
+        </span>
+      )}
     </header>
   );
 }

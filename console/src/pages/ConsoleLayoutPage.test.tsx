@@ -316,26 +316,49 @@ describe('요약 패널', () => {
 });
 
 describe('계정', () => {
-  it('이메일과 로그아웃. 로그아웃하면 토큰을 지운다', async () => {
+  async function openAccountMenu(): Promise<void> {
+    await userEvent.click(screen.getByRole('button', { name: '계정 메뉴' }));
+  }
+
+  it('상단바 계정 메뉴: 이메일과 로그아웃. 로그아웃하면 토큰을 지운다. 사이드바에는 계정이 없다', async () => {
     renderLayout();
     await flush();
-    expect(sidebar()).toHaveTextContent('me@example.com');
-    await userEvent.click(screen.getByRole('button', { name: '로그아웃' }));
+    expect(sidebar()).not.toHaveTextContent('me@example.com');
+    expect(
+      screen.getByRole('button', { name: '계정 메뉴' }),
+    ).toHaveAccessibleDescription('me@example.com');
+    await openAccountMenu();
+    expect(screen.getByRole('banner')).toHaveTextContent('me@example.com');
+    await userEvent.click(screen.getByRole('menuitem', { name: '로그아웃' }));
     expect(clearMock).toHaveBeenCalled();
   });
 
-  it('내 정보가 실패하면 "내 정보 다시 시도"를 보이고 누르면 다시 부른다', async () => {
+  it('계정 메뉴 "사용량 보기"는 /usage로 옮긴다', async () => {
+    renderLayout();
+    await flush();
+    await openAccountMenu();
+    await userEvent.click(
+      screen.getByRole('menuitem', { name: '사용량 보기' }),
+    );
+    await flush();
+    expect(screen.getByText('사용량 본문')).toBeInTheDocument();
+  });
+
+  it('내 정보가 실패하면 계정 메뉴에 "내 정보 다시 시도"를 보이고 고르면 다시 부른다', async () => {
     meMock.mockReset();
     meMock
       .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR))
       .mockResolvedValue({ id: 'u1', email: 'me@example.com' });
     renderLayout();
     await flush();
+    await openAccountMenu();
     await userEvent.click(
-      screen.getByRole('button', { name: '내 정보 다시 시도' }),
+      screen.getByRole('menuitem', { name: '내 정보 다시 시도' }),
     );
     await flush();
-    expect(sidebar()).toHaveTextContent('me@example.com');
+    expect(
+      screen.getByRole('button', { name: '계정 메뉴' }),
+    ).toHaveAccessibleDescription('me@example.com');
   });
 
   it('어느 요청이든 401이면 로그인 화면으로 간다', async () => {

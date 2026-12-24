@@ -73,23 +73,34 @@ export function WorkspaceFilterBar({
       <label className={styles.hiddenLabel} htmlFor={statusId}>
         상태
       </label>
-      <select
-        id={statusId}
-        className={styles.select}
-        value={status}
-        onChange={(event) => {
-          // `all`은 URL 값이 아니라(쿼리에서 뺀다) parseStatusFilter가 받지 않는다.
-          const raw = event.target.value;
-          const value = raw === 'all' ? 'all' : parseStatusFilter(raw);
-          if (value !== null) onStatusChange(value);
-        }}
-      >
-        {STATUS_OPTIONS.map((value) => (
-          <option key={value} value={value}>
-            {STATUS_LABELS[value]}
-          </option>
-        ))}
-      </select>
+      <span className={styles.selectBox}>
+        <select
+          id={statusId}
+          className={styles.select}
+          value={status}
+          onChange={(event) => {
+            // `all`은 URL 값이 아니라(쿼리에서 뺀다) parseStatusFilter가 받지 않는다.
+            const raw = event.target.value;
+            const value = raw === 'all' ? 'all' : parseStatusFilter(raw);
+            if (value !== null) onStatusChange(value);
+          }}
+        >
+          {STATUS_OPTIONS.map((value) => (
+            <option key={value} value={value}>
+              {STATUS_LABELS[value]}
+            </option>
+          ))}
+        </select>
+        {/* 기본 모양을 끈 select의 화살표. 누르기는 select로 통과한다(CSS). */}
+        <svg
+          className={styles.chevron}
+          viewBox="0 0 16 16"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path d="M4 6l4 4 4-4" />
+        </svg>
+      </span>
       {showCount && (
         <p className={styles.count}>
           {total}개 중 {shown}개
