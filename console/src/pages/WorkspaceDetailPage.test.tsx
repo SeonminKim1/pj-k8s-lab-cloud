@@ -72,6 +72,7 @@ function ws(
     desiredState: 'running',
     status,
     reason: null,
+    stopReason: null,
     url: 'http://lab1.example/',
     createdAt: new Date('2026-12-10T05:00:00.000Z'),
     ...patch,

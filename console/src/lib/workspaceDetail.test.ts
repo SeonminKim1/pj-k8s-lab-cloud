@@ -26,6 +26,7 @@ function ws(
     desiredState,
     status,
     reason: null,
+    stopReason: null,
     url: 'http://lab.example/',
     createdAt: new Date('2026-12-01T00:00:00.000Z'),
     ...overrides,

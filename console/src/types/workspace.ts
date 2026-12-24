@@ -8,6 +8,9 @@ export type WorkspaceStatus =
 /** 유저가 바꾸는 원하는 상태(`desired_state`). 모르는 값은 `'unknown'`. */
 export type DesiredState = 'running' | 'stopped' | 'unknown';
 
+/** 멈춘 이유(`stop_reason`). 모르는 값은 repository가 null로 바꾼다(안내 없이 그린다). */
+export type StopReason = 'idle' | 'user';
+
 /** 목록 항목에서 콘솔이 쓰는 값. 노트북 토큰은 없다(상세에만 있다). */
 export type Workspace = {
   name: string;
@@ -19,6 +22,8 @@ export type Workspace = {
   status: WorkspaceStatus;
   /** 실패 사유 코드. `failed`가 아니면 null. */
   reason: string | null;
+  /** 멈춘 이유. 원하는 상태가 `running`이거나 정리 중이면 null. */
+  stopReason: StopReason | null;
   /** 접속 URL(`{scheme}://{host}[:{port}]/`). operator가 아직 쓰지 않았으면 null. */
   url: string | null;
   createdAt: Date;

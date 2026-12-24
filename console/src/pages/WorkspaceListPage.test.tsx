@@ -49,6 +49,7 @@ function ws(patch: Partial<Workspace> & { name: string }): Workspace {
     desiredState: 'running',
     status: 'running',
     reason: null,
+    stopReason: null,
     url: 'http://w1.127.0.0.1.sslip.io:8080/',
     // 로컬 시간으로 만들어 실행 환경 시간대와 상관없이 같은 문구를 본다.
     createdAt: new Date(2026, 11, 17, 9, 5),

@@ -66,6 +66,7 @@ function ws(
     desiredState: 'running',
     status,
     reason: null,
+    stopReason: null,
     url: 'http://lab.example/',
     createdAt: new Date(createdAt),
   };
