@@ -58,6 +58,7 @@ describe('toDetailView', () => {
       size: 'small',
       status: 'running',
       failureText: null,
+      idleStopped: false,
       price: { kind: 'perHour', price: 100 },
       spec: { cpu: '0.5 vCPU', memory: '1 GiB', storage: '5 GiB' },
       url: 'http://lab.example/',
@@ -165,6 +166,22 @@ describe('toDetailView', () => {
         copyingToken: false,
       }).failureText,
     ).toContain('계속 종료');
+  });
+
+  it('유휴로 자동 중지됐으면 idleStopped, 유저가 멈췄으면 아님', () => {
+    const view = (stopReason: 'idle' | 'user') =>
+      toDetailView({
+        ws: ws('stopped', 'stopped', { stopReason }),
+        prices,
+        sizes,
+        busy: false,
+        copyingToken: false,
+      });
+    expect(view('idle')).toMatchObject({
+      status: 'stopped',
+      idleStopped: true,
+    });
+    expect(view('user').idleStopped).toBe(false);
   });
 });
 

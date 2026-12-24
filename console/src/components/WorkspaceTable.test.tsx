@@ -20,6 +20,7 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
     size: 'small',
     status: 'running',
     failureText: null,
+    idleStopped: false,
     createdAtText: '2026-12-01 09:30',
     price: { kind: 'perHour', price: 1200 },
     actions: RUNNING_ACTIONS,

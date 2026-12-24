@@ -119,6 +119,8 @@ export type WorkspaceDetailView = {
   status: DisplayStatus;
   /** 실패 사유 문구. 실패가 아니면 null. */
   failureText: string | null;
+  /** 유휴 자동 중지 안내를 보일지(036 SPEC "표시 조건"). */
+  idleStopped: boolean;
   price: PriceCell;
   /** 크기 목록을 모르거나 `size`가 없으면 null(세 칸 모두 "—"). */
   spec: WorkspaceSpecText | null;
@@ -136,6 +138,8 @@ export type WorkspaceTableRow = {
   status: DisplayStatus;
   /** 실패 사유 문구. 실패가 아니면 null. */
   failureText: string | null;
+  /** 유휴 자동 중지 안내를 보일지(036 SPEC "표시 조건"). */
+  idleStopped: boolean;
   /** 만든 시각(이미 보일 형식으로). */
   createdAtText: string;
   price: PriceCell;

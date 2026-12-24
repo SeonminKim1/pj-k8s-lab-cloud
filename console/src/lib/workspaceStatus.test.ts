@@ -10,6 +10,7 @@ import {
   availableActions,
   failureMessage,
   failureTextOf,
+  isIdleStopped,
   isTransitioning,
   nextPollDelayMs,
   toDisplayStatus,
@@ -210,6 +211,37 @@ describe('failureTextOf', () => {
     expect(
       failureTextOf({ status, desiredState, reason: 'crash_loop' }),
     ).toBeNull();
+  });
+});
+
+describe('isIdleStopped', () => {
+  it.each<[WorkspaceStatus, DesiredState]>([
+    ['stopped', 'stopped'], // 중지됨
+    ['running', 'stopped'], // 중지 중
+    ['pending', 'stopped'], // 중지 중
+  ])('idle + status %s + desired %s → true', (status, desiredState) => {
+    expect(isIdleStopped({ status, desiredState, stopReason: 'idle' })).toBe(
+      true,
+    );
+  });
+
+  it.each(['user', null] as const)('stopReason %j면 false', (stopReason) => {
+    expect(
+      isIdleStopped({ status: 'stopped', desiredState: 'stopped', stopReason }),
+    ).toBe(false);
+  });
+
+  it.each<[WorkspaceStatus, DesiredState]>([
+    ['failed', 'stopped'], // 실패 안내가 먼저
+    ['deleting', 'stopped'], // 삭제 중
+    ['unknown', 'stopped'], // 알 수 없음
+    ['stopped', 'unknown'], // 알 수 없음
+    ['running', 'running'], // 실행 중
+    ['stopped', 'running'], // 시작 중
+  ])('idle이어도 status %s + desired %s → false', (status, desiredState) => {
+    expect(isIdleStopped({ status, desiredState, stopReason: 'idle' })).toBe(
+      false,
+    );
   });
 });
 

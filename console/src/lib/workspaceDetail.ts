@@ -6,7 +6,11 @@ import type {
 } from '../types/workspace';
 import { formatLocalDateTime } from './dateFormat';
 import { priceCellOf, rowActions } from './workspaceTable';
-import { failureTextOf, toDisplayStatus } from './workspaceStatus';
+import {
+  failureTextOf,
+  isIdleStopped,
+  toDisplayStatus,
+} from './workspaceStatus';
 import { formatBytes, formatCpu } from './workspaceSizeFormat';
 
 /** `toDetailView`의 입력. */
@@ -41,6 +45,7 @@ export function toDetailView({
     size: ws.size,
     status,
     failureText: failureTextOf(ws),
+    idleStopped: isIdleStopped(ws),
     price: priceCellOf({ ws, prices }),
     spec:
       option === undefined
