@@ -10,5 +10,5 @@
       }
     ]
   },
-  "ignorePatterns": [".claude", "dist"]
+  "ignorePatterns": [".claude", "dist", "test-results", "playwright-report"]
 }

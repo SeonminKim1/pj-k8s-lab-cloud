@@ -8,13 +8,13 @@
 | Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포 |
 | Tier 1 기능 | 25 / 25 (100%) | 배포 작업 2개(README 배포 설명, 시연 동영상) |
 | 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail`, `api-quota`, `ui-quota` | 없음 |
-| 10 검증 자동화 | CI | `component-e2e-smoke`, `api-openapi-snapshot`, `ui-usage-layout`, `ui-auth-intro` |
+| 10 검증 자동화 | CI, `component-e2e-smoke` | `api-openapi-snapshot`, `ui-usage-layout`, `ui-auth-intro` |
 | Tier 2 | 0 / 5 | 전부 |
 
 - **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(상태 폴링, 열기·중지·시작·삭제, 표·검색·상태 필터·요금 열·`⋯` 메뉴·이름 입력 삭제 모달·토스트), 콘솔 workspace 상세(상태·사양·접속 URL·토큰 복사·이번 달 금액), 콘솔 레이아웃(사이드바 메뉴·실행 현황·계정, 상단바 이번 달 금액, 브레드크럼·페이지 머리), 크기 프리셋 목록 API(사양·단가), 쿼터 조회 API(개수·CPU·메모리 한도와 사용량, ResourceQuota를 읽음), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩), 콘솔 쿼터(사이드바 "N / 한도 Workspace"와 사용량 화면의 개수·CPU·메모리 카드).
-- **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다.
+- **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다. 배포 전에는 로컬 k3d에서 `npm run e2e`로 가입부터 삭제까지와 화면 겹침을 확인한다.
 - **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, README 배포 설명, 시연 동영상.
-- **다음**: `component-e2e-smoke` → 10의 나머지(표 순서) → Tier 2 유휴 자동 중지(2026-12-24 재검토). 9 콘솔 개편은 VM에 배포해 직접 써 보는 확인이 남았다.
+- **다음**: `api-openapi-snapshot` → 10의 나머지(표 순서) → Tier 2 유휴 자동 중지(2026-12-24 재검토). 9 콘솔 개편은 VM에 배포해 직접 써 보는 확인이 남았다.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -112,7 +112,7 @@
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
 | [x] | CI (기능 아님) | GitHub Actions로 PR·main push마다 백엔드 lint·단위·통합(PostgreSQL 서비스), 콘솔 lint·format·typecheck·test·build | public 저장소라 무료. k3d 클러스터 테스트(약 6분)는 로컬에 남긴다 |
-| [ ] | `component-e2e-smoke` | Playwright로 가입 → 만들기 → 실행 → 중지 → 사용량을 로컬 k3d에서 확인하고, 360px·1280px에서 최대 길이 이름·실패 사유가 다른 요소와 겹치지 않는지 본다 | 배포 전 로컬에서 실행 |
+| [x] | `component-e2e-smoke` | `npm run e2e`: 로컬 k3d 앱 배포에서 가입부터 열기·중지·사용량·삭제까지(30초)와 360px·1280px 목록·상세 겹침 검사. 첫 실행에서 상세 제목 넘침 버그와 `install.sh local`이 새 이미지를 띄우지 않던 문제를 찾아 고침 | 배포 전 로컬에서 실행 |
 | [ ] | `api-openapi-snapshot` | 백엔드 OpenAPI를 파일로 커밋해 바뀌면 테스트가 실패하게 하고, 콘솔 응답 예시를 그것과 대조한다 | 지금은 손으로 대조해 어긋남 0개 |
 | [ ] | `ui-usage-layout` | 사용량 화면의 달 이동을 "월 합계" 쪽으로 옮겨 쿼터 카드와 나눈다 | 디자인 리뷰에서 미룸 |
 | [ ] | `ui-auth-intro` | 로그인·가입 화면에 서비스가 무엇인지 한 줄 | 디자인 리뷰에서 미룸 |

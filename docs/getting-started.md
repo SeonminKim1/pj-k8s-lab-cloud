@@ -120,6 +120,22 @@ cd console && npm run build && npm run preview
 
 - 콘솔과 API는 같은 출처다. 개발 서버(`npm run dev`, `npm run preview`)는 `/api`를 `http://localhost:8000`으로 넘기므로 백엔드를 먼저 띄운다. 백엔드가 꺼져 있으면 네트워크 오류 문구가 보인다.
 
+### E2E 연기 테스트
+로컬 k3d 앱 배포(`deploy/install.sh local`, `docs/deploy.md`)에 실제 브라우저로 붙는다. 배포 전에 손으로 돌린다.
+
+```sh
+deploy/install.sh local          # 저장소 루트에서. 콘솔·API·operator를 지금 코드로 다시 띄운다
+cd console
+npx playwright install chromium  # 처음 한 번
+npm run e2e                      # 약 30초
+```
+
+- **연기 흐름**: 새 유저로 가입 → 만들기 → 실행 중 → JupyterLab 열기 → 중지 → 사용량 표에 잡힘 → 삭제. 실패해도 workspace는 지운다. 유저와 `Tenant`는 남는다.
+- **겹침 검사**: 목록 API 응답만 가로채 30자 이름과 가장 긴 실패 사유를 띄우고, 360px·1280px에서 목록·상세의 페이지 넘침, 이웃한 표 칸의 겹침, 칸 밖으로 나간 글자, 제목과 버튼의 겹침을 본다.
+- 대상은 `E2E_BASE_URL`(기본 `http://k8slab.127.0.0.1.sslip.io:8081`)로 바꿀 수 있지만 로컬만 쓴다. 닿지 않으면 테스트를 돌리지 않고 안내 문구로 실패한다.
+- 실패하면 `console/test-results/`에 trace와 스크린샷이 남는다(`npx playwright show-trace <경로>`).
+- 판정 함수(`e2e/support/layoutRules.ts`)의 테스트는 `npm test`에 들어 있다.
+
 ### 화면
 화면을 더하면 이 표를 고친다.
 
@@ -143,5 +159,5 @@ cd console && npm run build && npm run preview
 | `backend` | `ruff check`·`ruff format --check`, 단위 테스트, PostgreSQL 17 서비스 컨테이너로 통합 테스트(`-m integration`) |
 | `console` | `npm run lint`·`format:check`·`typecheck`·`test`·`build` |
 
-- k3d 클러스터 테스트(`-m k8s`, 약 6분)와 브라우저 확인은 CI에서 돌리지 않는다. 배포 전에 로컬에서 돌린다.
+- k3d 클러스터 테스트(`-m k8s`, 약 6분)와 E2E 연기 테스트(`npm run e2e`)는 CI에서 돌리지 않는다. 배포 전에 로컬에서 돌린다.
 - 테스트 명령을 바꾸면 이 workflow도 함께 고친다.

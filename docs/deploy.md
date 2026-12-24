@@ -136,6 +136,9 @@ deploy/install.sh local   # k3d 클러스터 k8s-lab-app(호스트 8081·8443)�
 ```
 - 개발용 클러스터 `k8s-lab`과 따로 돈다. 현재 컨텍스트를 바꾸지 않는다. 다 쓰면 `k3d cluster delete k8s-lab-app`.
 - 콘솔은 `http://k8slab.127.0.0.1.sslip.io:8081`이다. TLS는 넣지 않는다(prod의 `tls.yaml`은 Let's Encrypt가 필요하다).
+- 이미지 태그가 `dev`로 같아 apply만으로는 Pod가 바뀌지 않으므로, 스크립트가 api·operator·console을 `rollout restart` 한다.
+- 일 집계 주기는 15초다(`overlays/local/operator.env`, prod는 300초). E2E 연기 테스트가 사용량을 1분 안에 보게 하려는 것이다.
+- 배포 전 확인은 이 클러스터에 `cd console && npm run e2e`를 돌린다(`docs/getting-started.md` "E2E 연기 테스트").
 
 ## 지켜야 할 것
 - **Traefik access log를 켜지 않는다.** 노트북을 여는 URL에 `?token=`이 실려 로그에 남는다.

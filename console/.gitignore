@@ -26,3 +26,7 @@ dist-ssr
 .env*
 !.env.example
 .sdd-init-tmp/
+
+# Playwright 결과(npm run e2e)
+test-results
+playwright-report
