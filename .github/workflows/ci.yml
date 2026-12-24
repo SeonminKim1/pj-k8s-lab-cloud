@@ -1,0 +1,72 @@
+# PR과 main push마다 lint·단위·통합 테스트를 돌린다(docs/getting-started.md "CI").
+# k3d 클러스터 테스트(-m k8s)와 브라우저 확인은 여기서 돌리지 않는다. 배포 전에 로컬에서 돌린다.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# 같은 브랜치에 새 push가 오면 이전 실행을 멈춘다.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      # 통합 테스트용. 운영과 같은 메이저 버전, 로컬 컨테이너와 같은 계정.
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: k8s_lab
+          POSTGRES_PASSWORD: k8s_lab
+          POSTGRES_DB: k8s_lab
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U k8s_lab"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2  # 이 액션은 주 버전 태그(v10)를 내지 않는다
+        with:
+          python-version: "3.11"
+          enable-cache: true
+      - run: uv sync --frozen
+      - name: Lint
+        run: uv run ruff check . && uv run ruff format --check .
+      - name: 단위 테스트
+        run: uv run pytest
+      - name: 통합 테스트 (PostgreSQL)
+        run: uv run pytest -m integration
+
+  console:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: console
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: console/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build

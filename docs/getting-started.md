@@ -134,3 +134,14 @@ cd console && npm run build && npm run preview
 | `/usage` | 내 사용량(로그인 필요). 맨 위 "지금 쓰는 한도"(Workspace 개수·동시 실행 CPU·메모리의 사용량 / 한도, 진행 바, 남은 양. 한도에 닿으면 주의색. 달과 무관한 지금 값). 한 달(UTC)의 월 합계, 일별 금액 막대 차트(툴팁에 시간·금액), 날짜별 값 표, workspace별 합계. `?month=YYYY-MM`으로 지난 달을 보고 이전·다음 달로 옮긴다(이번 달 뒤로는 못 감). 폴링하지 않고 새로 고침으로 다시 읽는다. 차트(recharts)는 이 화면에 들어갈 때만 받는다 |
 
 코드 규칙: `.claude/stacks/react.md`. 빌드 `npm run build` → `dist`. 배포: `docs/deploy.md`.
+
+## CI
+`.github/workflows/ci.yml`이 PR과 `main` push마다 돈다(public 저장소라 GitHub Actions 비용 없음).
+
+| job | 하는 것 |
+|---|---|
+| `backend` | `ruff check`·`ruff format --check`, 단위 테스트, PostgreSQL 17 서비스 컨테이너로 통합 테스트(`-m integration`) |
+| `console` | `npm run lint`·`format:check`·`typecheck`·`test`·`build` |
+
+- k3d 클러스터 테스트(`-m k8s`, 약 6분)와 브라우저 확인은 CI에서 돌리지 않는다. 배포 전에 로컬에서 돌린다.
+- 테스트 명령을 바꾸면 이 workflow도 함께 고친다.
