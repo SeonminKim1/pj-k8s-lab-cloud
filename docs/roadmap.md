@@ -2,20 +2,21 @@
 
 `docs/overview.md` 4장의 단계를 `/sdd-feat` 기능 하나씩으로 나눈 목록이다. 위에서부터 진행하고, 기능이 끝나면(PR 머지) 체크한다.
 
-## 현재 상태 (2026-12-24)
-| 구분 | 완료 | 남음 |
+## 현재 상태 (2026-12-25)
+| 마일스톤 | 상태 | 남은 것 |
 |---|---|---|
-| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포(시연 동영상) |
-| Tier 1 기능 | 25 / 25 (100%) | 배포 작업 1개(시연 동영상) |
-| 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail`, `api-quota`, `ui-quota` | 없음 |
-| 10 검증 자동화 | CI, `component-e2e-smoke`, `api-openapi-snapshot`, `ui-usage-layout`, `ui-auth-intro` | 없음 |
-| Tier 2 | E2E 배포 직후 실패 막기, API 스레드 풀 포화 실측, `component-idle-stop`, `api-workspace-idle-reason`, `ui-workspace-idle-reason` (5 / 5) | 없음 |
+| Tier 1 (1 기반 ~ 8 배포) | 기능 모두 완료, VM 배포 완료 | 시연 동영상 |
+| 9 콘솔 개편 | 완료 | 없음 |
+| 10 검증 자동화 | 완료 | 없음 |
+| Tier 2 (유휴 자동 중지 등) | 완료 | 없음 |
+| 콘솔 다듬기 | 진행 전 | 아래 표의 기능 모두 |
 
-- **된 것**: Tier 1 기능 전부, 9 콘솔 개편, 10 검증 자동화(아래 표).
-- **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다. 배포 전에는 로컬 k3d에서 `npm run e2e`로 가입부터 삭제까지와 화면 겹침을 확인한다.
-- **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, 시연 동영상.
-- **다음**: 9·10의 콘솔 변경과 유휴 자동 중지·표시를 VM에 배포(`deploy/prod.sh release`)해 가입부터 열기까지 직접 써 보기 → 시연 동영상.
-- 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
+- **배포**: 엘리스 클라우드 VM 한 대의 k3s에 HTTPS로 설치했다(`docs/deploy.md`).
+  - 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다.
+  - 배포 전에는 로컬 k3d에서 `npm run e2e`로 가입부터 삭제까지와 화면 겹침을 확인한다.
+  - 2026-12-25 `b87d345`(9·10 콘솔 변경, 유휴 자동 중지와 표시)를 올려 목록 화면까지 확인했다.
+- **다음**: 콘솔 다듬기(VM에서 써 보고 나온 불편) → 시연 동영상.
+- 기능이 끝날 때 이 표와 아래 마일스톤 표를 고친다.
 
 ## 규칙
 - 기능 하나 = `docs/NNN-<feature-name>/` 폴더 하나 = 브랜치 `feature/<feature-name>` 하나.
@@ -126,6 +127,17 @@
 | [x] | `api-workspace-idle-reason` | 한 것: 모든 workspace 응답에 `stop_reason`(`idle`·`user`·null). `Workspace.idle_stopped`로 정하고 정리 중이면 null. 남은 시간은 내보내지 않기로 함 | `docs/design-notes.md` 35.5, `docs/035-api-workspace-idle-reason/spec.md` |
 | [x] | `ui-workspace-idle-reason` | 한 것: 목록 표 이름 아래·상세 머리 아래에 "오래 쓰지 않아 자동으로 중지했어요." `stop_reason`이 `idle`이고 표시 상태가 중지됨·중지 중일 때만 | `docs/design-notes.md` 35.6, `docs/036-ui-workspace-idle-reason/spec.md` |
 
+## 콘솔 다듬기
+VM에서 목록 화면을 써 보니(2026-12-25) 계정 줄이 잘리고, 넓은 화면에서 왼쪽이 비고, 실패 사유가 행을 길게 만들고, 왜 실행할 수 없는지 알기 어려웠다.
+끝나면: 넓은 화면에서도 목록이 꽉 차 보이고, 지금 어떤 크기를 몇 개 더 실행할 수 있는지 화면에서 바로 안다.
+
+| ✔ | feature-name | 시작 문장 | 비고 |
+|---|---|---|---|
+| [ ] | `ui-console-polish` | 상단바 오른쪽 사람 아이콘 계정 메뉴<br>(이메일 · 사용량 보기 · 로그아웃),<br>본문 왼쪽 정렬과 폭, 상태 필터 모양,<br>크기 태그, "JupyterLab 열기 ↗"처럼 동작 용어 | 사이드바 아래<br>계정 줄은 없앤다 |
+| [ ] | `ui-workspace-status-hint` | 목록의 실패 사유와 자동 중지 안내를<br>이름 아래 줄에서 상태 칸의 ⓘ로 옮긴다 | 배지 문구는<br>SPEC에서 정함.<br>상세는 그대로 |
+| [ ] | `ui-workspace-capacity-guide` | 표 아래 "알아 두기" 카드:<br>지금 더 시작할 수 있는 크기별 개수<br>(쿼터 · 크기 API로 계산),<br>요금 · 자동 중지 · 파일 보존 규칙, 표 바닥 요약 | API 변경 없음 |
+| [ ] | `ui-workspace-list-tools` | 열 머리 정렬<br>(이름 · 상태 · 요금 · 만든 시각, URL `sort`),<br>크기 필터, 결과 수와 필터 지우기 | 페이지네이션은<br>하지 않는다 |
+
 ## 나중에
 Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 옮긴다.
 
@@ -141,4 +153,5 @@ Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 �
 - **방향 전환(2026-12-16)**: 원하는 상태를 MongoDB에서 CRD로, DB를 PostgreSQL로, operator를 kopf로. 도메인 이름 job → workspace. 근거는 `docs/design-notes.md` 1.2.
 - **배포**: 엘리스 클라우드 C-4(4코어, 8GB) VM 한 대 + k3s. 로컬은 k3d.
 - **Tier 2 재검토(2026-12-24)**: 10을 마치고 Tier 2를 E2E 안정화·API 스레드 풀 포화 실측·유휴 자동 중지 셋으로 줄였다. 로그인 시도 제한(상시 공개 링크 없음), GPU 프리셋(확인할 GPU 없음), operator 지표(볼 곳 없음), 부하 측정(노드 용량을 재게 됨, 11.1만 작게 실측)은 "나중에"로 옮겼다.
+- **콘솔 다듬기(2026-12-25)**: VM에서 써 본 불편 9가지를 기능 넷으로 묶었다. 일괄(bulk) 동작은 하지 않는다(하나씩 다룬다, 유저 결정). 페이지네이션도 하지 않는다(유저당 10개).
 - **단계 번호(2026-12-18)**: overview는 operator를 3단계로 따로 두어 9단계였고 roadmap은 8단계였다. roadmap 번호를 기준으로 통일했다(operator는 2단계 "전환"에 포함, metering·billing은 5·6단계로 나눔).
