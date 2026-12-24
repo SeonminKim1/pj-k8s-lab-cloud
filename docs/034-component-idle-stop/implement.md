@@ -8,6 +8,7 @@
 - ▶ 2단계 (병렬) T2, T4, T6 시작 — 조건부 patch, 노트북 클라이언트, metering 사유. 하나씩 진행한다.
 - ✔ T2 완료 — `WorkspaceRepository.stop_idle`(본문 `metadata.resourceVersion`이 조건, 409·404 → False, 빈 resourceVersion은 거절), 가짜 저장소 `stop_idle`·`set_desired_state`가 resourceVersion을 올림. 단위 3개, 클러스터 1개(낡은 resourceVersion → False·CR 그대로, 맞으면 generation +1·annotation = generation). 본문에서 resourceVersion을 빼면 클러스터 테스트가 실패함을 확인. pytest 1151, `-m k8s` 해당 파일 8 통과
 - ✔ T4 완료 — `services/notebook_service.py`(`NotebookService.get_json`, `notebook_url`), `build_notebook_session()`(쿠키 저장 안 함·`trust_env=False`·압축 안 풂), `FakeNotebookService`. 로컬 `aiohttp.web` 서버로 16개 테스트. 리다이렉트·쿠키·크기·content-type·`no_track_activity`·`Host`·깊은 중첩·압축·본문 흘리기 시간 초과를 각각 되돌리면 테스트가 실패함을 확인. 독립 리뷰 반영(아래 "spec과 달라진 점"). pytest 1168 통과
+- ✔ T6 완료 — `WorkspaceMeteringService.record`가 phase `Stopped`이고 `workspace.idle_stopped`면 끝 사유를 `idle`로 닫는다(끝 시각 규칙은 그대로). 테스트 5개(annotation 일치 → `idle`, 어긋남·없음 → `stopped`, 이전 phase가 이미 `Stopped`여도 `idle`, `Failed`면 `failed`). DB 제약은 이미 `idle`을 받는다(0002). 조건을 빼거나 phase 조건을 지우면 테스트가 실패함을 확인. pytest 1173 통과
 
 ## spec과 달라진 점
 - T4 독립 리뷰로 "노트북 응답은 믿지 않는다" 표에 두 가지를 더했다(spec 갱신함).
