@@ -5,16 +5,16 @@
 ## 현재 상태 (2026-12-24)
 | 구분 | 완료 | 남음 |
 |---|---|---|
-| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포 |
-| Tier 1 기능 | 25 / 25 (100%) | 배포 작업 2개(README 배포 설명, 시연 동영상) |
+| Tier 1 단계 | 1 기반, 2 전환, 3 lifecycle, 4 notebook, 5 metering, 6 billing, 7 console | 8 배포(시연 동영상) |
+| Tier 1 기능 | 25 / 25 (100%) | 배포 작업 1개(시연 동영상) |
 | 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail`, `api-quota`, `ui-quota` | 없음 |
 | 10 검증 자동화 | CI, `component-e2e-smoke`, `api-openapi-snapshot`, `ui-usage-layout`, `ui-auth-intro` | 없음 |
-| Tier 2 | 0 / 5 | 전부 |
+| Tier 2 | 0 / 3 | 전부 |
 
-- **된 것**: 가입·로그인, workspace 생성·목록·상세·삭제·중지·시작 API, Tenant·Workspace operator(격리, 반영, 상태 계산, 중지, 삭제 정리), 노트북 접속 URL(Ingress)과 토큰(Secret), 상세 API로 URL·토큰을 받아 JupyterLab 열기, 사용 구간 저장 구조(`usage_segments` 테이블·저장소), operator의 사용 구간 기록(Ready 시각에 열고 중지·삭제·실패·Ready 잃음에 닫기, 고아 구간 훑기), operator의 일 집계(구간을 UTC 날짜로 잘라 `daily_usage`에 반영, 열린 구간은 잠정), 사용량 조회 API(월 단위 일별·workspace별·월 합계, 금액은 문자열), 콘솔 가입·로그인 화면(토큰 보관, 401 처리, 로그인 필요 라우트), 콘솔 workspace 목록(상태 폴링, 열기·중지·시작·삭제, 표·검색·상태 필터·요금 열·`⋯` 메뉴·이름 입력 삭제 모달·토스트), 콘솔 workspace 상세(상태·사양·접속 URL·토큰 복사·이번 달 금액), 콘솔 레이아웃(사이드바 메뉴·실행 현황·계정, 상단바 이번 달 금액, 브레드크럼·페이지 머리), 크기 프리셋 목록 API(사양·단가), 쿼터 조회 API(개수·CPU·메모리 한도와 사용량, ResourceQuota를 읽음), 콘솔 workspace 만들기(크기·가격을 보고 고르는 대화상자), 콘솔 사용량(월 단위 일별 금액 차트·합계·workspace별 합계, 차트는 지연 로딩), 콘솔 쿼터(사이드바 "N / 한도 Workspace"와 사용량 화면의 개수·CPU·메모리 카드, 달 이동은 그 아래 "월 사용량" 영역 머리), API 계약 스냅샷(`backend/openapi.json`)과 콘솔 예시 대조, 로그인·가입 화면의 서비스 소개 한 줄.
+- **된 것**: Tier 1 기능 전부, 9 콘솔 개편, 10 검증 자동화(아래 표).
 - **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다. 배포 전에는 로컬 k3d에서 `npm run e2e`로 가입부터 삭제까지와 화면 겹침을 확인한다.
-- **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, README 배포 설명, 시연 동영상.
-- **다음**: Tier 2 유휴 자동 중지(2026-12-24 재검토). 9 콘솔 개편은 VM에 배포해 직접 써 보는 확인이 남았다.
+- **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, 시연 동영상.
+- **다음**: 9·10의 콘솔 변경을 VM에 배포(`deploy/prod.sh release`)해 가입부터 열기까지 직접 써 보기 → E2E 배포 직후 실패 막기 → API 스레드 풀 포화 실측 → 유휴 자동 중지.
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -90,7 +90,7 @@
 ### 8 배포 (기능 아님)
 - [x] 엘리스 클라우드 C-4 VM + k3s 배포 절차를 `docs/deploy.md`에 정리(로컬 k3d로 검증한 뒤 2026-12-23 VM에 설치, 인증서·HTTPS 확인). 실제 유저에게 열기 전에 TLS(HTTPS)를 붙이고 노트북 URL 설정 세 값을 정한다(`docs/013-domain-workspace-notebook/spec.md` "다른 기능에 넘기는 규칙")
 - [x] API·operator 배포 매니페스트(`deploy/app/`, 이미지 `backend/Dockerfile`·`console/Dockerfile`). operator는 `replicas: 1`과 `strategy: Recreate`로 둘이 겹쳐 돌지 않게 한다(`docs/design-notes.md` 11.3)
-- [ ] README: 소개, 실행·배포 방법. 아키텍처 그림(관점별 `docs/architecture/01-overview.svg`·`02-declarative-flow.svg`)은 반영됨. 구성이 바뀌면 `/arch-diagram`으로 다시 그린다
+- [x] README: 소개, 배포 구조(`deploy/prod.sh release`, `docs/deploy.md` 링크). 실행 방법은 `docs/getting-started.md`. 아키텍처 그림(관점별 `docs/architecture/01-overview.svg`·`02-declarative-flow.svg`)은 반영됨. 구성이 바뀌면 `/arch-diagram`으로 다시 그린다
 - [ ] 시연 동영상(1~2분)을 README에 올린다: 생성 → 준비 중 → 열기, 중지·시작, 사용량 차트, operator 재시작 후 상태 일치. 상시 라이브 링크는 두지 않는다(비용, 공개 가입 악용)
 
 ### 9 콘솔 개편 — 완료
@@ -109,25 +109,34 @@
 ### 10 검증 자동화
 테스트 리뷰(2026-12-24)에서 나온 빈틈을 메운다. 테스트 2,400여 개가 사람이 기억할 때만 돌고, 표 겹침 버그는 테스트를 모두 통과한 채 남아 있었다.
 
-| ✔ | feature-name | 시작 문장 | 비고 |
-|---|---|---|---|
-| [x] | CI (기능 아님) | GitHub Actions로 PR·main push마다 백엔드 lint·단위·통합(PostgreSQL 서비스), 콘솔 lint·format·typecheck·test·build | public 저장소라 무료. k3d 클러스터 테스트(약 6분)는 로컬에 남긴다 |
-| [x] | `component-e2e-smoke` | `npm run e2e`: 로컬 k3d 앱 배포에서 가입부터 열기·중지·사용량·삭제까지(30초)와 360px·1280px 목록·상세 겹침 검사. 첫 실행에서 상세 제목 넘침 버그와 `install.sh local`이 새 이미지를 띄우지 않던 문제를 찾아 고침 | 배포 전 로컬에서 실행 |
-| [x] | `api-openapi-snapshot` | `backend/openapi.json` 스냅샷(코드와 다르면 백엔드 테스트 실패)과, 콘솔 응답·요청 예시 16개를 스냅샷과 엄격하게 대조하는 `npm test`. 필드 이름 하나를 바꾸면 두 테스트가 차례로 실패함을 실측 | 처음 모을 때 `getMe` 예시의 시각 아닌 `created_at`을 바로잡음 |
-| [x] | `ui-usage-layout` | 달에 따라 바뀌는 값을 "월 사용량" 영역으로 묶고 달 이동 줄을 그 머리로 옮겨 쿼터 카드와 나눴다. 영역 제목을 20px로 올려 페이지·영역·카드 제목 단계를 나눔 | 디자인 리뷰에서 미룸 |
-| [x] | `ui-auth-intro` | 로그인·가입 카드의 브랜드 줄 아래에 서비스 소개 한 줄("브라우저에서 바로 여는 JupyterLab 실습 환경…실행 중인 시간만큼만 초 단위로 요금"). 과금 기준(Ready부터)에 맞춰 "실행한"이 아니라 "실행 중인"으로 씀 | 디자인 리뷰에서 미룸 |
+| ✔ | feature-name | 한 것 |
+|---|---|---|
+| [x] | CI (기능 아님) | PR·main push마다 백엔드·콘솔 lint·테스트·build(GitHub Actions). k3d 클러스터 테스트는 로컬 |
+| [x] | `component-e2e-smoke` | `npm run e2e`: 로컬 k3d에서 가입부터 삭제까지 연기 테스트와 360·1280px 겹침 검사 |
+| [x] | `api-openapi-snapshot` | `backend/openapi.json` 스냅샷과 콘솔 요청·응답 예시 대조 |
+| [x] | `ui-usage-layout` | 사용량 화면의 달 이동을 "월 사용량" 영역 머리로 옮겨 쿼터와 나눔 |
+| [x] | `ui-auth-intro` | 로그인·가입 카드에 서비스 소개 한 줄 |
 
 ## Tier 2
 | ✔ | feature-name | 시작 문장 | 비고 |
 |---|---|---|---|
-| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | 상시 공개 링크를 두지 않으므로 **공개할 때만** 필요(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
+| [ ] | E2E 배포 직후 실패 막기 (기능 아님) | `deploy/install.sh local` 직후 첫 `npm run e2e`가 가입에서 "서버에 연결하지 못했어요"로 실패한다(030·032에서 두 번). rollout은 끝났지만 API 연결이 잠깐 실패하고, 사전 점검(`e2e/preflight.ts`)은 `GET /workspaces` 401 한 번만 본다 | 사전 점검이 API를 몇 초 다시 시도하거나 `install.sh`가 rollout 뒤 API 응답을 기다린다. 원인(Traefik 엔드포인트 갱신, 옛 Pod 종료 등)부터 확인 |
+| [ ] | API 스레드 풀 포화 실측 (기능 아님) | 클러스터 없이 가짜 쿠버네티스 호출에 1초 지연을 넣고 workspace 생성 요청 20개를 동시에 보내, 지연이 풀 크기(4코어에서 8)씩 계단으로 늘어나는지 잰다 | `docs/design-notes.md` 11.1의 "대가"를 실측으로 확인해 상태를 "구현"으로 바꾼다. 결과는 11.1 "검증"에 적는다 |
 | [ ] | `component-idle-stop` | operator 타이머가 JupyterLab `/api/status`의 마지막 활동 시각을 확인해 N분 이상 활동이 없으면 desiredState=Stopped, 구간은 `idle`로 닫음 | 콘솔 "N분 후 자동 중지" 표시는 목록 표와 상세 화면 수정. operator가 `spec.desiredState`를 바꾸므로 유저의 시작 요청과 겹치는 경우를 PRD에서 정한다(`docs/design-notes.md` 5.7) |
-| [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | |
-| [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
-| [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 측정값만 기록. apiserver 지연을 넣었을 때 API 스레드 풀 포화(`docs/design-notes.md` 11.1)와 콘솔 폴링 부하(11.2)도 잰다 |
+
+## 나중에
+Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 옮긴다.
+
+| ✔ | feature-name | 시작 문장 | 비고 |
+|---|---|---|---|
+| [ ] | `api-auth-rate-limit` | 로그인·가입 시도를 IP·이메일별로 제한해 해시 풀 고갈과 비밀번호 무차별 대입을 막는다 | 상시 공개 링크를 두지 않으므로 **공개할 때만** 필요(`docs/design-notes.md` 4.4). 429 등 상태 코드는 `CLAUDE.md` "에러 상태 코드"를 먼저 고친다 |
+| [ ] | `domain-workspace-gpu-preset` | GPU 확장 리소스(`example.com/gpu`)를 쓰는 gpu 크기 프리셋, GPU Quota·단가 | 로컬·VM에 GPU가 없어 실제로 확인하기 어렵다 |
+| [ ] | `api-metrics` | operator 지표(reconcile 소요 시간·실패 수·대기 workspace 수) `/metrics` 노출 | 지표를 볼 모니터링 스택이 없다. operator 프로세스에서 노출하면 `component-` 접두사로 바꾼다 |
+| [ ] | 부하 측정 (기능 아님) | k3d에서 50~100개 동시 생성 → Running까지 p50/p95, 개선 전후. 결과는 `docs/benchmark.md` | 노트북 Pod 기동 시간은 설계가 아니라 노드 용량·이미지 받기가 정하고, 유저 수십 명을 만들어야 해 준비가 크다. 스레드 풀 포화(11.1)는 Tier 2의 작은 실측으로 대신한다 |
 
 ## 결정됨
 - **콘솔 위치**: 같은 저장소의 `console/` (모노레포). 스택 import는 하위 폴더 `CLAUDE.md`마다 하나씩 둔다(루트 `CLAUDE.md` "저장소 구성"). 기획서·로드맵·기능 문서는 루트 `docs/` 한 곳.
 - **방향 전환(2026-12-16)**: 원하는 상태를 MongoDB에서 CRD로, DB를 PostgreSQL로, operator를 kopf로. 도메인 이름 job → workspace. 근거는 `docs/design-notes.md` 1.2.
 - **배포**: 엘리스 클라우드 C-4(4코어, 8GB) VM 한 대 + k3s. 로컬은 k3d.
+- **Tier 2 재검토(2026-12-24)**: 10을 마치고 Tier 2를 E2E 안정화·API 스레드 풀 포화 실측·유휴 자동 중지 셋으로 줄였다. 로그인 시도 제한(상시 공개 링크 없음), GPU 프리셋(확인할 GPU 없음), operator 지표(볼 곳 없음), 부하 측정(노드 용량을 재게 됨, 11.1만 작게 실측)은 "나중에"로 옮겼다.
 - **단계 번호(2026-12-18)**: overview는 operator를 3단계로 따로 두어 9단계였고 roadmap은 8단계였다. roadmap 번호를 기준으로 통일했다(operator는 2단계 "전환"에 포함, metering·billing은 5·6단계로 나눔).
