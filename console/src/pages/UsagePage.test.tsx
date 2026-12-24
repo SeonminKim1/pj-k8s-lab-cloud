@@ -83,14 +83,14 @@ afterEach(() => {
 });
 
 describe('UsagePage', () => {
-  it('불러오는 중: 페이지 머리(제목 "사용량", 브레드크럼), 달 이동 줄과 안내', () => {
+  it('불러오는 중: 페이지 머리(제목 "사용량", 한 단계라 브레드크럼 없음), 달 이동 줄과 안내', () => {
     renderPage({});
     expect(
       screen.getByRole('heading', { level: 1, name: '사용량' }),
     ).toBeInTheDocument();
-    expect(screen.getByRole('navigation', { name: '위치' })).toHaveTextContent(
-      '사용량',
-    );
+    expect(
+      screen.queryByRole('navigation', { name: '위치' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: '사용량' })).toHaveTextContent(
       '2026년 12월 (UTC)',
     );

@@ -175,12 +175,15 @@ describe('화면 상태', () => {
     expect(title()).toHaveFocus();
   });
 
-  it('빈 목록: 안내만 있고 검색칸·필터·표가 없다', () => {
+  it('빈 목록: 안내와 "workspace 만들기" 버튼만 있고 검색칸·필터·표가 없다', () => {
     renderPage({ load: 'ready', items: [] });
     expect(
       screen.getByText(
-        '아직 workspace가 없어요. 만들기로 첫 workspace를 만들어 보세요.',
+        '아직 workspace가 없어요. 만들면 브라우저에서 바로 JupyterLab을 열 수 있어요.',
       ),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'workspace 만들기' }),
     ).toBeInTheDocument();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
@@ -202,11 +205,11 @@ describe('화면 상태', () => {
     expect(rowNames()).toEqual(['lab2', 'lab1']);
   });
 
-  it('페이지 머리: 브레드크럼 "Workspace"와 제목, 화면 영역은 제목으로 이름 붙는다', () => {
+  it('페이지 머리: 제목(한 단계라 브레드크럼 없음), 화면 영역은 제목으로 이름 붙는다', () => {
     renderPage({ load: 'ready', items: [] });
-    expect(screen.getByRole('navigation', { name: '위치' })).toHaveTextContent(
-      'Workspace',
-    );
+    expect(
+      screen.queryByRole('navigation', { name: '위치' }),
+    ).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Workspace' })).toContainElement(
       title(),
     );
@@ -691,6 +694,16 @@ describe('만들기', () => {
     expect(createButton()).toBeInTheDocument();
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(createButton()).not.toHaveFocus();
+  });
+
+  it('빈 목록의 "workspace 만들기"도 대화상자를 열고, 닫으면 머리의 만들기 버튼에 초점', async () => {
+    renderPage({ load: 'ready', items: [] });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'workspace 만들기' }),
+    );
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    act(() => createProps().onClose());
+    expect(createButton()).toHaveFocus();
   });
 
   it('누르면 대화상자를 연다', async () => {

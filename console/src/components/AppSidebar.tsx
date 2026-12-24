@@ -138,11 +138,6 @@ export function AppSidebar({
             >
               <MonitorIcon />
               Workspace
-              {ready && (
-                <span className={styles.count} aria-hidden="true">
-                  {summary.total}
-                </span>
-              )}
             </Link>
           </li>
         </ul>

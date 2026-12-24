@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 import { PageHeader } from './PageHeader';
 
 describe('PageHeader', () => {
-  it('한 단계 브레드크럼은 지금 화면만 보이고 링크가 아니다', () => {
+  it('한 단계 브레드크럼은 제목과 같은 말이라 그리지 않는다', () => {
     render(
       <MemoryRouter>
         <PageHeader
@@ -15,12 +15,13 @@ describe('PageHeader', () => {
         />
       </MemoryRouter>,
     );
-    const crumbs = screen.getByRole('navigation', { name: '위치' });
-    expect(crumbs).toHaveTextContent('Workspace');
+    expect(
+      screen.queryByRole('navigation', { name: '위치' }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole('link')).toBeNull();
-    expect(crumbs.querySelector('[aria-current="page"]')).toHaveTextContent(
-      'Workspace',
-    );
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Workspace' }),
+    ).toBeInTheDocument();
   });
 
   it('앞 항목은 링크, 마지막 항목은 aria-current', () => {

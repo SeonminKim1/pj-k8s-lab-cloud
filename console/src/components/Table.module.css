@@ -56,8 +56,9 @@
 /*
  * 고정 첫 열. 배경을 칠해야 스크롤되는 칸이 겹쳐 보이지 않는다. 표 칸의 max-width는 브라우저가 무시하므로
  * 폭은 칸의 min-width와 안쪽 감싸개(.stickyContent)의 max-width로 정한다. 360px에서 화면 절반을 넘지 않는다.
+ * `.table th`의 nowrap보다 우선해야 줄바꿈되므로 `.table`을 붙인다(없으면 긴 이름·실패 사유가 옆 칸을 덮는다).
  */
-.sticky {
+.table .sticky {
   position: sticky;
   left: 0;
   z-index: 1;
@@ -71,7 +72,7 @@
   background: var(--color-bg-soft);
 }
 
-/* 고정 첫 열의 내용. 긴 이름은 줄바꿈한다(이름은 최대 63자). */
+/* 고정 첫 열의 내용. 긴 이름과 실패 사유는 줄바꿈한다(workspace 이름은 최대 30자). */
 .stickyContent {
   display: block;
   max-width: 140px;

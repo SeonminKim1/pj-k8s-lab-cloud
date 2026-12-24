@@ -16,6 +16,17 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* 누를 수 있는 요소는 모바일의 두 번 탭 확대 대기 없이 바로 반응한다. */
+a,
+button,
+input,
+label,
+select,
+summary,
+textarea {
+  touch-action: manipulation;
+}
+
 /* 폼 요소는 브라우저 기본 글꼴 대신 본문 글꼴을 쓴다. */
 button,
 input,
