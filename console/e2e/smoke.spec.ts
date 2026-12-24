@@ -81,7 +81,9 @@ test('가입 → 만들기 → 실행 → 열기 → 중지 → 사용량 → �
     const [notebook] = await Promise.all([
       context.waitForEvent('page'),
       page
-        .getByRole('button', { name: `${workspaceName} 열기, 새 탭` })
+        .getByRole('button', {
+          name: `${workspaceName} JupyterLab 열기, 새 탭`,
+        })
         .click(),
     ]);
     await expect(notebook.locator('#jp-main-dock-panel')).toBeVisible({

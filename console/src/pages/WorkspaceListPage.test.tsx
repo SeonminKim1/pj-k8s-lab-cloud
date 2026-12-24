@@ -324,7 +324,7 @@ describe('행', () => {
   it('실행 중: 열기가 주 버튼, 메뉴에 중지·삭제', async () => {
     renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
     expect(
-      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+      screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
     ).toBeEnabled();
     await openMenu('lab1');
     expect(
@@ -339,7 +339,7 @@ describe('행', () => {
     });
     expect(screen.getByRole('button', { name: 'lab1 시작' })).toBeEnabled();
     expect(
-      screen.queryByRole('button', { name: /lab1 열기/ }),
+      screen.queryByRole('button', { name: /lab1 JupyterLab 열기/ }),
     ).not.toBeInTheDocument();
     await openMenu('lab1');
     expect(
@@ -354,10 +354,10 @@ describe('행', () => {
       busy: ['lab1'],
     });
     expect(
-      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+      screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
     ).toBeDisabled();
     expect(
-      screen.getByRole('button', { name: 'lab2 열기, 새 탭' }),
+      screen.getByRole('button', { name: 'lab2 JupyterLab 열기, 새 탭' }),
     ).toBeEnabled();
     await openMenu('lab1');
     for (const item of screen.getAllByRole('menuitem')) {
@@ -374,7 +374,7 @@ describe('행', () => {
       ],
     });
     await userEvent.click(
-      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+      screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
     );
     await openMenu('lab1');
     await userEvent.click(screen.getByRole('menuitem', { name: 'lab1 중지' }));
@@ -585,7 +585,9 @@ describe('초점', () => {
     renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
     handle.open = vi.fn(() => false);
     updateState({});
-    const button = screen.getByRole('button', { name: 'lab1 열기, 새 탭' });
+    const button = screen.getByRole('button', {
+      name: 'lab1 JupyterLab 열기, 새 탭',
+    });
     await userEvent.click(button);
     expect(button).toHaveFocus();
   });
@@ -637,7 +639,9 @@ describe('초점', () => {
       load: 'ready',
       items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
     });
-    const other = screen.getByRole('button', { name: 'lab2 열기, 새 탭' });
+    const other = screen.getByRole('button', {
+      name: 'lab2 JupyterLab 열기, 새 탭',
+    });
     within(row('lab1')).getByText('lab1').focus();
     other.focus();
     updateState({ items: [ws({ name: 'lab2' })] });

@@ -2,6 +2,7 @@ import type { ReactElement } from 'react';
 import type { WorkspaceDetailView } from '../types/workspace';
 import card from './DetailCard.module.css';
 import { PriceText } from './PriceText';
+import { SizeTag } from './SizeTag';
 
 export type WorkspaceOverviewProps = {
   view: WorkspaceDetailView;
@@ -21,7 +22,9 @@ export function WorkspaceOverview({
         <dt>타입</dt>
         <dd>{view.type}</dd>
         <dt>크기</dt>
-        <dd>{view.size}</dd>
+        <dd>
+          <SizeTag size={view.size} />
+        </dd>
         <dt>CPU</dt>
         <dd>{spec?.cpu ?? '—'}</dd>
         <dt>메모리</dt>

@@ -4,6 +4,7 @@
 - ▶ 1단계 (병렬) T1, T3, T4 시작: 계정 메뉴의 바탕인 공통 컴포넌트부터, 확인은 T1 → T3 → T4 순서로 하나씩 받는다.
 - ✔ T1 완료: `Button` 크기 `icon`(36px), `ActionMenu`의 `trigger`·`buttonSize`·`header`·`describedBy`·`className`. 위치 상자를 `role="menu"` 바깥으로 옮겼다. 기존 위치 테스트는 바깥 상자 기준으로 고쳤고 새 테스트 4개를 더했다. `npm test` 1270개 통과.
 - ✔ T3 완료: 본문 왼쪽 정렬·최대 1280px, 상태 필터 기본 모양 끄기(감싼 상자 + 화살표 SVG). 고치기 전·후를 Chromium·WebKit 1440px·360px, Chromium 1920px로 찍어 확인했다. `npm test` 1270개 통과(모양만 바뀌어 테스트는 그대로).
+- ✔ T4 완료: `SizeTag`(목록 크기 칸, 상세 개요), 열기 버튼 "JupyterLab 열기 ↗"(이름 "`{name}` JupyterLab 열기, 새 탭"). 단위·화면 테스트와 E2E `smoke.spec.ts`의 버튼 이름을 고쳤다. "열기 버튼 없음"을 정규식(`/lab1 열기/`)으로 보던 테스트는 새 이름에 맞지 않아 거짓으로 통과하게 되므로 함께 고쳤다. `npm test` 1270개 통과, 목록 1440px·360px와 상세를 찍어 확인.
 
 ## spec과 달라진 점
 - 없음.

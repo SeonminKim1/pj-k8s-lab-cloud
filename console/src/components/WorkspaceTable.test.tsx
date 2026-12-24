@@ -74,7 +74,7 @@ describe('WorkspaceTable', () => {
       'small',
       '시간당 1,200원',
       '2026-12-01 09:30',
-      '열기⋯',
+      'JupyterLab 열기↗⋯',
     ]);
   });
 
@@ -115,7 +115,7 @@ describe('WorkspaceTable', () => {
   it('desired running이면 열기를 누르면 onOpen', async () => {
     const { onOpen } = renderTable([row()]);
     await userEvent.click(
-      screen.getByRole('button', { name: 'lab1 열기, 새 탭' }),
+      screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
     );
     expect(onOpen).toHaveBeenCalledWith('lab1');
   });
@@ -153,7 +153,9 @@ describe('WorkspaceTable', () => {
         },
       }),
     ]);
-    const open = screen.getByRole('button', { name: 'lab1 열기, 새 탭' });
+    const open = screen.getByRole('button', {
+      name: 'lab1 JupyterLab 열기, 새 탭',
+    });
     expect(open).toBeDisabled();
     await userEvent.click(open);
     expect(onOpen).not.toHaveBeenCalled();

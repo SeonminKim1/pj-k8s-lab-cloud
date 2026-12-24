@@ -9,6 +9,7 @@ import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
 import type { WorkspaceTableRow } from '../types/workspace';
 import { PriceText } from './PriceText';
+import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
 import { WorkspaceActions } from './WorkspaceActions';
 import table from './Table.module.css';
@@ -83,7 +84,9 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       <td>
         <StatusBadge status={row.status} />
       </td>
-      <td>{row.size}</td>
+      <td>
+        <SizeTag size={row.size} />
+      </td>
       <td className={table.number}>
         <PriceText price={row.price} />
       </td>

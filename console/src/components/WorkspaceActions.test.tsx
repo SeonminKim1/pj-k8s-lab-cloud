@@ -26,7 +26,12 @@ describe('WorkspaceActions', () => {
         { action: 'delete', availability: 'enabled' },
       ],
     });
-    await user.click(screen.getByRole('button', { name: 'lab1 열기, 새 탭' }));
+    const open = screen.getByRole('button', {
+      name: 'lab1 JupyterLab 열기, 새 탭',
+    });
+    // 무엇을 어디에 여는지 글자로 보인다(037 SPEC "열기 버튼"). `↗`는 이름에 들지 않는다.
+    expect(open).toHaveTextContent('JupyterLab 열기↗');
+    await user.click(open);
     expect(handlers.onOpen).toHaveBeenCalledWith('lab1');
 
     await user.click(screen.getByRole('button', { name: 'lab1 동작 더 보기' }));
