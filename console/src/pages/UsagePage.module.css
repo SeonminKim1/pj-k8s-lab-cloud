@@ -12,3 +12,35 @@
 .retry {
   align-self: flex-start;
 }
+
+/* 달에 따라 바뀌는 영역. 머리 모양은 쿼터 영역(QuotaOverview.module.css)과 같게 둔다. */
+.month {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* 오른쪽이 버튼 줄이라 세로 가운데 정렬(쿼터 머리는 문장이라 baseline). */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

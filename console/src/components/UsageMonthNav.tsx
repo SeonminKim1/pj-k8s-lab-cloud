@@ -5,7 +5,7 @@ import type { UsageMonth } from '../types/usage';
 import styles from './UsageMonthNav.module.css';
 
 export type UsageMonthNavProps = {
-  /** 보이는 달. 모르면 null(달 글자를 비운다. 화면 제목 "사용량"이 이미 있다. 이동 버튼은 부모가 끈다). */
+  /** 보이는 달. 모르면 null(달 글자를 비운다. 영역 제목 "월 사용량"이 이미 있다. 이동 버튼은 부모가 끈다). */
   month: UsageMonth | null;
   canGoPrev: boolean;
   canGoNext: boolean;
@@ -17,8 +17,8 @@ export type UsageMonthNavProps = {
 };
 
 /**
- * 사용량 화면의 달 이동 줄(페이지 머리의 동작 자리): 달 제목 글자, 이전 달·다음 달·새로 고침(늘 켜짐).
- * 화면 제목(`h1` "사용량")은 PageHeader가 그린다. 화면 상태와 상관없이 늘 그려,
+ * 사용량 화면의 달 이동 줄("월 사용량" 영역 머리의 오른쪽): 달 제목 글자, 이전 달·다음 달·새로 고침(늘 켜짐).
+ * 영역 제목(`h2` "월 사용량")은 page가 그린다. 화면 상태와 상관없이 늘 그려,
  * 누른 버튼이 사라져 초점을 잃는 일이 없게 한다. 바뀐 제목은 늘 그려 둔 status 영역이 읽어 준다.
  * 다음 달을 눌러 다음 달 버튼이 꺼지게 되면(마지막 달에 닿음) 누를 때 초점을 이전 달 버튼으로 옮긴다.
  */
