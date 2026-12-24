@@ -13,6 +13,8 @@
 - ■ 2단계 완료(T2, T4, T6)와 T5 완료 — 다음: T7(반영 연결과 조립)
 - ✔ T7 완료 — 반영 서비스가 생성자로 `idle`을 받고, `_render`가 토큰을, `_record`가 phase를 함께 돌려준다. 결과가 `GONE`이 아니고 phase `Running`·토큰 있음(`Tenant` Ready)·notebook(`IDLE_CHECK_TYPES`)이면 `idle.check`. 예외는 `Exception`만 잡아 일시적이면 경고, 그 밖은 스택 에러(반영 결과·status·구간 그대로). 조립: `build_notebook_service`·`build_workspace_idle_service`, `build_workspace_reconcile_service(notebook_session=)`, operator startup이 세션을 만들어 memo에 두고 cleanup이 닫는다. `FakeIdleService`. 반영 테스트 12개 추가(트리거 각 조건, 새 토큰, GONE, 지원 안 하는 타입, 예외 두 수준, 취소 전파), 조립 테스트 확장. 조건을 하나씩 빼면 테스트가 실패함을 확인. pytest 1204 통과
 - ✔ T8 완료 — `k8s/conftest.py`(`OPERATOR_NOTEBOOK_ENDPOINT` 공통, 새 환경 변수 둘을 개발자 셸에서 막음), `k8s/test_workspace_idle.py`(유휴 20초: 그냥 두면 `Stopped`·annotation = generation·구간 `idle` → 다시 시작하면 새 구간, 유저 중지는 `stopped` / 출력 없는 busy 셀 동안 40초 안 멈춤, 끝나면 멈춤 / `/api/contents` 5초마다면 안 멈춤). 커널 판정을 늘 유휴로 바꾸면 busy 테스트가 실패함을 확인. `pytest -m k8s` 103 통과(9분 21초). `deploy/install.sh local`(클러스터 안 operator, Service 주소, local overlay 유휴 60초로 잠깐 바꿈): 가입 → 생성 → Running 13:29:55(마지막 활동 13:29:50) → 13:30:53 `stopped`, operator info 로그 "유휴 자동 중지", DB 구간 `idle`. 노트북 응답 경고 없음. 확인용 workspace를 지우고 overlay를 되돌려 다시 배포(유휴 기본 1800)
+- ✔ T9 완료 — 루트 `CLAUDE.md`(개요, `desiredState`를 operator도 유휴 중지에서만 바꿈, operator 권한 근거의 노트북 응답 예외), `backend/CLAUDE.md` 고유 모듈(새 모듈 셋과 바뀐 다섯), `deploy/rbac/operator.yaml` 주석(새 권한 없음), `getting-started.md` 환경 변수 둘, 016 넘기는 규칙, `design-notes.md` 5.7 구현·35절(넷)·한눈에 보기 세 줄, `roadmap.md`(체크, 후속 `api-workspace-idle-reason`·`ui-workspace-idle-reason`, 현재 상태), `overview.md` Tier 2, README(핵심 기능·상태 그림)
+- ■ 모든 작업 완료
 
 ## spec과 달라진 점
 - T4 독립 리뷰로 "노트북 응답은 믿지 않는다" 표에 두 가지를 더했다(spec 갱신함).
@@ -22,11 +24,11 @@
 - T7: 트리거의 "apply 거절 없음"은 코드에 따로 두지 않았다. 거절이 있으면 상태 표 2행으로 phase가 늘 `Failed`라 `Running` 조건에 들어 있다(조건을 따로 두면 테스트로 지킬 수 없는 중복이다). 동작은 spec 그대로다.
 
 ## 완료 체크리스트
-- [ ] `uv run ruff check .`·`uv run ruff format .` 통과
-- [ ] 레이어 규칙 준수(새 `ErrorEnum` 없음)
+- [x] `uv run ruff check .`·`uv run ruff format .` 통과
+- [x] 레이어 규칙 준수(새 `ErrorEnum` 없음)
 - [x] spec의 정상·에러 케이스를 직접 실행해 확인(클러스터 테스트, `install.sh local` 배포 operator)
-- [ ] `uv run pytest`, `uv run pytest -m k8s` 통과
-- [ ] 이번 변경으로 틀려진 문서를 고침
-- [ ] task.md 체크리스트 모두 완료
+- [x] `uv run pytest`, `uv run pytest -m k8s` 통과
+- [x] 이번 변경으로 틀려진 문서를 고침
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모

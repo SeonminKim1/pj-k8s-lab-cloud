@@ -4,7 +4,7 @@
 **대원칙: 모든 문서는 간결하게 핵심만 쓴다.** 결정·규칙·근거만 남기고, 배경 설명·반복·코드나 다른 문서로 알 수 있는 내용은 쓰지 않는다. 단, 기호로 압축하지 말고 소제목·표·짧은 완결 문장으로 나눠 따라가기 쉽게 쓴다.
 
 ## 프로젝트 개요
-유저가 콘솔에서 JupyterLab 실습 환경(workspace)을 만들어 브라우저로 바로 접속하고, 실제로 쓸 수 있었던 시간만큼 초 단위로 과금되는 멀티테넌트 플랫폼(한동안 안 쓰면 자동으로 멈추는 기능은 Tier 2, 아직 없음). 원하는 상태는 쿠버네티스 CR(`Tenant`, `Workspace`)에 두고, 별도 프로세스인 operator(kopf)가 클러스터를 그 상태로 맞춘다. DB(PostgreSQL)에는 유저와 과금 데이터만 둔다. 스택: 백엔드 FastAPI + PostgreSQL(SQLAlchemy, Alembic) + Kubernetes(k3s, CRD, kopf, 공식 `kubernetes` Python 클라이언트), 콘솔 React + TypeScript. 배포: 엘리스 클라우드 VM 한 대의 k3s, 로컬은 k3d.
+유저가 콘솔에서 JupyterLab 실습 환경(workspace)을 만들어 브라우저로 바로 접속하고, 실제로 쓸 수 있었던 시간만큼 초 단위로 과금되는 멀티테넌트 플랫폼. 30분 동안 쓰지 않으면 operator가 자동으로 멈춘다(`docs/034-component-idle-stop/spec.md`). 원하는 상태는 쿠버네티스 CR(`Tenant`, `Workspace`)에 두고, 별도 프로세스인 operator(kopf)가 클러스터를 그 상태로 맞춘다. DB(PostgreSQL)에는 유저와 과금 데이터만 둔다. 스택: 백엔드 FastAPI + PostgreSQL(SQLAlchemy, Alembic) + Kubernetes(k3s, CRD, kopf, 공식 `kubernetes` Python 클라이언트), 콘솔 React + TypeScript. 배포: 엘리스 클라우드 VM 한 대의 k3s, 로컬은 k3d.
 
 상위 설계(주제, 기능 계획, 아키텍처, 데이터 모델): `docs/overview.md`. 기능 진행 순서: `docs/roadmap.md`.
 
@@ -58,7 +58,7 @@
 - **유저당 workspace 개수 제한**: 10개까지. 개수만 세는 ResourceQuota(`count/workspaces.k8slab.io`)로 API 서버가 원자적으로 막으므로 동시 요청에서도 넘지 않는다. 넘으면 400. 실행 한도 Quota와 한 객체에 두지 않는다(PVC·Pod 삭제 때 개수가 낮게 다시 세어져 한도가 뚫린다, `docs/design-notes.md` 13.1). 같은 유저가 workspace를 지우는 순간에 만들면 좁은 경합이 남는다. PVC 한도(`TENANT_QUOTA_PVC`)가 개수 한도 이하이면 넘친 것은 PVC를 만들지 못해 실행되지 않는다. 정리 중인 workspace도 지워질 때까지 개수에 들어간다. 그래서 목록에는 상태 `deleting`으로 보인다(상세·삭제는 404).
 - **이름**: workspace 이름은 DNS-1035 label이고 CR 이름이다. 자기 workspace끼리 중복 불가. 같은 이름이 정리 중이면 400(중복과 다른 코드).
 - **권한 분리**: API의 서비스 계정은 `tenants`·`workspaces` CR을 다루고, 노트북 토큰을 보여 주려고 Secret `get`, 쿼터를 보여 주려고 ResourceQuota `get`만 갖는다(`list`·`watch`·쓰기 없음). 이 두 권한은 클러스터 전체가 아니라 operator가 유저 네임스페이스마다 만드는 RoleBinding으로만 준다. CR의 `status` 서브리소스는 쓰지 못한다. 하위 리소스에 쓰는 것은 operator만 한다. API가 뚫려도 Pod를 직접 만들 수 없다.
-- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 권한은 기능마다 그 기능이 쓰는 것만 더한다. 단, Secret 권한은 클러스터 전체로 주지 않는다. operator가 유저 네임스페이스마다 자기에게 RoleBinding으로 준다(버그·실수로 시스템 Secret에 닿지 않게. 뚫린 operator는 RoleBinding을 스스로 만들 수 있어 막지 못한다).
+- **operator 권한은 클러스터 전체(ClusterRole)다**: 유저 네임스페이스가 가입마다 생기기 때문이다. operator가 뚫리면 모든 네임스페이스에 닿는 대가를, operator가 외부 입력을 직접 받지 않는다는 점으로 받아들인다. 예외는 유휴 판정에 읽는 노트북 응답(유저가 통제하는 서버)뿐이다. 판정에만 쓰고 믿지 않는다(리다이렉트를 따라가지 않고 시간·크기를 묶는다, 034 spec "노트북 응답은 믿지 않는다"). 권한은 기능마다 그 기능이 쓰는 것만 더한다. 단, Secret 권한은 클러스터 전체로 주지 않는다. operator가 유저 네임스페이스마다 자기에게 RoleBinding으로 준다(버그·실수로 시스템 Secret에 닿지 않게. 뚫린 operator는 RoleBinding을 스스로 만들 수 있어 막지 못한다).
 
 ### API 경로
 - 모든 HTTP API는 `/api/v1` 아래에 둔다. 요청·응답 본문은 JSON이다.
@@ -78,7 +78,7 @@
 - **보안 기본값**: 권한 상승 금지, capabilities 모두 drop, runAsNonRoot, 이미지 `latest` 태그·태그 없음 금지.
 - **readinessProbe**: 모든 템플릿에 넣는다. Ready가 `Running`과 과금 시작의 기준이다.
 - **상태**:
-  - `spec.desiredState`(`Running`/`Stopped`): 유저가 바꾸는 유일한 상태. 중지는 replicas 0(리소스는 유지해 재시작을 빠르게).
+  - `spec.desiredState`(`Running`/`Stopped`): 유저가 바꾸는 유일한 상태. 중지는 replicas 0(리소스는 유지해 재시작을 빠르게). operator도 유휴 자동 중지에서만 `Stopped`로 바꾼다. 판정 뒤 CR을 다시 읽어 spec이 그대로일 때 resourceVersion 조건 patch로 쓰고(유저 요청을 덮지 않는다), annotation `k8slab.io/idle-stopped-generation`에 그 patch로 오를 generation을 남긴다(값이 지금 generation과 같으면 유휴 중지).
   - `status.phase`(`Pending`/`Running`/`Stopped`/`Failed`): operator만 바꾼다(status 서브리소스). 이전 값과 상관없이 `desiredState`와 클러스터 관찰 결과로 매번 다시 계산한다. 실패 사유는 `Failed`일 때만 `status.reason`에 고정 코드로 쓴다. 반영한 spec은 `status.observedGeneration`으로 알린다.
   - 전이: `Pending → Running ⇄ Stopped`, `Running → Pending`(Ready를 잃음), `Stopped → Pending`(다시 시작), 어디서든 `Failed`.
   - `Failed`는 종단 상태가 아니다. 원인이 사라지면 다른 상태로 돌아간다. 클러스터 연결 끊김·5xx 같은 일시적 오류는 상태를 바꾸지 않는다.
