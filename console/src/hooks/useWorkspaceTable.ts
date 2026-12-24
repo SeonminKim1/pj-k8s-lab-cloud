@@ -93,7 +93,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
   }, []);
 
   const list = useWorkspaceList({ onActionStarted });
-  const filter = useWorkspaceFilter();
+  const filter = useWorkspaceFilter({ validSizes: null });
   const prices = useWorkspacePricesContext();
   const quota = useQuotaContext().state;
   const sizes = useWorkspaceSizesContext();
