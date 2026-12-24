@@ -118,13 +118,16 @@ cd console && npm run build && npm run preview
 
 환경 변수는 아직 없다(`VITE_` 접두사만 브라우저에 노출되므로, 생겨도 비밀 값은 넣지 않는다).
 
+- 콘솔과 API는 같은 출처다. 개발 서버(`npm run dev`, `npm run preview`)는 `/api`를 `http://localhost:8000`으로 넘기므로 백엔드를 먼저 띄운다. 백엔드가 꺼져 있으면 네트워크 오류 문구가 보인다.
+
 ### E2E 연기 테스트
 로컬 k3d 앱 배포(`deploy/install.sh local`, `docs/deploy.md`)에 실제 브라우저로 붙는다. 배포 전에 손으로 돌린다.
 
 ```sh
-cd console && npx playwright install chromium   # 처음 한 번
-deploy/install.sh local                          # 콘솔·API·operator를 지금 코드로 다시 띄운다
-cd console && npm run e2e                        # 약 30초
+deploy/install.sh local          # 저장소 루트에서. 콘솔·API·operator를 지금 코드로 다시 띄운다
+cd console
+npx playwright install chromium  # 처음 한 번
+npm run e2e                      # 약 30초
 ```
 
 - **연기 흐름**: 새 유저로 가입 → 만들기 → 실행 중 → JupyterLab 열기 → 중지 → 사용량 표에 잡힘 → 삭제. 실패해도 workspace는 지운다. 유저와 `Tenant`는 남는다.
@@ -132,8 +135,6 @@ cd console && npm run e2e                        # 약 30초
 - 대상은 `E2E_BASE_URL`(기본 `http://k8slab.127.0.0.1.sslip.io:8081`)로 바꿀 수 있지만 로컬만 쓴다. 닿지 않으면 테스트를 돌리지 않고 안내 문구로 실패한다.
 - 실패하면 `console/test-results/`에 trace와 스크린샷이 남는다(`npx playwright show-trace <경로>`).
 - 판정 함수(`e2e/support/layoutRules.ts`)의 테스트는 `npm test`에 들어 있다.
-
-- 콘솔과 API는 같은 출처다. 개발 서버(`npm run dev`, `npm run preview`)는 `/api`를 `http://localhost:8000`으로 넘기므로 백엔드를 먼저 띄운다. 백엔드가 꺼져 있으면 네트워크 오류 문구가 보인다.
 
 ### 화면
 화면을 더하면 이 표를 고친다.

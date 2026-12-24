@@ -3,7 +3,8 @@ import { deleteWorkspaceIfLeft, signUp } from './support/account.ts';
 
 // 테스트 1: 연기 흐름(docs/030-component-e2e-smoke/spec.md). 단계마다 상한이 있고, 넘으면 그 단계 이름으로 실패한다.
 
-const TENANT_NOT_READY_TEXT = '계정을 준비하고 있어요';
+/** 계정 준비 중 에러 code(`src/errors/AppError.ts`의 `TENANT_NOT_READY`). */
+const TENANT_NOT_READY_CODE = 'tenant_not_ready';
 
 const workspaceName = `e2e-${Date.now().toString(36)}`;
 
@@ -14,7 +15,10 @@ function row(page: Page, name: string): Locator {
     .locator(`tr[data-row-name="${name}"]`);
 }
 
-/** 만들기 대화상자에서 만든다. 계정이 아직 준비 중이면 2초 뒤 다시 누른다(SPEC 2단계). */
+/**
+ * 만들기 대화상자에서 만든다(SPEC 2단계). 생성 응답을 기다려 갈라 본다: 성공이면 행을 기다리고,
+ * 계정이 아직 준비 중(`tenant_not_ready`)이면 2초 뒤 다시 누르고, 그 밖의 에러는 그 code로 바로 실패한다.
+ */
 async function createWorkspace(page: Page, name: string): Promise<void> {
   await page
     .getByRole('button', { name: '만들기', exact: true })
@@ -22,15 +26,31 @@ async function createWorkspace(page: Page, name: string): Promise<void> {
     .click();
   const dialog = page.getByRole('dialog');
   await dialog.getByLabel('이름').fill(name);
-  await expect(async () => {
-    if (await dialog.isVisible()) {
-      await dialog.getByRole('button', { name: '만들기', exact: true }).click();
-      await expect(dialog.getByText(TENANT_NOT_READY_TEXT)).toBeHidden({
-        timeout: 2_000,
-      });
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const [response] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.request().method() === 'POST' &&
+          new URL(r.url()).pathname === '/api/v1/workspaces',
+      ),
+      dialog.getByRole('button', { name: '만들기', exact: true }).click(),
+    ]);
+    if (response.ok()) break;
+    const body: unknown = await response.json().catch(() => null);
+    const code =
+      typeof body === 'object' && body !== null
+        ? (body as Record<string, unknown>).code
+        : undefined;
+    if (code !== TENANT_NOT_READY_CODE) {
+      throw new Error(`만들기 실패: ${response.status()} ${String(code)}`);
     }
-    await expect(row(page, name)).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 30_000, intervals: [2_000] });
+    if (Date.now() + 2_000 > deadline) {
+      throw new Error('만들기: 30초 동안 계정이 준비되지 않았다');
+    }
+    await page.waitForTimeout(2_000);
+  }
+  await expect(row(page, name)).toBeVisible({ timeout: 10_000 });
 }
 
 test.afterEach(async ({ page, request }) => {

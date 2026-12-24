@@ -74,7 +74,8 @@ export async function measureTableRows(
 
 /**
  * 상세 화면 머리: 제목 글자 영역, 머리 동작 영역의 글자(배지)·버튼 상자, 실패 사유 글자와 그 부모 상자, 창 상자.
- * 제목 `h1`은 줄바꿈되지 않고 넘칠 수 있어 요소 상자가 아니라 글자 영역을 잰다.
+ * 제목 `h1`은 요소 상자가 아니라 글자 영역을 잰다. 줄바꿈 규칙이 빠지면 글자만 요소 밖으로 넘치고 요소 상자는
+ * 그대로라, 글자 영역이어야 넘침이 잡힌다(360px 상세 제목 버그, docs/design-notes.md 32.1).
  */
 export async function measureDetailHeader(
   page: Page,

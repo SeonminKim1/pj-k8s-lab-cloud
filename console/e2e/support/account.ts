@@ -27,7 +27,12 @@ export async function readAccessToken(page: Page): Promise<string | null> {
     .evaluate((key) => window.localStorage.getItem(key), SESSION_STORAGE_KEY)
     .catch(() => null);
   if (raw === null) return null;
-  const parsed: unknown = JSON.parse(raw);
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
   if (typeof parsed !== 'object' || parsed === null) return null;
   const token = (parsed as Record<string, unknown>).accessToken;
   return typeof token === 'string' ? token : null;

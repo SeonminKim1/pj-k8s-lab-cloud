@@ -37,3 +37,12 @@
 
 ## 메모
 - 배포 직후 E2E 첫 실행에서 원인을 모르는 `toBeVisible` 실패가 한 번 있었다(T4). 다시 나오면 trace를 남겨 본다
+
+## 변경: 2026-12-24 리뷰 반영
+`/code-review` 지적 6건(두 번 돌린 결과의 중복 제외)을 모두 반영했다.
+- `createWorkspace`: 화면 문구가 아니라 생성 응답(`POST /api/v1/workspaces`)을 기다려 가른다. `tenant_not_ready`만 2초 뒤 다시 누르고, 그 밖의 에러는 code로 바로 실패한다. 같은 이름을 두 번 만들면 2.8초 만에 `만들기 실패: 400 workspace_name_duplicated`로 실패하고 정리됨을 확인했다. SPEC 2단계 문장도 맞췄다
+- `readAccessToken`: JSON이 아닌 값이면 null(정리가 SyntaxError로 원래 실패를 가리지 않게)
+- `defaultSize`: 토큰이 없으면 그 문장으로 실패, 크기 목록 응답 상태를 실패 메시지에
+- `layoutProbe.ts` 제목 측정 주석을 지금 동작에 맞춤
+- `docs/getting-started.md`: E2E 명령 블록을 루트에서 순서대로 따라 할 수 있게, 개발 서버 항목을 원래 자리로
+- 다시 `npm run e2e` 두 번 통과(24~32초), lint·typecheck 통과

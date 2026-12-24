@@ -33,10 +33,11 @@ const VIEWPORTS = [
 /** 실제 크기 목록의 기본 크기(요금 문구가 실제 길이로 나오게). */
 async function defaultSize(page: Page): Promise<string> {
   const token = await readAccessToken(page);
+  if (token === null) throw new Error('가입 뒤 브라우저에 토큰이 없다');
   const response = await page.request.get('/api/v1/workspace-sizes', {
     headers: { Authorization: `Bearer ${token}` },
   });
-  expect(response.ok()).toBe(true);
+  expect(response.ok(), `크기 목록 응답 ${response.status()}`).toBe(true);
   const body = (await response.json()) as { default_size: string };
   return body.default_size;
 }
