@@ -3,24 +3,34 @@
 유휴 시간은 20초로 줄인다. operator는 클러스터 밖에서 돌아 노트북에 Traefik(`OPERATOR_NOTEBOOK_ENDPOINT`)으로 붙는다.
 "그냥 두는" 동안에는 토큰을 붙인 요청을 보내지 않는다(Jupyter가 활동으로 기록한다). 상태 확인은 CR만 본다.
 구간은 테스트 DB에서 CR uid로 거른다.
+멈춘 이유(`docs/035-api-workspace-idle-reason/spec.md` "테스트 범위")는 API 서비스 계정 권한의 서비스로 본다.
 """
 
+import asyncio
 import json
 import time
 import uuid
 from collections.abc import Callable
+from datetime import UTC, datetime
 from typing import Any
 
 import pytest
 import websocket
 from kubernetes import client
 
+from src.core.dependencies import (
+    build_k8s_secret_service,
+    build_tenant_repository,
+    build_workspace_repository,
+)
+from src.models.user_models import User
 from src.models.workspace_models import IDLE_STOPPED_GENERATION_ANNOTATION
+from src.services.workspace_service import WorkspaceService
 from tests.k8s.conftest import wait_until
 from tests.k8s.test_operator_workspace import (
+    NAME,
     RUNNING_TIMEOUT_S,
     _get,
-    _set_desired,
     _status,
     _wait_phase,
 )
@@ -91,6 +101,31 @@ def _wait_segment_reasons(uid: str, reasons: list[str | None]) -> list[dict[str,
     return _segments(uid)
 
 
+def _api_service(api_sa_client: client.ApiClient) -> WorkspaceService:
+    """API가 쓰는 것과 같은 조립의 workspace 서비스(API 서비스 계정 권한)."""
+    return WorkspaceService(
+        workspaces=build_workspace_repository(api_sa_client, 5.0),
+        tenants=build_tenant_repository(api_sa_client, 5.0),
+        secrets=build_k8s_secret_service(api_sa_client, 5.0),
+    )
+
+
+def _owner(tenant_name: str) -> User:
+    return User(
+        id=tenant_name,
+        email=f"{tenant_name}@example.com",
+        password_hash="unused",
+        created_at=datetime.now(UTC),
+    )
+
+
+def _listed_stop_reason(service: WorkspaceService, owner: User) -> str | None:
+    """목록 API가 돌려주는 멈춘 이유(workspace는 하나). 노트북에는 요청하지 않는다."""
+    listing = asyncio.run(service.list_workspaces(owner=owner, status=None))
+    [item] = listing.items
+    return item.stop_reason
+
+
 def _run_silent_cell(host: str, token: str, seconds: int) -> None:
     """커널을 만들어 출력 없이 seconds 동안 도는 셀을 보내고, 커널이 busy가 된 것을 확인한 뒤 연결을 닫는다."""
     created = _request(host, "/api/kernels", token=token, method="POST")
@@ -147,25 +182,35 @@ def _run_silent_cell(host: str, token: str, seconds: int) -> None:
 
 # 1. 그냥 두면 유휴 시간 뒤 Stopped가 되고 구간이 `idle`로 닫힌다.
 # 4. 유휴로 멈춘 뒤 다시 시작하면 새 구간이 열리고, 그 뒤 유저 중지는 `stopped`다(annotation이 어긋난다).
+# 035: API의 멈춘 이유는 유휴 중지 뒤 `idle`, 다시 시작하면 null, 유저 중지 뒤 `user`다.
 def test_idle_stop_then_restart_and_user_stop(
+    api_sa_client: client.ApiClient,
     custom_api: client.CustomObjectsApi,
     core_api: client.CoreV1Api,
+    tenant_name: str,
     user_namespace: str,  # noqa: F811
 ) -> None:
     _start_running(custom_api, core_api, user_namespace)
     uid = _uid(custom_api, user_namespace)
+    service, owner = _api_service(api_sa_client), _owner(tenant_name)
+    assert _listed_stop_reason(service, owner) is None
 
     _wait_stopped_by_idle(custom_api, user_namespace)
     [closed] = _wait_segment_reasons(uid, ["idle"])
     assert closed["ended_at"] is not None
+    assert _listed_stop_reason(service, owner) == "idle"
 
-    _set_desired(custom_api, user_namespace, "Running")
+    started = asyncio.run(service.start_workspace(owner=owner, name=NAME))
+    assert started.stop_reason is None
     _wait_phase(custom_api, user_namespace, "Running", timeout_s=RUNNING_TIMEOUT_S)
     _wait_segment_reasons(uid, ["idle", None])
+    assert _listed_stop_reason(service, owner) is None
     # 유휴 시간 안에 유저가 멈춘다.
-    _set_desired(custom_api, user_namespace, "Stopped")
+    stopped = asyncio.run(service.stop_workspace(owner=owner, name=NAME))
+    assert stopped.stop_reason == "user"
     _wait_phase(custom_api, user_namespace, "Stopped", timeout_s=STOP_TIMEOUT_S)
     _wait_segment_reasons(uid, ["idle", "stopped"])
+    assert _listed_stop_reason(service, owner) == "user"
 
 
 # 2. busy 커널(출력 없는 긴 셀)이 있으면 유휴 시간이 지나도 멈추지 않는다. 셀이 끝나면 유휴 시간 뒤 멈춘다.
