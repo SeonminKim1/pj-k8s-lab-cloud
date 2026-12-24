@@ -1,8 +1,7 @@
 {
   "compilerOptions": {
-    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.e2e.tsbuildinfo",
     "target": "es2023",
-    // page.evaluate 콜백이 브라우저에서 돈다(document, Range).
+    // page.evaluate 콜백이 브라우저에서 돈다(document, Range). 이미지 빌드(tsc -b)는 이 설정을 보지 않는다(npm run typecheck가 따로 검사).
     "lib": ["ES2023", "DOM"],
     "types": ["node"],
     "skipLibCheck": true,

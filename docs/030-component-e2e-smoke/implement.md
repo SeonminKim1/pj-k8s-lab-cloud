@@ -8,8 +8,13 @@
 - ▶ 2단계 T2 시작: 겹침 판정 순수 함수
 - ✔ T2 완료: `e2e/support/layoutRules.ts`(겹침·포함·페이지 넘침·행 판정, 1px 허용, 빈 상자 제외)와 테스트 19개. lint·typecheck 통과
 
+- ▶ T3 시작: 연기 흐름
+- ✔ T3 완료: `e2e/support/account.ts`, `e2e/smoke.spec.ts`. `k8s-lab-app`에서 7단계 통과(30초). 5단계를 일부러 실패시키면 단계 이름(`5. 중지`)으로 실패하고 workspace가 남지 않음
+  - 이미지 빌드가 `tsconfig.json`이 참조하는 `tsconfig.e2e.json`을 `.dockerignore`로 빼서 깨졌다. 참조를 빼고 `npm run typecheck`가 `tsc -p tsconfig.e2e.json`을 따로 돌린다
+  - `install.sh local`을 다시 돌려도 api·console Pod가 옛 이미지 그대로였다(태그 `dev` 고정). 손으로 `rollout restart` 후 통과
+
 ## spec과 달라진 점
-- 없음
+- PLAN: `tsconfig.e2e.json`을 `tsconfig.json` references에 두지 않고 typecheck 스크립트에서 따로 검사한다(이미지 빌드에서 E2E 코드를 빼기 위해)
 
 ## 메모
 - 없음
