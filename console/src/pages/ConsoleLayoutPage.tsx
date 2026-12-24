@@ -4,6 +4,7 @@ import { AppSidebar } from '../components/AppSidebar';
 import { AppTopBar } from '../components/AppTopBar';
 import { ToastRegion } from '../components/ToastRegion';
 import { useConsoleLayout } from '../hooks/useConsoleLayout';
+import { QuotaContext } from '../hooks/useQuotaContext';
 import { ToastContext } from '../hooks/useToastContext';
 import { WorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
 import { WorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
@@ -15,7 +16,7 @@ const MAIN_ID = 'console-main';
 
 /**
  * 로그인 필요 화면의 레이아웃 라우트(`docs/025-ui-console-layout/spec.md`): 본문 건너뛰기 링크, 상단바,
- * 사이드바, 본문(`<Outlet />`), 토스트 영역. workspace 목록 폴링·크기별 단가·토스트 함수를 여기서 만들고
+ * 사이드바, 본문(`<Outlet />`), 토스트 영역. workspace 목록 폴링·크기별 단가·쿼터·토스트 함수를 여기서 만들고
  * Context로 화면에 준다(화면을 옮겨도 이어진다. 토스트는 경로가 바뀌면 지운다). 브레드크럼·페이지 머리는 각
  * 화면이 그린다.
  */
@@ -42,55 +43,57 @@ export function ConsoleLayoutPage(): ReactElement {
     <WorkspacePollingContext value={polling}>
       <WorkspacePricesContext value={prices}>
         <WorkspaceSizesContext value={sizes}>
-          <ToastContext value={toasts.api}>
-            <div className={styles.layout}>
-              <a
-                href={`#${MAIN_ID}`}
-                className={styles.skipLink}
-                onClick={skipToMain}
-              >
-                본문으로 건너뛰기
-              </a>
-              <AppTopBar
-                monthlyTotal={monthlyTotal}
-                menuOpen={sidebar.open}
-                sidebarId={SIDEBAR_ID}
-                menuButtonRef={sidebar.menuButtonRef}
-                onToggleMenu={sidebar.toggle}
-                onMenuKeyDown={sidebar.onKeyDown}
-              />
-              <div className={styles.body}>
-                <AppSidebar
-                  id={SIDEBAR_ID}
-                  open={sidebar.open}
-                  load={polling.state.load}
-                  summary={summary}
-                  quota={quota.state}
-                  summaryTitleRef={summaryTitleRef}
-                  onRetrySummary={retrySummary}
-                  user={user.state}
-                  onRetryUser={user.retry}
-                  onLogout={user.logout}
-                  onKeyDown={sidebar.onKeyDown}
-                  workspaceMenuCurrent={workspaceMenuCurrent}
-                />
-                <main
-                  ref={mainRef}
-                  id={MAIN_ID}
-                  tabIndex={-1}
-                  className={styles.main}
+          <QuotaContext value={quota}>
+            <ToastContext value={toasts.api}>
+              <div className={styles.layout}>
+                <a
+                  href={`#${MAIN_ID}`}
+                  className={styles.skipLink}
+                  onClick={skipToMain}
                 >
-                  <Outlet />
-                </main>
+                  본문으로 건너뛰기
+                </a>
+                <AppTopBar
+                  monthlyTotal={monthlyTotal}
+                  menuOpen={sidebar.open}
+                  sidebarId={SIDEBAR_ID}
+                  menuButtonRef={sidebar.menuButtonRef}
+                  onToggleMenu={sidebar.toggle}
+                  onMenuKeyDown={sidebar.onKeyDown}
+                />
+                <div className={styles.body}>
+                  <AppSidebar
+                    id={SIDEBAR_ID}
+                    open={sidebar.open}
+                    load={polling.state.load}
+                    summary={summary}
+                    quota={quota.state}
+                    summaryTitleRef={summaryTitleRef}
+                    onRetrySummary={retrySummary}
+                    user={user.state}
+                    onRetryUser={user.retry}
+                    onLogout={user.logout}
+                    onKeyDown={sidebar.onKeyDown}
+                    workspaceMenuCurrent={workspaceMenuCurrent}
+                  />
+                  <main
+                    ref={mainRef}
+                    id={MAIN_ID}
+                    tabIndex={-1}
+                    className={styles.main}
+                  >
+                    <Outlet />
+                  </main>
+                </div>
+                <ToastRegion
+                  toasts={toasts.toasts}
+                  onDismiss={dismissToast}
+                  onAction={runToastAction}
+                  onHold={toasts.setHold}
+                />
               </div>
-              <ToastRegion
-                toasts={toasts.toasts}
-                onDismiss={dismissToast}
-                onAction={runToastAction}
-                onHold={toasts.setHold}
-              />
-            </div>
-          </ToastContext>
+            </ToastContext>
+          </QuotaContext>
         </WorkspaceSizesContext>
       </WorkspacePricesContext>
     </WorkspacePollingContext>

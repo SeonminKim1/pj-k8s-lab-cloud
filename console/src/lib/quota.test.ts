@@ -234,6 +234,13 @@ describe('quotaCard', () => {
     }
   });
 
+  it('메모리 사용량 0은 단위 없이 "0"(한도와 단위가 달라도)', () => {
+    expect(quotaCard('memory', { used: 0, limit: 4 * GIB })).toMatchObject({
+      used: '0',
+      limit: '4 GiB',
+    });
+  });
+
   it('사용량 0이면 막대 0', () => {
     expect(quotaCard('cpu', { used: 0, limit: 2000 })).toMatchObject({
       used: '0',

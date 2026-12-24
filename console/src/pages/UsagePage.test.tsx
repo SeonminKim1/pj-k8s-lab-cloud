@@ -64,6 +64,8 @@ function renderPage(overrides: Partial<UsageHandle>): UsageHandle {
     goPrev: vi.fn(),
     goNext: vi.fn(),
     reload: vi.fn(),
+    // 쿼터 영역은 기본으로 준비 중(문구가 월 사용량의 "불러오는 중…"과 겹치지 않게).
+    quota: { state: { status: 'notReady' }, retry: vi.fn() },
     ...overrides,
   };
   useUsageMock.mockReturnValue(handle);
@@ -207,5 +209,41 @@ describe('UsagePage', () => {
     });
     await userEvent.click(screen.getByRole('button', { name: '다음 달' }));
     expect(screen.getByRole('button', { name: '이전 달' })).toHaveFocus();
+  });
+});
+
+describe('지금 쓰는 한도', () => {
+  const quota = {
+    workspaces: { used: 3, limit: 10 },
+    cpuMillicores: { used: 1000, limit: 2000 },
+    memoryBytes: { used: 2 * 1024 ** 3, limit: 4 * 1024 ** 3 },
+  };
+
+  it('월 사용량이 불러오는 중이어도 쿼터 카드를 보인다', () => {
+    renderPage({
+      quota: { state: { status: 'ready', quota }, retry: vi.fn() },
+    });
+    const region = screen.getByRole('region', { name: '지금 쓰는 한도' });
+    expect(within(region).getAllByRole('listitem')).toHaveLength(3);
+    expect(region).toHaveTextContent('3 / 10개');
+  });
+
+  it('월 사용량이 실패해도 쿼터는 따로 보이고, 쿼터 다시 시도는 쿼터만 부른다', async () => {
+    const retry = vi.fn();
+    const handle = renderPage({
+      view: {
+        status: 'error',
+        key: 'k',
+        month: december,
+        error: ErrorCode.NETWORK_ERROR,
+      },
+      quota: { state: { status: 'failed' }, retry },
+    });
+    expect(screen.getByText('쿼터를 불러오지 못했어요')).toBeInTheDocument();
+    await userEvent.click(
+      screen.getByRole('button', { name: '쿼터 다시 시도' }),
+    );
+    expect(retry).toHaveBeenCalledTimes(1);
+    expect(handle.reload).not.toHaveBeenCalled();
   });
 });

@@ -4,6 +4,7 @@ import type { ReactElement } from 'react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { getMe } from '../data/authRepository';
+import { getQuota } from '../data/quotaRepository';
 import { sessionRepository } from '../data/sessionRepository';
 import { getUsage } from '../data/usageRepository';
 import {
@@ -12,6 +13,7 @@ import {
 } from '../data/workspaceRepository';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { useToastContext } from '../hooks/useToastContext';
+import { useQuotaContext } from '../hooks/useQuotaContext';
 import { useWorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import { useWorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
 import { useWorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
@@ -25,6 +27,7 @@ vi.mock('../data/workspaceRepository', () => ({
 }));
 vi.mock('../data/usageRepository', () => ({ getUsage: vi.fn() }));
 vi.mock('../data/authRepository', () => ({ getMe: vi.fn() }));
+vi.mock('../data/quotaRepository', () => ({ getQuota: vi.fn() }));
 vi.mock('../data/sessionRepository', () => ({
   sessionRepository: { read: vi.fn(), save: vi.fn(), clear: vi.fn() },
 }));
@@ -33,6 +36,7 @@ const listMock = vi.mocked(listWorkspaces);
 const sizesMock = vi.mocked(listWorkspaceSizes);
 const usageMock = vi.mocked(getUsage);
 const meMock = vi.mocked(getMe);
+const quotaMock = vi.mocked(getQuota);
 const readMock = vi.mocked(sessionRepository.read);
 const clearMock = vi.mocked(sessionRepository.clear);
 
@@ -53,6 +57,14 @@ function ws(name: string, status: WorkspaceStatus, size = 'small'): Workspace {
 function ListBody(): string {
   const { state } = useWorkspacePollingContext();
   return `본문 ${state.items.length}개`;
+}
+
+/** 본문 라우트: 쿼터 Context를 읽어 레이아웃과 같은 값을 쓰는지 본다. */
+function QuotaBody(): string {
+  const { state } = useQuotaContext();
+  return state.status === 'ready'
+    ? `본문 쿼터 ${state.quota.workspaces.used}`
+    : `본문 쿼터 ${state.status}`;
 }
 
 /** 본문 라우트: 단가 Context와 토스트 Context를 읽고 쓴다. */
@@ -96,6 +108,7 @@ function renderLayout(path = '/') {
         <Route element={<ConsoleLayoutPage />}>
           <Route path="/" element={<ListBody />} />
           <Route path="/toast" element={<ToastBody />} />
+          <Route path="/quota" element={<QuotaBody />} />
           <Route path="/usage" element={<p>사용량 본문</p>} />
           <Route path="/workspaces/:name" element={<p>상세 본문</p>} />
         </Route>
@@ -119,6 +132,8 @@ function summary(): HTMLElement {
 beforeEach(() => {
   readMock.mockReturnValue({ accessToken: 'tok', expiresAt: Date.now() + 1e6 });
   meMock.mockResolvedValue({ id: 'u1', email: 'me@example.com' });
+  // 기본은 쿼터 실패: 사이드바는 목록 기준 "Workspace N개"(029 SPEC).
+  quotaMock.mockRejectedValue(new AppError(ErrorCode.NETWORK_ERROR));
   listMock.mockResolvedValue([]);
   usageMock.mockResolvedValue({
     month: { year: 2026, month: 12 },
@@ -148,7 +163,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.clearAllMocks();
-  for (const mock of [listMock, sizesMock, usageMock, meMock]) {
+  for (const mock of [listMock, sizesMock, usageMock, meMock, quotaMock]) {
     mock.mockReset();
   }
 });
@@ -252,6 +267,20 @@ describe('요약 패널', () => {
     await flush();
     expect(summary()).toHaveTextContent('실행 중 2개 · 시간당 300원');
     expect(summary()).toHaveTextContent('Workspace 3개');
+  });
+
+  it('쿼터를 받으면 전체 개수 줄이 "사용량 / 한도"이고, 본문도 같은 쿼터를 받는다', async () => {
+    quotaMock.mockReset();
+    quotaMock.mockResolvedValue({
+      workspaces: { used: 3, limit: 10 },
+      cpuMillicores: { used: 0, limit: 2000 },
+      memoryBytes: { used: 0, limit: 4 * 1024 ** 3 },
+    });
+    listMock.mockResolvedValue([ws('a', 'stopped')]);
+    renderLayout('/quota');
+    await flush();
+    expect(summary()).toHaveTextContent('3 / 10 Workspace');
+    expect(screen.getByText('본문 쿼터 3')).toBeInTheDocument();
   });
 
   it('크기 목록이 실패하면 요금 없이 개수만 보이고 본문은 동작한다', async () => {

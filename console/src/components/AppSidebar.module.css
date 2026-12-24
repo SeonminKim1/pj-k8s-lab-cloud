@@ -178,6 +178,7 @@
 }
 
 .quotaRest {
+  white-space: nowrap;
   color: var(--color-text-sub);
   font-size: var(--text-sm);
 }

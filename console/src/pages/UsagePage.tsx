@@ -2,6 +2,7 @@ import { useRef, type ReactElement } from 'react';
 import { Button } from '../components/Button';
 import { NoticeBar } from '../components/NoticeBar';
 import { PageHeader } from '../components/PageHeader';
+import { QuotaOverview } from '../components/QuotaOverview';
 import { UsageDailyChart } from '../components/UsageDailyChart';
 import { UsageDailyTable } from '../components/UsageDailyTable';
 import { UsageMonthNav } from '../components/UsageMonthNav';
@@ -12,7 +13,8 @@ import { daysWithUsage, hasUsage } from '../lib/usageFormat';
 import styles from './UsagePage.module.css';
 
 /**
- * 사용량 화면(`/usage`). 판단은 lib·hook이 하고 여기서는 상태별로 조립한다.
+ * 사용량 화면(`/usage`). 판단은 lib·hook이 하고 여기서는 상태별로 조립한다. 맨 위 "지금 쓰는 한도"는
+ * 레이아웃의 쿼터를 그린다(`useUsage`가 Context에서 읽어 준다).
  * recharts를 쓰므로 `App.tsx`가 지연 로딩한다(default export).
  */
 export function UsagePage(): ReactElement {
@@ -25,6 +27,7 @@ export function UsagePage(): ReactElement {
     goPrev,
     goNext,
     reload,
+    quota,
   } = useUsage();
   const titleRef = useRef<HTMLHeadingElement>(null);
 
@@ -53,6 +56,9 @@ export function UsagePage(): ReactElement {
           />
         }
       />
+
+      {/* 쿼터는 달·월 사용량 상태와 무관한 지금 값이다(029 SPEC). */}
+      <QuotaOverview state={quota.state} onRetry={quota.retry} />
 
       {/* 알림 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}
       <NoticeBar

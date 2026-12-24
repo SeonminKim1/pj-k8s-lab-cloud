@@ -100,8 +100,12 @@ function unitOf(text: string): string {
   return text.slice(text.lastIndexOf(' ') + 1);
 }
 
-/** 큰 숫자와 한도의 단위가 같으면 큰 숫자에서 단위를 뺀다("1.5 vCPU" + "2 vCPU" → "1.5"). */
+/**
+ * 큰 숫자와 한도의 단위가 같으면 큰 숫자에서 단위를 뺀다("1.5 vCPU" + "2 vCPU" → "1.5").
+ * 0은 단위가 필요 없다("0 MiB" / "4 GiB" → "0").
+ */
 function compactUsed(used: string, limit: string): string {
+  if (/^0 /.test(used)) return '0';
   const space = used.lastIndexOf(' ');
   if (space < 0 || unitOf(used) !== unitOf(limit)) return used;
   return used.slice(0, space);

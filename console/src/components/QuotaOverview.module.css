@@ -69,6 +69,8 @@
 }
 
 .limit {
+  /* 숫자와 단위("2 vCPU")가 줄바꿈으로 갈라지지 않게 한다. */
+  white-space: nowrap;
   color: var(--color-text-sub);
   font-size: var(--text-lg);
   font-weight: 500;
