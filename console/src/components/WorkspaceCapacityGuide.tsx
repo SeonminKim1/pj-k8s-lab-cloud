@@ -1,8 +1,5 @@
 import { Fragment, useId, type ReactElement } from 'react';
-import {
-  CAPACITY_FULL_TEXT,
-  type CapacityGuideView,
-} from '../lib/workspaceCapacity';
+import type { CapacityGuideView } from '../lib/workspaceCapacity';
 import styles from './WorkspaceCapacityGuide.module.css';
 
 export type WorkspaceCapacityGuideProps = {
@@ -71,7 +68,7 @@ export function WorkspaceCapacityGuide({
           </p>
         )}
         {capacity.kind === 'full' && (
-          <p className={styles.line}>{CAPACITY_FULL_TEXT}</p>
+          <p className={styles.line}>{capacity.text}</p>
         )}
         {capacity.kind === 'message' ? (
           <p className={styles.line}>{capacity.text}</p>

@@ -3,9 +3,11 @@ import type { Quota, QuotaState } from '../types/quota';
 import type { WorkspaceSizeOption, WorkspaceSummary } from '../types/workspace';
 import {
   CAPACITY_FULL_TEXT,
+  CAPACITY_NO_LIMIT_TEXT,
   CAPACITY_NOT_READY_TEXT,
   CAPACITY_UNKNOWN_TEXT,
   WORKSPACE_LIMIT_REACHED_TEXT,
+  WORKSPACE_NO_LIMIT_TEXT,
   capacityBySize,
   capacityGuideView,
   remainingCapacity,
@@ -155,11 +157,36 @@ describe('capacityGuideView 실행 여유', () => {
     });
     expect(view.capacity).toEqual({
       kind: 'full',
+      text: CAPACITY_FULL_TEXT,
       remaining: '남은 동시 실행 한도 0 vCPU · 0 MiB 기준이에요.',
     });
     expect(CAPACITY_FULL_TEXT).toBe(
       '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.',
     );
+  });
+
+  it('모두 0개인데 쓰는 것이 없으면(실행 한도 0) 중지 안내 대신 한도 없음 안내다', () => {
+    const view = capacityGuideView({
+      quota: ready(quota({ cpuLimit: 0, memoryLimit: 0 })),
+      sizes: SIZES,
+      summary: NO_RUNNING,
+    });
+    expect(view.capacity).toMatchObject({
+      kind: 'full',
+      text: CAPACITY_NO_LIMIT_TEXT,
+    });
+    expect(CAPACITY_NO_LIMIT_TEXT).toBe(
+      '실행 한도가 없어 지금은 실행할 수 없어요. 관리자에게 문의해 주세요.',
+    );
+  });
+
+  it('실행 중은 없어도 시작 중인 것이 한도를 쓰면 중지 안내다(쿼터는 끝나지 않은 Pod를 센다)', () => {
+    const view = capacityGuideView({
+      quota: ready(quota({ cpuUsed: 2000, memoryUsed: 4 * GIB })),
+      sizes: SIZES,
+      summary: NO_RUNNING,
+    });
+    expect(view.capacity).toMatchObject({ text: CAPACITY_FULL_TEXT });
   });
 
   it('크기 목록이 비어 있으면 "모두 0개"가 아니라 확인하지 못함이다', () => {
@@ -245,25 +272,32 @@ describe('capacityGuideView 요약 줄', () => {
     expect(view.summary).toEqual(['Workspace 1 / 10개', '실행 중 1개']);
   });
 
-  it('개수 한도에 닿으면 삭제 안내를 붙인다(한도 0 포함)', () => {
-    const summary = { total: 10, running: 0, pricePerHour: 0 };
+  it('개수 한도에 닿으면 삭제 안내를 붙인다', () => {
     expect(
       capacityGuideView({
         quota: ready(quota({ wsUsed: 10 })),
         sizes: SIZES,
-        summary,
-      }).summary.at(-1),
-    ).toBe(WORKSPACE_LIMIT_REACHED_TEXT);
-    expect(
-      capacityGuideView({
-        quota: ready(quota({ wsUsed: 0, wsLimit: 0 })),
-        sizes: SIZES,
-        summary: NO_RUNNING,
+        summary: { total: 10, running: 0, pricePerHour: 0 },
       }).summary.at(-1),
     ).toBe(WORKSPACE_LIMIT_REACHED_TEXT);
     expect(WORKSPACE_LIMIT_REACHED_TEXT).toBe(
       '더 만들려면 쓰지 않는 workspace를 삭제하세요',
     );
+  });
+
+  it('개수 한도가 0이고 지울 것이 없으면 만들 수 없다고만 한다', () => {
+    expect(
+      capacityGuideView({
+        quota: ready(quota({ wsUsed: 0, wsLimit: 0 })),
+        sizes: SIZES,
+        summary: NO_RUNNING,
+      }).summary,
+    ).toEqual([
+      'Workspace 0 / 0개',
+      '과금 중인 workspace 없음',
+      WORKSPACE_NO_LIMIT_TEXT,
+    ]);
+    expect(WORKSPACE_NO_LIMIT_TEXT).toBe('새로 만들 수 없어요');
   });
 
   it.each<[string, QuotaState]>([

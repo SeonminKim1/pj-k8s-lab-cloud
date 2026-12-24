@@ -19,8 +19,8 @@ export type SizeCapacity = {
 export type CapacityLine =
   /** 크기별 개수. `parts`는 "small 3개"처럼 항목 하나씩이다. */
   | { kind: 'sizes'; parts: readonly string[]; remaining: string }
-  /** 모든 크기가 0개. */
-  | { kind: 'full'; remaining: string }
+  /** 모든 크기가 0개. `text`는 쓰는 것이 있으면 중지 안내, 없으면 한도 없음 안내. */
+  | { kind: 'full'; text: string; remaining: string }
   /** 쿼터·크기 목록을 몰라 셀 수 없다. */
   | { kind: 'message'; text: string };
 
@@ -34,8 +34,13 @@ export const CAPACITY_UNKNOWN_TEXT = '아직 확인하지 못했어요.';
 export const CAPACITY_NOT_READY_TEXT = '계정을 준비하고 있어요.';
 export const CAPACITY_FULL_TEXT =
   '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.';
+/** 모두 0개인데 쓰는 것도 없다(실행 한도 자체가 0). 중지해도 자리가 생기지 않는다. */
+export const CAPACITY_NO_LIMIT_TEXT =
+  '실행 한도가 없어 지금은 실행할 수 없어요. 관리자에게 문의해 주세요.';
 export const WORKSPACE_LIMIT_REACHED_TEXT =
   '더 만들려면 쓰지 않는 workspace를 삭제하세요';
+/** 개수 한도가 0이고 지울 것도 없다. */
+export const WORKSPACE_NO_LIMIT_TEXT = '새로 만들 수 없어요';
 
 /** 남은 CPU·메모리(0에서 자른다). */
 export function remainingCapacity(quota: Quota): RemainingCapacity {
@@ -82,7 +87,14 @@ function capacityLine(
   const remaining = `남은 동시 실행 한도 ${formatCpu(remain.cpuMillicores)} · ${formatBytes(remain.memoryBytes)} 기준이에요.`;
   const counts = capacityBySize(remain, sizes);
   if (counts.every((item) => item.count === 0)) {
-    return { kind: 'full', remaining };
+    // 쓰는 것이 없으면(한도 0) 중지해도 자리가 생기지 않는다(039 코드 리뷰).
+    const inUse =
+      quota.quota.cpuMillicores.used > 0 || quota.quota.memoryBytes.used > 0;
+    return {
+      kind: 'full',
+      text: inUse ? CAPACITY_FULL_TEXT : CAPACITY_NO_LIMIT_TEXT,
+      remaining,
+    };
   }
   return {
     kind: 'sizes',
@@ -115,7 +127,12 @@ export function capacityGuideView({
       `Workspace ${used} / ${limit}개`,
       ...summaryRunningParts(summary),
     );
-    if (used >= limit) parts.push(WORKSPACE_LIMIT_REACHED_TEXT);
+    // 지울 것이 없으면(한도 0) 삭제 안내 대신 만들 수 없다고만 한다(039 코드 리뷰).
+    if (used >= limit) {
+      parts.push(
+        used > 0 ? WORKSPACE_LIMIT_REACHED_TEXT : WORKSPACE_NO_LIMIT_TEXT,
+      );
+    }
   } else {
     parts.push(`Workspace ${summary.total}개`, ...summaryRunningParts(summary));
   }

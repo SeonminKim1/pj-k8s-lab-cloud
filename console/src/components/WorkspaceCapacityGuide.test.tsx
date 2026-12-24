@@ -47,6 +47,7 @@ describe('WorkspaceCapacityGuide', () => {
           summary: ['Workspace 1개'],
           capacity: {
             kind: 'full',
+            text: '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.',
             remaining: '남은 동시 실행 한도 0 vCPU · 0 MiB 기준이에요.',
           },
         }}
