@@ -72,6 +72,7 @@ function ws(
     desiredState: 'running',
     status,
     reason: null,
+    stopReason: null,
     url: 'http://lab1.example/',
     createdAt: new Date('2026-12-10T05:00:00.000Z'),
     ...patch,
@@ -213,6 +214,29 @@ describe('상세 화면', () => {
     renderPage();
     await flush();
     expect(screen.getByText(/계속 종료되고 있어요/)).toBeInTheDocument();
+  });
+
+  it('유휴로 자동 중지됐으면 머리 아래 안내', async () => {
+    listMock.mockResolvedValue([
+      ws('lab1', 'stopped', { desiredState: 'stopped', stopReason: 'idle' }),
+    ]);
+    renderPage();
+    await flush();
+    expect(
+      screen.getByText(
+        '오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.',
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it('유저가 멈췄으면 자동 중지 안내가 없다', async () => {
+    listMock.mockResolvedValue([
+      ws('lab1', 'stopped', { desiredState: 'stopped', stopReason: 'user' }),
+    ]);
+    renderPage();
+    await flush();
+    expect(screen.getByRole('region', { name: '개요' })).toBeInTheDocument();
+    expect(screen.queryByText(/자동으로 중지했어요/)).not.toBeInTheDocument();
   });
 
   it('처음 불러오기 실패면 다시 시도로 다시 부른다', async () => {

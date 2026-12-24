@@ -52,6 +52,7 @@ function detail(token: string | null): WorkspaceDetail {
     desiredState: 'running',
     status: 'running',
     reason: null,
+    stopReason: null,
     url: 'http://lab.example/',
     createdAt: new Date('2026-12-01T00:00:00.000Z'),
     token,

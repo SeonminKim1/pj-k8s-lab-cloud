@@ -49,6 +49,7 @@ function ws(patch: Partial<Workspace> & { name: string }): Workspace {
     desiredState: 'running',
     status: 'running',
     reason: null,
+    stopReason: null,
     url: 'http://w1.127.0.0.1.sslip.io:8080/',
     // 로컬 시간으로 만들어 실행 환경 시간대와 상관없이 같은 문구를 본다.
     createdAt: new Date(2026, 11, 17, 9, 5),
@@ -270,6 +271,33 @@ describe('행', () => {
       /노트북이 계속 종료되고 있어요/,
     );
     expect(within(el).getByText('과금 없음')).toBeInTheDocument();
+  });
+
+  it('유휴로 자동 중지됐으면 이름 아래 안내, 유저가 멈췄으면 없음', () => {
+    renderPage({
+      load: 'ready',
+      items: [
+        ws({
+          name: 'lab1',
+          status: 'stopped',
+          desiredState: 'stopped',
+          stopReason: 'idle',
+        }),
+        ws({
+          name: 'lab2',
+          status: 'stopped',
+          desiredState: 'stopped',
+          stopReason: 'user',
+        }),
+      ],
+    });
+    expect(within(row('lab1')).getByText('중지됨')).toBeInTheDocument();
+    expect(within(row('lab1')).getByRole('rowheader')).toHaveTextContent(
+      'lab1오래 쓰지 않아 자동으로 중지했어요.',
+    );
+    expect(within(row('lab2')).getByRole('rowheader')).toHaveTextContent(
+      /^lab2$/,
+    );
   });
 
   it('요금: 준비 중은 단가와 "준비되면 과금", 중지는 파일 보존', () => {

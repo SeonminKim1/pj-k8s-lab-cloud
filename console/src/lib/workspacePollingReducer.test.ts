@@ -16,6 +16,7 @@ function item(name: string): Workspace {
     desiredState: 'running',
     status: 'running',
     reason: null,
+    stopReason: null,
     url: null,
     createdAt: new Date('2026-12-17T09:30:00.000Z'),
   };

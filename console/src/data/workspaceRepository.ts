@@ -1,5 +1,6 @@
 import type {
   DesiredState,
+  StopReason,
   Workspace,
   WorkspaceDetail,
   WorkspaceSizeList,
@@ -26,15 +27,21 @@ const KNOWN_DESIRED_STATES: ReadonlySet<string> = new Set<DesiredState>([
   'running',
   'stopped',
 ]);
+const KNOWN_STOP_REASONS: ReadonlySet<string> = new Set<StopReason>([
+  'idle',
+  'user',
+]);
 
 /**
  * 응답 항목 하나를 좁힌다. 필드가 없거나 타입이 다르면 `UNKNOWN_ERROR`, `status`·`desired_state`가
  * 모르는 문자열이면 그 항목만 `'unknown'`으로 둔다(서버가 상태를 더해도 목록은 보인다).
+ * 모르는 `stop_reason`은 null(036 SPEC "받는 값", 안내 없이 그린다).
  */
 function toWorkspace(value: unknown): Workspace {
   const item = asRecord(value);
   const status = requireString(item.status);
   const desiredState = requireString(item.desired_state);
+  const stopReason = requireNullableString(item.stop_reason);
   const createdAt = new Date(requireString(item.created_at));
   if (Number.isNaN(createdAt.getTime())) throw unknownResponse();
   return {
@@ -48,6 +55,10 @@ function toWorkspace(value: unknown): Workspace {
       ? (status as WorkspaceStatus)
       : 'unknown',
     reason: requireNullableString(item.reason),
+    stopReason:
+      stopReason !== null && KNOWN_STOP_REASONS.has(stopReason)
+        ? (stopReason as StopReason)
+        : null,
     url: requireNullableString(item.url),
     createdAt,
   };

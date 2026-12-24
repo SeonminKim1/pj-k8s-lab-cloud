@@ -13,6 +13,7 @@ import {
 import {
   createWorkspaceRequestExample,
   failedWorkspaceResponseExample,
+  idleStoppedWorkspaceResponseExample,
   workspaceDetailResponseExample,
   workspaceResponseExample,
   workspaceSizeExample,
@@ -48,6 +49,7 @@ describe('listWorkspaces', () => {
         desiredState: 'running',
         status: 'running',
         reason: null,
+        stopReason: null,
         url: 'http://w1.127.0.0.1.sslip.io:8080/',
         createdAt: new Date('2026-12-17T09:30:00.000Z'),
       },
@@ -98,6 +100,32 @@ describe('listWorkspaces', () => {
     expect(b).toMatchObject({ status: 'running', desiredState: 'running' });
   });
 
+  it('유휴 중지 예시의 stop_reason idle을 옮긴다', async () => {
+    requestMock.mockResolvedValue({
+      items: [idleStoppedWorkspaceResponseExample()],
+    });
+    const [ws] = await listWorkspaces('tok');
+    expect(ws).toMatchObject({
+      desiredState: 'stopped',
+      status: 'stopped',
+      stopReason: 'idle',
+    });
+  });
+
+  it.each([
+    ['idle', 'idle'],
+    ['user', 'user'],
+    [null, null],
+    ['scheduled', null],
+    ['', null],
+  ])('stop_reason %j는 %j', async (stopReason, expected) => {
+    requestMock.mockResolvedValue({
+      items: [{ ...item, stop_reason: stopReason }],
+    });
+    const [ws] = await listWorkspaces('tok');
+    expect(ws.stopReason).toBe(expected);
+  });
+
   const withoutField = (field: keyof typeof item): Record<string, unknown> => {
     const copy: Record<string, unknown> = { ...item };
     delete copy[field];
@@ -116,6 +144,8 @@ describe('listWorkspaces', () => {
     ['status 없음', { items: [withoutField('status')] }],
     ['desired_state null', { items: [{ ...item, desired_state: null }] }],
     ['reason 없음', { items: [withoutField('reason')] }],
+    ['stop_reason 없음', { items: [withoutField('stop_reason')] }],
+    ['stop_reason 숫자', { items: [{ ...item, stop_reason: 1 }] }],
     ['url 숫자', { items: [{ ...item, url: 8080 }] }],
     ['created_at 없음', { items: [withoutField('created_at')] }],
     ['created_at 날짜 아님', { items: [{ ...item, created_at: 'yesterday' }] }],
@@ -132,6 +162,16 @@ describe('listWorkspaces', () => {
 });
 
 describe('getWorkspace', () => {
+  it('상세도 stop_reason을 같은 규칙으로 좁힌다', async () => {
+    requestMock.mockResolvedValue({
+      ...workspaceDetailResponseExample(),
+      ...idleStoppedWorkspaceResponseExample(),
+    });
+    await expect(
+      getWorkspace({ name: 'stats-lab', token: 'tok' }),
+    ).resolves.toMatchObject({ stopReason: 'idle', token: 'nb-token' });
+  });
+
   it('이름을 인코딩해 상세를 부르고 토큰을 더한다', async () => {
     requestMock.mockResolvedValue(workspaceDetailResponseExample());
     await expect(

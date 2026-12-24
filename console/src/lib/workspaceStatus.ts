@@ -92,6 +92,18 @@ export function failureTextOf(
   return toDisplayStatus(ws) === 'failed' ? failureMessage(ws.reason) : null;
 }
 
+/**
+ * 유휴 자동 중지 안내를 보일지(036 SPEC "표시 조건"). 멈춘 이유가 `idle`이고 표시 상태가
+ * 중지됨·중지 중일 때만. 실패·삭제 중·알 수 없음은 그 상태의 안내가 먼저다.
+ */
+export function isIdleStopped(
+  ws: Pick<Workspace, 'status' | 'desiredState' | 'stopReason'>,
+): boolean {
+  if (ws.stopReason !== 'idle') return false;
+  const display = toDisplayStatus(ws);
+  return display === 'stopped' || display === 'stopping';
+}
+
 /** 다음 목록 요청까지의 시간. 바뀌는 중인 항목이 하나라도 있으면 5초, 아니면 30초. */
 export function nextPollDelayMs(
   items: readonly Pick<Workspace, 'status' | 'desiredState'>[],

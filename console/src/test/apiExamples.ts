@@ -78,6 +78,19 @@ export function failedWorkspaceResponseExample(): ReturnType<
   };
 }
 
+/** 유휴로 자동 중지된 workspace. `stop_reason`의 `idle` 값을 계약에 묶는다. */
+export function idleStoppedWorkspaceResponseExample(): ReturnType<
+  typeof workspaceResponseExample
+> {
+  return {
+    ...workspaceResponseExample(),
+    name: 'stats-lab',
+    desired_state: 'stopped',
+    status: 'stopped',
+    stop_reason: 'idle',
+  };
+}
+
 /** workspace 상세(목록 항목 + 노트북 토큰). */
 export function workspaceDetailResponseExample(): ReturnType<
   typeof workspaceResponseExample
@@ -219,7 +232,11 @@ export const API_EXAMPLES: readonly ApiExample[] = [
     direction: 'response',
     status: 200,
     body: {
-      items: [workspaceResponseExample(), failedWorkspaceResponseExample()],
+      items: [
+        workspaceResponseExample(),
+        failedWorkspaceResponseExample(),
+        idleStoppedWorkspaceResponseExample(),
+      ],
     },
   },
   {

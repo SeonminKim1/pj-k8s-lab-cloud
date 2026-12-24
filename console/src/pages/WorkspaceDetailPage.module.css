@@ -26,6 +26,17 @@
   font-size: var(--text-sm);
 }
 
+/* 유휴 자동 중지 안내. 실패 안내와 같은 상자이고, 오류가 아니라 옅은 배경이다. */
+.idle {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg-soft);
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
 /* 넓은 화면은 두 열, 좁은 화면은 한 열로 쌓는다. */
 .cards {
   display: grid;

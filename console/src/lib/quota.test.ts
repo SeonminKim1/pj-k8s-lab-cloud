@@ -22,6 +22,7 @@ function workspace(overrides: Partial<Workspace> = {}): Workspace {
     desiredState: 'running',
     status: 'running',
     reason: null,
+    stopReason: null,
     url: null,
     createdAt: new Date('2026-12-01T00:00:00.000Z'),
     ...overrides,
