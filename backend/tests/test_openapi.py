@@ -1,7 +1,7 @@
 from fastapi import FastAPI
 from pydantic import BaseModel
 
-from src.core.openapi import build_openapi
+from src.core.openapi import build_openapi, render_openapi
 
 
 class _Body(BaseModel):
@@ -40,3 +40,25 @@ def test_removes_422() -> None:
 def test_cached() -> None:
     app = _app()
     assert app.openapi() is app.openapi()
+
+
+# 스냅샷 형식(docs/031-api-openapi-snapshot/spec.md "스냅샷 파일"): 들여쓰기 2칸, 한글 그대로, 끝 줄바꿈 하나,
+# 키 순서는 FastAPI가 만든 그대로.
+def test_render_format() -> None:
+    app = FastAPI(title="실습")
+
+    @app.get("/b")
+    async def b() -> dict[str, str]:
+        return {}
+
+    @app.get("/a")
+    async def a() -> dict[str, str]:
+        return {}
+
+    app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
+    text = render_openapi(app)
+    assert text.startswith('{\n  "openapi": ')
+    assert '"title": "실습"' in text
+    assert text.endswith("}\n")
+    assert not text.endswith("\n\n")
+    assert text.index('"/b"') < text.index('"/a"')
