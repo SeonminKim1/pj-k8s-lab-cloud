@@ -21,6 +21,16 @@
   - 측정기 버그: 머리 영역에서 버튼 안 글자를 그 버튼과 겹친다고 셌다. 버튼 안 글자는 빼고 버튼 상자로 잰다
   - 검사가 잡는지: `Table.module.css`를 PR #42 이전(`.sticky`)으로 되돌려 다시 배포하면 360px·1280px 목록에서 "글자가 이름 칸 밖으로 나간다"로 실패. 되돌린 뒤 `npm run e2e` 세 번 연속 통과(24~33초)
   - CSS를 되돌린 뒤 첫 실행에서 `toBeVisible` 실패가 한 번 있었다. 바로 다시 돌리면 재현되지 않았고 trace는 덮였다. 배포 직후 옛 Pod가 응답했을 가능성이 있다(메모)
+- ■ 3단계 완료. 다음: 4단계 T5(문서)
+- ▶ 4단계 T5 시작: 문서 갱신
+- ✔ T5 완료: `docs/getting-started.md`(E2E 연기 테스트 절, CI 주석), `docs/deploy.md`(local 재시작·집계 주기·E2E), `console/CLAUDE.md`(고유 모듈 `e2e/`, PageHeader 줄바꿈), `docs/design-notes.md`(32.1, 32.2, 한눈에 보기), `docs/roadmap.md`
+
+## 완료 체크리스트
+- [x] SPEC 테스트 1의 7단계와 상한, 정리(중간 실패 때도 workspace 없음)
+- [x] SPEC 테스트 2의 다섯 규칙, 두 폭 × 두 화면, 재기 전 확인
+- [x] 검사가 잡는지: PR #42 이전 CSS에서 실패
+- [x] 확인 명령: 콘솔 lint·format·typecheck·test·build, 백엔드 `test_deploy_manifests.py`
+- [x] 바뀐 화면 CSS(`PageHeader`)의 360px·1280px 확인(E2E 캡처)
 
 ## spec과 달라진 점
 - PLAN: `tsconfig.e2e.json`을 `tsconfig.json` references에 두지 않고 typecheck 스크립트에서 따로 검사한다(이미지 빌드에서 E2E 코드를 빼기 위해)
