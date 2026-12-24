@@ -1,6 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 
 function items(
@@ -45,6 +45,25 @@ function renderMenu(menuItems = items()) {
   const button = screen.getByRole('button', { name: 'lab1 동작 더 보기' });
   return { ...view, button, registered: () => registered, menuItems };
 }
+
+/** 버튼 상자를 흉내 낸다(jsdom은 상자가 0이다). */
+function placeButton(button: HTMLElement, x: number, y: number): void {
+  vi.spyOn(button, 'getBoundingClientRect').mockReturnValue(
+    DOMRect.fromRect({ x, y, width: 30, height: 30 }),
+  );
+}
+
+/** 실제 프레임 두 번을 기다린다. */
+async function nextFrames(): Promise<void> {
+  await act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('ActionMenu', () => {
   it('닫혀 있을 때 메뉴 버튼은 aria-haspopup·aria-expanded를 가진다', () => {
@@ -250,6 +269,57 @@ describe('ActionMenu', () => {
     );
     expect(screen.getByRole('menu')).toBeInTheDocument();
     expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
+  });
+
+  describe('버튼 자리가 바뀌면 닫기(040)', () => {
+    it('열린 동안 버튼이 옮겨지면 닫고, 메뉴 안 초점은 버튼으로', async () => {
+      const user = userEvent.setup();
+      const { button } = renderMenu();
+      placeButton(button, 500, 300);
+      await user.click(button);
+      await nextFrames();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+      // 위 행이 사라져 한 행 올라갔다.
+      placeButton(button, 500, 245);
+      await nextFrames();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(button).toHaveFocus();
+    });
+
+    it('1px 미만 차이는 그대로 둔다', async () => {
+      const user = userEvent.setup();
+      const { button } = renderMenu();
+      placeButton(button, 500, 300);
+      await user.click(button);
+      placeButton(button, 500.5, 300.5);
+      await nextFrames();
+      expect(screen.getByRole('menu')).toBeInTheDocument();
+    });
+
+    it('초점이 메뉴 밖에 있었으면 옮기지 않는다', async () => {
+      const user = userEvent.setup();
+      const { button } = renderMenu();
+      placeButton(button, 500, 300);
+      await user.click(button);
+      const other = screen.getByRole('button', { name: '다음 버튼' });
+      act(() => other.focus());
+      placeButton(button, 520, 300);
+      await nextFrames();
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(other).toHaveFocus();
+    });
+
+    it('닫힌 동안에는 프레임마다 재지 않는다', async () => {
+      const user = userEvent.setup();
+      const { button } = renderMenu();
+      placeButton(button, 500, 300);
+      await user.click(button);
+      await user.keyboard('{Escape}');
+      const spy = vi.spyOn(window, 'requestAnimationFrame');
+      await nextFrames();
+      // nextFrames가 부른 두 번만 있다.
+      expect(spy).toHaveBeenCalledTimes(2);
+    });
   });
 
   describe('버튼 내용·머리·설명(계정 메뉴)', () => {
