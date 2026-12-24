@@ -3,6 +3,8 @@
 ## 진행 기록
 - ▶ 1단계 (병렬) T1, T3 시작 — 모델·설정 기반과 판정 순수 함수. 하나씩 진행한다.
 - ✔ T1 완료 — `Workspace.resource_version`·`idle_stopped_generation`(ASCII 숫자만)·`idle_stopped`, 설정 `idle_timeout_s`·`notebook_endpoint`(scheme·호스트만), 가짜 저장소 `put` 확장, `aiohttp` 명시. pytest 1110 통과
+- ✔ T3 완료 — `services/notebook_activity.py`(`judge_status`·`judge_kernels`). 판정 표의 행마다 38개 테스트(실측 응답 모양). pytest 1148 통과
+- ■ 1단계 완료 — 다음: 2단계 T2(저장소 `stop_idle`)
 
 ## spec과 달라진 점
 - 없음
