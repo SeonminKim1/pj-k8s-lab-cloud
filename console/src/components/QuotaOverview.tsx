@@ -38,7 +38,7 @@ export function QuotaOverview({
 
   // 누르면 버튼이 사라지므로 초점을 영역 제목으로 옮긴 뒤 다시 부른다.
   const handleRetry = (): void => {
-    titleRef.current?.focus();
+    titleRef.current?.focus({ preventScroll: true });
     onRetry();
   };
 

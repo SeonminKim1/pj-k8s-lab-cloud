@@ -39,7 +39,7 @@ export function WorkspaceListPage(): ReactElement {
 
   // 다시 시도를 누르면 버튼이 사라지므로 초점을 제목으로 옮겨 탭 순서를 잃지 않게 한다.
   const handleRetry = (): void => {
-    titleRef.current?.focus();
+    titleRef.current?.focus({ preventScroll: true });
     retry();
   };
 

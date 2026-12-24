@@ -92,7 +92,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
   const { retry } = polling;
   const retrySummary = useCallback(() => {
     // 누르면 버튼이 사라지므로 초점을 늘 보이는 제목으로 옮긴다(SPEC "사이드바 요약 패널").
-    summaryTitleRef.current?.focus();
+    summaryTitleRef.current?.focus({ preventScroll: true });
     retry();
   }, [retry]);
 
