@@ -8,13 +8,16 @@ import {
   type WorkspaceListHandle,
   type WorkspaceListOptions,
 } from '../hooks/useWorkspaceList';
+import { QuotaContext } from '../hooks/useQuotaContext';
 import { WorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
+import { WorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
 import {
   initialWorkspaceListState,
   type WorkspaceListState,
 } from '../lib/workspaceListReducer';
 import { createNavigationHarness } from '../test/navigationHarness';
-import type { Workspace } from '../types/workspace';
+import type { QuotaState } from '../types/quota';
+import type { Workspace, WorkspaceSizeOption } from '../types/workspace';
 import {
   WorkspaceCreatePage,
   type WorkspaceCreatePageProps,
@@ -62,21 +65,59 @@ const PRICES: ReadonlyMap<string, number> = new Map([
   ['medium', 2400],
 ]);
 
+const GIB = 1024 ** 3;
+// 기본 한도(2 vCPU, 4 GiB)에 small 하나가 실행 중인 쿼터.
+const QUOTA: QuotaState = {
+  status: 'ready',
+  quota: {
+    workspaces: { used: 1, limit: 10 },
+    cpuMillicores: { used: 500, limit: 2000 },
+    memoryBytes: { used: GIB, limit: 4 * GIB },
+  },
+};
+function sizeOption(
+  size: string,
+  cpuMillicores: number,
+  memoryBytes: number,
+): [string, WorkspaceSizeOption] {
+  return [
+    size,
+    {
+      size,
+      cpuMillicores,
+      memoryBytes,
+      storageBytes: 5 * GIB,
+      pricePerHour: 1200,
+    },
+  ];
+}
+const SIZES: ReadonlyMap<string, WorkspaceSizeOption> = new Map([
+  sizeOption('small', 500, GIB),
+  sizeOption('medium', 1000, 2 * GIB),
+  sizeOption('large', 2000, 4 * GIB),
+]);
+
 /** 지금 hook이 돌려줄 값과 hook이 받은 옵션. */
 let handle: WorkspaceListHandle;
 let listOptions: WorkspaceListOptions | undefined;
 let renderResult: ReturnType<typeof render>;
 let harness: ReturnType<typeof createNavigationHarness>;
 let prices: ReadonlyMap<string, number> | null = PRICES;
+let quotaState: QuotaState = QUOTA;
+let sizes: ReadonlyMap<string, WorkspaceSizeOption> | null = SIZES;
 let strict = false;
 
 function tree(): ReactElement {
   const Wrapper = harness.wrapper;
   const page = (
     <Wrapper>
-      <WorkspacePricesContext value={prices}>
-        <WorkspaceListPage />
-      </WorkspacePricesContext>
+      <QuotaContext value={{ state: quotaState, retry: vi.fn() }}>
+        <WorkspaceSizesContext value={sizes}>
+          <WorkspacePricesContext value={prices}>
+            <WorkspaceListPage />
+          </WorkspacePricesContext>
+        </WorkspaceSizesContext>
+      </QuotaContext>
     </Wrapper>
   );
   return strict ? <StrictMode>{page}</StrictMode> : page;
@@ -152,6 +193,8 @@ afterEach(() => {
   createMounts = 0;
   listOptions = undefined;
   prices = PRICES;
+  quotaState = QUOTA;
+  sizes = SIZES;
   strict = false;
 });
 
@@ -835,5 +878,97 @@ describe('만들기', () => {
     await userEvent.click(createButton());
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(createMounts).toBe(2);
+  });
+});
+
+describe('알아 두기 카드(039)', () => {
+  function guide(): HTMLElement {
+    return screen.getByRole('region', { name: '알아 두기' });
+  }
+
+  it('표 아래에 사이드바와 같은 요약, 크기별 실행 여유, 규칙을 보인다', () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
+    const card = guide();
+    expect(card).toHaveTextContent(
+      'Workspace 1 / 10개 · 실행 중 1개 · 시간당 1,200원',
+    );
+    expect(card).toHaveTextContent(
+      '지금 더 실행할 수 있어요 small 3개 · medium 1개 · large 0개',
+    );
+    expect(card).toHaveTextContent(
+      '남은 동시 실행 한도 1.5 vCPU · 3 GiB 기준이에요.',
+    );
+    expect(within(card).getAllByRole('listitem')).toHaveLength(3);
+    // 표 뒤에 온다.
+    const table = screen.getByRole('table');
+    expect(
+      table.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('빈 목록에도 보인다', () => {
+    quotaState = {
+      status: 'ready',
+      quota: {
+        workspaces: { used: 0, limit: 10 },
+        cpuMillicores: { used: 0, limit: 2000 },
+        memoryBytes: { used: 0, limit: 4 * GIB },
+      },
+    };
+    renderPage({ load: 'ready', items: [] });
+    expect(guide()).toHaveTextContent(
+      'Workspace 0 / 10개 · 과금 중인 workspace 없음',
+    );
+    expect(guide()).toHaveTextContent('small 4개 · medium 2개 · large 1개');
+  });
+
+  it('필터 결과가 없어도 보인다', () => {
+    renderPage(
+      { load: 'ready', items: [ws({ name: 'w1' })] },
+      { url: '/?q=zzz' },
+    );
+    expect(
+      screen.getByText('조건에 맞는 workspace가 없어요.'),
+    ).toBeInTheDocument();
+    expect(guide()).toBeInTheDocument();
+  });
+
+  it.each<[string, Partial<WorkspaceListState>]>([
+    ['불러오는 중', { load: 'loading' }],
+    [
+      '처음 불러오기 실패',
+      { load: 'failed', loadError: ErrorCode.NETWORK_ERROR },
+    ],
+  ])('%s에는 없다', (_, patch) => {
+    renderPage(patch);
+    expect(screen.queryByRole('region', { name: '알아 두기' })).toBeNull();
+  });
+
+  it('쿼터·크기 목록을 모르면 그 부분만 확인하지 못했다고 하고 나머지는 보인다', () => {
+    quotaState = { status: 'failed' };
+    sizes = null;
+    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
+    const card = guide();
+    expect(card).toHaveTextContent(
+      'Workspace 1개 · 실행 중 1개 · 시간당 1,200원',
+    );
+    expect(card).toHaveTextContent('아직 확인하지 못했어요.');
+    expect(card).not.toHaveTextContent('남은 동시 실행 한도');
+    expect(within(card).getAllByRole('listitem')).toHaveLength(3);
+  });
+
+  it('모두 0개면 중지하라는 안내다', () => {
+    quotaState = {
+      status: 'ready',
+      quota: {
+        workspaces: { used: 2, limit: 10 },
+        cpuMillicores: { used: 2000, limit: 2000 },
+        memoryBytes: { used: 4 * GIB, limit: 4 * GIB },
+      },
+    };
+    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
+    expect(guide()).toHaveTextContent(
+      '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.',
+    );
   });
 });

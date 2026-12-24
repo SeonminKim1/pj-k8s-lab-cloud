@@ -10,6 +10,11 @@ import {
 import { useLocation, useNavigate } from 'react-router';
 import type { WorkspaceTableRow } from '../types/workspace';
 import { formatLocalDateTime } from '../lib/dateFormat';
+import {
+  capacityGuideView,
+  type CapacityGuideView,
+} from '../lib/workspaceCapacity';
+import { summarizeWorkspaces } from '../lib/workspaceSummary';
 import { deletedNameFromState } from '../lib/workspaceDetail';
 import {
   filterWorkspaces,
@@ -27,7 +32,9 @@ import {
   type WorkspaceFilterHandle,
 } from './useWorkspaceFilter';
 import { useWorkspaceList, type WorkspaceListHandle } from './useWorkspaceList';
+import { useQuotaContext } from './useQuotaContext';
 import { useWorkspacePricesContext } from './useWorkspacePricesContext';
+import { useWorkspaceSizesContext } from './useWorkspaceSizesContext';
 
 /** 삭제 모달이 그릴 대상. 렌더마다 지금 목록에서 다시 계산한다. */
 export type DeleteDialogTarget = {
@@ -61,6 +68,8 @@ export type WorkspaceTableHandle = {
   requestDelete: (name: string) => void;
   confirmDelete: () => void;
   cancelDelete: () => void;
+  /** 표 아래 "알아 두기" 카드의 글자(039). 사이드바와 같은 요약, 쿼터·크기 목록으로 센 실행 여유. */
+  guide: CapacityGuideView;
 };
 
 /** 모달이 닫힌 뒤 초점을 줄 곳. 모달이 열린 동안에는 바깥이 inert라 닫힌 뒤에 옮긴다. */
@@ -86,7 +95,20 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
   const list = useWorkspaceList({ onActionStarted });
   const filter = useWorkspaceFilter();
   const prices = useWorkspacePricesContext();
+  const quota = useQuotaContext().state;
+  const sizes = useWorkspaceSizesContext();
   const { items, busy } = list.state;
+
+  // 사이드바와 같은 함수로 센다(레이아웃 요약은 Context가 없어 한 번 더 부른다, 039 PLAN).
+  const guide = useMemo(
+    () =>
+      capacityGuideView({
+        quota,
+        sizes: sizes === null ? null : [...sizes.values()],
+        summary: summarizeWorkspaces({ items, prices }),
+      }),
+    [quota, sizes, items, prices],
+  );
 
   // 상세 화면에서 삭제하고 왔다: 성공 토스트, 제목 초점, 그리고 state를 지운다(history state는 새로 고쳐도
   // 남아 토스트가 다시 뜬다). 같은 경로·쿼리로 `replace`하므로 필터 조건은 그대로다. 처리한 `location.key`를
@@ -250,5 +272,6 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     requestDelete,
     confirmDelete,
     cancelDelete,
+    guide,
   };
 }

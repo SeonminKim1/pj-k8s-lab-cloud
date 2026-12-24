@@ -3,6 +3,7 @@ import { Button } from '../components/Button';
 import { FormAlert } from '../components/FormAlert';
 import { NoticeBar } from '../components/NoticeBar';
 import { PageHeader } from '../components/PageHeader';
+import { WorkspaceCapacityGuide } from '../components/WorkspaceCapacityGuide';
 import { WorkspaceDeleteDialog } from '../components/WorkspaceDeleteDialog';
 import { WorkspaceFilterBar } from '../components/WorkspaceFilterBar';
 import { WorkspaceTable } from '../components/WorkspaceTable';
@@ -142,6 +143,9 @@ export function WorkspaceListPage(): ReactElement {
           )}
         </>
       )}
+
+      {/* 표 아래 "알아 두기"(039). 빈 목록·필터 결과 없음에도 둔다. 불러오는 중·실패에는 그 안내가 자리다. */}
+      {ready && <WorkspaceCapacityGuide guide={view.guide} />}
 
       {view.deleteTarget !== null && (
         <WorkspaceDeleteDialog
