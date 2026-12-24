@@ -28,6 +28,7 @@
 - "시작 문장"은 `/sdd-feat` 뒤에 그대로 붙여 쓰는 PRD 초안 입력이다. 규칙은 `CLAUDE.md`에 있으므로 기능 고유의 내용만 적었다. 끝난 단계는 "한 것" 한 줄로 줄인다.
 - 순서나 범위가 바뀌면 이 문서를 고친다.
 - 마일스톤마다 마지막에 "마일스톤 확인"을 둔다. 가짜 없이 실제 화면·API·DB로 "끝나면"을 해 보고 체크한다.
+  - 이 규칙은 2026-12-25 "콘솔 다듬기"부터 적용한다. 그 전에 끝난 마일스톤(Tier 1 ~ Tier 2)에는 소급하지 않는다. 그 마일스톤은 기능별 확인과 VM 배포 확인(`docs/deploy.md`)으로 대신했다.
 
 ## 0. 준비 (기능 아님)
 - [x] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
@@ -143,6 +144,11 @@ VM에서 목록 화면을 써 보니(2026-12-25) 계정 줄이 잘리고, 넓은
 | [ ] | `ui-workspace-list-tools` | 열 머리 정렬<br>(이름 · 상태 · 요금 · 만든 시각, URL `sort`),<br>크기 필터, 결과 수와 필터 지우기 | 페이지네이션은<br>하지 않는다 |
 
 - [ ] **마일스톤 확인**: VM에 배포해 위 "끝나면"과 맨 위 "성공 기준"을 처음부터 끝까지 해 본다. Safari·Chrome에서 토큰 복사도 함께 본다(`docs/027-ui-workspace-detail/implement.md`의 남은 확인)
+
+## 기능이 아닌 일
+- [ ] 콘솔 다듬기를 VM에 반영한다(맥에서 `deploy/prod.sh release`, `docs/deploy.md`).
+- [ ] 실제 Safari·Chrome에서 토큰 복사와 복사 중 탭 전환을 확인한다(`docs/027-ui-workspace-detail/implement.md`의 남은 확인).
+- [ ] 시연 동영상을 찍는다(가입 → 만들기 → JupyterLab 열기 → 중지 → 사용량).
 
 ## 나중에
 Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 옮긴다.
