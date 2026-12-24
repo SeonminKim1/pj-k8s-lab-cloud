@@ -4,7 +4,11 @@ import type {
   Workspace,
   WorkspaceStatus,
 } from '../types/workspace';
-import { pricesBySize, summarizeWorkspaces } from './workspaceSummary';
+import {
+  pricesBySize,
+  summarizeWorkspaces,
+  summaryRunningParts,
+} from './workspaceSummary';
 
 function ws(
   name: string,
@@ -122,5 +126,25 @@ describe('pricesBySize', () => {
       ['small', 100],
       ['large', 400],
     ]);
+  });
+});
+
+describe('summaryRunningParts', () => {
+  it('실행 중이 없으면 과금 중인 것이 없다고 한 조각이다', () => {
+    expect(
+      summaryRunningParts({ total: 2, running: 0, pricePerHour: 0 }),
+    ).toEqual(['과금 중인 workspace 없음']);
+  });
+
+  it('실행 중이 있으면 개수와 시간당 합계(쉼표)다', () => {
+    expect(
+      summaryRunningParts({ total: 3, running: 2, pricePerHour: 1200 }),
+    ).toEqual(['실행 중 2개', '시간당 1,200원']);
+  });
+
+  it('합계를 모르면 개수만이다', () => {
+    expect(
+      summaryRunningParts({ total: 1, running: 1, pricePerHour: null }),
+    ).toEqual(['실행 중 1개']);
   });
 });

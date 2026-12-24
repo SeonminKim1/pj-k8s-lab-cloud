@@ -25,7 +25,7 @@
   color: var(--color-brand);
 }
 
-/* 넘치면 제품 이름을 줄인다(금액은 줄이지 않는다, SPEC "반응형·접근성"). */
+/* 768px 이상에서 넘치면 제품 이름을 줄인다(금액은 줄이지 않는다, 037 SPEC). 768px 미만은 아래에서 숨긴다(039). */
 .name {
   min-width: 0;
   overflow: hidden;
@@ -49,7 +49,7 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* 계정 메뉴는 줄어들지 않는다(제품 이름만 줄어든다, 037 SPEC "상단바"). */
+/* 계정 메뉴는 줄어들지 않는다(넓은 화면에서 제품 이름만 줄어든다, 037 SPEC "상단바"). */
 .account {
   flex-shrink: 0;
 }
@@ -89,6 +89,21 @@
     top: 0;
     z-index: 5;
     height: 56px;
+  }
+}
+
+/*
+ * 좁은 화면은 로고만 보인다(잘린 "K8s Lab …" 대신, 039). 이름은 화면 읽기에 남긴다(`.hidden`과 같은 방식).
+ * `.menuButton`의 `min-width: 768px`을 정확히 뒤집어, 확대로 폭이 767.5px처럼 소수여도 틈이 없다.
+ */
+@media not all and (min-width: 768px) {
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
   }
 }
 
