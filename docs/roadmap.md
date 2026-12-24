@@ -28,7 +28,7 @@
 - [x] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
 - [x] `/sdd-init-fastapi`를 `backend/`에, `/sdd-init-react`를 `console/`에 — SDD 방식 `sdd-feat`, DB MongoDB, 외부 시스템 Kubernetes. 루트·`backend/` `CLAUDE.md`는 이미 있으므로 **덮어쓰지 말고 `backend/CLAUDE.md`의 "고유 모듈"만 채우게** 한다. `README.md`는 루트에 하나만 둔다
 - [x] GitHub 저장소 생성(기능마다 PR)
-- [ ] (선택) GitHub Project 생성 후 `CLAUDE.md` 이슈 트래커 블록 채우기. 안 쓰기로 하면 블록을 지운다
+- [x] (선택) GitHub Project: 쓰지 않기로 해 `CLAUDE.md`의 이슈 트래커 블록을 지웠다(2026-12-24). 필요해지면 `.claude/skills/sdd-feat/tracker-github.md` 기준으로 다시 붙인다
 
 ## Tier 1
 
