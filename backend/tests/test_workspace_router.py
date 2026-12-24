@@ -210,6 +210,7 @@ def test_create(api: _App) -> None:
         "desired_state": "running",
         "status": "pending",
         "reason": None,
+        "stop_reason": None,
         "url": None,
         "created_at": None,
     }

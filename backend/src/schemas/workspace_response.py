@@ -1,6 +1,7 @@
-"""workspace 응답 모델, 응답 상태 값과 상태 계산, `/docs` 응답 example.
+"""workspace 응답 모델, 응답 상태 값과 상태·멈춘 이유 계산, `/docs` 응답 example.
 
 응답 상태 값은 CR 값 목록(`models/workspace_models.py`)에서 만든다. 값을 여기에 다시 적지 않는다.
+예외는 CR에 없는 응답 전용 값(`deleting`, 멈춘 이유 `StopReasonValue`)뿐이다.
 """
 
 from enum import StrEnum
@@ -44,6 +45,13 @@ DesiredStateValue = StrEnum(
 )
 
 
+class StopReasonValue(StrEnum):
+    """응답 `stop_reason`의 값. CR에 없는 응답 전용 개념이라 값을 여기에 적는다."""
+
+    IDLE = "idle"  # 유휴 자동 중지(`Workspace.idle_stopped`)
+    USER = "user"  # 그 밖의 중지(유저 요청, 이 기능 전에 멈춘 것)
+
+
 def response_status(workspace: Workspace) -> WorkspaceStatusValue:
     """응답 상태를 계산한다(spec "상태 계산"의 유일한 구현).
 
@@ -54,6 +62,21 @@ def response_status(workspace: Workspace) -> WorkspaceStatusValue:
         return WorkspaceStatusValue(DELETING_STATUS)
     phase = workspace.status.phase or WorkspacePhase.PENDING
     return WorkspaceStatusValue(_to_response_value(phase))
+
+
+def response_stop_reason(workspace: Workspace) -> StopReasonValue | None:
+    """멈춘 이유를 계산한다(spec "값 계산" 표를 위에서부터 옮긴 것).
+
+    정리 중이면 null이다. 삭제가 시작되면 generation이 올라 유휴 표시와 어긋나기 때문이다.
+    판단은 metering과 같은 `Workspace.idle_stopped` 하나를 쓴다.
+    """
+    if workspace.deleting:
+        return None
+    if workspace.spec.desired_state is WorkspaceDesiredState.RUNNING:
+        return None
+    if workspace.idle_stopped:
+        return StopReasonValue.IDLE
+    return StopReasonValue.USER
 
 
 class WorkspaceResponse(BaseModel):
@@ -71,6 +94,12 @@ class WorkspaceResponse(BaseModel):
         )
     )
     reason: str | None = Field(description="실패 사유 코드. `failed`가 아니면 null")
+    stop_reason: StopReasonValue | None = Field(
+        description=(
+            "멈춘 이유. `idle`은 쓰지 않아 자동으로 멈춤, `user`는 그 밖의 중지. "
+            "원하는 상태가 `running`이거나 정리 중이면 null"
+        )
+    )
     url: str | None = Field(
         description=(
             "접속 URL(`{scheme}://{host}[:{port}]/`). operator가 아직 쓰지 않았으면 null. "
@@ -95,6 +124,7 @@ class WorkspaceResponse(BaseModel):
             ),
             status=status,
             reason=workspace.status.reason if failed else None,
+            stop_reason=response_stop_reason(workspace),
             url=workspace.status.url,
             created_at=workspace.created_at,
         )
@@ -107,6 +137,7 @@ WORKSPACE_RESPONSE_EXAMPLE: dict[str, Any] = {
     "desired_state": "running",
     "status": "pending",
     "reason": None,
+    "stop_reason": None,
     "url": None,
     "created_at": "2026-12-17T09:30:00.000Z",
 }
@@ -165,6 +196,15 @@ WORKSPACE_LIST_RESPONSE_EXAMPLE: dict[str, Any] = {
             "name": "data-viz",
             "size": "medium",
             "created_at": "2026-12-17T10:05:12.000Z",
+        },
+        {
+            **WORKSPACE_RESPONSE_EXAMPLE,
+            "name": "stats-lab",
+            "desired_state": "stopped",
+            "status": "stopped",
+            "stop_reason": "idle",
+            "url": _EXAMPLE_URL,
+            "created_at": "2026-12-17T09:45:00.000Z",
         },
         {**WORKSPACE_RESPONSE_EXAMPLE, "status": "running", "url": _EXAMPLE_URL},
         {
