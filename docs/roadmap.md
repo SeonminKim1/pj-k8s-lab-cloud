@@ -124,7 +124,7 @@
 | [x] | API 스레드 풀 포화 실측 (기능 아님) | 한 것: 풀 8에 동시 생성 20개가 5~8초(혼자 3초). 넘친 요청만이 아니라 모두 늦어지고 이벤트 루프는 막히지 않음 | `docs/design-notes.md` 11.1, `backend/scripts/measure_k8s_thread_pool.py` |
 | [x] | `component-idle-stop` | 한 것: 반영 끝에 JupyterLab `last_activity`와 busy 커널로 판정해 30분 동안 활동이 없으면 resourceVersion 조건 patch로 desiredState=Stopped, 구간은 `idle`로 닫음 | `docs/design-notes.md` 35, `docs/034-component-idle-stop/spec.md` |
 | [x] | `api-workspace-idle-reason` | 한 것: 모든 workspace 응답에 `stop_reason`(`idle`·`user`·null). `Workspace.idle_stopped`로 정하고 정리 중이면 null. 남은 시간은 내보내지 않기로 함 | `docs/design-notes.md` 35.5, `docs/035-api-workspace-idle-reason/spec.md` |
-| [x] | `ui-workspace-idle-reason` | 한 것: 목록 표 이름 아래·상세 머리 아래에 "오래 쓰지 않아 자동으로 중지했어요." `stop_reason`이 `idle`이고 표시 상태가 중지됨·중지 중일 때만 | `docs/design-notes.md` 35.5, `docs/036-ui-workspace-idle-reason/spec.md` |
+| [x] | `ui-workspace-idle-reason` | 한 것: 목록 표 이름 아래·상세 머리 아래에 "오래 쓰지 않아 자동으로 중지했어요." `stop_reason`이 `idle`이고 표시 상태가 중지됨·중지 중일 때만 | `docs/design-notes.md` 35.6, `docs/036-ui-workspace-idle-reason/spec.md` |
 
 ## 나중에
 Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 옮긴다.
