@@ -36,6 +36,7 @@ from src.schemas.workspace_response import (
     WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
+    WORKSPACE_STOP_RESPONSE_EXAMPLE,
     WorkspaceStatusValue,
 )
 from src.services.k8s_service import K8sRejectedError, K8sTransientError
@@ -856,8 +857,14 @@ def test_stop_ignores_body_and_query(api: _App) -> None:
 
 
 # OpenAPI: 200·401·404·500만(400 없음), 본문 없음, 경로 파라미터는 상세와 같다.
-@pytest.mark.parametrize("verb", ["stop", "start"])
-def test_stop_start_openapi(verb: str) -> None:
+@pytest.mark.parametrize(
+    ("verb", "expected_ok"),
+    [
+        ("stop", WORKSPACE_STOP_RESPONSE_EXAMPLE),
+        ("start", WORKSPACE_RESPONSE_EXAMPLE),
+    ],
+)
+def test_stop_start_openapi(verb: str, expected_ok: dict[str, Any]) -> None:
     schema = app.openapi()
     operation = schema["paths"][f"{_WORKSPACES}/{{name}}/{verb}"]["post"]
     assert set(operation["responses"]) == {"200", "401", "404", "500"}
@@ -868,5 +875,5 @@ def test_stop_start_openapi(verb: str) -> None:
     example = operation["responses"]["404"]["content"]["application/json"]["example"]
     assert example["code"] == "workspace_not_found"
     ok = operation["responses"]["200"]["content"]["application/json"]["example"]
-    assert ok == _without_none(WORKSPACE_RESPONSE_EXAMPLE)
+    assert ok == _without_none(expected_ok)
     assert "012-api-workspace-lifecycle" in operation["description"]

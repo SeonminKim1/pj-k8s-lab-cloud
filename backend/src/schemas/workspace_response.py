@@ -145,6 +145,15 @@ WORKSPACE_RESPONSE_EXAMPLE: dict[str, Any] = {
 # 예시 접속 URL(로컬 기본 설정의 모양). 호스트는 CR uid 해시라 이름이 드러나지 않는다.
 _EXAMPLE_URL = "http://w3a7f09c1d2e4b5a6.127.0.0.1.sslip.io:8080/"
 
+# 중지 응답: 원하는 상태만 바뀌고 operator가 Pod를 내리기 전이라 아직 `running`이다. 유저 중지라 `user`.
+WORKSPACE_STOP_RESPONSE_EXAMPLE: dict[str, Any] = {
+    **WORKSPACE_RESPONSE_EXAMPLE,
+    "desired_state": "stopped",
+    "status": "running",
+    "stop_reason": "user",
+    "url": _EXAMPLE_URL,
+}
+
 
 class WorkspaceDetailResponse(WorkspaceResponse):
     """workspace 상세. 목록 항목에 노트북 토큰을 더한다. 소유자의 상세 조회에서만 돌려준다."""

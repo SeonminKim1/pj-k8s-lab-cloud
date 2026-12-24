@@ -23,6 +23,7 @@ from src.schemas.workspace_response import (
     WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
+    WORKSPACE_STOP_RESPONSE_EXAMPLE,
     DesiredStateValue,
     StopReasonValue,
     WorkspaceDetailResponse,
@@ -324,6 +325,8 @@ def test_response_examples_are_valid() -> None:
     detail = WorkspaceDetailResponse.model_validate(WORKSPACE_DETAIL_RESPONSE_EXAMPLE)
     assert detail.model_dump(mode="json") == WORKSPACE_DETAIL_RESPONSE_EXAMPLE
     assert is_token(WORKSPACE_DETAIL_RESPONSE_EXAMPLE["token"])
+    stop = WorkspaceResponse.model_validate(WORKSPACE_STOP_RESPONSE_EXAMPLE)
+    assert stop.model_dump(mode="json") == WORKSPACE_STOP_RESPONSE_EXAMPLE
 
 
 # Failed인데 operator가 reason을 아직 쓰지 않았으면 null이다.
