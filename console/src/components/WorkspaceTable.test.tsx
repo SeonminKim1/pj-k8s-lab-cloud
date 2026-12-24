@@ -19,8 +19,7 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
     name: 'lab1',
     size: 'small',
     status: 'running',
-    failureText: null,
-    idleStopped: false,
+    hint: null,
     createdAtText: '2026-12-01 09:30',
     price: { kind: 'perHour', price: 1200 },
     actions: RUNNING_ACTIONS,
@@ -93,23 +92,72 @@ describe('WorkspaceTable', () => {
     });
   });
 
-  it('실패 사유는 이름 칸 아래 줄에 보인다', () => {
-    renderTable([row({ status: 'failed', failureText: '한도를 넘었어요.' })]);
-    expect(screen.getByRole('rowheader')).toHaveTextContent(
-      'lab1한도를 넘었어요.',
-    );
-  });
-
-  it('유휴 자동 중지 안내는 이름 칸 아래 줄에 보인다', () => {
-    renderTable([row({ status: 'stopped', idleStopped: true })]);
-    expect(screen.getByRole('rowheader')).toHaveTextContent(
-      'lab1오래 쓰지 않아 자동으로 중지했어요.',
-    );
-  });
-
-  it('idleStopped가 아니면 안내가 없다', () => {
-    renderTable([row({ status: 'stopped' })]);
+  it('실패는 상태 칸에 배지·짧은 사유·ⓘ, 이름 칸은 이름만', async () => {
+    renderTable([
+      row({
+        status: 'failed',
+        hint: {
+          kind: 'failure',
+          short: '실행 한도 초과',
+          text: '한도를 넘었어요.',
+        },
+      }),
+    ]);
     expect(screen.getByRole('rowheader')).toHaveTextContent(/^lab1$/);
+    const status = screen.getAllByRole('cell')[0];
+    expect(status).toHaveTextContent('실패·실행 한도 초과');
+    // 가운뎃점은 읽지 않는다.
+    expect(within(status).getByText('·')).toHaveAttribute(
+      'aria-hidden',
+      'true',
+    );
+    await userEvent.click(
+      within(status).getByRole('button', { name: 'lab1 실패 사유' }),
+    );
+    expect(within(status).getByRole('status')).toHaveTextContent(
+      '한도를 넘었어요.',
+    );
+  });
+
+  it('유휴 자동 중지는 "자동 중지"와 ⓘ, 풍선은 036 문구', async () => {
+    renderTable([row({ status: 'stopped', hint: { kind: 'idle' } })]);
+    const status = screen.getAllByRole('cell')[0];
+    expect(status).toHaveTextContent('중지됨·자동 중지');
+    await userEvent.click(
+      within(status).getByRole('button', { name: 'lab1 자동 중지 안내' }),
+    );
+    expect(within(status).getByRole('status')).toHaveTextContent(
+      '오래 쓰지 않아 자동으로 중지했어요.',
+    );
+  });
+
+  it('안내가 없으면 배지만 있고 ⓘ도 없다', () => {
+    renderTable([row({ status: 'stopped' })]);
+    expect(screen.getAllByRole('cell')[0]).toHaveTextContent(/^중지됨$/);
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('ⓘ는 배지 다음, 동작 열의 주 버튼 앞 탭 순서', async () => {
+    const user = userEvent.setup();
+    renderTable([
+      row({
+        status: 'failed',
+        hint: {
+          kind: 'failure',
+          short: '기타 오류',
+          text: '알 수 없는 이유로 실패했어요.',
+        },
+      }),
+    ]);
+    screen.getByRole('link', { name: 'lab1' }).focus();
+    await user.tab();
+    expect(
+      screen.getByRole('button', { name: 'lab1 실패 사유' }),
+    ).toHaveFocus();
+    await user.tab();
+    expect(
+      screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
+    ).toHaveFocus();
   });
 
   it('desired running이면 열기를 누르면 onOpen', async () => {
