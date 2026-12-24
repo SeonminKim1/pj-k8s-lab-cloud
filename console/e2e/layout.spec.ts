@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
+import { workspaceResponseExample } from '../src/test/apiExamples.ts';
 import { readAccessToken, signUp } from './support/account.ts';
 import {
   measureDetailHeader,
@@ -42,14 +43,16 @@ async function defaultSize(page: Page): Promise<string> {
   return body.default_size;
 }
 
-/** 목록 API(GET)만 가로채 두 항목을 낸다. 다른 메서드·경로는 실제 서버로 보낸다. */
+/**
+ * 목록 API(GET)만 가로채 두 항목을 낸다. 다른 메서드·경로는 실제 서버로 보낸다.
+ * 항목은 계약과 대조한 목록 응답 예시(`src/test/apiExamples.ts`)에서 화면에 필요한 값만 바꿔 만든다.
+ */
 async function fakeWorkspaceList(page: Page, size: string): Promise<void> {
   const createdAt = new Date().toISOString();
   const item = (name: string, status: string, reason: string | null) => ({
+    ...workspaceResponseExample(),
     name,
-    type: 'notebook',
     size,
-    desired_state: 'running',
     status,
     reason,
     url: null,

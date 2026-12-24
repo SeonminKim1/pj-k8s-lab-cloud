@@ -1,5 +1,6 @@
 """OpenAPI 문서 후처리. 422는 400으로 바꿔 응답하므로 문서에서도 없앤다(`CLAUDE.md` "에러 상태 코드")."""
 
+import json
 from typing import Any
 
 from fastapi import FastAPI
@@ -25,3 +26,11 @@ def build_openapi(app: FastAPI) -> dict[str, Any]:
     for name in _VALIDATION_SCHEMAS:
         component_schemas.pop(name, None)
     return schema
+
+
+def render_openapi(app: FastAPI) -> str:
+    """스냅샷 파일(`backend/openapi.json`)의 내용. 스크립트와 스냅샷 테스트가 함께 써서 형식이 갈리지 않는다.
+
+    키 순서는 FastAPI가 만든 그대로(`/docs` 순서), 들여쓰기 2칸, 한글은 그대로, 끝에 줄바꿈 하나.
+    """
+    return json.dumps(app.openapi(), ensure_ascii=False, indent=2) + "\n"

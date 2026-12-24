@@ -1,0 +1,1863 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "FastAPI",
+    "version": "0.1.0"
+  },
+  "paths": {
+    "/api/v1/auth/signup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "가입",
+        "description": "이메일과 비밀번호로 유저를 만들고 그 유저의 Tenant를 만든다(Tenant 생성이 실패해도 가입은 성공). 토큰은 주지 않는다. 에러 code: `docs/003-api-auth/spec.md`",
+        "operationId": "signup_api_v1_auth_signup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignupRequest"
+              },
+              "examples": {
+                "signup": {
+                  "summary": "가입",
+                  "value": {
+                    "email": "alice@example.com",
+                    "password": "correct-horse-battery"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                },
+                "example": {
+                  "id": "u3f9c2a1b7d0e",
+                  "email": "alice@example.com",
+                  "created_at": "2026-12-10T09:30:00.123Z"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청·규칙 위반·중복",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "user_invalid_email",
+                  "message": "이메일 형식이 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "로그인",
+        "description": "이메일과 비밀번호가 맞으면 access token을 발급한다. 에러 code: `docs/003-api-auth/spec.md`",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              },
+              "examples": {
+                "login": {
+                  "summary": "로그인",
+                  "value": {
+                    "email": "alice@example.com",
+                    "password": "correct-horse-battery"
+                  }
+                }
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1M2Y5YzJhMWI3ZDBlIiwiaWF0IjoxNzk2ODY1MjAwLCJleHAiOjE3OTY4Njg4MDB9.c2lnbmF0dXJl",
+                  "token_type": "bearer",
+                  "expires_in": 3600
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청·규칙 위반·중복",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "user_invalid_email",
+                  "message": "이메일 형식이 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "이메일 또는 비밀번호가 틀림(없는 이메일과 구분하지 않음)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "user_invalid_credentials",
+                  "message": "이메일 또는 비밀번호가 올바르지 않습니다."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/users/me": {
+      "get": {
+        "tags": [
+          "users"
+        ],
+        "summary": "내 정보 조회",
+        "description": "현재 유저의 정보. 에러 code: `docs/003-api-auth/spec.md`",
+        "operationId": "get_me_api_v1_users_me_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UserResponse"
+                },
+                "example": {
+                  "id": "u3f9c2a1b7d0e",
+                  "email": "alice@example.com",
+                  "created_at": "2026-12-10T09:30:00.123Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspaces": {
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "workspace 생성",
+        "description": "`Workspace` CR을 만들고 `pending`으로 바로 응답한다. 하위 리소스는 operator가 만든다. 계정(`Tenant`)이 준비되지 않았으면 400 `tenant_not_ready`. 에러 code: `docs/010-api-workspace/spec.md`",
+        "operationId": "create_workspace_api_v1_workspaces_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWorkspaceRequest"
+              },
+              "examples": {
+                "required": {
+                  "summary": "필수 필드만(크기는 small)",
+                  "value": {
+                    "name": "ml-practice",
+                    "type": "notebook"
+                  }
+                },
+                "all": {
+                  "summary": "모든 필드",
+                  "value": {
+                    "name": "ml-practice",
+                    "type": "notebook",
+                    "size": "medium"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                },
+                "example": {
+                  "name": "ml-practice",
+                  "type": "notebook",
+                  "size": "small",
+                  "desired_state": "running",
+                  "status": "pending",
+                  "created_at": "2026-12-17T09:30:00.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청·규칙 위반·중복",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "user_invalid_email",
+                  "message": "이메일 형식이 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "workspace 목록",
+        "description": "정리 중인 것까지 자기 workspace를 모두 최신순으로 돌려준다(페이지 없음, 최대 10개). 정리 중이면 `status`가 `deleting`이다. `status`로 한 상태만 거를 수 있다. 에러 code: `docs/010-api-workspace/spec.md`",
+        "operationId": "list_workspaces_api_v1_workspaces_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/WorkspaceStatusValue"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "이 상태의 workspace만 돌려준다. 생략하면 전체",
+              "title": "Status"
+            },
+            "description": "이 상태의 workspace만 돌려준다. 생략하면 전체",
+            "examples": {
+              "failed": {
+                "summary": "실패한 workspace만",
+                "value": "failed"
+              },
+              "deleting": {
+                "summary": "정리 중인 workspace만",
+                "value": "deleting"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceListResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "name": "data-viz",
+                      "type": "notebook",
+                      "size": "medium",
+                      "desired_state": "running",
+                      "status": "pending",
+                      "created_at": "2026-12-17T10:05:12.000Z"
+                    },
+                    {
+                      "name": "ml-practice",
+                      "type": "notebook",
+                      "size": "small",
+                      "desired_state": "running",
+                      "status": "running",
+                      "url": "http://w3a7f09c1d2e4b5a6.127.0.0.1.sslip.io:8080/",
+                      "created_at": "2026-12-17T09:30:00.000Z"
+                    },
+                    {
+                      "name": "old-practice",
+                      "type": "notebook",
+                      "size": "small",
+                      "desired_state": "running",
+                      "status": "deleting",
+                      "created_at": "2026-12-16T08:00:00.000Z"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청·규칙 위반·중복",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "user_invalid_email",
+                  "message": "이메일 형식이 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{name}": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "workspace 상세",
+        "description": "자기 workspace 하나와 노트북 토큰을 돌려준다. `{url}lab?token={token}`으로 연다. 토큰은 이 응답에만 있고, 아직 없으면 null이다. 응답은 캐시하지 않는다(`Cache-Control: no-store`). 없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 같은 404다. 에러 code: `docs/010-api-workspace/spec.md`, 접속 값 규칙: `docs/014-api-workspace-access/spec.md`",
+        "operationId": "get_workspace_api_v1_workspaces__name__get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+              "title": "Name"
+            },
+            "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+            "examples": {
+              "workspace": {
+                "summary": "workspace 이름",
+                "value": "ml-practice"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceDetailResponse"
+                },
+                "example": {
+                  "name": "ml-practice",
+                  "type": "notebook",
+                  "size": "small",
+                  "desired_state": "running",
+                  "status": "running",
+                  "url": "http://w3a7f09c1d2e4b5a6.127.0.0.1.sslip.io:8080/",
+                  "created_at": "2026-12-17T09:30:00.000Z",
+                  "token": "fQ3kZ8pX2vN7rT1yW6bH9mJ4sL0aD5cE8gU2iO7qR3w"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없음·남의 것·정리 중·잘못된 이름(구분하지 않음)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "workspace_not_found",
+                  "message": "workspace를 찾을 수 없습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "workspace 삭제",
+        "description": "CR을 지우고 본문 없이 204로 응답한다. 하위 리소스가 정리될 때까지 목록에 `deleting`으로 남는다. 없음·남의 것·이미 정리 중·잘못된 이름은 구분하지 않고 같은 404다. 에러 code: `docs/010-api-workspace/spec.md`",
+        "operationId": "delete_workspace_api_v1_workspaces__name__delete",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+              "title": "Name"
+            },
+            "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+            "examples": {
+              "workspace": {
+                "summary": "workspace 이름",
+                "value": "ml-practice"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없음·남의 것·정리 중·잘못된 이름(구분하지 않음)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "workspace_not_found",
+                  "message": "workspace를 찾을 수 없습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{name}/stop": {
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "workspace 중지",
+        "description": "`desired_state`를 `stopped`로 바꾸고 바로 응답한다. operator가 Pod를 내리면 `status`가 `stopped`가 된다(디스크는 남는다). 이미 `stopped`를 원하는 상태면 바꾸지 않고 200이다. 없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 같은 404다. 에러 code: `docs/012-api-workspace-lifecycle/spec.md`",
+        "operationId": "stop_workspace_api_v1_workspaces__name__stop_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+              "title": "Name"
+            },
+            "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+            "examples": {
+              "workspace": {
+                "summary": "workspace 이름",
+                "value": "ml-practice"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                },
+                "example": {
+                  "name": "ml-practice",
+                  "type": "notebook",
+                  "size": "small",
+                  "desired_state": "running",
+                  "status": "pending",
+                  "created_at": "2026-12-17T09:30:00.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없음·남의 것·정리 중·잘못된 이름(구분하지 않음)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "workspace_not_found",
+                  "message": "workspace를 찾을 수 없습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/workspaces/{name}/start": {
+      "post": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "workspace 시작",
+        "description": "`desired_state`를 `running`으로 바꾸고 바로 응답한다. operator가 Pod를 띄우고 Ready가 되면 `status`가 `running`이 된다. 이미 `running`을 원하는 상태면 바꾸지 않고 200이다. 없음·남의 것·정리 중·잘못된 이름은 구분하지 않고 같은 404다. 에러 code: `docs/012-api-workspace-lifecycle/spec.md`",
+        "operationId": "start_workspace_api_v1_workspaces__name__start_post",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+              "title": "Name"
+            },
+            "description": "workspace 이름. workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 형식이 틀려도 404",
+            "examples": {
+              "workspace": {
+                "summary": "workspace 이름",
+                "value": "ml-practice"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceResponse"
+                },
+                "example": {
+                  "name": "ml-practice",
+                  "type": "notebook",
+                  "size": "small",
+                  "desired_state": "running",
+                  "status": "pending",
+                  "created_at": "2026-12-17T09:30:00.000Z"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "없음·남의 것·정리 중·잘못된 이름(구분하지 않음)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "workspace_not_found",
+                  "message": "workspace를 찾을 수 없습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/usage": {
+      "get": {
+        "tags": [
+          "usage"
+        ],
+        "summary": "사용량 조회",
+        "description": "한 달(UTC)의 일별 합계, workspace별 합계, 월 합계. `month`를 생략하면 이번 달이다. 금액은 합계마다 정수 원본을 더한 뒤 한 번만 반올림해, 일별·workspace별 금액의 합이 `total.amount`와 1원 미만으로 다를 수 있다. 실행 중인 workspace가 걸친 날짜와 그것이 든 합계는 잠정이며 몇 분 늦고 다음 집계에서 바뀐다. 규칙과 에러 code: `docs/018-api-usage/spec.md`",
+        "operationId": "get_usage_api_v1_usage_get",
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "month",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^(000[1-9]|00[1-9][0-9]|0[1-9][0-9]{2}|[1-9][0-9]{3})-(0[1-9]|1[0-2])$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "조회할 달(UTC) `YYYY-MM`. 생략하면 이번 달",
+              "title": "Month"
+            },
+            "description": "조회할 달(UTC) `YYYY-MM`. 생략하면 이번 달",
+            "examples": {
+              "month": {
+                "summary": "2026년 12월",
+                "value": "2026-12"
+              }
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UsageResponse"
+                },
+                "example": {
+                  "month": "2026-12",
+                  "total": {
+                    "usage_ms": 9000000,
+                    "amount": "250.00"
+                  },
+                  "days": [
+                    {
+                      "date": "2026-12-01",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-02",
+                      "usage_ms": 5400000,
+                      "amount": "150.00"
+                    },
+                    {
+                      "date": "2026-12-03",
+                      "usage_ms": 3600000,
+                      "amount": "100.00"
+                    },
+                    {
+                      "date": "2026-12-04",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-05",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-06",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-07",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-08",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-09",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-10",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-11",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-12",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-13",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-14",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-15",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-16",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-17",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-18",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-19",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-20",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-21",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-22",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-23",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-24",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-25",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-26",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-27",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-28",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-29",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-30",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    },
+                    {
+                      "date": "2026-12-31",
+                      "usage_ms": 0,
+                      "amount": "0.00"
+                    }
+                  ],
+                  "workspaces": [
+                    {
+                      "name": "ml-practice",
+                      "first_date": "2026-12-02",
+                      "last_date": "2026-12-03",
+                      "usage_ms": 9000000,
+                      "amount": "250.00"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청·규칙 위반·중복",
+            "content": {
+              "application/json": {
+                "example": {
+                  "code": "user_invalid_email",
+                  "message": "이메일 형식이 올바르지 않습니다."
+                },
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/quota": {
+      "get": {
+        "tags": [
+          "quota"
+        ],
+        "summary": "내 쿼터 조회",
+        "description": "workspace 개수, CPU, 메모리의 한도와 지금 사용량. 값은 유저 네임스페이스 ResourceQuota의 `status`를 정수 기본 단위(개수, 밀리코어, 바이트)로 바꾼 것이다. 사용량은 쿠버네티스가 센 값이라 생성·삭제 직후 잠깐 늦을 수 있고, 한도를 줄이면 `used`가 `limit`보다 클 수 있다. 가입 직후 계정이 준비되기 전에는 400(`tenant_not_ready`)이다. 규칙과 에러 code: `docs/028-api-quota/spec.md`",
+        "operationId": "get_quota_api_v1_quota_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/QuotaResponse"
+                },
+                "example": {
+                  "workspaces": {
+                    "used": 3,
+                    "limit": 10
+                  },
+                  "cpu_millicores": {
+                    "used": 1500,
+                    "limit": 2000
+                  },
+                  "memory_bytes": {
+                    "used": 3221225472,
+                    "limit": 4294967296
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "계정 준비 중(Tenant·Quota가 아직 준비되지 않음)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "tenant_not_ready",
+                  "message": "계정을 준비하고 있습니다. 잠시 후 다시 시도해 주세요."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace-sizes": {
+      "get": {
+        "tags": [
+          "workspaces"
+        ],
+        "summary": "크기 프리셋 목록",
+        "description": "workspace 생성에 고를 수 있는 크기 전체(작은 것부터)와 사양·시간당 단가, 생성에서 `size`를 생략할 때의 기본 크기. 사양은 정수 기본 단위(밀리코어, 바이트)다. 단가는 지금 기준이며 사용 구간이 열릴 때 스냅샷하므로, 응답 뒤 단가가 바뀌면 그 뒤에 여는 구간부터 새 단가다. 스토리지는 과금하지 않는다. 규칙: `docs/021-api-workspace-sizes/spec.md`",
+        "operationId": "list_workspace_sizes_api_v1_workspace_sizes_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceSizeListResponse"
+                },
+                "example": {
+                  "items": [
+                    {
+                      "size": "small",
+                      "cpu_millicores": 500,
+                      "memory_bytes": 1073741824,
+                      "storage_bytes": 5368709120,
+                      "price_per_hour": 100
+                    },
+                    {
+                      "size": "medium",
+                      "cpu_millicores": 1000,
+                      "memory_bytes": 2147483648,
+                      "storage_bytes": 10737418240,
+                      "price_per_hour": 200
+                    },
+                    {
+                      "size": "large",
+                      "cpu_millicores": 2000,
+                      "memory_bytes": 4294967296,
+                      "storage_bytes": 21474836480,
+                      "price_per_hour": 400
+                    }
+                  ],
+                  "default_size": "small"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "인증 실패(토큰 없음·잘못됨·만료, 없는 유저)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth_invalid_token",
+                  "message": "인증 토큰이 없거나 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ]
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "CreateWorkspaceRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "workspace 이름은 1~30자이고, 영소문자로 시작해 영소문자나 숫자로 끝나야 하며, 영소문자·숫자·'-'만 쓸 수 있습니다. 자기 workspace끼리 중복 불가"
+          },
+          "type": {
+            "type": "string",
+            "const": "notebook",
+            "title": "Type",
+            "description": "workspace 타입. 지금은 `notebook`만"
+          },
+          "size": {
+            "$ref": "#/components/schemas/WorkspaceSize",
+            "description": "크기 프리셋(`small`, `medium`, `large`). 생략하면 `small`",
+            "default": "small"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type"
+        ],
+        "title": "CreateWorkspaceRequest",
+        "description": "workspace 생성 요청. 정의되지 않은 필드(`owner_id`, `desired_state` 등)는 무시한다.\n\n필드 선언 순서가 검증 에러 우선순위다. 여러 필드가 함께 틀리면 첫 필드의 코드만 나가므로,\n콘솔이 직접 입력받는 `name`을 맨 앞에 둔다(spec \"workspace 생성\")."
+      },
+      "DesiredStateValue": {
+        "type": "string",
+        "enum": [
+          "running",
+          "stopped"
+        ],
+        "title": "DesiredStateValue"
+      },
+      "ErrorResponse": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code",
+            "description": "에러 종류. 클라이언트는 이 값으로 분기한다"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "사람이 읽는 설명. 바뀔 수 있으므로 분기에 쓰지 않는다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "ErrorResponse",
+        "description": "모든 에러 응답의 본문."
+      },
+      "LoginRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 1,
+            "title": "Email",
+            "description": "가입한 이메일. 대소문자를 무시한다. 1~254자"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password",
+            "description": "비밀번호. 1~128자"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "LoginRequest",
+        "description": "로그인 요청. 가입 형식 규칙은 적용하지 않고 길이만 본다(규칙이 바뀌어도 기존 유저가 로그인할 수 있게)."
+      },
+      "QuotaItem": {
+        "properties": {
+          "used": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Used",
+            "description": "지금 사용량(Quota `status.used`). 쿠버네티스가 센 값이라 생성·삭제 직후 잠깐 늦을 수 있다. 한도를 줄이면 `limit`보다 클 수 있다"
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Limit",
+            "description": "한도(Quota `status.hard`). 모든 유저가 같다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "used",
+          "limit"
+        ],
+        "title": "QuotaItem",
+        "description": "쿼터 항목 하나의 사용량과 한도."
+      },
+      "QuotaResponse": {
+        "properties": {
+          "workspaces": {
+            "$ref": "#/components/schemas/QuotaItem",
+            "description": "workspace 개수. 정리 중(`deleting`)인 것도 센다"
+          },
+          "cpu_millicores": {
+            "$ref": "#/components/schemas/QuotaItem",
+            "description": "CPU 요청 합(1코어 = 1000). 끝나지 않은 Pod를 모두 센다(Ready 전 포함)"
+          },
+          "memory_bytes": {
+            "$ref": "#/components/schemas/QuotaItem",
+            "description": "메모리 요청 합(바이트). 끝나지 않은 Pod를 모두 센다(Ready 전 포함)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "workspaces",
+          "cpu_millicores",
+          "memory_bytes"
+        ],
+        "title": "QuotaResponse",
+        "description": "현재 유저의 workspace 개수·CPU·메모리 쿼터."
+      },
+      "SignupRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "이메일. ASCII만, 최대 254자. 앞뒤 공백을 지우고 소문자로 저장한다"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 8,
+            "title": "Password",
+            "description": "비밀번호. 8~128자"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email",
+          "password"
+        ],
+        "title": "SignupRequest",
+        "description": "가입 요청. 형식 규칙은 `models/user_models.py`의 가입 입력 타입이 검증한다."
+      },
+      "TokenResponse": {
+        "properties": {
+          "access_token": {
+            "type": "string",
+            "title": "Access Token",
+            "description": "access token(JWT, HS256)"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "bearer",
+            "title": "Token Type",
+            "description": "토큰 종류. 항상 `bearer`",
+            "default": "bearer"
+          },
+          "expires_in": {
+            "type": "integer",
+            "title": "Expires In",
+            "description": "발급 시각부터 만료까지의 초. 받은 시점의 실제 남은 시간은 1초 안쪽만큼 짧다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "access_token",
+          "expires_in"
+        ],
+        "title": "TokenResponse",
+        "description": "로그인 응답. `access_token`을 `Authorization: Bearer <토큰>`으로 보낸다."
+      },
+      "UsageDay": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date",
+            "description": "UTC 날짜"
+          },
+          "usage_ms": {
+            "type": "integer",
+            "title": "Usage Ms",
+            "description": "사용 시간(밀리초). 안 쓴 날은 0"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "원 단위 금액. 소수 둘째 자리까지 항상 두 자리 문자열(`\"0.00\"`)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "usage_ms",
+          "amount"
+        ],
+        "title": "UsageDay",
+        "description": "날짜 하나의 합계. 자기 모든 workspace의 합이다."
+      },
+      "UsageResponse": {
+        "properties": {
+          "month": {
+            "type": "string",
+            "title": "Month",
+            "description": "조회한 달 `YYYY-MM`"
+          },
+          "total": {
+            "$ref": "#/components/schemas/UsageTotal",
+            "description": "그 달 전체"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/UsageDay"
+            },
+            "type": "array",
+            "title": "Days",
+            "description": "그 달의 모든 날짜(날짜 오름차순). 안 쓴 날은 0"
+          },
+          "workspaces": {
+            "items": {
+              "$ref": "#/components/schemas/UsageWorkspace"
+            },
+            "type": "array",
+            "title": "Workspaces",
+            "description": "그 달에 쓴 workspace. 금액 내림차순 → 첫 날짜 → 이름 순. 안 쓴 달이면 빈 배열"
+          }
+        },
+        "type": "object",
+        "required": [
+          "month",
+          "total",
+          "days",
+          "workspaces"
+        ],
+        "title": "UsageResponse",
+        "description": "한 달(UTC)의 사용량. 금액은 합계마다 정수 원본을 더한 뒤 한 번만 반올림해, 일별·workspace별 금액의\n합이 `total.amount`와 1원 미만으로 다를 수 있다."
+      },
+      "UsageTotal": {
+        "properties": {
+          "usage_ms": {
+            "type": "integer",
+            "title": "Usage Ms",
+            "description": "사용 시간(밀리초)"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "원 단위 금액. 소수 둘째 자리까지 항상 두 자리 문자열(`\"0.00\"`)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usage_ms",
+          "amount"
+        ],
+        "title": "UsageTotal",
+        "description": "그 달 전체 합계."
+      },
+      "UsageWorkspace": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "workspace 이름. 지운 workspace도 남는다"
+          },
+          "first_date": {
+            "type": "string",
+            "format": "date",
+            "title": "First Date",
+            "description": "그 달에 사용량이 있는 첫 날짜(UTC)"
+          },
+          "last_date": {
+            "type": "string",
+            "format": "date",
+            "title": "Last Date",
+            "description": "그 달에 사용량이 있는 마지막 날짜(UTC)"
+          },
+          "usage_ms": {
+            "type": "integer",
+            "title": "Usage Ms",
+            "description": "사용 시간(밀리초)"
+          },
+          "amount": {
+            "type": "string",
+            "title": "Amount",
+            "description": "원 단위 금액. 소수 둘째 자리까지 항상 두 자리 문자열(`\"0.00\"`)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "first_date",
+          "last_date",
+          "usage_ms",
+          "amount"
+        ],
+        "title": "UsageWorkspace",
+        "description": "그 달에 쓴 workspace 하나의 합계. 지우고 같은 이름으로 다시 만든 workspace는 다른 항목이다."
+      },
+      "UserResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "유저 ID(`u` + 소문자 16진수 12자). 서버가 만든다"
+          },
+          "email": {
+            "type": "string",
+            "title": "Email",
+            "description": "정규화한(소문자) 이메일"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "가입 시각(UTC, 밀리초)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "email",
+          "created_at"
+        ],
+        "title": "UserResponse",
+        "description": "유저 정보. 비밀번호 해시는 담지 않는다."
+      },
+      "WorkspaceDetailResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "workspace 이름. 유저 안에서 유일한 식별자"
+          },
+          "type": {
+            "$ref": "#/components/schemas/WorkspaceType",
+            "description": "workspace 타입"
+          },
+          "size": {
+            "$ref": "#/components/schemas/WorkspaceSize",
+            "description": "크기 프리셋"
+          },
+          "desired_state": {
+            "$ref": "#/components/schemas/DesiredStateValue",
+            "description": "원하는 상태. 생성 시 `running`. 유저가 바꾼다"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkspaceStatusValue",
+            "description": "관찰된 상태. 생성 시 `pending`. operator가 바꾸고, 정리 중이면 `deleting`"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "실패 사유 코드. `failed`가 아니면 null"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "접속 URL(`{scheme}://{host}[:{port}]/`). operator가 아직 쓰지 않았으면 null. 상태와 상관없이 실린다(`running`이 아니면 열어도 응답이 없다)"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "생성 시각(UTC). 쿠버네티스가 초 단위로 정해 밀리초는 항상 0"
+          },
+          "token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Token",
+            "description": "노트북 토큰. `{url}lab?token={token}`으로 연다. operator가 아직 만들지 않았거나 이 workspace 소유의 토큰이 없으면 null(잠시 뒤 다시 조회)"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "size",
+          "desired_state",
+          "status",
+          "reason",
+          "url",
+          "created_at",
+          "token"
+        ],
+        "title": "WorkspaceDetailResponse",
+        "description": "workspace 상세. 목록 항목에 노트북 토큰을 더한다. 소유자의 상세 조회에서만 돌려준다."
+      },
+      "WorkspaceListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "정리 중인 것을 포함한 자기 workspace. 최신순(생성 시각, 같으면 이름 오름차순). 없으면 빈 목록"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "WorkspaceListResponse",
+        "description": "workspace 목록. 페이지를 나누지 않는다(유저당 최대 10개).\n\n목록을 객체로 감싸 두어, 나중에 페이지네이션이 필요해지면 다음 페이지 필드만 더한다."
+      },
+      "WorkspaceResponse": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "workspace 이름. 유저 안에서 유일한 식별자"
+          },
+          "type": {
+            "$ref": "#/components/schemas/WorkspaceType",
+            "description": "workspace 타입"
+          },
+          "size": {
+            "$ref": "#/components/schemas/WorkspaceSize",
+            "description": "크기 프리셋"
+          },
+          "desired_state": {
+            "$ref": "#/components/schemas/DesiredStateValue",
+            "description": "원하는 상태. 생성 시 `running`. 유저가 바꾼다"
+          },
+          "status": {
+            "$ref": "#/components/schemas/WorkspaceStatusValue",
+            "description": "관찰된 상태. 생성 시 `pending`. operator가 바꾸고, 정리 중이면 `deleting`"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason",
+            "description": "실패 사유 코드. `failed`가 아니면 null"
+          },
+          "url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Url",
+            "description": "접속 URL(`{scheme}://{host}[:{port}]/`). operator가 아직 쓰지 않았으면 null. 상태와 상관없이 실린다(`running`이 아니면 열어도 응답이 없다)"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At",
+            "description": "생성 시각(UTC). 쿠버네티스가 초 단위로 정해 밀리초는 항상 0"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "type",
+          "size",
+          "desired_state",
+          "status",
+          "reason",
+          "url",
+          "created_at"
+        ],
+        "title": "WorkspaceResponse",
+        "description": "workspace 정보. 네임스페이스·uid·generation 같은 내부 값은 담지 않는다."
+      },
+      "WorkspaceSize": {
+        "type": "string",
+        "enum": [
+          "small",
+          "medium",
+          "large"
+        ],
+        "title": "WorkspaceSize",
+        "description": "크기 프리셋 이름."
+      },
+      "WorkspaceSizeListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WorkspaceSizeResponse"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "크기 프리셋 전체. 작은 것부터(`WorkspaceSize` 선언 순서)"
+          },
+          "default_size": {
+            "$ref": "#/components/schemas/WorkspaceSize",
+            "description": "생성 요청에서 `size`를 생략하면 쓰는 크기"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "default_size"
+        ],
+        "title": "WorkspaceSizeListResponse",
+        "description": "크기 프리셋 전체와 생성 요청의 기본 크기."
+      },
+      "WorkspaceSizeResponse": {
+        "properties": {
+          "size": {
+            "$ref": "#/components/schemas/WorkspaceSize",
+            "description": "생성 요청의 `size`에 넣는 값"
+          },
+          "cpu_millicores": {
+            "type": "integer",
+            "title": "Cpu Millicores",
+            "description": "CPU 양(1코어 = 1000). requests·limits에 같은 값이다"
+          },
+          "memory_bytes": {
+            "type": "integer",
+            "title": "Memory Bytes",
+            "description": "메모리 양(바이트). requests·limits에 같은 값이다"
+          },
+          "storage_bytes": {
+            "type": "integer",
+            "title": "Storage Bytes",
+            "description": "디스크(PVC) 용량(바이트). 스토리지는 과금하지 않는다"
+          },
+          "price_per_hour": {
+            "type": "integer",
+            "title": "Price Per Hour",
+            "description": "지금 적용되는 단가(정수 원/시간, 컴퓨트만). 단가는 사용 구간이 열릴 때 스냅샷하므로, 이 응답 뒤에 단가가 바뀌면 그 뒤에 여는 구간부터 새 단가다"
+          }
+        },
+        "type": "object",
+        "required": [
+          "size",
+          "cpu_millicores",
+          "memory_bytes",
+          "storage_bytes",
+          "price_per_hour"
+        ],
+        "title": "WorkspaceSizeResponse",
+        "description": "크기 프리셋 하나: 사양과 지금 적용되는 단가."
+      },
+      "WorkspaceStatusValue": {
+        "type": "string",
+        "enum": [
+          "pending",
+          "running",
+          "stopped",
+          "failed",
+          "deleting"
+        ],
+        "title": "WorkspaceStatusValue"
+      },
+      "WorkspaceType": {
+        "type": "string",
+        "enum": [
+          "notebook"
+        ],
+        "title": "WorkspaceType",
+        "description": "workspace 타입."
+      }
+    },
+    "securitySchemes": {
+      "HTTPBearer": {
+        "type": "http",
+        "description": "로그인 응답의 `access_token`. `Authorization: Bearer <토큰>`으로 보낸다",
+        "scheme": "bearer"
+      }
+    }
+  }
+}

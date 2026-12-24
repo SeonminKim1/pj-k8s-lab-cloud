@@ -151,13 +151,24 @@ npm run e2e                      # 약 30초
 
 코드 규칙: `.claude/stacks/react.md`. 빌드 `npm run build` → `dist`. 배포: `docs/deploy.md`.
 
+## API 계약 스냅샷
+백엔드 OpenAPI를 `backend/openapi.json`으로 커밋한다. API의 응답·요청 모양을 바꿨으면 같은 PR에서 다음을 한다.
+
+```sh
+cd backend && uv run python -m scripts.export_openapi   # 스냅샷 다시 만들기(DB·클러스터 필요 없음)
+cd console && npm test                                   # 콘솔 예시가 새 계약과 맞는지
+```
+
+- 백엔드 `uv run pytest`는 스냅샷이 코드와 다르면 실패한다.
+- 콘솔 `npm test`는 `console/src/test/apiExamples.ts`의 예시를 스냅샷과 대조한다. 스키마에 없는 필드, 빠진 필드(선택 필드 포함), 다른 타입·허용 값이면 실패한다.
+
 ## CI
 `.github/workflows/ci.yml`이 PR과 `main` push마다 돈다(public 저장소라 GitHub Actions 비용 없음).
 
 | job | 하는 것 |
 |---|---|
-| `backend` | `ruff check`·`ruff format --check`, 단위 테스트, PostgreSQL 17 서비스 컨테이너로 통합 테스트(`-m integration`) |
-| `console` | `npm run lint`·`format:check`·`typecheck`·`test`·`build` |
+| `backend` | `ruff check`·`ruff format --check`, 단위 테스트(OpenAPI 스냅샷 비교 포함), PostgreSQL 17 서비스 컨테이너로 통합 테스트(`-m integration`) |
+| `console` | `npm run lint`·`format:check`·`typecheck`·`test`(OpenAPI 스냅샷과 예시 대조 포함)·`build` |
 
 - k3d 클러스터 테스트(`-m k8s`, 약 6분)와 E2E 연기 테스트(`npm run e2e`)는 CI에서 돌리지 않는다. 배포 전에 로컬에서 돌린다.
 - 테스트 명령을 바꾸면 이 workflow도 함께 고친다.

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError, ErrorCode } from '../errors/AppError';
+import { errorResponseExample } from '../test/apiExamples';
 import { isAbortError, requestJson } from './apiClient';
 
 const fetchMock = vi.fn<typeof fetch>();
@@ -87,15 +88,12 @@ describe('requestJson', () => {
     [500, 'unknown_error', ErrorCode.UNKNOWN_ERROR.code],
     [404, 'something_new', ErrorCode.UNKNOWN_ERROR.code],
   ])('%i {code: %s}이면 %s', async (status, code, expected) => {
-    respond(status, JSON.stringify({ code, message: '서버 문구' }));
+    respond(status, JSON.stringify({ ...errorResponseExample(), code }));
     await expectAppError(requestJson({ method: 'GET', path: '/x' }), expected);
   });
 
   it('에러 문구는 서버 message가 아니라 콘솔 문구다', async () => {
-    respond(
-      400,
-      JSON.stringify({ code: 'user_email_duplicated', message: '서버 문구' }),
-    );
+    respond(400, JSON.stringify(errorResponseExample()));
     const error = await caught(requestJson({ method: 'GET', path: '/x' }));
     expect((error as AppError).message).toBe(
       ErrorCode.USER_EMAIL_DUPLICATED.message,

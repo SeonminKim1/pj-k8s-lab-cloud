@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { requestJson } from './apiClient';
+import { usageResponseExample } from '../test/apiExamples';
 import { getUsage } from './usageRepository';
 
 vi.mock('./apiClient', () => ({ requestJson: vi.fn() }));
@@ -9,37 +10,8 @@ const requestMock = vi.mocked(requestJson);
 
 const HOUR_MS = 3_600_000;
 
-type RawDay = { date: string; usage_ms: number; amount: string };
-
 /** 2026-02(28일)의 응답. 2일에 1.5시간, 3일에 1시간. */
-function body(): {
-  month: string;
-  total: { usage_ms: number; amount: string };
-  days: RawDay[];
-  workspaces: Record<string, unknown>[];
-} {
-  const days: RawDay[] = Array.from({ length: 28 }, (_, index) => ({
-    date: `2026-02-${String(index + 1).padStart(2, '0')}`,
-    usage_ms: 0,
-    amount: '0.00',
-  }));
-  days[1] = { date: '2026-02-02', usage_ms: 1.5 * HOUR_MS, amount: '150.00' };
-  days[2] = { date: '2026-02-03', usage_ms: HOUR_MS, amount: '100.00' };
-  return {
-    month: '2026-02',
-    total: { usage_ms: 2.5 * HOUR_MS, amount: '250.00' },
-    days,
-    workspaces: [
-      {
-        name: 'ml-practice',
-        first_date: '2026-02-02',
-        last_date: '2026-02-03',
-        usage_ms: 2.5 * HOUR_MS,
-        amount: '250.00',
-      },
-    ],
-  };
-}
+const body = usageResponseExample;
 
 const february = { year: 2026, month: 2 };
 
@@ -104,8 +76,11 @@ describe('getUsage 요청', () => {
   });
 
   it('더 있는 필드는 무시한다', async () => {
-    const raw = { ...body(), extra: 1 };
-    raw.workspaces[0] = { ...raw.workspaces[0], uid: 'x' };
+    const raw = {
+      ...body(),
+      extra: 1,
+      workspaces: [{ ...body().workspaces[0], uid: 'x' }],
+    };
     requestMock.mockResolvedValue(raw);
     const report = await getUsage({ token: 'tok', month: february });
     expect(report.workspaces[0]).not.toHaveProperty('uid');
