@@ -41,8 +41,8 @@
   flex: 1;
   width: 100%;
   min-width: 0;
-  max-width: 1040px;
-  margin: 0 auto;
+  /* 사이드바 바로 옆에서 시작한다(가운데 정렬 없음). 더 넓은 화면에서는 오른쪽이 빈다(037 SPEC "본문"). */
+  max-width: 1280px;
   padding: var(--space-5) var(--space-4) 40px;
 }
 
