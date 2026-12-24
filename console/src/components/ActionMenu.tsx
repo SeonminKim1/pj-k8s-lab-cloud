@@ -121,7 +121,8 @@ export function ActionMenu({
     if (button === null || menu === null) return;
     const rect = button.getBoundingClientRect();
     const menuHeight = menu.getBoundingClientRect().height;
-    // 오른쪽 끝을 버튼에 맞춘다. 메뉴 버튼은 표의 마지막(오른쪽) 열에 있어 왼쪽으로 넘치지 않는다는 전제다.
+    // 오른쪽 끝을 버튼에 맞춘다. 메뉴 버튼은 표의 마지막(오른쪽) 열이나 상단바 오른쪽 끝(계정)에 있어 왼쪽으로
+    // 넘치지 않는다는 전제다.
     const right = Math.max(window.innerWidth - rect.right, 0);
     const fitsBelow = rect.bottom + GAP + menuHeight <= window.innerHeight;
     setPosition(
@@ -251,7 +252,13 @@ export function ActionMenu({
       {open && (
         <div ref={menuRef} className={styles.popup} style={position}>
           {header !== undefined && (
-            <div className={styles.header}>{header}</div>
+            // 머리를 눌러도 초점이 항목에 남게 한다(초점이 body로 가면 키보드로 닫거나 옮길 수 없다).
+            <div
+              className={styles.header}
+              onMouseDown={(event) => event.preventDefault()}
+            >
+              {header}
+            </div>
           )}
           <div
             id={menuId}

@@ -290,12 +290,16 @@ describe('ActionMenu', () => {
       expect(screen.getByRole('menuitem', { name: 'lab1 삭제' })).toHaveFocus();
     });
 
-    it('머리를 눌러도 닫히지 않는다', async () => {
+    it('머리를 눌러도 닫히지 않고 초점은 항목에 남아 키보드가 계속 된다', async () => {
       const user = userEvent.setup();
       const button = renderAccount('me2@example.com');
       await user.click(button);
       await user.click(screen.getByText('me2@example.com'));
       expect(screen.getByRole('menu')).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'lab1 중지' })).toHaveFocus();
+      await user.keyboard('{Escape}');
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+      expect(button).toHaveFocus();
     });
 
     it('머리를 주지 않으면 머리가 없다(⋯ 메뉴)', async () => {
