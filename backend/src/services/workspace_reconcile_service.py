@@ -5,6 +5,8 @@ kopf를 import하지 않는다(가짜 객체로 단위 테스트). 흐름의 기
 `docs/013-domain-workspace-notebook/spec.md` "operator 동작"(접속 호스트·토큰·`status.url`)이다.
 사용 구간 기록은 `WorkspaceMeteringService`에 맡기고, 여기서는 부르는 시점과 DB 오류 처리만 정한다
 (`docs/016-component-metering/spec.md` "처리 흐름"·"에러/재시도 처리").
+유휴 자동 중지는 `WorkspaceIdleService`에 맡기고, 여기서는 트리거 조건과 예외 처리만 정한다
+(`docs/034-component-idle-stop/spec.md` "트리거 조건"·"처리 흐름" 1~2단계·"에러/재시도 처리").
 렌더러가 만든 매니페스트만 다루고 타입 전용 분기는 두지 않는다.
 """
 
@@ -22,16 +24,22 @@ from src.models.workspace_models import (
     WorkspacePhase,
     WorkspaceReason,
     WorkspaceStatus,
+    WorkspaceType,
 )
 from src.repository.tenant_repository import TenantRepository
 from src.repository.workspace_repository import WorkspaceRepository
-from src.services.k8s_service import K8sRejectedError, K8sService
+from src.services.k8s_service import (
+    K8sRejectedError,
+    K8sService,
+    is_transient_error,
+)
 from src.services.workspace_access import (
     WorkspaceAccess,
     new_token,
     workspace_host,
     workspace_url,
 )
+from src.services.workspace_idle_service import WorkspaceIdleService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_status import WorkspaceObservation, compute_status
 from src.services.workspace_templates import WORKSPACE_LABEL, build_manifests
@@ -42,6 +50,8 @@ logger = logging.getLogger(__name__)
 _INVALID_MANIFEST_STATUSES = frozenset({400, 422})
 # operator 권한이 유저 네임스페이스 RoleBinding으로만 있는 kind(docs/013 spec "권한").
 _SECRET_KINDS = frozenset({"Secret"})
+# 활동을 잴 수 있는 타입(JupyterLab API가 있다). 새 타입은 활동을 재는 방법이 생길 때 더한다.
+IDLE_CHECK_TYPES = frozenset({WorkspaceType.NOTEBOOK})
 
 
 class ReconcileOutcome(StrEnum):
@@ -78,6 +88,7 @@ class WorkspaceReconcileService:
         workspaces: WorkspaceRepository,
         tenants: TenantRepository,
         metering: WorkspaceMeteringService,
+        idle: WorkspaceIdleService,
         clock: Clock,
         settings: OperatorSettings,
     ) -> None:
@@ -85,6 +96,7 @@ class WorkspaceReconcileService:
         self._workspaces = workspaces
         self._tenants = tenants
         self._metering = metering
+        self._idle = idle
         self._clock = clock
         self._settings = settings
 
@@ -103,7 +115,10 @@ class WorkspaceReconcileService:
                 pods=(),
                 replica_sets=(),
             )
-            return await self._record(workspace, observation, reflected=True, url=None)
+            outcome, _ = await self._record(
+                workspace, observation, reflected=True, url=None
+            )
+            return outcome
 
         host = self._host(workspace)
         # 토큰 없이 렌더링한 것: kind·replicas만 본다. 토큰은 apply할 때만 정한다(Secret 조회가 필요하다).
@@ -112,10 +127,11 @@ class WorkspaceReconcileService:
 
         # 3. apply: Tenant가 Ready일 때만(Quota 없는 네임스페이스에 Pod를 만들지 않는다).
         manifests: list[dict[str, Any]] | None = None
+        token: str | None = None
         rejection: WorkspaceReason | None = None
         applied_kinds: set[str] = set()
         if gate is _TenantGate.READY:
-            manifests = await self._render(workspace, host)
+            manifests, token = await self._render(workspace, host)
             rejection = await self._apply(workspace, manifests, applied_kinds)
         # 3-1. 중지는 자원을 풀기만 하므로, 앞 리소스 거절이나 Tenant 상태와 상관없이 Deployment에 반영한다.
         # 중지에는 토큰이 필요 없다(Pod가 뜨지 않는다). 늘 토큰 없는 것을 쓴다:
@@ -149,9 +165,20 @@ class WorkspaceReconcileService:
         )
         # observedGeneration은 apply를 시도한 반영(성공이든 거절이든)에서만 올린다.
         reflected = gate is _TenantGate.READY
-        return await self._record(
+        outcome, phase = await self._record(
             workspace, observation, reflected=reflected, url=self._url(host)
         )
+        # 7. 유휴 확인: 실제로 쓸 수 있는 notebook을 이번 반영이 spec대로 맞췄을 때만(SPEC "트리거 조건").
+        # token은 Tenant가 Ready일 때만 있다. apply 거절이 있으면 phase가 늘 Failed다(상태 표 2행).
+        # 멈추면 그 patch의 watch 이벤트가 다음 반영을 깨운다.
+        if (
+            outcome is not ReconcileOutcome.GONE
+            and phase is WorkspacePhase.RUNNING
+            and token is not None
+            and workspace.spec.type in IDLE_CHECK_TYPES
+        ):
+            await self._check_idle(workspace, host=host, token=token)
+        return outcome
 
     async def cleanup(self, workspace: Workspace) -> bool:
         """SPEC "삭제 흐름" 1~2단계를 한 번 한다. 이 CR의 것이 하나도 남아 있지 않았으면 True.
@@ -209,8 +236,10 @@ class WorkspaceReconcileService:
             port=self._settings.workspace_url_port,
         )
 
-    async def _render(self, workspace: Workspace, host: str) -> list[dict[str, Any]]:
-        """토큰을 정해 apply할 매니페스트를 만든다.
+    async def _render(
+        self, workspace: Workspace, host: str
+    ) -> tuple[list[dict[str, Any]], str]:
+        """토큰을 정해 apply할 매니페스트와 그 토큰을 돌려준다(토큰은 유휴 확인이 노트북에 묻는 데 쓴다).
 
         Secret에 이 CR의 토큰이 있으면 그대로 쓰고, 없으면(404·남의 것·형식 틀림) 새로 만든다.
         403·일시적 오류는 올린다(새로 만들면 토큰이 바뀌고 Pod가 다시 뜬다). 토큰은 로그에 남기지 않는다.
@@ -225,9 +254,33 @@ class WorkspaceReconcileService:
                 workspace.namespace,
                 workspace.name,
             )
-        return build_manifests(
+        manifests = build_manifests(
             workspace, access=WorkspaceAccess(host=host, token=token)
         )
+        return manifests, token
+
+    async def _check_idle(self, workspace: Workspace, *, host: str, token: str) -> None:
+        """유휴 확인 한 번. 실패는 로그만 남긴다(반영 결과·status·사용 구간을 바꾸지 않는다). 취소는 잡지 않는다.
+
+        쿠버네티스 일시적 오류는 경고, 그 밖은 버그·권한 문제일 수 있어 스택을 담은 에러다.
+        예외 메시지에 토큰은 실리지 않는다(노트북 클라이언트는 예외를 밖으로 내지 않는다).
+        """
+        try:
+            await self._idle.check(workspace, host=host, token=token)
+        except Exception as error:
+            if is_transient_error(error):
+                logger.warning(
+                    "Workspace %s/%s 유휴 확인 실패(일시적), 다음 반영에 다시 본다: %s",
+                    workspace.namespace,
+                    workspace.name,
+                    error,
+                )
+                return
+            logger.exception(
+                "Workspace %s/%s 유휴 확인 실패, 다음 반영에 다시 본다",
+                workspace.namespace,
+                workspace.name,
+            )
 
     async def _tenant_gate(self, workspace: Workspace) -> _TenantGate:
         """소유 Tenant를 보고 반영 범위를 정한다. Tenant 조회 실패는 그대로 올린다."""
@@ -316,8 +369,10 @@ class WorkspaceReconcileService:
         *,
         reflected: bool,
         url: str | None,
-    ) -> ReconcileOutcome:
+    ) -> tuple[ReconcileOutcome, WorkspacePhase]:
         """5~6단계: 상태를 계산하고 지금 status와 다를 때만 쓴다. url은 소유 Tenant가 없으면 None.
+
+        결과와 함께 계산한 phase를 돌려준다(유휴 확인 트리거가 쓴다).
 
         status를 쓴 뒤(CR이 남아 있으면) 사용 구간을 맞춘다. 구간 기록 실패는 반영을 막지 않는다.
         """
@@ -344,13 +399,13 @@ class WorkspaceReconcileService:
                 namespace=workspace.namespace, name=workspace.name, status=status
             )
             if not written:
-                return ReconcileOutcome.GONE
+                return ReconcileOutcome.GONE, decision.phase
         if await self._record_usage_needs_retry(
             workspace, observation, phase=decision.phase, now=now
         ):
             # 일시적 DB 오류만 곧 다시 맞춘다. 그 밖의 실패는 다시 해도 같으니 원래 주기를 지킨다.
-            return ReconcileOutcome.PENDING
-        return _OUTCOMES[decision.phase]
+            return ReconcileOutcome.PENDING, decision.phase
+        return _OUTCOMES[decision.phase], decision.phase
 
     async def _record_usage_needs_retry(
         self,

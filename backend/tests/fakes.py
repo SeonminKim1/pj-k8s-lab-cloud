@@ -348,6 +348,20 @@ class FakeNotebookService:
         return self.responses.get(path)
 
 
+class FakeIdleService:
+    """`WorkspaceIdleService` 대역. 부른 인자(workspace, host, token)를 기록하고, 정한 예외를 던진다."""
+
+    def __init__(self) -> None:
+        self.calls: list[tuple[Workspace, str, str]] = []
+        self.error: BaseException | None = None
+
+    async def check(self, workspace: Workspace, *, host: str, token: str) -> bool:
+        self.calls.append((workspace, host, token))
+        if self.error is not None:
+            raise self.error
+        return False
+
+
 class FakeUsageSegmentRepository:
     """메모리 `usage_segments` 저장소. 실제 저장소의 규칙(열린 구간 하나, 열기 규칙, 멱등 닫기)을 흉내 낸다.
 

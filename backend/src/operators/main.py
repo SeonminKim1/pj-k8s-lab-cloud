@@ -14,6 +14,7 @@ import kopf
 from src.core.db.postgres import check_connection, create_db_engine
 from src.core.dependencies import (
     build_daily_usage_service,
+    build_notebook_session,
     build_tenant_service,
     build_workspace_metering_service,
     build_workspace_reconcile_service,
@@ -35,6 +36,8 @@ from src.operators.workspace_handlers import (
 
 MEMO_API_CLIENT = "api_client"
 MEMO_ENGINE = "engine"
+# 노트북 HTTP 세션(유휴 확인). 이벤트 루프 안에서 만들어야 해 import 때가 아니라 startup에서 만든다.
+MEMO_NOTEBOOK_SESSION = "notebook_session"
 # DB 주기 작업 태스크 목록(고아 구간 훑기, 일 집계). cleanup이 엔진을 닫기 전에 모두 취소하고 기다린다.
 MEMO_BACKGROUND_TASKS = "background_tasks"
 
@@ -79,8 +82,13 @@ async def configure(settings: kopf.OperatorSettings, memo: kopf.Memo, **_: Any) 
     metering = build_workspace_metering_service(
         engine=engine, api_client=api_client, settings=SETTINGS
     )
+    notebook_session = build_notebook_session()
+    memo[MEMO_NOTEBOOK_SESSION] = notebook_session
     memo[MEMO_WORKSPACE_SERVICE] = build_workspace_reconcile_service(
-        api_client=api_client, settings=SETTINGS, metering=metering
+        api_client=api_client,
+        settings=SETTINGS,
+        metering=metering,
+        notebook_session=notebook_session,
     )
     # 객체와 상관없는 DB 주기 작업: CR이 사라진 열린 구간 훑기, 일 집계. startup 안에서 돌리지 않고 태스크로
     # 띄운다(첫 회차는 바로 돈다): 실패가 startup 밖으로 나가면 kopf가 startup을 다시 돌린다.
@@ -104,7 +112,7 @@ async def configure(settings: kopf.OperatorSettings, memo: kopf.Memo, **_: Any) 
 
 @kopf.on.cleanup()
 async def close(memo: kopf.Memo, **_: Any) -> None:
-    """종료 때 DB 주기 작업 태스크를 멈추고 쿠버네티스 클라이언트와 DB 엔진을 닫는다."""
+    """종료 때 DB 주기 작업 태스크를 멈추고 노트북 세션·쿠버네티스 클라이언트·DB 엔진을 닫는다."""
     tasks: list[asyncio.Task[None]] = memo.get(MEMO_BACKGROUND_TASKS, [])
     for task in tasks:
         task.cancel()
@@ -112,6 +120,9 @@ async def close(memo: kopf.Memo, **_: Any) -> None:
         # 취소를 기다린다(엔진을 닫기 전에 쿼리가 끝나게). 취소 예외는 여기서 끝낸다.
         with contextlib.suppress(asyncio.CancelledError):
             await task
+    notebook_session = memo.get(MEMO_NOTEBOOK_SESSION)
+    if notebook_session is not None:
+        await notebook_session.close()
     api_client = memo.get(MEMO_API_CLIENT)
     if api_client is not None:
         api_client.close()

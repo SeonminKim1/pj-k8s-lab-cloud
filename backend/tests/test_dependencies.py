@@ -47,12 +47,14 @@ from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
 from src.services.daily_usage_service import BATCH_SIZE, DailyUsageService
 from src.services.k8s_service import K8sQuotaService, K8sSecretService, K8sService
+from src.services.notebook_service import NotebookService
 from src.services.quota_service import QuotaService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.usage_service import UsageService
 from src.services.user_service import UserService
+from src.services.workspace_idle_service import WorkspaceIdleService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
@@ -216,7 +218,8 @@ def test_build_tenant_service() -> None:
 
 
 # Workspace 반영 서비스: 같은 클라이언트·타임아웃으로 래퍼·두 저장소를 조립하고 실제 시계를 넣는다.
-def test_build_workspace_reconcile_service() -> None:
+# 유휴 확인 서비스도 같은 클라이언트·타임아웃의 저장소, 주어진 세션·설정의 노트북 클라이언트를 쓴다.
+async def test_build_workspace_reconcile_service() -> None:
     api_client = ApiClient()
     settings = OperatorSettings(
         quota_cpu="2",
@@ -232,11 +235,20 @@ def test_build_workspace_reconcile_service() -> None:
         workspace_host_domain="127.0.0.1.sslip.io",
         workspace_url_scheme="http",
         workspace_url_port=8080,
+        idle_timeout_s=900.0,
+        notebook_endpoint="http://127.0.0.1:8080",
     )
     metering = cast(WorkspaceMeteringService, object())
-    service = build_workspace_reconcile_service(
-        api_client=api_client, settings=settings, metering=metering
-    )
+    session = build_notebook_session()
+    try:
+        service = build_workspace_reconcile_service(
+            api_client=api_client,
+            settings=settings,
+            metering=metering,
+            notebook_session=session,
+        )
+    finally:
+        await session.close()
     assert isinstance(service, WorkspaceReconcileService)
     assert service._metering is metering
     assert service._settings is settings
@@ -246,6 +258,17 @@ def test_build_workspace_reconcile_service() -> None:
     assert service._workspaces._api.api_client is api_client
     assert service._workspaces._timeout == 2.5
     assert service._tenants._api.api_client is api_client
+    idle = service._idle
+    assert isinstance(idle, WorkspaceIdleService)
+    assert idle._settings is settings
+    assert isinstance(idle._clock, SystemClock)
+    assert idle._workspaces._api.api_client is api_client
+    assert idle._workspaces._timeout == 2.5
+    assert isinstance(idle._notebook, NotebookService)
+    assert idle._notebook._session is session
+    assert idle._notebook._endpoint == "http://127.0.0.1:8080"
+    # 노트북 요청 하나의 시간은 SPEC 고정값 5초(쿠버네티스 타임아웃 설정과 상관없다).
+    assert idle._notebook._timeout.total == 5.0
 
 
 # 사용 구간 저장소는 주어진 엔진을 쓴다.

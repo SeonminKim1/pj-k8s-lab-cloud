@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import logging
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, cast
@@ -16,9 +17,11 @@ from src.models.workspace_models import (
     WorkspacePhase,
     WorkspaceReason,
     WorkspaceStatus,
+    WorkspaceType,
 )
 from src.repository.tenant_repository import TenantRepository
 from src.repository.workspace_repository import WorkspaceRepository
+from src.services import workspace_reconcile_service
 from src.services.k8s_service import (
     K8sRejectedError,
     K8sService,
@@ -33,13 +36,14 @@ from src.services.workspace_access import (
     workspace_host,
     workspace_url,
 )
+from src.services.workspace_idle_service import WorkspaceIdleService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import (
     ReconcileOutcome,
     WorkspaceReconcileService,
 )
 from src.services.workspace_templates import TOKEN_HASH_ANNOTATION
-from tests.fakes import FakeClock, FakeTenantRepository, make_tenant
+from tests.fakes import FakeClock, FakeIdleService, FakeTenantRepository, make_tenant
 
 NOW = datetime(2026, 12, 18, 12, 0, tzinfo=UTC)
 _NS = "user-u1"
@@ -207,6 +211,11 @@ def metering() -> FakeMetering:
 
 
 @pytest.fixture
+def idle() -> FakeIdleService:
+    return FakeIdleService()
+
+
+@pytest.fixture
 def workspaces() -> FakeWorkspaces:
     return FakeWorkspaces()
 
@@ -224,12 +233,14 @@ def service(
     workspaces: FakeWorkspaces,
     tenants: FakeTenantRepository,
     metering: FakeMetering,
+    idle: FakeIdleService,
 ) -> WorkspaceReconcileService:
     return WorkspaceReconcileService(
         k8s=cast(K8sService, k8s),
         workspaces=cast(WorkspaceRepository, workspaces),
         tenants=cast(TenantRepository, tenants),
         metering=cast(WorkspaceMeteringService, metering),
+        idle=cast(WorkspaceIdleService, idle),
         clock=FakeClock(NOW),
         settings=_SETTINGS,
     )
@@ -759,6 +770,7 @@ async def test_url_from_settings(
         workspaces=cast(WorkspaceRepository, workspaces),
         tenants=cast(TenantRepository, tenants),
         metering=cast(WorkspaceMeteringService, FakeMetering()),
+        idle=cast(WorkspaceIdleService, FakeIdleService()),
         clock=FakeClock(NOW),
         settings=settings,
     )
@@ -826,13 +838,14 @@ async def test_records_usage_tenant_not_found(
 
 # 지워지는 중이거나 status를 쓸 때 CR이 이미 없으면(GONE) 구간을 건드리지 않는다.
 async def test_no_usage_when_gone(
-    service: WorkspaceReconcileService, metering: FakeMetering
+    service: WorkspaceReconcileService, metering: FakeMetering, idle: FakeIdleService
 ) -> None:
     gone = WorkspaceReconcileService(
         k8s=cast(K8sService, FakeK8s()),
         workspaces=cast(WorkspaceRepository, FakeWorkspaces(exists=False)),
         tenants=service._tenants,
         metering=cast(WorkspaceMeteringService, metering),
+        idle=cast(WorkspaceIdleService, idle),
         clock=FakeClock(NOW),
         settings=_SETTINGS,
     )
@@ -906,3 +919,147 @@ async def test_cleanup_raises_when_usage_close_fails(
     metering.error = OperationalError("UPDATE", {}, Exception("connection refused"))
     with pytest.raises(OperationalError):
         await service.cleanup(_workspace(deleting=True))
+
+
+# --- 유휴 확인 연결(`docs/034-component-idle-stop/spec.md` "트리거 조건"·"에러/재시도 처리") ---
+
+
+# Running·Tenant Ready·거절 없음·notebook이면 status와 구간을 맞춘 뒤 유휴를 확인한다.
+# 이번 반영이 Secret에서 읽어 apply한 토큰과 접속 호스트를 넘긴다(Secret을 다시 읽지 않는다).
+async def test_idle_checked_when_running(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    metering: FakeMetering,
+    idle: FakeIdleService,
+) -> None:
+    k8s.pods = [_READY_POD]
+    workspace = _workspace()
+
+    assert await service.reconcile(workspace) is ReconcileOutcome.SETTLED
+
+    assert idle.calls == [(workspace, _HOST, _TOKEN)]
+    assert k8s.secret_reads == 1
+    assert len(metering.recorded) == 1
+
+
+# Secret이 없어 새 토큰을 만든 반영은 그 새 토큰을 넘긴다(apply한 Secret의 값과 같다).
+async def test_idle_gets_new_token(
+    service: WorkspaceReconcileService, k8s: FakeK8s, idle: FakeIdleService
+) -> None:
+    k8s.pods = [_READY_POD]
+    k8s.secret_token = None
+
+    await service.reconcile(_workspace())
+
+    [(_, _, token)] = idle.calls
+    assert is_token(token)
+    applied = k8s.manifests["Secret"]["data"]
+    assert [base64.b64decode(v).decode() for v in applied.values()] == [token]
+
+
+# 트리거 조건이 아니면 묻지 않는다: Pending·Stopped·Failed(apply 거절), Tenant 없음·미준비.
+@pytest.mark.parametrize(
+    "case", ["pending", "stopped", "rejected", "tenant_not_found", "tenant_not_ready"]
+)
+async def test_idle_not_checked(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    tenants: FakeTenantRepository,
+    idle: FakeIdleService,
+    case: str,
+) -> None:
+    k8s.pods = [] if case == "pending" else [_READY_POD]
+    desired = "Stopped" if case == "stopped" else "Running"
+    if case == "rejected":
+        k8s.apply_errors["PersistentVolumeClaim"] = _PVC_REJECTED
+    if case == "tenant_not_found":
+        del tenants.tenants["u1"]
+    if case == "tenant_not_ready":
+        # 관찰만 해도 Ready Pod가 있으면 Running이다. 토큰 Secret 권한이 없을 수 있어 묻지 않는다.
+        tenants.tenants["u1"] = make_tenant("u1", phase=TenantPhase.PENDING)
+        k8s.deployment_replicas = 1
+
+    await service.reconcile(_workspace(desired=desired))
+
+    assert idle.calls == []
+
+
+# status를 쓸 때 CR이 이미 없으면(GONE) 묻지 않는다.
+async def test_idle_not_checked_when_gone(
+    k8s: FakeK8s, tenants: FakeTenantRepository, idle: FakeIdleService
+) -> None:
+    k8s.pods = [_READY_POD]
+    gone = WorkspaceReconcileService(
+        k8s=cast(K8sService, k8s),
+        workspaces=cast(WorkspaceRepository, FakeWorkspaces(exists=False)),
+        tenants=cast(TenantRepository, tenants),
+        metering=cast(WorkspaceMeteringService, FakeMetering()),
+        idle=cast(WorkspaceIdleService, idle),
+        clock=FakeClock(NOW),
+        settings=_SETTINGS,
+    )
+
+    assert await gone.reconcile(_workspace()) is ReconcileOutcome.GONE
+    assert idle.calls == []
+
+
+# 활동을 잴 수 없는 타입은 묻지 않는다(목록 상수 하나로 정한다).
+async def test_idle_not_checked_for_unsupported_type(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    idle: FakeIdleService,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    k8s.pods = [_READY_POD]
+    monkeypatch.setattr(
+        workspace_reconcile_service, "IDLE_CHECK_TYPES", frozenset[WorkspaceType]()
+    )
+
+    await service.reconcile(_workspace())
+
+    assert idle.calls == []
+
+
+# 유휴 확인이 실패해도 반영 결과·status·사용 구간은 그대로다. 쿠버네티스 일시적 오류는 경고 한 줄,
+# 그 밖은 스택을 담은 에러 로그다.
+@pytest.mark.parametrize(
+    ("error", "level", "has_stack"),
+    [
+        (K8sTransientError("connection reset"), logging.WARNING, False),
+        (RuntimeError("bug"), logging.ERROR, True),
+    ],
+)
+async def test_idle_failure_does_not_change_reconcile(
+    service: WorkspaceReconcileService,
+    k8s: FakeK8s,
+    workspaces: FakeWorkspaces,
+    metering: FakeMetering,
+    idle: FakeIdleService,
+    caplog: pytest.LogCaptureFixture,
+    error: Exception,
+    level: int,
+    has_stack: bool,
+) -> None:
+    k8s.pods = [_READY_POD]
+    idle.error = error
+    caplog.set_level(logging.WARNING)
+
+    assert await service.reconcile(_workspace()) is ReconcileOutcome.SETTLED
+
+    assert workspaces.written == [(_NS, _status(WorkspacePhase.RUNNING))]
+    assert len(metering.recorded) == 1
+    [record] = [r for r in caplog.records if "유휴 확인" in r.getMessage()]
+    assert record.levelno == level
+    assert (record.exc_info is not None) is has_stack
+    assert _TOKEN not in caplog.text
+
+
+# 취소는 잡지 않는다(operator 종료·daemon 정지가 막히지 않게).
+async def test_idle_cancel_propagates(
+    service: WorkspaceReconcileService, k8s: FakeK8s, idle: FakeIdleService
+) -> None:
+    k8s.pods = [_READY_POD]
+    idle.error = asyncio.CancelledError()
+
+    with pytest.raises(asyncio.CancelledError):
+        await service.reconcile(_workspace())

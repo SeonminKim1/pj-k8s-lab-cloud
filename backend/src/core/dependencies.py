@@ -31,12 +31,14 @@ from src.repository.workspace_repository import WorkspaceRepository
 from src.services.auth_service import AuthService
 from src.services.daily_usage_service import DailyUsageService
 from src.services.k8s_service import K8sQuotaService, K8sSecretService, K8sService
+from src.services.notebook_service import NotebookService
 from src.services.quota_service import QuotaService
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
 from src.services.usage_service import UsageService
 from src.services.user_service import UserService
+from src.services.workspace_idle_service import WorkspaceIdleService
 from src.services.workspace_metering_service import WorkspaceMeteringService
 from src.services.workspace_reconcile_service import WorkspaceReconcileService
 from src.services.workspace_service import WorkspaceService
@@ -119,11 +121,34 @@ def build_workspace_metering_service(
     )
 
 
+def build_notebook_service(
+    session: aiohttp.ClientSession, settings: OperatorSettings
+) -> NotebookService:
+    """노트북 클라이언트. 세션은 `build_notebook_session`으로 만든 것(operator startup이 만들고 닫는다)."""
+    return NotebookService(session, endpoint=settings.notebook_endpoint)
+
+
+def build_workspace_idle_service(
+    *,
+    api_client: ApiClient,
+    settings: OperatorSettings,
+    session: aiohttp.ClientSession,
+) -> WorkspaceIdleService:
+    """유휴 확인 서비스. 반영 서비스와 같은 클라이언트·타임아웃의 Workspace 저장소를 쓴다."""
+    return WorkspaceIdleService(
+        notebook=build_notebook_service(session, settings),
+        workspaces=build_workspace_repository(api_client, settings.request_timeout_s),
+        clock=SystemClock(),
+        settings=settings,
+    )
+
+
 def build_workspace_reconcile_service(
     *,
     api_client: ApiClient,
     settings: OperatorSettings,
     metering: WorkspaceMeteringService,
+    notebook_session: aiohttp.ClientSession,
 ) -> WorkspaceReconcileService:
     """operator의 Workspace 반영 서비스를 만든다. operator startup이 한 번 부른다."""
     return WorkspaceReconcileService(
@@ -131,6 +156,9 @@ def build_workspace_reconcile_service(
         workspaces=build_workspace_repository(api_client, settings.request_timeout_s),
         tenants=build_tenant_repository(api_client, settings.request_timeout_s),
         metering=metering,
+        idle=build_workspace_idle_service(
+            api_client=api_client, settings=settings, session=notebook_session
+        ),
         clock=SystemClock(),
         settings=settings,
     )
