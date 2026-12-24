@@ -11,9 +11,9 @@ export type UsageSummaryProps = {
 export function UsageSummary({ total }: UsageSummaryProps): ReactElement {
   return (
     <section className={styles.summary} aria-labelledby="usage-summary-title">
-      <h2 id="usage-summary-title" className={styles.heading}>
+      <h3 id="usage-summary-title" className={styles.heading}>
         월 합계
-      </h2>
+      </h3>
       <dl className={styles.values}>
         <div>
           <dt>사용 시간</dt>

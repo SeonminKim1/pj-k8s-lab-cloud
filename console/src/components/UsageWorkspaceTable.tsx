@@ -14,9 +14,9 @@ export function UsageWorkspaceTable({
 }: UsageWorkspaceTableProps): ReactElement {
   return (
     <section aria-labelledby="usage-workspaces-title">
-      <h2 id="usage-workspaces-title" className={styles.heading}>
+      <h3 id="usage-workspaces-title" className={styles.heading}>
         workspace별 합계
-      </h2>
+      </h3>
       <table className={styles.table}>
         <thead>
           <tr>

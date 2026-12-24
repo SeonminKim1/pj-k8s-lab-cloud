@@ -83,7 +83,7 @@ afterEach(() => {
 });
 
 describe('UsagePage', () => {
-  it('불러오는 중: 페이지 머리(제목 "사용량", 한 단계라 브레드크럼 없음), 달 이동 줄과 안내', () => {
+  it('불러오는 중: 페이지 머리(제목 "사용량", 한 단계라 브레드크럼 없음), 월 사용량 머리의 달 이동 줄과 안내', () => {
     renderPage({});
     expect(
       screen.getByRole('heading', { level: 1, name: '사용량' }),
@@ -91,7 +91,7 @@ describe('UsagePage', () => {
     expect(
       screen.queryByRole('navigation', { name: '위치' }),
     ).not.toBeInTheDocument();
-    expect(screen.getByRole('region', { name: '사용량' })).toHaveTextContent(
+    expect(screen.getByRole('region', { name: '월 사용량' })).toHaveTextContent(
       '2026년 12월 (UTC)',
     );
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument();
@@ -99,7 +99,7 @@ describe('UsagePage', () => {
     expect(screen.getByRole('button', { name: '다음 달' })).toBeDisabled();
   });
 
-  it('실패: 에러 문구와 다시 시도, 누르면 다시 부르고 초점은 화면 제목', async () => {
+  it('실패: 에러 문구와 다시 시도, 누르면 다시 부르고 초점은 영역 제목 "월 사용량"', async () => {
     const handle = renderPage({
       view: {
         status: 'error',
@@ -119,7 +119,7 @@ describe('UsagePage', () => {
     );
     expect(handle.reload).toHaveBeenCalledOnce();
     expect(
-      screen.getByRole('heading', { level: 1, name: '사용량' }),
+      screen.getByRole('heading', { level: 2, name: '월 사용량' }),
     ).toHaveFocus();
   });
 
@@ -175,7 +175,7 @@ describe('UsagePage', () => {
     expect(hasChart()).toBe(false);
   });
 
-  it('달을 모르면 제목은 "사용량"이고 달 글자는 비며 이동 버튼이 꺼진다', () => {
+  it('달을 모르면 제목은 "사용량"·"월 사용량"이고 달 글자는 비며 이동 버튼이 꺼진다', () => {
     renderPage({
       view: { status: 'loading', key: 'k', month: null },
       visibleMonth: null,
@@ -185,9 +185,60 @@ describe('UsagePage', () => {
       screen.getByRole('heading', { level: 1, name: '사용량' }),
     ).toBeInTheDocument();
     expect(
-      screen.getByRole('region', { name: '사용량' }),
+      screen.getByRole('region', { name: '월 사용량' }),
     ).not.toHaveTextContent('UTC');
     expect(screen.getByRole('button', { name: '이전 달' })).toBeDisabled();
+  });
+
+  it.each([
+    ['불러오는 중', { status: 'loading', key: 'k', month: december }],
+    [
+      '실패',
+      {
+        status: 'error',
+        key: 'k',
+        month: december,
+        error: ErrorCode.NETWORK_ERROR,
+      },
+    ],
+    ['표시', { status: 'ready', key: 'k', report: report() }],
+  ] as const)(
+    '%s: 달 이동 줄은 "월 사용량" 영역 머리에만 있고 페이지 머리에는 없다',
+    (_label, view) => {
+      renderPage({ view });
+      const month = screen.getByRole('region', { name: '월 사용량' });
+      expect(month).toHaveTextContent('2026년 12월 (UTC)');
+      for (const name of ['이전 달', '다음 달', '새로 고침']) {
+        expect(within(month).getByRole('button', { name })).toBeInTheDocument();
+      }
+      // 쿼터가 준비 중이면 버튼이 없으므로, 화면의 버튼은 모두 월 사용량 영역 안이다.
+      expect(screen.getAllByRole('button')).toEqual(
+        within(month).getAllByRole('button'),
+      );
+    },
+  );
+
+  it('쿼터 영역은 월 사용량 영역 밖이고 그 앞에 온다', () => {
+    renderPage({});
+    const quota = screen.getByRole('region', { name: '지금 쓰는 한도' });
+    const month = screen.getByRole('region', { name: '월 사용량' });
+    expect(month).not.toContainElement(quota);
+    expect(
+      quota.compareDocumentPosition(month) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+  });
+
+  it('제목 단계: 사용량(h1) → 지금 쓰는 한도·월 사용량(h2) → 월 합계·workspace별 합계(h3)', () => {
+    renderPage({ view: { status: 'ready', key: 'k', report: report() } });
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+    ).toEqual(['지금 쓰는 한도', '월 사용량']);
+    const month = screen.getByRole('region', { name: '월 사용량' });
+    expect(
+      within(month)
+        .getAllByRole('heading', { level: 3 })
+        .map((h) => h.textContent),
+    ).toEqual(['월 합계', 'workspace별 합계']);
   });
 
   it('새로 고침·다음 달은 hook에 올린다', async () => {
