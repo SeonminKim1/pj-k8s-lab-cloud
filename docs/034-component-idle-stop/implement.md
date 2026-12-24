@@ -7,9 +7,12 @@
 - ■ 1단계 완료 — 다음: 2단계 T2(저장소 `stop_idle`)
 - ▶ 2단계 (병렬) T2, T4, T6 시작 — 조건부 patch, 노트북 클라이언트, metering 사유. 하나씩 진행한다.
 - ✔ T2 완료 — `WorkspaceRepository.stop_idle`(본문 `metadata.resourceVersion`이 조건, 409·404 → False, 빈 resourceVersion은 거절), 가짜 저장소 `stop_idle`·`set_desired_state`가 resourceVersion을 올림. 단위 3개, 클러스터 1개(낡은 resourceVersion → False·CR 그대로, 맞으면 generation +1·annotation = generation). 본문에서 resourceVersion을 빼면 클러스터 테스트가 실패함을 확인. pytest 1151, `-m k8s` 해당 파일 8 통과
+- ✔ T4 완료 — `services/notebook_service.py`(`NotebookService.get_json`, `notebook_url`), `build_notebook_session()`(쿠키 저장 안 함·`trust_env=False`·압축 안 풂), `FakeNotebookService`. 로컬 `aiohttp.web` 서버로 16개 테스트. 리다이렉트·쿠키·크기·content-type·`no_track_activity`·`Host`·깊은 중첩·압축·본문 흘리기 시간 초과를 각각 되돌리면 테스트가 실패함을 확인. 독립 리뷰 반영(아래 "spec과 달라진 점"). pytest 1168 통과
 
 ## spec과 달라진 점
-- 없음
+- T4 독립 리뷰로 "노트북 응답은 믿지 않는다" 표에 두 가지를 더했다(spec 갱신함).
+  - 압축을 요청하지 않고 풀지 않는다. aiohttp 3.14.5도 압축 해제 크기를 묶지만 라이브러리 내부 동작에 기대지 않는다.
+  - 64KiB 안의 깊은 중첩 배열은 `json.loads`가 `RecursionError`를 내므로 JSON 아님으로 본다.
 
 ## 완료 체크리스트
 - [ ] `uv run ruff check .`·`uv run ruff format .` 통과

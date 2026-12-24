@@ -4,6 +4,7 @@ import os
 from concurrent.futures import Executor, ThreadPoolExecutor
 from typing import Annotated
 
+import aiohttp
 from fastapi import Depends, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from kubernetes.client import (
@@ -300,3 +301,14 @@ async def get_current_user(
 
 # 보호된 라우터가 받는 현재 유저. 라우터는 이 값을 읽지 않고 서비스에 그대로 넘긴다.
 CurrentUser = Annotated[User, Depends(get_current_user)]
+
+
+def build_notebook_session() -> aiohttp.ClientSession:
+    """노트북 클라이언트 세션. 유저 서버가 통제하는 응답을 믿지 않는다.
+
+    쿠키를 저장하지 않고(다른 유저 노트북에 실리지 않게), 프록시 환경 변수를 따르지 않고,
+    압축을 풀지 않는다(압축 폭탄. 요청도 `Accept-Encoding: identity`로 보낸다).
+    """
+    return aiohttp.ClientSession(
+        trust_env=False, cookie_jar=aiohttp.DummyCookieJar(), auto_decompress=False
+    )

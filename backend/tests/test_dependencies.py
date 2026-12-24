@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 from types import SimpleNamespace
 from typing import cast
 
+import aiohttp
 import pytest
 from fastapi import Request
 from kubernetes.client import ApiClient, CustomObjectsApi
@@ -13,6 +14,7 @@ from src.core.clock import SystemClock
 from src.core.dependencies import (
     build_daily_usage_service,
     build_hash_executor,
+    build_notebook_session,
     build_tenant_service,
     build_usage_segment_repository,
     build_workspace_metering_service,
@@ -304,3 +306,14 @@ def test_build_workspace_metering_service() -> None:
     assert service._workspaces._timeout == 2.5
     assert isinstance(service._clock, SystemClock)
     assert service._settings is settings
+
+
+# 노트북 세션: 프록시 환경 변수를 따르지 않고(클러스터 안 주소가 프록시로 새지 않게) 쿠키를 저장하지 않고 압축을 풀지 않는다.
+async def test_build_notebook_session() -> None:
+    session = build_notebook_session()
+    try:
+        assert session.trust_env is False
+        assert isinstance(session.cookie_jar, aiohttp.DummyCookieJar)
+        assert session.auto_decompress is False
+    finally:
+        await session.close()

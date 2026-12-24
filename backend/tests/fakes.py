@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from enum import Enum
+from typing import Any
 
 from src.core.auth_settings import AuthSettings
 from src.models.k8s_names import namespace_for
@@ -324,6 +325,24 @@ class FakeSecretService:
         if self.error is not None:
             raise self.error
         return self.tokens.get((namespace, name, owner_uid))
+
+
+class FakeNotebookService:
+    """메모리 노트북 클라이언트(`NotebookService` 대역). HTTP 규칙은 실제 클래스의 테스트가 본다.
+
+    `responses`의 키는 경로(`/api/status`·`/api/kernels`)이고, 없으면 실패처럼 None이다.
+    `calls`에 (네임스페이스, 이름, 호스트, 토큰, 경로)를 남긴다.
+    """
+
+    def __init__(self) -> None:
+        self.responses: dict[str, Any] = {}
+        self.calls: list[tuple[str, str, str, str, str]] = []
+
+    async def get_json(
+        self, *, workspace: Workspace, host: str, token: str, path: str
+    ) -> Any | None:
+        self.calls.append((workspace.namespace, workspace.name, host, token, path))
+        return self.responses.get(path)
 
 
 class FakeUsageSegmentRepository:
