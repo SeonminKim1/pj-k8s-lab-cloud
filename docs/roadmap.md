@@ -2,6 +2,9 @@
 
 `docs/overview.md` 4장의 단계를 `/sdd-feat` 기능 하나씩으로 나눈 목록이다. 위에서부터 진행하고, 기능이 끝나면(PR 머지) 체크한다.
 
+- **목표와 범위**: `docs/overview.md` 1장(주제, 범위 원칙)과 4장(기능 계획, 하지 않는 것)에 있다.
+- **성공 기준**: 배포한 VM에서 새로 가입한 유저가 workspace를 만들어 JupyterLab을 열고, 중지한 뒤 쓴 시간만큼의 금액을 사용량 화면에서 본다.
+
 ## 현재 상태 (2026-12-25)
 | 마일스톤 | 상태 | 남은 것 |
 |---|---|---|
@@ -24,6 +27,7 @@
 - 단계 번호는 `docs/overview.md` 4장과 같다. 단계를 나누거나 합치면 두 문서를 함께 고친다.
 - "시작 문장"은 `/sdd-feat` 뒤에 그대로 붙여 쓰는 PRD 초안 입력이다. 규칙은 `CLAUDE.md`에 있으므로 기능 고유의 내용만 적었다. 끝난 단계는 "한 것" 한 줄로 줄인다.
 - 순서나 범위가 바뀌면 이 문서를 고친다.
+- 마일스톤마다 마지막에 "마일스톤 확인"을 둔다. 가짜 없이 실제 화면·API·DB로 "끝나면"을 해 보고 체크한다.
 
 ## 0. 준비 (기능 아님)
 - [x] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
@@ -137,6 +141,8 @@ VM에서 목록 화면을 써 보니(2026-12-25) 계정 줄이 잘리고, 넓은
 | [x] | `ui-workspace-status-hint` | 한 것: 목록의 실패 사유·자동 중지 안내를<br>상태 칸의 짧은 사유와 누르면 여는 ⓘ 풍선으로<br>(`InfoTip`, ⓘ가 사라지면 이름 링크로 초점).<br>상세는 그대로 | `docs/design-notes.md` 37,<br>`docs/038-ui-workspace-status-hint/spec.md` |
 | [ ] | `ui-workspace-capacity-guide` | 표 아래 "알아 두기" 카드:<br>지금 더 시작할 수 있는 크기별 개수<br>(쿼터 · 크기 API로 계산),<br>요금 · 자동 중지 · 파일 보존 규칙, 표 바닥 요약 | API 변경 없음 |
 | [ ] | `ui-workspace-list-tools` | 열 머리 정렬<br>(이름 · 상태 · 요금 · 만든 시각, URL `sort`),<br>크기 필터, 결과 수와 필터 지우기 | 페이지네이션은<br>하지 않는다 |
+
+- [ ] **마일스톤 확인**: VM에 배포해 위 "끝나면"과 맨 위 "성공 기준"을 처음부터 끝까지 해 본다. Safari·Chrome에서 토큰 복사도 함께 본다(`docs/027-ui-workspace-detail/implement.md`의 남은 확인)
 
 ## 나중에
 Tier 2 재검토(2026-12-24)에서 미뤘다. 필요해지면 Tier 2로 다시 옮긴다.
