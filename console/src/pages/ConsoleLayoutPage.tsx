@@ -36,6 +36,7 @@ export function ConsoleLayoutPage(): ReactElement {
     sidebar,
     summaryTitleRef,
     retrySummary,
+    showUsage,
     mainRef,
     skipToMain,
   } = useConsoleLayout();
@@ -60,6 +61,10 @@ export function ConsoleLayoutPage(): ReactElement {
                   menuButtonRef={sidebar.menuButtonRef}
                   onToggleMenu={sidebar.toggle}
                   onMenuKeyDown={sidebar.onKeyDown}
+                  user={user.state}
+                  onRetryUser={user.retry}
+                  onShowUsage={showUsage}
+                  onLogout={user.logout}
                 />
                 <div className={styles.body}>
                   <AppSidebar
@@ -70,9 +75,6 @@ export function ConsoleLayoutPage(): ReactElement {
                     quota={quota.state}
                     summaryTitleRef={summaryTitleRef}
                     onRetrySummary={retrySummary}
-                    user={user.state}
-                    onRetryUser={user.retry}
-                    onLogout={user.logout}
                     onKeyDown={sidebar.onKeyDown}
                     workspaceMenuCurrent={workspaceMenuCurrent}
                   />

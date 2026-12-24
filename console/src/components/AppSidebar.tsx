@@ -1,6 +1,5 @@
 import type { KeyboardEventHandler, ReactElement, Ref } from 'react';
 import { Link, NavLink } from 'react-router';
-import type { CurrentUserState } from '../hooks/useCurrentUser';
 import type { WorkspacePollingState } from '../lib/workspacePollingReducer';
 import { isQuotaReached, quotaRatio } from '../lib/quota';
 import { formatPricePerHour } from '../lib/workspaceSizeFormat';
@@ -23,10 +22,6 @@ export type AppSidebarProps = {
   /** "실행 현황" 제목(요약 "다시 시도" 뒤 초점 대상). */
   summaryTitleRef?: Ref<HTMLHeadingElement>;
   onRetrySummary: () => void;
-  /** 내 정보 조회 상태(401은 hook이 로그인 화면으로 보내므로 오지 않는다). */
-  user: CurrentUserState;
-  onRetryUser: () => void;
-  onLogout: () => void;
   /** 사이드바 안에서 누른 키(좁은 화면의 Esc 닫기). */
   onKeyDown?: KeyboardEventHandler<HTMLElement>;
   /**
@@ -98,7 +93,7 @@ function QuotaLine({
 }
 
 /**
- * 사이드바: 메뉴, 실행 현황 요약, 계정(SPEC "구성", "사이드바 요약 패널", "사이드바 계정").
+ * 사이드바: 메뉴, 실행 현황 요약(025 SPEC "구성", "사이드바 요약 패널"). 계정은 상단바 계정 메뉴(037).
  * 메뉴의 개수는 요약 패널과 같은 값이라 화면 읽기에서는 숨긴다(링크 이름은 "Workspace").
  * 요약은 `role="status"`가 아니다(폴링마다 읽지 않게).
  */
@@ -110,9 +105,6 @@ export function AppSidebar({
   quota,
   summaryTitleRef,
   onRetrySummary,
-  user,
-  onRetryUser,
-  onLogout,
   onKeyDown,
   workspaceMenuCurrent,
 }: AppSidebarProps): ReactElement {
@@ -200,28 +192,6 @@ export function AppSidebar({
             사용량 보기
           </Link>
         </section>
-
-        <div className={styles.account}>
-          <span
-            className={styles.email}
-            title={user.status === 'ready' ? user.user.email : undefined}
-          >
-            {user.status === 'ready' && user.user.email}
-          </span>
-          {user.status === 'error' && (
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={onRetryUser}
-              aria-label="내 정보 다시 시도"
-            >
-              다시 시도
-            </Button>
-          )}
-          <Button variant="ghost" size="sm" onClick={onLogout}>
-            로그아웃
-          </Button>
-        </div>
       </div>
     </aside>
   );

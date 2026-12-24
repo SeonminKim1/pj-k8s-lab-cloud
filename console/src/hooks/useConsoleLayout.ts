@@ -5,7 +5,7 @@ import {
   type MouseEvent,
   type RefObject,
 } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import { workspaceMenuCurrent } from '../lib/workspaceDetail';
 import { pricesBySize, summarizeWorkspaces } from '../lib/workspaceSummary';
 import type { Toast } from '../types/toast';
@@ -54,6 +54,8 @@ export type ConsoleLayoutHandle = {
   summaryTitleRef: RefObject<HTMLHeadingElement | null>;
   /** 요약 패널의 "다시 시도": 초점을 제목으로 옮기고 목록 처음 불러오기를 다시 한다. */
   retrySummary: () => void;
+  /** 계정 메뉴의 "사용량 보기": `/usage`로 이동(`push`). 사이드바 링크와 같다(037 SPEC "사용자 동작"). */
+  showUsage: () => void;
   /** 본문(`<main>`). 건너뛰기 링크의 초점 대상. */
   mainRef: RefObject<HTMLElement | null>;
   /**
@@ -69,6 +71,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
   const polling = useWorkspacePolling();
   const sizes = useWorkspaceSizes();
   const { pathname } = useLocation();
+  const navigate = useNavigate();
   const toasts = useToasts();
   const monthlyTotal = useMonthlyTotal();
   const quota = useQuota({
@@ -125,6 +128,10 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     [dismiss, focusPageTitle],
   );
 
+  const showUsage = useCallback(() => {
+    void navigate('/usage');
+  }, [navigate]);
+
   const skipToMain = useCallback((event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault();
     mainRef.current?.focus();
@@ -145,6 +152,7 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     sidebar,
     summaryTitleRef,
     retrySummary,
+    showUsage,
     mainRef,
     skipToMain,
   };
