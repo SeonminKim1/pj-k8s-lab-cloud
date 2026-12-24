@@ -45,6 +45,16 @@ def test_operator_runs_single_instance() -> None:
     assert spec["strategy"]["type"] == "Recreate"
 
 
+def test_ingress_backends_wait_before_shutdown() -> None:
+    # Ingress 뒤의 Pod는 종료 전에 기다려야 Traefik이 엔드포인트 변경을 받기 전 요청을 잃지 않는다
+    # (빼면 배포 직후 502·응답 없음, docs/design-notes.md 25.4).
+    for file_name in ("api.yaml", "console.yaml"):
+        container = _load(file_name, "Deployment")["spec"]["template"]["spec"][
+            "containers"
+        ][0]
+        assert container["lifecycle"]["preStop"]["sleep"]["seconds"] >= 5
+
+
 def test_service_accounts_match_code() -> None:
     operator = _load("operator.yaml", "Deployment")["spec"]["template"]["spec"]
     api = _load("api.yaml", "Deployment")["spec"]["template"]["spec"]
