@@ -88,6 +88,10 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
       const region = page.getByRole('region', { name: TABLE_REGION });
       await expect(region.locator('tbody tr')).toHaveCount(2);
       await expect(region.getByText(FAILURE_SHORT)).toBeVisible();
+      // 표 아래 "알아 두기" 카드(039). 넘침은 아래 페이지 폭 검사가 카드까지 잰다.
+      await expect(
+        page.getByRole('heading', { level: 2, name: '알아 두기' }),
+      ).toBeVisible();
 
       // 행 검사는 풍선을 닫은 채로 한다(풍선은 행 안의 요소라 다음 행과 겹쳐 잡힌다, 038 SPEC).
       const problems = [

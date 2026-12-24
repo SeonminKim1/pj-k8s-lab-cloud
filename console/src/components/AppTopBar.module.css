@@ -92,6 +92,18 @@
   }
 }
 
+/* 좁은 화면은 로고만 보인다(잘린 "K8s Lab …" 대신, 039). 이름은 화면 읽기에 남긴다(`.hidden`과 같은 방식). */
+@media (max-width: 767px) {
+  .name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 @media (max-width: 400px) {
   .bar {
     gap: var(--space-2);
