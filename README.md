@@ -1,5 +1,7 @@
 # k8s-lab-cloud
 
+[![CI](https://github.com/SeonminKim1/pj-k8s-lab-cloud/actions/workflows/ci.yml/badge.svg)](https://github.com/SeonminKim1/pj-k8s-lab-cloud/actions/workflows/ci.yml)
+
 웹 콘솔에서 JupyterLab 실습 환경(workspace)을 만들어 브라우저로 바로 접속하고,<br>
 **실제로 쓸 수 있었던 시간만큼 초 단위로 과금**됩니다.<br>
 원하는 상태는 쿠버네티스 CR에 두고, 별도 프로세스인 operator가 클러스터를 그 상태로 맞춥니다.
@@ -116,6 +118,7 @@ erDiagram
 ## ✅ 테스트 및 검증
 
 - 백엔드 약 1,260개(실제 PostgreSQL · k3d 클러스터 통합 테스트 약 180개 포함), 콘솔 약 1,170개의 자동화 테스트.
+- PR마다 GitHub Actions가 lint와 단위 · PostgreSQL 통합 테스트를 돌립니다. k3d 클러스터 테스트는 배포 전에 로컬에서 돌립니다.
 - 보안 · 동시성 테스트는 코드를 일부러 망가뜨려 **테스트가 실제로 실패하는지**(변이 검사)도 확인했습니다.
 
 | 검증 대상 | 검증 시나리오 → 확인한 것 |
