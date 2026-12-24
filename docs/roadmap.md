@@ -147,7 +147,6 @@ VM에서 목록 화면을 써 보니(2026-12-25) 계정 줄이 잘리고, 넓은
 
 ## 기능이 아닌 일
 - [ ] 콘솔 다듬기를 VM에 반영한다(맥에서 `deploy/prod.sh release`, `docs/deploy.md`).
-- [ ] 실제 Safari·Chrome에서 토큰 복사와 복사 중 탭 전환을 확인한다(`docs/027-ui-workspace-detail/implement.md`의 남은 확인).
 - [ ] 시연 동영상을 찍는다(가입 → 만들기 → JupyterLab 열기 → 중지 → 사용량).
 
 ## 나중에
