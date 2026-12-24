@@ -49,6 +49,7 @@ export function workspaceResponseExample(): {
   desired_state: string;
   status: string;
   reason: string | null;
+  stop_reason: string | null;
   url: string | null;
   created_at: string;
 } {
@@ -59,6 +60,7 @@ export function workspaceResponseExample(): {
     desired_state: 'running',
     status: 'running',
     reason: null,
+    stop_reason: null,
     url: 'http://w1.127.0.0.1.sslip.io:8080/',
     created_at: '2026-12-17T09:30:00.000Z',
   };
@@ -242,7 +244,11 @@ export const API_EXAMPLES: readonly ApiExample[] = [
     operation: `POST ${WORKSPACE}/stop`,
     direction: 'response',
     status: 200,
-    body: { ...workspaceResponseExample(), desired_state: 'stopped' },
+    body: {
+      ...workspaceResponseExample(),
+      desired_state: 'stopped',
+      stop_reason: 'user',
+    },
   },
   {
     operation: `POST ${WORKSPACE}/start`,

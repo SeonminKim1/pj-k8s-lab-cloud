@@ -23,12 +23,15 @@ from src.schemas.workspace_response import (
     WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
+    WORKSPACE_STOP_RESPONSE_EXAMPLE,
     DesiredStateValue,
+    StopReasonValue,
     WorkspaceDetailResponse,
     WorkspaceListResponse,
     WorkspaceResponse,
     WorkspaceStatusValue,
     response_status,
+    response_stop_reason,
 )
 from src.services.workspace_access import is_token
 
@@ -42,12 +45,15 @@ def _workspace(
     deleting: bool = False,
     desired_state: WorkspaceDesiredState = WorkspaceDesiredState.RUNNING,
     url: str | None = None,
+    generation: int = 1,
+    idle_stopped_generation: int | None = None,
 ) -> Workspace:
     return Workspace(
         name="ml-practice",
         namespace="user-u3f9c2a1b7d0e",
         uid="0b8e3f1a-0000-4000-8000-000000000001",
-        generation=1,
+        generation=generation,
+        idle_stopped_generation=idle_stopped_generation,
         created_at=_CREATED,
         deleting=deleting,
         spec=WorkspaceSpec(
@@ -111,9 +117,81 @@ def test_from_workspace() -> None:
         "desired_state": "stopped",
         "status": "pending",
         "reason": None,
+        "stop_reason": "user",
         "url": None,
         "created_at": "2026-12-17T09:30:00.000Z",
     }
+
+
+_RUNNING = WorkspaceDesiredState.RUNNING
+_STOPPED = WorkspaceDesiredState.STOPPED
+
+
+# 멈춘 이유(spec "값 계산" 표). generation은 3이다.
+@pytest.mark.parametrize(
+    ("desired_state", "deleting", "idle_generation", "expected"),
+    [
+        (_STOPPED, True, 3, None),  # 정리 중이면 annotation이 맞아도 null
+        (_STOPPED, True, None, None),
+        (_RUNNING, False, None, None),
+        (_RUNNING, False, 3, None),  # Running이면 annotation과 상관없이 null
+        (_STOPPED, False, 3, StopReasonValue.IDLE),
+        (
+            _STOPPED,
+            False,
+            None,
+            StopReasonValue.USER,
+        ),  # annotation 없음(이 기능 전 중지 포함)
+        (_STOPPED, False, 2, StopReasonValue.USER),  # 유휴 중지 뒤 유저가 시작·중지
+    ],
+)
+def test_response_stop_reason(
+    desired_state: WorkspaceDesiredState,
+    deleting: bool,
+    idle_generation: int | None,
+    expected: StopReasonValue | None,
+) -> None:
+    workspace = _workspace(
+        desired_state=desired_state,
+        deleting=deleting,
+        generation=3,
+        idle_stopped_generation=idle_generation,
+    )
+    assert response_stop_reason(workspace) is expected
+    assert WorkspaceResponse.from_workspace(workspace).stop_reason is expected
+
+
+# 실제 상태와 상관없이 원하는 상태로 정한다(멈추는 중의 running·pending, failed).
+@pytest.mark.parametrize(
+    "phase",
+    [None, WorkspacePhase.PENDING, WorkspacePhase.RUNNING, WorkspacePhase.FAILED],
+)
+def test_stop_reason_regardless_of_phase(phase: WorkspacePhase | None) -> None:
+    idle = _workspace(
+        phase=phase, desired_state=_STOPPED, generation=3, idle_stopped_generation=3
+    )
+    assert response_stop_reason(idle) is StopReasonValue.IDLE
+    user = _workspace(phase=phase, desired_state=_STOPPED, generation=3)
+    assert response_stop_reason(user) is StopReasonValue.USER
+
+
+# annotation이 ASCII 숫자가 아니면 유휴 중지가 아니다(CR 원본에서 읽는 경로).
+@pytest.mark.parametrize("annotation", ["abc", "-3", "3.0", "３", ""])
+def test_stop_reason_rejects_bad_annotation(annotation: str) -> None:
+    workspace = Workspace.from_k8s(
+        {
+            "metadata": {
+                "name": "ml-practice",
+                "namespace": "user-u3f9c2a1b7d0e",
+                "uid": "0b8e3f1a-0000-4000-8000-000000000001",
+                "generation": 3,
+                "creationTimestamp": "2026-12-17T09:30:00Z",
+                "annotations": {"k8slab.io/idle-stopped-generation": annotation},
+            },
+            "spec": {"type": "notebook", "size": "small", "desiredState": "Stopped"},
+        }
+    )
+    assert response_stop_reason(workspace) is StopReasonValue.USER
 
 
 _URL = "http://w0123456789abcdef.127.0.0.1.sslip.io:8080/"
@@ -247,6 +325,8 @@ def test_response_examples_are_valid() -> None:
     detail = WorkspaceDetailResponse.model_validate(WORKSPACE_DETAIL_RESPONSE_EXAMPLE)
     assert detail.model_dump(mode="json") == WORKSPACE_DETAIL_RESPONSE_EXAMPLE
     assert is_token(WORKSPACE_DETAIL_RESPONSE_EXAMPLE["token"])
+    stop = WorkspaceResponse.model_validate(WORKSPACE_STOP_RESPONSE_EXAMPLE)
+    assert stop.model_dump(mode="json") == WORKSPACE_STOP_RESPONSE_EXAMPLE
 
 
 # Failed인데 operator가 reason을 아직 쓰지 않았으면 null이다.

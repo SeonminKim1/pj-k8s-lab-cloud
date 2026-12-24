@@ -16,6 +16,7 @@ from src.schemas.workspace_response import (
     WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
+    WORKSPACE_STOP_RESPONSE_EXAMPLE,
     WorkspaceDetailResponse,
     WorkspaceListResponse,
     WorkspaceResponse,
@@ -149,7 +150,11 @@ async def delete_workspace(
         f"{_LIFECYCLE_ERRORS_DOC}"
     ),
     responses={
-        200: {"content": {"application/json": {"example": WORKSPACE_RESPONSE_EXAMPLE}}},
+        200: {
+            "content": {
+                "application/json": {"example": WORKSPACE_STOP_RESPONSE_EXAMPLE}
+            }
+        },
         **ERROR_404,
     },
 )

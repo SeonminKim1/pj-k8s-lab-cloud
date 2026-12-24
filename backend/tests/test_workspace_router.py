@@ -5,6 +5,7 @@
 의미가 없고, 지운 뒤 다시 만들 수 있는지는 클러스터 테스트(`tests/k8s/test_workspace_api.py`)가 본다.
 """
 
+import asyncio
 import json
 from collections.abc import Iterator
 from concurrent.futures import ThreadPoolExecutor
@@ -35,6 +36,7 @@ from src.schemas.workspace_response import (
     WORKSPACE_DETAIL_RESPONSE_EXAMPLE,
     WORKSPACE_LIST_RESPONSE_EXAMPLE,
     WORKSPACE_RESPONSE_EXAMPLE,
+    WORKSPACE_STOP_RESPONSE_EXAMPLE,
     WorkspaceStatusValue,
 )
 from src.services.k8s_service import K8sRejectedError, K8sTransientError
@@ -210,6 +212,7 @@ def test_create(api: _App) -> None:
         "desired_state": "running",
         "status": "pending",
         "reason": None,
+        "stop_reason": None,
         "url": None,
         "created_at": None,
     }
@@ -764,6 +767,49 @@ def test_stop_start(api: _App) -> None:
     assert api.stored(alice)["nb"].generation == 3
 
 
+# 멈춘 이유가 목록·상세·생성·중지·시작 응답에 실린다(spec "응답별 값", 경합 표).
+def test_stop_reason(api: _App) -> None:
+    alice = api.login()
+    created = api.create(alice, json={"name": "nb", "type": "notebook"})
+    assert created.json()["stop_reason"] is None
+
+    def idle_stop() -> None:
+        """operator의 유휴 자동 중지를 흉내 낸다(같은 resourceVersion 조건 patch)."""
+        stored = api.stored(alice)["nb"]
+        stopped = asyncio.run(
+            api.workspaces.stop_idle(
+                namespace=stored.namespace,
+                name="nb",
+                resource_version=stored.resource_version,
+                idle_generation=stored.generation + 1,
+            )
+        )
+        assert stopped
+
+    def listed_and_detail() -> tuple[str | None, str | None]:
+        [item] = api.list(alice).json()["items"]
+        return item["stop_reason"], api.get(alice, "nb").json()["stop_reason"]
+
+    idle_stop()
+    assert listed_and_detail() == ("idle", "idle")
+    # 이미 유휴로 멈춘 것을 다시 중지하면 바뀌는 것이 없어 계속 idle이다.
+    assert api.action(alice, "nb", "stop").json()["stop_reason"] == "idle"
+    assert listed_and_detail() == ("idle", "idle")
+    # 시작하면 null, 그 뒤 유저 중지는 user다(generation이 올라 annotation과 어긋난다).
+    assert api.action(alice, "nb", "start").json()["stop_reason"] is None
+    assert listed_and_detail() == (None, None)
+    assert api.action(alice, "nb", "stop").json()["stop_reason"] == "user"
+    assert listed_and_detail() == ("user", "user")
+
+    # 유휴로 멈춘 것을 지우기 시작하면 정리 중이라 null이다.
+    api.action(alice, "nb", "start")
+    idle_stop()
+    api.workspaces.hold_on_delete = True
+    assert api.delete(alice, "nb").status_code == 204
+    [item] = api.list(alice).json()["items"]
+    assert (item["status"], item["stop_reason"]) == ("deleting", None)
+
+
 # 없음·남의 것·정리 중·형식이 틀린 이름은 모두 같은 404이고 아무것도 바뀌지 않는다.
 @pytest.mark.parametrize("verb", ["stop", "start"])
 def test_stop_start_not_found(api: _App, verb: str) -> None:
@@ -811,8 +857,14 @@ def test_stop_ignores_body_and_query(api: _App) -> None:
 
 
 # OpenAPI: 200·401·404·500만(400 없음), 본문 없음, 경로 파라미터는 상세와 같다.
-@pytest.mark.parametrize("verb", ["stop", "start"])
-def test_stop_start_openapi(verb: str) -> None:
+@pytest.mark.parametrize(
+    ("verb", "expected_ok"),
+    [
+        ("stop", WORKSPACE_STOP_RESPONSE_EXAMPLE),
+        ("start", WORKSPACE_RESPONSE_EXAMPLE),
+    ],
+)
+def test_stop_start_openapi(verb: str, expected_ok: dict[str, Any]) -> None:
     schema = app.openapi()
     operation = schema["paths"][f"{_WORKSPACES}/{{name}}/{verb}"]["post"]
     assert set(operation["responses"]) == {"200", "401", "404", "500"}
@@ -823,5 +875,5 @@ def test_stop_start_openapi(verb: str) -> None:
     example = operation["responses"]["404"]["content"]["application/json"]["example"]
     assert example["code"] == "workspace_not_found"
     ok = operation["responses"]["200"]["content"]["application/json"]["example"]
-    assert ok == _without_none(WORKSPACE_RESPONSE_EXAMPLE)
+    assert ok == _without_none(expected_ok)
     assert "012-api-workspace-lifecycle" in operation["description"]

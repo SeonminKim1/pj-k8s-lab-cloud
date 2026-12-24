@@ -391,6 +391,16 @@
                       "created_at": "2026-12-17T10:05:12.000Z"
                     },
                     {
+                      "name": "stats-lab",
+                      "type": "notebook",
+                      "size": "small",
+                      "desired_state": "stopped",
+                      "status": "stopped",
+                      "stop_reason": "idle",
+                      "url": "http://w3a7f09c1d2e4b5a6.127.0.0.1.sslip.io:8080/",
+                      "created_at": "2026-12-17T09:45:00.000Z"
+                    },
+                    {
                       "name": "ml-practice",
                       "type": "notebook",
                       "size": "small",
@@ -678,8 +688,10 @@
                   "name": "ml-practice",
                   "type": "notebook",
                   "size": "small",
-                  "desired_state": "running",
-                  "status": "pending",
+                  "desired_state": "stopped",
+                  "status": "running",
+                  "stop_reason": "user",
+                  "url": "http://w3a7f09c1d2e4b5a6.127.0.0.1.sslip.io:8080/",
                   "created_at": "2026-12-17T09:30:00.000Z"
                 }
               }
@@ -1413,6 +1425,15 @@
         "title": "SignupRequest",
         "description": "가입 요청. 형식 규칙은 `models/user_models.py`의 가입 입력 타입이 검증한다."
       },
+      "StopReasonValue": {
+        "type": "string",
+        "enum": [
+          "idle",
+          "user"
+        ],
+        "title": "StopReasonValue",
+        "description": "응답 `stop_reason`의 값. CR에 없는 응답 전용 개념이라 값을 여기에 적는다."
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -1631,6 +1652,17 @@
             "title": "Reason",
             "description": "실패 사유 코드. `failed`가 아니면 null"
           },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReasonValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "멈춘 이유. `idle`은 쓰지 않아 자동으로 멈춤, `user`는 그 밖의 중지. 원하는 상태가 `running`이거나 정리 중이면 null"
+          },
           "url": {
             "anyOf": [
               {
@@ -1669,6 +1701,7 @@
           "desired_state",
           "status",
           "reason",
+          "stop_reason",
           "url",
           "created_at",
           "token"
@@ -1729,6 +1762,17 @@
             "title": "Reason",
             "description": "실패 사유 코드. `failed`가 아니면 null"
           },
+          "stop_reason": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/StopReasonValue"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "멈춘 이유. `idle`은 쓰지 않아 자동으로 멈춤, `user`는 그 밖의 중지. 원하는 상태가 `running`이거나 정리 중이면 null"
+          },
           "url": {
             "anyOf": [
               {
@@ -1755,6 +1799,7 @@
           "desired_state",
           "status",
           "reason",
+          "stop_reason",
           "url",
           "created_at"
         ],

@@ -9,12 +9,12 @@
 | Tier 1 기능 | 25 / 25 (100%) | 배포 작업 1개(시연 동영상) |
 | 9 콘솔 개편 | `ui-design-system`, `ui-console-layout`, `ui-workspace-table`, `ui-workspace-detail`, `api-quota`, `ui-quota` | 없음 |
 | 10 검증 자동화 | CI, `component-e2e-smoke`, `api-openapi-snapshot`, `ui-usage-layout`, `ui-auth-intro` | 없음 |
-| Tier 2 | E2E 배포 직후 실패 막기, API 스레드 풀 포화 실측, `component-idle-stop` (3 / 5) | `api-workspace-idle-reason`, `ui-workspace-idle-reason` |
+| Tier 2 | E2E 배포 직후 실패 막기, API 스레드 풀 포화 실측, `component-idle-stop`, `api-workspace-idle-reason` (4 / 5) | `ui-workspace-idle-reason` |
 
 - **된 것**: Tier 1 기능 전부, 9 콘솔 개편, 10 검증 자동화(아래 표).
 - **된 것(배포)**: 엘리스 클라우드 VM 한 대의 k3s에 설치(HTTPS, `docs/deploy.md`). 맥에서 `deploy/prod.sh release` 하나로 다시 배포한다. 배포 전에는 로컬 k3d에서 `npm run e2e`로 가입부터 삭제까지와 화면 겹침을 확인한다.
 - **안 된 것**: VM에서 가입부터 노트북 열기까지 확인, 시연 동영상.
-- **다음**: 9·10의 콘솔 변경과 유휴 자동 중지를 VM에 배포(`deploy/prod.sh release`)해 가입부터 열기까지 직접 써 보기 → 유휴 중지 표시(`api-`·`ui-`).
+- **다음**: 9·10의 콘솔 변경과 유휴 자동 중지를 VM에 배포(`deploy/prod.sh release`)해 가입부터 열기까지 직접 써 보기 → 유휴 중지 표시(`ui-`).
 - 진행률은 Tier 1 기능 수로 센다. 1단계 기능은 2단계에서 다시 옮겼으므로 작업량 기준으로는 절반쯤이다. 기능이 끝날 때 이 표를 고친다.
 
 ## 규칙
@@ -28,7 +28,7 @@
 - [x] `git init`, `.claude` 서브모듈 추가(`git submodule add https://github.com/SeonminKim1/ai-shared-dev-toolkit.git .claude`)
 - [x] `/sdd-init-fastapi`를 `backend/`에, `/sdd-init-react`를 `console/`에 — SDD 방식 `sdd-feat`, DB MongoDB, 외부 시스템 Kubernetes. 루트·`backend/` `CLAUDE.md`는 이미 있으므로 **덮어쓰지 말고 `backend/CLAUDE.md`의 "고유 모듈"만 채우게** 한다. `README.md`는 루트에 하나만 둔다
 - [x] GitHub 저장소 생성(기능마다 PR)
-- [ ] (선택) GitHub Project 생성 후 `CLAUDE.md` 이슈 트래커 블록 채우기. 안 쓰기로 하면 블록을 지운다
+- [x] (선택) GitHub Project: 쓰지 않기로 해 `CLAUDE.md`의 이슈 트래커 블록을 지웠다(2026-12-24). 필요해지면 `.claude/skills/sdd-feat/tracker-github.md` 기준으로 다시 붙인다
 
 ## Tier 1
 
@@ -123,7 +123,7 @@
 | [x] | E2E 배포 직후 실패 막기 (기능 아님) | 한 것: 옛 Pod 종료 뒤 1~4초 동안 Traefik이 그 Pod로 보내던 것이 원인. API·콘솔에 `preStop` 10초 대기 | `docs/design-notes.md` 25.4 |
 | [x] | API 스레드 풀 포화 실측 (기능 아님) | 한 것: 풀 8에 동시 생성 20개가 5~8초(혼자 3초). 넘친 요청만이 아니라 모두 늦어지고 이벤트 루프는 막히지 않음 | `docs/design-notes.md` 11.1, `backend/scripts/measure_k8s_thread_pool.py` |
 | [x] | `component-idle-stop` | 한 것: 반영 끝에 JupyterLab `last_activity`와 busy 커널로 판정해 30분 동안 활동이 없으면 resourceVersion 조건 patch로 desiredState=Stopped, 구간은 `idle`로 닫음 | `docs/design-notes.md` 35, `docs/034-component-idle-stop/spec.md` |
-| [ ] | `api-workspace-idle-reason` | workspace 응답에 유휴로 자동 중지됐는지 싣는다(`Workspace.idle_stopped`, annotation = generation) | 034 spec "다른 기능에 넘기는 규칙". 남은 시간은 내보낼지 여기서 정한다 |
+| [x] | `api-workspace-idle-reason` | 한 것: 모든 workspace 응답에 `stop_reason`(`idle`·`user`·null). `Workspace.idle_stopped`로 정하고 정리 중이면 null. 남은 시간은 내보내지 않기로 함 | `docs/design-notes.md` 35.5, `docs/035-api-workspace-idle-reason/spec.md` |
 | [ ] | `ui-workspace-idle-reason` | 목록 표·상세 화면에 "유휴로 자동 중지됨"을 보여 준다 | 선행: `api-workspace-idle-reason` |
 
 ## 나중에
