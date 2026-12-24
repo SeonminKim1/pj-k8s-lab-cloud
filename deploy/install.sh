@@ -9,7 +9,7 @@
 # 3. (prod) cert-manager를 설치하고 Cloudflare API 토큰 Secret을 만든다(환경 변수 CLOUDFLARE_API_TOKEN).
 # 4. Secret(DB 비밀번호, JWT 키)이 없으면 랜덤으로 만든다. 이미 있으면 그대로 둔다(바꾸면 DB 접속·발급된 토큰이 깨진다).
 # 5. 노트북 이미지를 미리 받는다(첫 받기가 3분쯤 걸려 첫 workspace가 늦게 뜨지 않게).
-# 6. 앱 매니페스트(deploy/app/overlays/<환경>)를 apply하고 rollout을 기다린다.
+# 6. 앱 매니페스트(deploy/app/overlays/<환경>)를 apply하고 rollout을 기다린다. (local) 이미지 태그가 dev로 같으므로 api·operator·console을 다시 띄운다.
 set -euo pipefail
 
 DEPLOY_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -128,6 +128,10 @@ YAML
 
 # 6. 앱
 "${KUBECTL[@]}" apply -k "${OVERLAY}"
+if [[ "${ENV_NAME}" == local ]]; then
+  # local은 태그가 dev로 같아 apply만으로는 Pod가 바뀌지 않는다. 방금 넣은 이미지로 다시 띄운다.
+  "${KUBECTL[@]}" -n "${NS}" rollout restart deploy/api deploy/operator deploy/console
+fi
 "${KUBECTL[@]}" -n "${NS}" rollout status statefulset/postgres --timeout=300s
 for deploy in api operator console; do
   "${KUBECTL[@]}" -n "${NS}" rollout status "deploy/${deploy}" --timeout=300s

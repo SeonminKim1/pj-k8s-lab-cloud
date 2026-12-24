@@ -13,6 +13,8 @@
   - 이미지 빌드가 `tsconfig.json`이 참조하는 `tsconfig.e2e.json`을 `.dockerignore`로 빼서 깨졌다. 참조를 빼고 `npm run typecheck`가 `tsc -p tsconfig.e2e.json`을 따로 돌린다
   - `install.sh local`을 다시 돌려도 api·console Pod가 옛 이미지 그대로였다(태그 `dev` 고정). 손으로 `rollout restart` 후 통과
 
+- ✔ T6 완료: `deploy/install.sh` local 경로가 apply 뒤 api·operator·console을 `rollout restart`. 다시 돌린 로그에 세 deployment `restarted`, Pod 나이 8초, 연기 흐름 다시 통과(32초)
+
 ## spec과 달라진 점
 - PLAN: `tsconfig.e2e.json`을 `tsconfig.json` references에 두지 않고 typecheck 스크립트에서 따로 검사한다(이미지 빌드에서 E2E 코드를 빼기 위해)
 
