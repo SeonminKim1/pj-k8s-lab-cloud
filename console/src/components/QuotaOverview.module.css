@@ -64,7 +64,7 @@
 
 /* 큰 숫자 28px: ui-design.md "쿼터 표시"(요약 숫자를 월 합계보다 앞에 둔다). */
 .used {
-  font-size: 28px;
+  font-size: var(--text-3xl);
   font-weight: 700;
 }
 
