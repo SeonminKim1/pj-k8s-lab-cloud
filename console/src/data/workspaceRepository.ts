@@ -1,4 +1,3 @@
-import { AppError, ErrorCode } from '../errors/AppError';
 import type {
   DesiredState,
   Workspace,
@@ -8,6 +7,13 @@ import type {
   WorkspaceStatus,
 } from '../types/workspace';
 import { requestJson } from './apiClient';
+import {
+  asRecord,
+  requireCount,
+  requireNullableString,
+  requireString,
+  unknownResponse,
+} from './responseShape';
 
 const KNOWN_STATUSES: ReadonlySet<string> = new Set<WorkspaceStatus>([
   'pending',
@@ -20,28 +26,6 @@ const KNOWN_DESIRED_STATES: ReadonlySet<string> = new Set<DesiredState>([
   'running',
   'stopped',
 ]);
-
-function unknownResponse(): AppError {
-  return new AppError(ErrorCode.UNKNOWN_ERROR);
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw unknownResponse();
-  }
-  return value as Record<string, unknown>;
-}
-
-function requireString(value: unknown): string {
-  if (typeof value !== 'string') throw unknownResponse();
-  return value;
-}
-
-/** 필드가 없으면(undefined) 계약 위반이다. null은 허용한다. */
-function requireNullableString(value: unknown): string | null {
-  if (value === null) return null;
-  return requireString(value);
-}
 
 /**
  * 응답 항목 하나를 좁힌다. 필드가 없거나 타입이 다르면 `UNKNOWN_ERROR`, `status`·`desired_state`가
@@ -67,14 +51,6 @@ function toWorkspace(value: unknown): Workspace {
     url: requireNullableString(item.url),
     createdAt,
   };
-}
-
-/** 0 이상의 정수(사양·단가). 소수·음수·문자열은 계약 위반이다. */
-function requireCount(value: unknown): number {
-  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0) {
-    throw unknownResponse();
-  }
-  return value;
 }
 
 function toSizeOption(value: unknown): WorkspaceSizeOption {

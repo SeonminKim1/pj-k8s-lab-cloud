@@ -160,6 +160,34 @@
   color: var(--color-text-sub);
 }
 
+.quota {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  align-self: stretch;
+}
+
+.quotaText {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.quotaUsed {
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.quotaRest {
+  white-space: nowrap;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
+.quotaText[data-reached='true'] .quotaUsed,
+.quotaText[data-reached='true'] .quotaRest {
+  color: var(--color-warn-text);
+}
+
 .dot {
   flex-shrink: 0;
   width: 8px;

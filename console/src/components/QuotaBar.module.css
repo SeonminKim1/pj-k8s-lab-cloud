@@ -1,0 +1,23 @@
+.track {
+  display: block;
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-muted);
+}
+
+.track[data-size='sm'] {
+  height: 6px;
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-full);
+  background: var(--color-brand);
+}
+
+.track[data-reached='true'] .fill {
+  background: var(--color-warn-text);
+}

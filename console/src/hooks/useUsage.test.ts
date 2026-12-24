@@ -14,6 +14,8 @@ import { getUsage, type GetUsageRequest } from '../data/usageRepository';
 import { AppError, ErrorCode } from '../errors/AppError';
 import type { UsageState } from '../lib/usageReducer';
 import type { UsageMonth, UsageReport } from '../types/usage';
+import type { QuotaHandle } from './useQuota';
+import { QuotaContext } from './useQuotaContext';
 import { useUsage } from './useUsage';
 
 vi.mock('../data/usageRepository', () => ({ getUsage: vi.fn() }));
@@ -84,20 +86,26 @@ function lastPath(): string | undefined {
   return seen.at(-1)?.path;
 }
 
+const QUOTA: QuotaHandle = { state: { status: 'loading' }, retry: () => {} };
+
 /** 렌더마다 hook이 내놓은 view(effect가 돌기 전의 렌더까지 포함). */
 let renders: UsageState[] = [];
 
 function renderUsage(initialEntry: string) {
   function wrapper({ children }: { children: ReactNode }): ReactNode {
     return createElement(
-      MemoryRouter,
-      { initialEntries: [initialEntry] },
-      createElement(Probe),
+      QuotaContext,
+      { value: QUOTA },
       createElement(
-        Routes,
-        null,
-        createElement(Route, { path: '/usage', element: children }),
-        createElement(Route, { path: '*', element: null }),
+        MemoryRouter,
+        { initialEntries: [initialEntry] },
+        createElement(Probe),
+        createElement(
+          Routes,
+          null,
+          createElement(Route, { path: '/usage', element: children }),
+          createElement(Route, { path: '*', element: null }),
+        ),
       ),
     );
   }

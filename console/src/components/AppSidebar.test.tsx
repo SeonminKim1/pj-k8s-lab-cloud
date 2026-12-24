@@ -13,6 +13,7 @@ function renderSidebar(patch: Partial<AppSidebarProps> = {}, path = '/') {
     open: false,
     load: 'ready',
     summary: { total: 0, running: 0, pricePerHour: 0 },
+    quota: { status: 'loading' },
     onRetrySummary: vi.fn(),
     user: { status: 'ready', user: { id: 'u1', email: 'me@example.com' } },
     onRetryUser: vi.fn(),
@@ -95,6 +96,40 @@ describe('요약 패널', () => {
     renderSidebar({ summary: { total: 3, running: 2, pricePerHour: 1200 } });
     expect(summaryPanel()).toHaveTextContent('실행 중 2개 · 시간당 1,200원');
     expect(summaryPanel()).toHaveTextContent('Workspace 3개');
+  });
+
+  it('쿼터를 받으면 전체 개수 줄이 "사용량 / 한도 Workspace"가 된다', () => {
+    renderSidebar({
+      summary: { total: 3, running: 0, pricePerHour: 0 },
+      quota: {
+        status: 'ready',
+        quota: {
+          workspaces: { used: 9, limit: 10 },
+          cpuMillicores: { used: 0, limit: 2000 },
+          memoryBytes: { used: 0, limit: 4 },
+        },
+      },
+    });
+    expect(summaryPanel()).toHaveTextContent('9 / 10 Workspace');
+    expect(summaryPanel()).not.toHaveTextContent('Workspace 3개');
+  });
+
+  it.each([
+    { status: 'loading' } as const,
+    { status: 'notReady' } as const,
+    { status: 'failed' } as const,
+  ])('쿼터가 %o면 목록 기준 "Workspace N개"', (quota) => {
+    renderSidebar({
+      summary: { total: 3, running: 0, pricePerHour: 0 },
+      quota,
+    });
+    expect(summaryPanel()).toHaveTextContent('Workspace 3개');
+    expect(summaryPanel()).not.toHaveTextContent('/');
+  });
+
+  it('쿼터가 없고 목록도 처음 불러오는 중이면 전체 개수 줄은 비어 있다', () => {
+    renderSidebar({ load: 'loading' });
+    expect(summaryPanel()).not.toHaveTextContent('Workspace');
   });
 
   it('단가를 모르는 것이 있으면 개수만', () => {

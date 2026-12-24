@@ -28,6 +28,8 @@ import {
 } from '../lib/usageReducer';
 import type { UsageMonth } from '../types/usage';
 import { useAuthFailure } from './useAuthFailure';
+import type { QuotaHandle } from './useQuota';
+import { useQuotaContext } from './useQuotaContext';
 
 /** 사용량 화면 hook의 결과. */
 export type UsageHandle = {
@@ -45,6 +47,8 @@ export type UsageHandle = {
   goNext: () => void;
   /** 같은 달을 다시 불러온다(새로 고침·다시 시도). 진행 중인 요청은 취소한다. */
   reload: () => void;
+  /** 레이아웃의 쿼터("지금 쓰는 한도"). 달과 무관하고, 새로 고침이 다시 부르지 않는다(029 SPEC). */
+  quota: QuotaHandle;
 };
 
 /**
@@ -58,6 +62,7 @@ export type UsageHandle = {
 export function useUsage(): UsageHandle {
   const [searchParams, setSearchParams] = useSearchParams();
   const handleAuthFailure = useAuthFailure();
+  const quota = useQuotaContext();
   const [state, dispatch] = useReducer(usageReducer, initialUsageState);
   const [attempt, setAttempt] = useState(0);
 
@@ -181,5 +186,6 @@ export function useUsage(): UsageHandle {
     goPrev,
     goNext,
     reload,
+    quota,
   };
 }
