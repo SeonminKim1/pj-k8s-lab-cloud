@@ -14,9 +14,16 @@
   - `install.sh local`을 다시 돌려도 api·console Pod가 옛 이미지 그대로였다(태그 `dev` 고정). 손으로 `rollout restart` 후 통과
 
 - ✔ T6 완료: `deploy/install.sh` local 경로가 apply 뒤 api·operator·console을 `rollout restart`. 다시 돌린 로그에 세 deployment `restarted`, Pod 나이 8초, 연기 흐름 다시 통과(32초)
+- ■ 2단계 완료. 다음: 3단계 T4(겹침 검사)
+- ▶ 3단계 T4 시작: 겹침 검사
+- ⏸ T4 중단: 검사가 실제 버그를 찾음. 360px 상세에서 `-` 없는 30자 이름 제목이 줄바꿈되지 않아 문서 폭 561px. 사용자 확인 후 `PageHeader.module.css` `.title`에 `min-width: 0`, `overflow-wrap: anywhere`(따로 fix 커밋)
+- ✔ T4 완료: `e2e/support/layoutProbe.ts`, `e2e/layout.spec.ts`. 두 폭 × 목록·상세 통과
+  - 측정기 버그: 머리 영역에서 버튼 안 글자를 그 버튼과 겹친다고 셌다. 버튼 안 글자는 빼고 버튼 상자로 잰다
+  - 검사가 잡는지: `Table.module.css`를 PR #42 이전(`.sticky`)으로 되돌려 다시 배포하면 360px·1280px 목록에서 "글자가 이름 칸 밖으로 나간다"로 실패. 되돌린 뒤 `npm run e2e` 세 번 연속 통과(24~33초)
+  - CSS를 되돌린 뒤 첫 실행에서 `toBeVisible` 실패가 한 번 있었다. 바로 다시 돌리면 재현되지 않았고 trace는 덮였다. 배포 직후 옛 Pod가 응답했을 가능성이 있다(메모)
 
 ## spec과 달라진 점
 - PLAN: `tsconfig.e2e.json`을 `tsconfig.json` references에 두지 않고 typecheck 스크립트에서 따로 검사한다(이미지 빌드에서 E2E 코드를 빼기 위해)
 
 ## 메모
-- 없음
+- 배포 직후 E2E 첫 실행에서 원인을 모르는 `toBeVisible` 실패가 한 번 있었다(T4). 다시 나오면 trace를 남겨 본다

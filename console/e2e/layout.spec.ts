@@ -1,0 +1,114 @@
+import { expect, test, type Page } from '@playwright/test';
+import { readAccessToken, signUp } from './support/account.ts';
+import {
+  measureDetailHeader,
+  measurePageWidth,
+  measureTableRows,
+} from './support/layoutProbe.ts';
+import {
+  findEscapes,
+  findOverlaps,
+  findPageOverflow,
+  findRowProblems,
+} from './support/layoutRules.ts';
+
+// 테스트 2: 겹침 검사(docs/030-component-e2e-smoke/spec.md). 목록 API 응답만 가로채 최대 길이 이름과
+// 가장 긴 실패 사유를 띄우고, 360px·1280px에서 목록·상세의 요소가 겹치거나 넘치지 않는지 본다.
+
+/** 이름 최대 길이(`backend/src/models/k8s_names.py` `WORKSPACE_NAME_MAX_LENGTH`). */
+const NAME_MAX_LENGTH = 30;
+// `-`가 있으면 그 자리에서 줄바꿈돼 검사가 약해지므로 한 덩어리로, 넓은 글자(w)로 채운다.
+const FAILED_NAME = 'wfail'.padEnd(NAME_MAX_LENGTH, 'w');
+const RUNNING_NAME = 'wrun'.padEnd(NAME_MAX_LENGTH, 'w');
+// 사유 문구 중 가장 긴 것(`src/lib/workspaceStatus.ts` `FAILURE_MESSAGES`).
+const FAILURE_REASON = 'quota_exceeded';
+const FAILURE_TEXT =
+  '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.';
+const TABLE_REGION = 'workspace 목록 표';
+const VIEWPORTS = [
+  { width: 360, height: 800 },
+  { width: 1280, height: 800 },
+] as const;
+
+/** 실제 크기 목록의 기본 크기(요금 문구가 실제 길이로 나오게). */
+async function defaultSize(page: Page): Promise<string> {
+  const token = await readAccessToken(page);
+  const response = await page.request.get('/api/v1/workspace-sizes', {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  expect(response.ok()).toBe(true);
+  const body = (await response.json()) as { default_size: string };
+  return body.default_size;
+}
+
+/** 목록 API(GET)만 가로채 두 항목을 낸다. 다른 메서드·경로는 실제 서버로 보낸다. */
+async function fakeWorkspaceList(page: Page, size: string): Promise<void> {
+  const createdAt = new Date().toISOString();
+  const item = (name: string, status: string, reason: string | null) => ({
+    name,
+    type: 'notebook',
+    size,
+    desired_state: 'running',
+    status,
+    reason,
+    url: null,
+    created_at: createdAt,
+  });
+  await page.route('**/api/v1/workspaces', async (route) => {
+    if (route.request().method() !== 'GET') return route.fallback();
+    await route.fulfill({
+      json: {
+        items: [
+          item(FAILED_NAME, 'failed', FAILURE_REASON),
+          item(RUNNING_NAME, 'running', null),
+        ],
+      },
+    });
+  });
+}
+
+test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않는다', async ({
+  page,
+}) => {
+  await signUp(page);
+  await fakeWorkspaceList(page, await defaultSize(page));
+
+  for (const viewport of VIEWPORTS) {
+    await page.setViewportSize(viewport);
+
+    await test.step(`${viewport.width}px 목록`, async () => {
+      await page.goto('/');
+      // 화면이 제대로 그려졌는지 먼저 본다(응답 모양이 틀려 에러 화면이면 잴 것이 없어 거짓으로 통과한다).
+      const region = page.getByRole('region', { name: TABLE_REGION });
+      await expect(region.locator('tbody tr')).toHaveCount(2);
+      await expect(region.getByText(FAILURE_TEXT)).toBeVisible();
+
+      const problems = [
+        ...findPageOverflow(await measurePageWidth(page)),
+        ...(await measureTableRows(page, TABLE_REGION)).flatMap(
+          findRowProblems,
+        ),
+      ];
+      expect.soft(problems, `${viewport.width}px 목록`).toEqual([]);
+    });
+
+    await test.step(`${viewport.width}px 상세`, async () => {
+      await page.goto(`/workspaces/${FAILED_NAME}`);
+      await expect(
+        page.getByRole('heading', { level: 1, name: FAILED_NAME }),
+      ).toBeVisible();
+      await expect(page.getByText(FAILURE_TEXT)).toBeVisible();
+
+      const header = await measureDetailHeader(page, FAILURE_TEXT);
+      const problems = [
+        ...findPageOverflow(await measurePageWidth(page)),
+        ...findOverlaps([header.title, ...header.actions]),
+        ...findEscapes(header.viewport, [header.title, ...header.actions]),
+        ...(header.failure === null || header.failureParent === null
+          ? ['실패 사유 문구를 찾지 못했다']
+          : findEscapes(header.failureParent, [header.failure])),
+      ];
+      expect.soft(problems, `${viewport.width}px 상세`).toEqual([]);
+    });
+  }
+});
