@@ -83,6 +83,12 @@ spec:
           ports:
             - name: http
               containerPort: 8000
+          # 종료 신호 전에 10초 기다린다. 엔드포인트에서 빠진 것이 Traefik에 닿기까지 몇 초 걸려, 그동안 오는 요청을
+          # 이 Pod가 받는다. 없으면 배포 직후 1~4초 동안 502·응답 없음이 난다(docs/design-notes.md 25.4).
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           # uvicorn은 lifespan 시작(설정·DB 연결 확인)을 마친 뒤에 포트를 연다.
           readinessProbe:
             tcpSocket:

@@ -39,6 +39,11 @@ spec:
           ports:
             - name: http
               containerPort: 8080
+          # API와 같은 이유로 종료 전에 기다린다(api.yaml 참고).
+          lifecycle:
+            preStop:
+              sleep:
+                seconds: 10
           readinessProbe:
             httpGet:
               path: /
