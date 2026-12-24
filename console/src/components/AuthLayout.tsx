@@ -3,7 +3,7 @@ import styles from './AuthLayout.module.css';
 import { BrandMark } from './BrandMark';
 
 /** 로그인 전 방문자에게 서비스가 무엇인지 알리는 한 줄(033 SPEC). 과금은 Ready부터라 "실행 중인 시간"이다. */
-export const SERVICE_INTRO =
+const SERVICE_INTRO =
   '브라우저에서 바로 여는 JupyterLab 실습 환경이에요. 실행 중인 시간만큼만 초 단위로 요금이 붙어요.';
 
 export type AuthLayoutProps = {
