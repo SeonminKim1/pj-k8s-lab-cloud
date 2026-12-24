@@ -17,6 +17,9 @@ CRD_VERSION = "v1alpha1"
 CRD_API_VERSION = f"{CRD_GROUP}/{CRD_VERSION}"
 WORKSPACE_KIND = "Workspace"
 WORKSPACE_PLURAL = "workspaces"
+# 유휴 자동 중지가 `desiredState=Stopped`와 같은 patch에 남기는 annotation. 값은 그 patch로 오른 generation이다.
+# 지금 generation과 같을 때만 지금의 Stopped가 유휴 자동 중지다(docs/034-component-idle-stop/spec.md).
+IDLE_STOPPED_GENERATION_ANNOTATION = f"{CRD_GROUP}/idle-stopped-generation"
 
 
 class WorkspaceType(StrEnum):
@@ -154,6 +157,15 @@ class Workspace(BaseModel):
         default=None,
         description="삭제가 시작된 시각(`deletionTimestamp`, UTC, 초 단위). 삭제로 닫는 사용 구간의 끝 시각",
     )
+    # 기본값: metadata 없이 모델을 만드는 테스트·가짜를 깨지 않는다. 빈 값으로는 조건부 patch를 하지 않는다.
+    resource_version: str = Field(
+        default="",
+        description="`metadata.resourceVersion`. 유휴 자동 중지의 조건부 patch에 쓴다",
+    )
+    idle_stopped_generation: int | None = Field(
+        default=None,
+        description="유휴 자동 중지 annotation 값(그 patch로 오른 generation). 없거나 정수가 아니면 None",
+    )
     spec: WorkspaceSpec
     status: WorkspaceStatus = Field(default_factory=WorkspaceStatus)
 
@@ -169,9 +181,21 @@ class Workspace(BaseModel):
             created_at=metadata["creationTimestamp"],
             deleting=metadata.get("deletionTimestamp") is not None,
             deletion_timestamp=metadata.get("deletionTimestamp"),
+            resource_version=metadata.get("resourceVersion", ""),
+            idle_stopped_generation=_annotation_int(
+                metadata.get("annotations") or {}, IDLE_STOPPED_GENERATION_ANNOTATION
+            ),
             spec=WorkspaceSpec.model_validate(obj["spec"]),
             # status가 없거나 null이면 빈 status다.
             status=WorkspaceStatus.model_validate(obj.get("status") or {}),
+        )
+
+    @property
+    def idle_stopped(self) -> bool:
+        """지금의 중지가 유휴 자동 중지인가. 유저가 다시 시작·중지하면 generation이 올라 False가 된다."""
+        return (
+            self.spec.desired_state is WorkspaceDesiredState.STOPPED
+            and self.idle_stopped_generation == self.generation
         )
 
     @property
@@ -180,6 +204,14 @@ class Workspace(BaseModel):
         if not self.namespace.startswith(NAMESPACE_PREFIX):
             raise ValueError(f"유저 네임스페이스가 아닙니다: {self.namespace}")
         return validate_user_id(self.namespace.removeprefix(NAMESPACE_PREFIX))
+
+
+def _annotation_int(annotations: dict[str, Any], key: str) -> int | None:
+    """annotation 값을 0 이상 정수로 읽는다. ASCII 숫자가 아니면 None(손으로 고친 값을 믿지 않는다)."""
+    value = annotations.get(key)
+    if isinstance(value, str) and value.isascii() and value.isdigit():
+        return int(value)
+    return None
 
 
 def build_workspace_body(

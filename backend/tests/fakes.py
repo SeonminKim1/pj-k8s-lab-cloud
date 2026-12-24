@@ -181,13 +181,18 @@ class FakeWorkspaceRepository:
         deleting: bool = False,
         created_at: datetime | None = None,
         url: str | None = None,
+        generation: int = 1,
+        resource_version: str = "1",
+        idle_stopped_generation: int | None = None,
     ) -> Workspace:
-        """테스트가 CR을 직접 넣는다(operator가 쓴 status·정리 중 상태 포함)."""
+        """테스트가 CR을 직접 넣는다(operator가 쓴 status·정리 중 상태·유휴 중지 annotation 포함)."""
         workspace = Workspace(
             name=name,
             namespace=namespace_for(owner_id),
             uid=f"uid-{owner_id}-{name}",
-            generation=1,
+            generation=generation,
+            resource_version=resource_version,
+            idle_stopped_generation=idle_stopped_generation,
             created_at=created_at or self._tick(),
             deleting=deleting,
             spec=spec,
