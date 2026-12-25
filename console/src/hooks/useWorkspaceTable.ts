@@ -81,7 +81,7 @@ export type WorkspaceTableHandle = {
   cancelDelete: () => void;
   /** "{M}월 사용" 열 머리 글자(042). 사용량 응답의 달, 없으면 브라우저 시계의 UTC 달. */
   usageColumnLabel: string;
-  /** 표 아래 "알아 두기" 카드의 글자(039). 사이드바와 같은 요약, 쿼터·크기 목록으로 센 실행 여유. */
+  /** 표 아래 "실행 여유와 요금" 카드의 글자(039). 사이드바와 같은 요약, 쿼터·크기 목록으로 센 실행 여유. */
   guide: CapacityGuideView;
 };
 

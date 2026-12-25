@@ -29,7 +29,9 @@
   max-width: 100%;
 }
 
-.strong {
+/* 핵심 숫자·규칙 강조(044): 파란 굵은 글씨. 보조 글자색 문장 안에서도 이 색이다. */
+.em {
+  color: var(--color-info-text);
   font-weight: 700;
 }
 
