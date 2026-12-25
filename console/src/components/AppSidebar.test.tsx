@@ -25,11 +25,6 @@ function renderSidebar(patch: Partial<AppSidebarProps> = {}, path = '/') {
   return props;
 }
 
-/** 진행 바는 장식(`aria-hidden`)이라 역할로 찾지 못해 `QuotaBar`의 크기 표시로 찾는다. */
-function barOf(panel: HTMLElement): Element | null {
-  return panel.querySelector('[data-size="sm"]');
-}
-
 function summaryPanel(): HTMLElement {
   return screen.getByRole('region', { name: '실행 현황' });
 }
@@ -114,7 +109,6 @@ describe('요약 패널', () => {
     expect(summaryPanel()).toHaveTextContent(
       /^실행 현황Workspace 9 \/ 10과금 중인 workspace 없음$/,
     );
-    expect(barOf(summaryPanel())).not.toBeNull();
   });
 
   it.each([
@@ -128,7 +122,6 @@ describe('요약 패널', () => {
     });
     expect(summaryPanel()).toHaveTextContent('Workspace 3');
     expect(summaryPanel()).not.toHaveTextContent('/');
-    expect(barOf(summaryPanel())).toBeNull();
   });
 
   it('쿼터가 없고 목록도 처음 불러오는 중이면 전체 개수 줄은 비어 있다', () => {

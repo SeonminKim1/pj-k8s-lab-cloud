@@ -3,13 +3,17 @@
 ## 진행 기록
 | 작업 | 상태 | 확인 |
 |---|---|---|
-| T1 상단바 | 완료 | 바깥 `p`(`flex: 1`) 안에 `Link to="/"`(`inline-flex`, 높이 44px 이상). 금액은 값이 있을 때만 라벨·금액 두 줄과 왼쪽 세로선. 테스트: 링크 이름·주소, 사용량 화면에서 눌러 목록으로 감, 좁은 화면에서 같은 `/`로 가도 사이드바 닫힘 |
+| T1 상단바 | 완료 | 바깥 `p`(`flex: 1`) 안에 `Link to="/"`(`inline-flex`, 가로·세로 44px 이상). 금액은 값이 있을 때만 라벨·금액 두 줄과 왼쪽 세로선. 테스트: 링크 이름·주소, 사용량 화면에서 눌러 목록으로 감, 좁은 화면에서 같은 `/`로 가도 사이드바 닫힘 |
 | T2 사이드바 카드 | 완료 | `CountLine`(한도를 알면 "Workspace 3 / 10"과 막대, 모르면 큰 숫자만)을 실행 줄 위로. "사용량 보기" 링크 삭제, 카드 흰 배경·그림자, 사이드바 배경 `--color-bg-soft`, 메뉴 마우스 올림 `--color-bg-muted`. 테스트: 순서(제목 → 개수 → 실행), 쿼터 없음이면 한도·막대 없음, 링크 없음, 메뉴 "사용량"으로 닫힘 |
 | T3 소개 문장 | 완료 | 두 문장 + `<br>`. 테스트: 순서, 줄바꿈, "숫자+분" 없음 |
-| T4 확인과 문서 | 완료 | lint·format·typecheck·`npm test`(1479)·build 통과. 개발 서버와 `vite preview`(빌드 결과)에서 API만 로컬 k3d로 넘겨 새 계정으로 확인: 제품 이름 링크 1280px 155×44·360px 22×44, 360px 목록·로그인 가로 넘침 0, 로그인·가입 360×640 첫 입력칸 아래 끝 275px. 콘솔 에러는 가입 직후 쿼터 400 `tenant_not_ready` 하나(029 `notReady`, 정상). 문서: 025·029·033 SPEC, `docs/ui-design.md`, `docs/getting-started.md`, `console/CLAUDE.md`, `docs/design-notes.md` 42, 로드맵 |
+| T4 확인과 문서 | 완료 | lint·format·typecheck·`npm test`(1479)·build 통과. 개발 서버와 `vite preview`(빌드 결과)에서 API만 로컬 k3d로 넘겨 새 계정으로 확인: 제품 이름 링크 1280px 155×44·360px 44×44(리뷰 반영 뒤), 360px 목록·로그인 가로 넘침 0, 로그인·가입 360×640 첫 입력칸 아래 끝 275px. 콘솔 에러는 가입 직후 쿼터 400 `tenant_not_ready` 하나(029 `notReady`, 정상). 문서: 025·029·033 SPEC, `docs/ui-design.md`, `docs/getting-started.md`, `console/CLAUDE.md`, `docs/design-notes.md` 42, 로드맵 |
 
 ## spec과 달라진 점
 - 없음.
+
+## 변경: 2026-12-25 셀프 리뷰 반영
+- 좁은 화면의 제품 이름 링크 폭이 22px라 WCAG 2.5.8(24px)보다 작았다. `min-width: 44px`로 고쳤다.
+- 사이드바 테스트가 막대를 `QuotaBar`의 내부 속성(`data-size`)으로 찾던 것을 지우고 보이는 글자("Workspace 9 / 10", 한도 없으면 "/" 없음)로만 본다(스택 규칙).
 
 ## 완료 체크리스트
 - [x] `npm run lint`·`npm run format` 통과
