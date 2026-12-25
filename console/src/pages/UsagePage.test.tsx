@@ -220,7 +220,7 @@ describe('UsagePage', () => {
 
   it('쿼터 영역은 월 사용량 영역 밖이고 그 앞에 온다', () => {
     renderPage({});
-    const quota = screen.getByRole('region', { name: '지금 쓰는 한도' });
+    const quota = screen.getByRole('region', { name: '지금 실행 중인 자원' });
     const month = screen.getByRole('region', { name: '월 사용량' });
     expect(month).not.toContainElement(quota);
     expect(
@@ -228,11 +228,11 @@ describe('UsagePage', () => {
     ).toBeTruthy();
   });
 
-  it('제목 단계: 사용량(h1) → 지금 쓰는 한도·월 사용량(h2) → 월 합계·workspace별 합계(h3)', () => {
+  it('제목 단계: 사용량(h1) → 지금 실행 중인 자원·월 사용량(h2) → 월 합계·workspace별 합계(h3)', () => {
     renderPage({ view: { status: 'ready', key: 'k', report: report() } });
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual(['지금 쓰는 한도', '월 사용량']);
+    ).toEqual(['지금 실행 중인 자원', '월 사용량']);
     const month = screen.getByRole('region', { name: '월 사용량' });
     expect(
       within(month)
@@ -263,7 +263,7 @@ describe('UsagePage', () => {
   });
 });
 
-describe('지금 쓰는 한도', () => {
+describe('지금 실행 중인 자원', () => {
   const quota = {
     workspaces: { used: 3, limit: 10 },
     cpuMillicores: { used: 1000, limit: 2000 },
@@ -274,7 +274,7 @@ describe('지금 쓰는 한도', () => {
     renderPage({
       quota: { state: { status: 'ready', quota }, retry: vi.fn() },
     });
-    const region = screen.getByRole('region', { name: '지금 쓰는 한도' });
+    const region = screen.getByRole('region', { name: '지금 실행 중인 자원' });
     expect(within(region).getAllByRole('listitem')).toHaveLength(3);
     expect(region).toHaveTextContent('3 / 10개');
   });

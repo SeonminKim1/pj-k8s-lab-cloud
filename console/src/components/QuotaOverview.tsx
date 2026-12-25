@@ -27,7 +27,7 @@ const PLACEHOLDER_TEXT: Record<
 };
 
 /**
- * 사용량 화면의 "지금 쓰는 한도"(029 SPEC). 값이 있으면 카드 3장, 없으면 상태 문구.
+ * 사용량 화면의 "지금 실행 중인 자원"(029 SPEC, 044에서 제목을 바꾸고 보조 문장을 지움). 값이 있으면 카드 3장, 없으면 상태 문구.
  * 달 이동과 무관한 지금 값이다. 조회마다 읽어 주지 않는다(`role="status"` 아님).
  */
 export function QuotaOverview({
@@ -51,9 +51,8 @@ export function QuotaOverview({
           tabIndex={-1}
           className={styles.title}
         >
-          지금 쓰는 한도
+          지금 실행 중인 자원
         </h2>
-        <p className={styles.note}>지금 시점 기준 · 달을 바꿔도 같아요</p>
       </div>
 
       {state.status === 'ready' ? (

@@ -18,18 +18,19 @@ function renderOverview(state: QuotaState, onRetry = vi.fn()) {
 }
 
 function region(): HTMLElement {
-  return screen.getByRole('region', { name: '지금 쓰는 한도' });
+  return screen.getByRole('region', { name: '지금 실행 중인 자원' });
 }
 
 describe('QuotaOverview', () => {
-  it('제목과 "달을 바꿔도 같아요" 안내를 늘 보인다', () => {
+  it('제목을 늘 보이고 보조 문장은 없다(044)', () => {
     renderOverview({ status: 'loading' });
-    expect(
-      screen.getByRole('heading', { level: 2, name: '지금 쓰는 한도' }),
-    ).toBeInTheDocument();
-    expect(
-      screen.getByText('지금 시점 기준 · 달을 바꿔도 같아요'),
-    ).toBeInTheDocument();
+    const heading = screen.getByRole('heading', {
+      level: 2,
+      name: '지금 실행 중인 자원',
+    });
+    // 머리에는 제목만 있다.
+    expect(heading.parentElement).toHaveTextContent(/^지금 실행 중인 자원$/);
+    expect(screen.queryByText(/달을 바꿔도 같아요/)).toBeNull();
   });
 
   it.each([
@@ -61,7 +62,7 @@ describe('QuotaOverview', () => {
     );
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(
-      screen.getByRole('heading', { level: 2, name: '지금 쓰는 한도' }),
+      screen.getByRole('heading', { level: 2, name: '지금 실행 중인 자원' }),
     ).toHaveFocus();
   });
 
