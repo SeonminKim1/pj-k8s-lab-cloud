@@ -4,6 +4,7 @@
 | 작업 | 상태 | 확인 |
 |---|---|---|
 | T1 types·lib | 완료 | `CreatedAtView`·`WorkspaceLogo` 타입, `formatRelativeTime`·`formatLocalDate`·`createdAtViewOf`, `logoOf`. lib 테스트(경계값 59초·60초, 59분·60분, 23시간·24시간, 29일·30일, 미래 시각). lint·format·typecheck·`npm test`(1448) 통과 |
+| T2 지금 시각 hook과 행 연결 | 완료 | `useMinuteClock`(60초마다, 언마운트 때 해제) hook 테스트 3. 표의 행에 `logo`·`createdAt`(`createdAtText` 대신). 목록 화면 테스트는 Date만 고정해 기대값을 "2시간 전"으로 바꾸고 1분 뒤 "방금" → "1분 전"을 더했다(`now`를 행 계산의 deps에서 빼면 실패함을 확인). 표는 아직 상대 시각 글자만 그린다(`<time>`은 T4). `npm test`(1452)·build 통과 |
 
 ## spec과 달라진 점
 - 없음

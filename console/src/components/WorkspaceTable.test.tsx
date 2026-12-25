@@ -24,7 +24,12 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
     size: 'small',
     status: 'running',
     hint: null,
-    createdAtText: '2026-12-01 09:30',
+    logo: 'jupyter',
+    createdAt: {
+      relative: '3일 전',
+      exact: '2026-12-01 09:30',
+      iso: '2026-12-01T00:30:00.000Z',
+    },
     price: { kind: 'perHour', price: 1200 },
     actions: RUNNING_ACTIONS,
     ...patch,
@@ -84,7 +89,7 @@ describe('WorkspaceTable', () => {
       '실행 중',
       'small',
       '시간당 1,200원',
-      '2026-12-01 09:30',
+      '3일 전',
       'JupyterLab 열기↗⋯',
     ]);
   });

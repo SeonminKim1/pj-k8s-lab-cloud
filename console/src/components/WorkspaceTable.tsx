@@ -140,7 +140,7 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       <td className={table.number}>
         <PriceText price={row.price} />
       </td>
-      <td className={table.number}>{row.createdAtText}</td>
+      <td className={table.number}>{row.createdAt.relative}</td>
       <td>
         <WorkspaceActions
           name={name}

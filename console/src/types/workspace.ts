@@ -167,8 +167,10 @@ export type WorkspaceTableRow = {
   status: DisplayStatus;
   /** 상태 칸의 안내(짧은 사유 + ⓘ). 없으면 null. */
   hint: TableStatusHint | null;
-  /** 만든 시각(이미 보일 형식으로). */
-  createdAtText: string;
+  /** 이름 앞 종류 표시. 없으면 null. */
+  logo: WorkspaceLogo | null;
+  /** 만든 시각 칸의 글자(상대 시각, 정확한 시각). */
+  createdAt: CreatedAtView;
   price: PriceCell;
   actions: RowActions;
 };
