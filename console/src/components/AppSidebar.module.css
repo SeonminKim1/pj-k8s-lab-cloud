@@ -5,7 +5,8 @@
   gap: var(--space-5);
   padding: var(--space-4) var(--space-3);
   border-right: 1px solid var(--color-line);
-  background: var(--color-bg);
+  /* 회색 바탕 위에 흰 요약 카드가 떠 보이게 한다(043, 시안 v6). */
+  background: var(--color-bg-soft);
 }
 
 /*
@@ -70,7 +71,7 @@
 }
 
 .link:not(.active):hover {
-  background: var(--color-bg-soft);
+  background: var(--color-bg-muted);
 }
 
 .link:focus-visible {
@@ -110,7 +111,8 @@
   padding: var(--space-3);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
-  background: var(--color-bg-soft);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
 }
 
 .summaryTitle {
@@ -129,51 +131,54 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* 비어 있어도 높이를 지켜 불러온 뒤 패널이 출렁이지 않게 한다. */
-.running,
-.total {
+/* 비어 있어도 한 줄 높이를 지켜 불러온 뒤 카드가 출렁이지 않게 한다. */
+.running {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   min-height: 1.5em;
   margin: 0;
   font-size: var(--text-sm);
-}
-
-.running {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
 
-.total {
-  color: var(--color-text-sub);
-}
-
-.quota {
+/* 개수 줄: 비어 있어도 큰 숫자 줄 높이를 지킨다(막대는 쿼터를 받으면 생긴다, 043). */
+.count {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
   align-self: stretch;
+  min-height: calc(var(--text-lg) * 1.5);
 }
 
-.quotaText {
+.countText {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
   margin: 0;
   font-variant-numeric: tabular-nums;
 }
 
-.quotaUsed {
+.countLabel {
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+.countUsed {
   font-size: var(--text-lg);
   font-weight: 700;
 }
 
-.quotaRest {
+.countRest {
   white-space: nowrap;
   color: var(--color-text-sub);
   font-size: var(--text-sm);
 }
 
-.quotaText[data-reached='true'] .quotaUsed,
-.quotaText[data-reached='true'] .quotaRest {
+.countText[data-reached='true'] .countUsed,
+.countText[data-reached='true'] .countRest {
   color: var(--color-warn-text);
 }
 
@@ -187,20 +192,4 @@
 
 .dot[data-live='true'] {
   background: var(--color-brand);
-}
-
-.usageLink {
-  color: var(--color-brand);
-  font-size: var(--text-xs);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.usageLink:hover {
-  text-decoration: underline;
-}
-
-.usageLink:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
 }

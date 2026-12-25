@@ -183,6 +183,19 @@ describe('구성', () => {
     expect(listMock).toHaveBeenCalledTimes(1);
   });
 
+  it('상단바 제품 이름을 누르면 목록 화면으로 간다', async () => {
+    renderLayout('/usage');
+    await flush();
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'K8s Lab Console',
+      }),
+    );
+    await flush();
+    expect(screen.getByRole('main')).toHaveTextContent('본문');
+    expect(screen.getByRole('main')).not.toHaveTextContent('사용량 본문');
+  });
+
   it('본문으로 건너뛰기 링크가 맨 앞에 있고 main을 가리킨다', async () => {
     renderLayout();
     await flush();
@@ -270,10 +283,10 @@ describe('요약 패널', () => {
     renderLayout();
     await flush();
     expect(summary()).toHaveTextContent('실행 중 2개 · 시간당 300원');
-    expect(summary()).toHaveTextContent('Workspace 3개');
+    expect(summary()).toHaveTextContent('Workspace 3');
   });
 
-  it('쿼터를 받으면 전체 개수 줄이 "사용량 / 한도"이고, 본문도 같은 쿼터를 받는다', async () => {
+  it('쿼터를 받으면 개수 줄이 "Workspace 사용량 / 한도"이고, 본문도 같은 쿼터를 받는다', async () => {
     quotaMock.mockReset();
     quotaMock.mockResolvedValue({
       workspaces: { used: 3, limit: 10 },
@@ -283,7 +296,7 @@ describe('요약 패널', () => {
     listMock.mockResolvedValue([ws('a', 'stopped')]);
     renderLayout('/quota');
     await flush();
-    expect(summary()).toHaveTextContent('3 / 10 Workspace');
+    expect(summary()).toHaveTextContent('Workspace 3 / 10');
     expect(screen.getByText('본문 쿼터 3')).toBeInTheDocument();
   });
 
@@ -314,7 +327,7 @@ describe('요약 패널', () => {
     ).toHaveFocus();
     await flush();
     expect(summary()).toHaveTextContent('과금 중인 workspace 없음');
-    expect(summary()).toHaveTextContent('Workspace 1개');
+    expect(summary()).toHaveTextContent('Workspace 1');
   });
 });
 
@@ -407,7 +420,21 @@ describe('좁은 화면', () => {
     const button = screen.getByRole('button', { name: '메뉴' });
     await userEvent.click(button);
     await userEvent.click(
-      within(sidebar()).getByRole('link', { name: '사용량 보기' }),
+      within(sidebar()).getByRole('link', { name: '사용량' }),
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('제품 이름으로 이동해도 닫힌다(같은 목록 경로여도)', async () => {
+    setWideLayout(false);
+    renderLayout();
+    await flush();
+    const button = screen.getByRole('button', { name: '메뉴' });
+    await userEvent.click(button);
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'K8s Lab Console',
+      }),
     );
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });

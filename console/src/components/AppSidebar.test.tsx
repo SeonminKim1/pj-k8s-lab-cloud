@@ -63,7 +63,7 @@ describe('메뉴', () => {
 describe('요약 패널', () => {
   it('처음 불러오는 중이면 실행 줄·개수를 비운다', () => {
     renderSidebar({ load: 'loading' });
-    expect(summaryPanel()).toHaveTextContent(/^실행 현황사용량 보기$/);
+    expect(summaryPanel()).toHaveTextContent(/^실행 현황$/);
     expect(screen.getByRole('link', { name: 'Workspace' })).toHaveTextContent(
       /^Workspace$/,
     );
@@ -85,16 +85,16 @@ describe('요약 패널', () => {
   it('실행 중이 없으면 "과금 중인 workspace 없음"', () => {
     renderSidebar({ summary: { total: 2, running: 0, pricePerHour: 0 } });
     expect(summaryPanel()).toHaveTextContent('과금 중인 workspace 없음');
-    expect(summaryPanel()).toHaveTextContent('Workspace 2개');
+    expect(summaryPanel()).toHaveTextContent('Workspace 2');
   });
 
   it('실행 중이고 단가를 모두 알면 개수와 시간당 요금', () => {
     renderSidebar({ summary: { total: 3, running: 2, pricePerHour: 1200 } });
     expect(summaryPanel()).toHaveTextContent('실행 중 2개 · 시간당 1,200원');
-    expect(summaryPanel()).toHaveTextContent('Workspace 3개');
+    expect(summaryPanel()).toHaveTextContent('Workspace 3');
   });
 
-  it('쿼터를 받으면 전체 개수 줄이 "사용량 / 한도 Workspace"가 된다', () => {
+  it('쿼터를 받으면 개수 줄이 "Workspace 사용량 / 한도"가 되고 실행 줄보다 앞이다', () => {
     renderSidebar({
       summary: { total: 3, running: 0, pricePerHour: 0 },
       quota: {
@@ -106,20 +106,21 @@ describe('요약 패널', () => {
         },
       },
     });
-    expect(summaryPanel()).toHaveTextContent('9 / 10 Workspace');
-    expect(summaryPanel()).not.toHaveTextContent('Workspace 3개');
+    expect(summaryPanel()).toHaveTextContent(
+      /^실행 현황Workspace 9 \/ 10과금 중인 workspace 없음$/,
+    );
   });
 
   it.each([
     { status: 'loading' } as const,
     { status: 'notReady' } as const,
     { status: 'failed' } as const,
-  ])('쿼터가 %o면 목록 기준 "Workspace N개"', (quota) => {
+  ])('쿼터가 %o면 목록 기준 "Workspace N"(한도·막대 없음)', (quota) => {
     renderSidebar({
       summary: { total: 3, running: 0, pricePerHour: 0 },
       quota,
     });
-    expect(summaryPanel()).toHaveTextContent('Workspace 3개');
+    expect(summaryPanel()).toHaveTextContent('Workspace 3');
     expect(summaryPanel()).not.toHaveTextContent('/');
   });
 
@@ -134,16 +135,15 @@ describe('요약 패널', () => {
     expect(summaryPanel()).not.toHaveTextContent('시간당');
   });
 
-  it('"실행 현황" 제목이 초점 대상이고, 사용량 보기 링크가 있다', () => {
+  it('"실행 현황" 제목이 초점 대상이고, 카드 안에 사용량 보기 링크는 없다', () => {
     const ref = createRef<HTMLHeadingElement>();
     renderSidebar({ summaryTitleRef: ref });
     const title = screen.getByRole('heading', { level: 2, name: '실행 현황' });
     expect(ref.current).toBe(title);
     expect(title).toHaveAttribute('tabindex', '-1');
-    expect(screen.getByRole('link', { name: '사용량 보기' })).toHaveAttribute(
-      'href',
-      '/usage',
-    );
+    expect(
+      screen.queryByRole('link', { name: '사용량 보기' }),
+    ).not.toBeInTheDocument();
   });
 
   it('요약은 role="status"가 아니다(폴링마다 읽지 않는다)', () => {
