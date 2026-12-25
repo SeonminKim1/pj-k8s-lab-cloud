@@ -19,7 +19,7 @@
 - ✔ T7 완료 — `tests/k8s/test_workspace_metering.py` 5개(생성·중지·재시작·삭제, operator 꺼진 사이 Pod 교체, Quota 초과 Failed와 회복, 시작 때 고아 구간 훑기, DB 없으면 operator 종료). operator를 껐다 켜려고 `conftest.py`의 실행부를 `run_operator`로 뺐다. 이 모듈 5 passed(77초), 클러스터 전체 96 passed(5분 35초)
 - ■ 5단계 완료 — 다음: 6단계 T8 (문서)
 - ▶ 6단계 T8 시작
-- ✔ T8 완료 — `backend/CLAUDE.md` 고유 모듈, README(환경 변수, 클러스터 테스트에 PostgreSQL 필요), `docs/design-notes.md` 17절과 이력서 요약, `docs/roadmap.md`
+- ✔ T8 완료 — `backend/CLAUDE.md` 고유 모듈, README(환경 변수, 클러스터 테스트에 PostgreSQL 필요), `docs/design-notes.md` 17절과 "한눈에 보기", `docs/roadmap.md`
 - ■ 6단계 완료 — 모든 작업 완료
 
 ## spec과 달라진 점

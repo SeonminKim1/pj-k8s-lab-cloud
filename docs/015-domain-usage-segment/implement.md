@@ -9,7 +9,7 @@
 - ✔ T3 완료 — `repository/usage_segment_repository.py`(`open`·`touch`·`close`·`get_open`·`list_open`), `integration/test_usage_segment_repository.py`(16개). 통합 43개, 단위 824개 통과. 변이 확인: 닫기 끝 시각을 `COALESCE(GREATEST(:ended, started_at), last_seen_at)`로 바꾸면 `test_close_unknown_end_uses_last_seen`이 실패한다.
 
 - ▶ 4단계 T4 시작 — 동시성 테스트, 잠금 제거 변이 확인, 문서 갱신.
-- ✔ T4 완료 — `integration/test_usage_segment_concurrency.py`(동시 열기 5개, 닫기 중 온 열기, 잠금을 기다린 닫기의 `closed_at`). 테스트 연결이 잠금을 먼저 쥐고 `pg_locks` 대기를 확인한 뒤 푼다(5번 반복 같은 결과). 행 잠금 대기(`transactionid`)는 `pg_locks.database`가 NULL이라 `pg_stat_activity`의 DB로 거른다. 잠금 제거 변이: 닫기 중 온 열기가 닫히는 구간을 돌려받아 결과 확인에서 실패, 동시 열기는 대기 시간 초과로 실패. 통합 46개, 단위 824개 통과. 리뷰 반영: `closed_at` 테스트 추가(`now()`로 바꾸면 실패. 행 잠금 대기로는 확인할 수 없어 advisory lock 대기로 봄), 동시 열기는 advisory lock 대기만 셈, 대기 상한 3초(statement_timeout 5초보다 짧게). 문서: `backend/CLAUDE.md`, `docs/overview.md`, `docs/design-notes.md` 16장과 이력서 요약, `docs/roadmap.md`.
+- ✔ T4 완료 — `integration/test_usage_segment_concurrency.py`(동시 열기 5개, 닫기 중 온 열기, 잠금을 기다린 닫기의 `closed_at`). 테스트 연결이 잠금을 먼저 쥐고 `pg_locks` 대기를 확인한 뒤 푼다(5번 반복 같은 결과). 행 잠금 대기(`transactionid`)는 `pg_locks.database`가 NULL이라 `pg_stat_activity`의 DB로 거른다. 잠금 제거 변이: 닫기 중 온 열기가 닫히는 구간을 돌려받아 결과 확인에서 실패, 동시 열기는 대기 시간 초과로 실패. 통합 46개, 단위 824개 통과. 리뷰 반영: `closed_at` 테스트 추가(`now()`로 바꾸면 실패. 행 잠금 대기로는 확인할 수 없어 advisory lock 대기로 봄), 동시 열기는 advisory lock 대기만 셈, 대기 상한 3초(statement_timeout 5초보다 짧게). 문서: `backend/CLAUDE.md`, `docs/overview.md`, `docs/design-notes.md` 16장과 "한눈에 보기", `docs/roadmap.md`.
 - ■ 완료 체크 중 통합 테스트가 25번 중 1번 실패 — `test_close_with_end`가 DB 시각인 `closed_at`을 호스트 시계(`datetime.now`)와 비교했다. 호스트가 잠든 동안 Docker VM 시계가 멈춰 DB 시계가 약 16분 뒤처졌다. DB의 `clock_timestamp()`와 비교하게 고친 뒤 15번 반복 모두 통과.
 ## spec과 달라진 점
 - 에러 케이스에 "시간대 없는 시각은 `ValueError`"를 더했다(T3 리뷰. 구현에서 정한 규칙을 SPEC에 올림).
@@ -24,7 +24,7 @@
 - [x] 레이어 규칙·파일 이름 준수(`*_models.py`, `*_repository.py`, `db_tables.py`)
 - [x] `uv run pytest`(824개), `uv run pytest -m integration`(46개, 15번 반복) 통과
 - [x] 마이그레이션 `alembic upgrade head`가 개발 DB에서 동작(`0002 (head)`)
-- [x] `backend/CLAUDE.md`, `docs/overview.md`, `docs/design-notes.md`(16장, 이력서 요약), `docs/roadmap.md` 갱신
+- [x] `backend/CLAUDE.md`, `docs/overview.md`, `docs/design-notes.md`(16장, "한눈에 보기"), `docs/roadmap.md` 갱신
 - [x] task.md 체크리스트 모두 완료
 - README: API·실행 방법이 바뀌지 않아 고칠 것 없음
 

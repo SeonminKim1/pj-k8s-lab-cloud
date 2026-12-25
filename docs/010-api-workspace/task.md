@@ -40,4 +40,4 @@
   - `tests/k8s/test_workspace_api.py`: API 서비스 계정으로 한 바퀴, 11번째 한도 초과, 정리 중 이름, 목록 `deleting`, `Tenant` 없음 → 준비 중 → `Ready` 뒤 성공
 - [x] T7 [api-workspace] 문서 갱신 — 선행: T6
   - `README.md`(API 표, MongoDB 안내 삭제), `backend/CLAUDE.md` 고유 모듈·테스트 예외, `docs/overview.md`, `docs/roadmap.md` 체크
-  - `docs/design-notes.md` 설계 기록·이력서 요약
+  - `docs/design-notes.md` 설계 기록·"한눈에 보기"

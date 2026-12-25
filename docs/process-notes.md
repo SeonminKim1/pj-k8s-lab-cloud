@@ -23,7 +23,7 @@
 | 12/9 ~ 12/11 | 첫 구조(MongoDB · job) | `/sdd-feat`로 기능마다<br>PRD → SPEC → PLAN → TASK → 구현 |
 | 12/16 | 방향 전환 | 설계를 다시 쓰고 로드맵 재구성(2.1) |
 | 12/16 ~ 12/22 | CRD · operator · 과금 · 첫 화면 · 배포 | `/sdd-feat` 반복, 단계마다 독립 리뷰 |
-| 12/22 ~ 12/23 | README · 아키텍처 그림 | 포트폴리오형 README,<br>`/arch-diagram`(아키텍처 SVG) |
+| 12/22 ~ 12/23 | README · 아키텍처 그림 | 소개용 README,<br>`/arch-diagram`(아키텍처 SVG) |
 | 12/23 ~ 12/24 | 콘솔 개편 | 시안 v1 ~ v5 비교,<br>`/sdd-design`으로 디자인 기준 |
 | 12/24 | 검증 자동화 · 유휴 자동 중지 | `/code-review`(030부터),<br>마일스톤마다 `/sdd-docs` |
 | 12/25 | 써 보고 다듬기 | `/sdd-idea`(의견 → 로드맵 조정),<br>번호 붙인 합의 시안 → `/sdd-feat` |

@@ -56,7 +56,7 @@
 | `README.md` | API 표에 한 줄 |
 | `backend/CLAUDE.md` | 고유 모듈에 `workspace_size_service.py` 한 줄: "크기를 더하면 `WorkspaceSize`·`SIZE_PRESETS`·`UNIT_PRICES` 셋에 함께(키 일치는 `test_workspace_models.py`·`test_usage_segment_models.py`)" |
 | `docs/roadmap.md` | `api-workspace-sizes` 체크, "현재 상태" 표 |
-| `docs/design-notes.md` | 핵심 설계 고민(값을 콘솔에 복사하지 않고 API로 연 것, 경로가 이름 자리와 겹치는 문제, 정수 기본 단위)과 이력서 요약 한 줄 |
+| `docs/design-notes.md` | 핵심 설계 고민(값을 콘솔에 복사하지 않고 API로 연 것, 경로가 이름 자리와 겹치는 문제, 정수 기본 단위)과 "한눈에 보기" 한 줄 |
 
 ## 데이터 변경
 - 없음. DB 스키마·CRD를 바꾸지 않는다.

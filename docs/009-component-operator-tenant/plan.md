@@ -89,7 +89,7 @@ stdlib `operator`와 이름이 겹치지 않게 복수형으로 둔다. API의 `
 - `README.md`: operator 실행 명령, 환경 변수 표(SPEC "설정"), "로컬 operator와 클러스터 테스트를 함께 켜지 않는다".
 - `backend/CLAUDE.md` 고유 모듈: `k8s_service.py`("operator 기능에서 채운다" 문구 교체), `core/k8s.py`(operator startup도 만든다), `src/operators/`(새 층: kopf handler, 판단 없음), `tenant_manifests.py`, `tenant_service.py`, `core/operator_settings.py`, `tests/k8s/conftest.py`(operator 하위 프로세스, 정리 규칙).
 - 루트 `CLAUDE.md` 저장소 구성의 `deploy/` 줄: operator 권한 추가.
-- `docs/design-notes.md`: 설계 기록과 이력서 요약.
+- `docs/design-notes.md`: 설계 기록과 "한눈에 보기".
 
 ## 데이터 변경
 - DB: 없음.

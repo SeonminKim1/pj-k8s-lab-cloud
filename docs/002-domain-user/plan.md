@@ -159,7 +159,7 @@
 - `pyproject.toml`: `markers`·`addopts` 주석의 "실제 MongoDB" → "실제 DB(MongoDB·PostgreSQL)".
 - 루트 `README.md`: 스택 줄에 PostgreSQL, 환경 변수 3개, PostgreSQL 컨테이너 실행과 `alembic upgrade head`(API 기동 전), 통합 테스트 준비(`DATABASE_TEST_URL`).
 - `docs/overview.md` 5장 `users` 행: 제약 이름.
-- `docs/design-notes.md` 3장에 항목 추가, 이력서 요약 한 줄.
+- `docs/design-notes.md` 3장에 항목 추가, "한눈에 보기" 한 줄.
 - `docs/roadmap.md`: 2단계 `domain-user` 체크(PR 머지 후).
 
 ### 데이터 변경

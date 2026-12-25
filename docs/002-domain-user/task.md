@@ -74,5 +74,5 @@
   - `backend/CLAUDE.md`(테스트 예외, 고유 모듈), `pyproject.toml`(markers·주석), 루트 `README.md`(스택, 환경 변수, PostgreSQL 준비, 마이그레이션 순서, 통합 테스트 준비), `docs/overview.md` 5장 `users` 행
   - `core/clock.py` docstring
   - `git grep`으로 남은 MongoDB 흔적이 모두 job 쪽인지 확인
-  - `docs/design-notes.md` 3장 항목과 이력서 요약
+  - `docs/design-notes.md` 3장 항목과 "한눈에 보기"
   - `docs/roadmap.md` 2단계 `domain-user` 체크(PR에 함께 넣어 머지되면 맞는 상태가 되게)

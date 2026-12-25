@@ -94,7 +94,7 @@
 ### 문서
 - `README.md` 콘솔 절: 화면 표(경로, 설명), 개발 서버가 `/api`를 `localhost:8000`으로 넘긴다는 한 줄.
 - `console/CLAUDE.md` 고유 모듈: `apiClient`·`sessionRepository`·`useAuthFailure`·`App.tsx` 접근 제한(다음 화면이 쓰는 것).
-- `docs/roadmap.md`(`ui-login` 체크, 현재 상태), `docs/design-notes.md`와 이력서 요약(토큰 보관 선택과 대가, Context 없이 저장소를 기준으로 둔 것).
+- `docs/roadmap.md`(`ui-login` 체크, 현재 상태), `docs/design-notes.md`와 "한눈에 보기"(토큰 보관 선택과 대가, Context 없이 저장소를 기준으로 둔 것).
 
 ## 데이터 변경
 - `localStorage` 키 `k8slab.auth.v1`(새): `{"accessToken": string, "expiresAt": number}`. 이미 저장된 데이터가 없는 첫 형식이다. 형식을 바꾸면 키 버전을 올리고 옛 값은 읽지 않는다(다시 로그인).

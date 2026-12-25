@@ -48,5 +48,5 @@
   - 루트 `CLAUDE.md` "저장소 구성"에 `deploy/` 행
   - `backend/CLAUDE.md`: 고유 모듈, 레이어 규칙의 예외(CR 저장소), 테스트 예외(`k8s` 마커)
   - 루트 `README.md`: k3d 설치, `K8S_REQUEST_TIMEOUT_S`, `uv run pytest -m k8s`
-  - `docs/design-notes.md`: 설계 고민(Quota 준비 지연, 403 메시지 구분, CR 저장소 위치, 값 목록 일치)과 이력서 요약
+  - `docs/design-notes.md`: 설계 고민(Quota 준비 지연, 403 메시지 구분, CR 저장소 위치, 값 목록 일치)과 "한눈에 보기"
   - 완료 체크리스트
