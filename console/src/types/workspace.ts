@@ -147,6 +147,19 @@ export type WorkspaceDetailView = {
 export type TableStatusHint =
   { kind: 'failure'; short: string; text: string } | { kind: 'idle' };
 
+/** 목록 표 만든 시각 칸의 글자(041 SPEC "만든 시각 칸"). */
+export type CreatedAtView = {
+  /** 보이는 글자: "방금", "N분 전", "N시간 전", "N일 전", 30일 이상이면 `YYYY-MM-DD`. */
+  relative: string;
+  /** 마우스를 올리면 보이는 로컬 시각 `YYYY-MM-DD HH:mm`. */
+  exact: string;
+  /** `<time dateTime>`에 둘 ISO 문자열. */
+  iso: string;
+};
+
+/** 이름 앞 종류 표시(041 SPEC "이름 칸"). 표시가 없는 종류는 null. */
+export type WorkspaceLogo = 'jupyter';
+
 /** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
 export type WorkspaceTableRow = {
   name: string;
