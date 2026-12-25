@@ -112,14 +112,15 @@ describe('useWorkspaceFilter', () => {
     });
 
     it('URL sort를 읽는다(반복되면 마지막 값)', () => {
-      const { result } = renderFilter('/?sort=name&sort=-price');
+      const { result } = renderFilter('/?sort=name&sort=-usage');
       expect(result.current.sort).toEqual({
-        column: 'price',
+        column: 'usage',
         direction: 'desc',
       });
     });
 
-    it.each(['sort=bogus', 'sort=', 'sort=-created'])(
+    // `price`는 042 전의 요금 열이다(옛 링크).
+    it.each(['sort=bogus', 'sort=', 'sort=-created', 'sort=-price'])(
       '%s는 기본으로 보고 sort만 지운다',
       (query) => {
         const { result, location } = renderFilter(`/?q=lab&${query}`);
@@ -139,8 +140,8 @@ describe('useWorkspaceFilter', () => {
       expect(location().state).toEqual({ workspaceFilter: true });
       act(() => result.current.toggleSort('created'));
       expect(location().path).toBe('/?q=lab');
-      act(() => result.current.toggleSort('price'));
-      expect(location().path).toBe('/?q=lab&sort=-price');
+      act(() => result.current.toggleSort('usage'));
+      expect(location().path).toBe('/?q=lab&sort=-usage');
     });
 
     it('링크로 들어온 정렬은 화면 값에 옮긴다', () => {

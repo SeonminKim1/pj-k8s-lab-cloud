@@ -84,7 +84,7 @@ export type WorkspaceStatusFilter =
   'all' | 'running' | 'pending' | 'stopped' | 'failed' | 'deleting';
 
 /** 목록 표에서 정렬할 수 있는 열(040 SPEC "열과 방향"). */
-export type WorkspaceSortColumn = 'name' | 'status' | 'price' | 'created';
+export type WorkspaceSortColumn = 'name' | 'status' | 'usage' | 'created';
 
 /** 목록 표의 정렬. 기본은 만든 시각 내림(최신순). */
 export type WorkspaceSort = {
@@ -181,7 +181,8 @@ export type WorkspaceLogo = 'jupyter';
 /** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
 export type WorkspaceTableRow = {
   name: string;
-  size: string;
+  /** 크기 칸(막대·이름·사양, 042). */
+  size: SizeCellView;
   status: DisplayStatus;
   /** 상태 칸의 안내(짧은 사유 + ⓘ). 없으면 null. */
   hint: TableStatusHint | null;
@@ -189,6 +190,7 @@ export type WorkspaceTableRow = {
   logo: WorkspaceLogo | null;
   /** 만든 시각 칸의 글자(상대 시각, 정확한 시각). */
   createdAt: CreatedAtView;
-  price: PriceCell;
+  /** "{M}월 사용" 칸(042). */
+  monthUsage: MonthUsageCellView;
   actions: RowActions;
 };

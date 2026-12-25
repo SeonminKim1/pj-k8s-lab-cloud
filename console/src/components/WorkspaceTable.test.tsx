@@ -21,7 +21,11 @@ const RUNNING_ACTIONS: RowActions = {
 function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
   return {
     name: 'lab1',
-    size: 'small',
+    size: {
+      name: 'small',
+      level: { filled: 1, total: 3 },
+      spec: '0.5 vCPU · 1 GiB',
+    },
     status: 'running',
     hint: null,
     logo: 'jupyter',
@@ -30,7 +34,7 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
       exact: '2026-12-01 09:30',
       iso: '2026-12-01T00:30:00.000Z',
     },
-    price: { kind: 'perHour', price: 1200 },
+    monthUsage: { amount: '1,820.35원', detail: '18시간 12분' },
     actions: RUNNING_ACTIONS,
     ...patch,
   };
@@ -50,6 +54,7 @@ function renderTable(
 ) {
   const handlers = {
     sort,
+    usageColumnLabel: '12월 사용',
     onSortChange: vi.fn(),
     onOpen: vi.fn(),
     onStart: vi.fn(),
@@ -72,7 +77,7 @@ describe('WorkspaceTable', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent),
-    ).toEqual(['이름', '상태', '크기', '요금', '만든 시각', '동작']);
+    ).toEqual(['이름', '상태', '크기', '12월 사용', '만든 시각', '동작']);
     expect(within(table).getByRole('rowheader')).toHaveTextContent('lab1');
   });
 
@@ -82,13 +87,13 @@ describe('WorkspaceTable', () => {
     expect(region).toHaveAttribute('tabIndex', '0');
   });
 
-  it('행에 상태·크기·요금·만든 시각을 보인다', () => {
+  it('행에 상태·크기·이번 달 사용·만든 시각을 보인다', () => {
     renderTable([row()]);
     const cells = screen.getAllByRole('cell');
     expect(cells.map((cell) => cell.textContent)).toEqual([
       '실행 중',
-      'small',
-      '시간당 1,200원',
+      'small 0.5 vCPU · 1 GiB',
+      '1,820.35원 18시간 12분',
       '3일 전',
       '열기⋯',
     ]);
@@ -115,16 +120,17 @@ describe('WorkspaceTable', () => {
     expect(second.querySelector('img')).toBeNull();
   });
 
+  it('크기 목록을 모르면 크기 칸은 이름만', () => {
+    renderTable([row({ size: { name: 'small', level: null, spec: null } })]);
+    expect(screen.getAllByRole('cell')[1]).toHaveTextContent(/^small$/);
+  });
+
   it.each([
-    [{ kind: 'none' } as const, '—'],
-    [{ kind: 'free' } as const, '과금 없음'],
-    [{ kind: 'freeKeepFiles' } as const, '과금 없음 · 파일 보존'],
-    [
-      { kind: 'perHourPending', price: 300 } as const,
-      '시간당 300원준비되면 과금',
-    ],
-  ])('요금 칸 %o', (price, text) => {
-    renderTable([row({ price })]);
+    [{ amount: '—', detail: null }, '—'],
+    [{ amount: '0.00원', detail: '0분' }, '0.00원 0분'],
+    [{ amount: '—', detail: '사용량 화면에서 확인' }, '— 사용량 화면에서 확인'],
+  ])('이번 달 사용 칸 %o', (monthUsage, text) => {
+    renderTable([row({ monthUsage })]);
     expect(screen.getAllByRole('cell')[2]).toHaveTextContent(text, {
       normalizeWhitespace: false,
     });
@@ -293,6 +299,7 @@ describe('WorkspaceTable', () => {
       <WorkspaceTable
         rows={[row()]}
         sort={DEFAULT_SORT}
+        usageColumnLabel="12월 사용"
         onSortChange={vi.fn()}
         onOpen={vi.fn()}
         onStart={vi.fn()}
@@ -309,6 +316,7 @@ describe('WorkspaceTable', () => {
   it('행이 그대로면 다시 그려도 null을 올리지 않는다(폴링)', () => {
     const handlers = {
       sort: DEFAULT_SORT,
+      usageColumnLabel: '12월 사용',
       onSortChange: vi.fn(),
       onOpen: vi.fn(),
       onStart: vi.fn(),
@@ -331,7 +339,7 @@ describe('WorkspaceTable', () => {
   });
 
   describe('정렬 머리(040)', () => {
-    it('이름·상태·요금·만든 시각 머리만 버튼이고 이름은 열 이름 그대로', () => {
+    it('이름·상태·이번 달 사용·만든 시각 머리만 버튼이고 이름은 열 이름 그대로', () => {
       renderTable([row()]);
       const table = screen.getByRole('table', { name: 'workspace 목록' });
       const headers = within(table).getAllByRole('columnheader');
@@ -339,7 +347,7 @@ describe('WorkspaceTable', () => {
         headers.map(
           (th) => within(th).queryByRole('button')?.textContent ?? null,
         ),
-      ).toEqual(['이름', '상태', null, '요금', '만든 시각', null]);
+      ).toEqual(['이름', '상태', null, '12월 사용', '만든 시각', null]);
     });
 
     it('기본 정렬이면 만든 시각에만 aria-sort descending', () => {
@@ -365,8 +373,8 @@ describe('WorkspaceTable', () => {
     it('머리를 누르면(클릭·Enter·Space) 그 열로 onSortChange', async () => {
       const user = userEvent.setup();
       const { onSortChange } = renderTable([row()]);
-      await user.click(screen.getByRole('button', { name: '요금' }));
-      expect(onSortChange).toHaveBeenLastCalledWith('price');
+      await user.click(screen.getByRole('button', { name: '12월 사용' }));
+      expect(onSortChange).toHaveBeenLastCalledWith('usage');
       screen.getByRole('button', { name: '이름' }).focus();
       await user.keyboard('{Enter}');
       expect(onSortChange).toHaveBeenLastCalledWith('name');

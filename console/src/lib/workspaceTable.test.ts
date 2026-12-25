@@ -15,7 +15,6 @@ import {
   nextSort,
   parseSizeParam,
   parseSortParam,
-  priceSortValue,
   sizeCellOf,
   sizeFilterOptions,
   sortParamOf,
@@ -432,7 +431,7 @@ describe('sizeFilterOptions', () => {
 });
 
 describe('parseSortParam·sortParamOf', () => {
-  it.each(['name', '-name', 'status', '-status', 'price', '-price', 'created'])(
+  it.each(['name', '-name', 'status', '-status', 'usage', '-usage', 'created'])(
     '%s는 읽고 다시 같은 값으로 쓴다',
     (value) => {
       const parsed = parseSortParam(value);
@@ -449,7 +448,8 @@ describe('parseSortParam·sortParamOf', () => {
     expect(sortParamOf(DEFAULT_SORT)).toBeNull();
   });
 
-  it.each(['-created', '', 'size', '-', '--name', 'Name'])(
+  // `price`는 042 전의 요금 열이라 지금은 모르는 값이다.
+  it.each(['-created', '', 'size', '-', '--name', 'Name', 'price', '-price'])(
     '%j는 기본으로 보고 지운다',
     (value) => {
       expect(parseSortParam(value)).toEqual({
@@ -461,7 +461,7 @@ describe('parseSortParam·sortParamOf', () => {
 });
 
 describe('nextSort', () => {
-  it('다른 열은 처음 방향: 요금만 내림', () => {
+  it('다른 열은 처음 방향: 이번 달 사용만 내림', () => {
     expect(nextSort(DEFAULT_SORT, 'name')).toEqual({
       column: 'name',
       direction: 'asc',
@@ -470,8 +470,8 @@ describe('nextSort', () => {
       column: 'status',
       direction: 'asc',
     });
-    expect(nextSort(DEFAULT_SORT, 'price')).toEqual({
-      column: 'price',
+    expect(nextSort(DEFAULT_SORT, 'usage')).toEqual({
+      column: 'usage',
       direction: 'desc',
     });
     expect(nextSort({ column: 'name', direction: 'asc' }, 'created')).toEqual(
@@ -505,27 +505,31 @@ describe('STATUS_SORT_RANK', () => {
   });
 });
 
-describe('priceSortValue', () => {
-  it('과금 중만 단가, 그 밖은 0', () => {
-    expect(
-      priceSortValue({ ws: ws('a', 'running', 'running', 'medium'), prices }),
-    ).toBe(1200);
-    expect(priceSortValue({ ws: ws('a', 'pending'), prices })).toBe(0);
-    expect(priceSortValue({ ws: ws('a', 'stopped', 'stopped'), prices })).toBe(
-      0,
-    );
-    expect(priceSortValue({ ws: ws('a', 'running'), prices: null })).toBe(0);
-  });
-});
-
 describe('sortWorkspaces', () => {
   function at(item: Workspace, iso: string): Workspace {
     return { ...item, createdAt: new Date(iso) };
   }
   function names(items: readonly Workspace[], sort: WorkspaceSort): string[] {
-    return sortWorkspaces({ items, sort, prices }).map((item) => item.name);
+    return sortWorkspaces({ items, sort, usages }).map((item) => item.name);
   }
 
+  // a·b만 이번 달 사용이 있다. 금액은 문자열로 비교하면 "100.00" < "9.00"이라 틀린다.
+  const usages: UsageWorkspace[] = [
+    {
+      name: 'a',
+      firstDate: '2026-12-01',
+      lastDate: '2026-12-04',
+      usageMs: 60_000,
+      amount: '9.00',
+    },
+    {
+      name: 'b',
+      firstDate: '2026-12-04',
+      lastDate: '2026-12-04',
+      usageMs: 60_000,
+      amount: '100.00',
+    },
+  ];
   const items = [
     at(ws('c', 'stopped', 'stopped'), '2026-12-03T00:00:00.000Z'),
     at(ws('a', 'running', 'running', 'medium'), '2026-12-01T00:00:00.000Z'),
@@ -581,19 +585,29 @@ describe('sortWorkspaces', () => {
     ]);
   });
 
-  it('요금 내림은 과금 중 비싼 것부터, 0끼리는 최신순', () => {
-    expect(names(items, { column: 'price', direction: 'desc' })).toEqual([
-      'a',
+  it('이번 달 사용 내림은 금액 큰 것부터(정수 비교), 0끼리는 최신순', () => {
+    expect(names(items, { column: 'usage', direction: 'desc' })).toEqual([
       'b',
+      'a',
       'c',
       'd',
     ]);
-    expect(names(items, { column: 'price', direction: 'asc' })).toEqual([
+    expect(names(items, { column: 'usage', direction: 'asc' })).toEqual([
       'c',
       'd',
-      'b',
       'a',
+      'b',
     ]);
+  });
+
+  it('사용량을 모르면 모두 0이라 최신순', () => {
+    expect(
+      sortWorkspaces({
+        items,
+        sort: { column: 'usage', direction: 'desc' },
+        usages: null,
+      }).map((item) => item.name),
+    ).toEqual(['b', 'c', 'd', 'a']);
   });
 
   it('만든 시각: 기본은 최신순, 오름은 오래된 순이고 같은 밀리초는 이름 오름', () => {

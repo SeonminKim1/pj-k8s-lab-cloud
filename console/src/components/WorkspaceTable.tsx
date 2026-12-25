@@ -14,8 +14,6 @@ import type {
   WorkspaceTableRow,
 } from '../types/workspace';
 import { InfoTip } from './InfoTip';
-import { PriceText } from './PriceText';
-import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
 import { WorkspaceActions } from './WorkspaceActions';
 import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
@@ -44,6 +42,8 @@ export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
   /** 지금 정렬(행은 이미 이 순서다). 머리 화살표·`aria-sort`만 그린다. */
   sort: WorkspaceSort;
+  /** "{M}월 사용" 열 머리 글자(042). */
+  usageColumnLabel: string;
   /** 정렬할 수 있는 열 머리를 누름(040 SPEC "누르기"). */
   onSortChange: (column: WorkspaceSortColumn) => void;
   onOpen: (name: string) => void;
@@ -61,7 +61,7 @@ export type WorkspaceTableProps = {
 
 type WorkspaceTableRowViewProps = Omit<
   WorkspaceTableProps,
-  'rows' | 'sort' | 'onSortChange'
+  'rows' | 'sort' | 'usageColumnLabel' | 'onSortChange'
 > & {
   row: WorkspaceTableRow;
 };
@@ -156,10 +156,22 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
         </span>
       </td>
       <td>
-        <SizeTag size={row.size} />
+        {row.size.name}
+        {row.size.spec !== null && (
+          <>
+            {' '}
+            <span>{row.size.spec}</span>
+          </>
+        )}
       </td>
       <td className={table.number}>
-        <PriceText price={row.price} />
+        {row.monthUsage.amount}
+        {row.monthUsage.detail !== null && (
+          <>
+            {' '}
+            <span>{row.monthUsage.detail}</span>
+          </>
+        )}
       </td>
       <td className={table.number}>
         {/* 상대 시각, 마우스를 올리면 정확한 로컬 시각(041 SPEC "만든 시각 칸"). */}
@@ -247,6 +259,7 @@ function SortHeader({
 export function WorkspaceTable({
   rows,
   sort,
+  usageColumnLabel,
   onSortChange,
   onOpen,
   onStart,
@@ -282,8 +295,8 @@ export function WorkspaceTable({
             />
             <th scope="col">크기</th>
             <SortHeader
-              column="price"
-              label="요금"
+              column="usage"
+              label={usageColumnLabel}
               sort={sort}
               onSortChange={onSortChange}
             />

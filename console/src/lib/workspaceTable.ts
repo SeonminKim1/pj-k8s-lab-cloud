@@ -236,7 +236,7 @@ export const DEFAULT_SORT: WorkspaceSort = {
 const SORT_COLUMNS: readonly WorkspaceSortColumn[] = [
   'name',
   'status',
-  'price',
+  'usage',
   'created',
 ];
 
@@ -273,7 +273,7 @@ const FIRST_DIRECTION: Readonly<
 > = {
   name: 'asc',
   status: 'asc',
-  price: 'desc',
+  usage: 'desc',
   created: 'desc',
 };
 
@@ -303,12 +303,6 @@ export const STATUS_SORT_RANK: Readonly<Record<DisplayStatus, number>> = {
   unknown: 7,
 };
 
-/** 요금 정렬 값: 지금 과금 중(`perHour`)이면 시간당 단가, 그 밖은 0(사이드바 합계와 같은 기준). */
-export function priceSortValue(input: PriceCellInput): number {
-  const cell = priceCellOf(input);
-  return cell.kind === 'perHour' ? cell.price : 0;
-}
-
 /** 문자 코드 순 비교(이름은 소문자·숫자·`-`뿐이라 사전순과 같다). */
 function compareText(a: string, b: string): number {
   if (a === b) return 0;
@@ -325,8 +319,8 @@ type SortTarget = Pick<
 export type SortWorkspacesInput<T extends SortTarget> = {
   items: readonly T[];
   sort: WorkspaceSort;
-  /** 크기별 시간당 단가(`priceCellOf`와 같다). */
-  prices: ReadonlyMap<string, number> | null;
+  /** 이번 달 사용량의 workspace별 항목(`usageSortValue`). 모르면 null. */
+  usages: readonly UsageWorkspace[] | null;
 };
 
 /**
@@ -336,18 +330,17 @@ export type SortWorkspacesInput<T extends SortTarget> = {
 export function sortWorkspaces<T extends SortTarget>({
   items,
   sort,
-  prices,
+  usages,
 }: SortWorkspacesInput<T>): T[] {
   const keyed = items.map((ws) => ({
     ws,
-    key: sortKeyOf({ ws, sort, prices }),
+    key: sortKeyOf({ ws, sort, usages }),
   }));
   const sign = sort.direction === 'asc' ? 1 : -1;
   keyed.sort((a, b) => {
-    const primary =
-      typeof a.key === 'string' && typeof b.key === 'string'
-        ? compareText(a.key, b.key)
-        : Number(a.key) - Number(b.key);
+    // 열마다 키 종류가 하나(이름 string, 상태·만든 시각 number, 사용 금액 bigint)라 `<`·`>`로 비교한다.
+    // string은 문자 코드 순이라 `compareText`와 같다.
+    const primary = a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     if (primary !== 0) return primary * sign;
     const created = b.ws.createdAt.getTime() - a.ws.createdAt.getTime();
     if (created !== 0) return created;
@@ -359,19 +352,19 @@ export function sortWorkspaces<T extends SortTarget>({
 function sortKeyOf({
   ws,
   sort,
-  prices,
+  usages,
 }: {
   ws: SortTarget;
   sort: WorkspaceSort;
-  prices: ReadonlyMap<string, number> | null;
-}): string | number {
+  usages: readonly UsageWorkspace[] | null;
+}): string | number | bigint {
   switch (sort.column) {
     case 'name':
       return ws.name;
     case 'status':
       return STATUS_SORT_RANK[toDisplayStatus(ws)];
-    case 'price':
-      return priceSortValue({ ws, prices });
+    case 'usage':
+      return usageSortValue({ ws, usages });
     case 'created':
       return ws.createdAt.getTime();
   }
