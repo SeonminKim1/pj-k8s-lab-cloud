@@ -24,7 +24,12 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
     size: 'small',
     status: 'running',
     hint: null,
-    createdAtText: '2026-12-01 09:30',
+    logo: 'jupyter',
+    createdAt: {
+      relative: '3일 전',
+      exact: '2026-12-01 09:30',
+      iso: '2026-12-01T00:30:00.000Z',
+    },
     price: { kind: 'perHour', price: 1200 },
     actions: RUNNING_ACTIONS,
     ...patch,
@@ -84,9 +89,30 @@ describe('WorkspaceTable', () => {
       '실행 중',
       'small',
       '시간당 1,200원',
-      '2026-12-01 09:30',
-      'JupyterLab 열기↗⋯',
+      '3일 전',
+      '열기⋯',
     ]);
+  });
+
+  it('만든 시각은 상대 시각이고 정확한 시각을 제목으로 둔다', () => {
+    renderTable([row()]);
+    const time = screen.getByText('3일 전');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('title', '2026-12-01 09:30');
+    expect(time).toHaveAttribute('dateTime', '2026-12-01T00:30:00.000Z');
+  });
+
+  it('Jupyter 로고는 이름 앞의 장식이고 이름 링크에 들지 않는다', () => {
+    renderTable([row(), row({ name: 'lab2', logo: null })]);
+    const [first, second] = screen.getAllByRole('rowheader');
+    const logo = first.querySelector('img');
+    expect(logo).toHaveAttribute('alt', '');
+    expect(logo?.getAttribute('src')).toMatch(/jupyter-logomark/);
+    expect(
+      within(first).getByRole('link', { name: 'lab1' }),
+    ).not.toContainElement(logo);
+    // 로고 없는 종류는 이름만 있다.
+    expect(second.querySelector('img')).toBeNull();
   });
 
   it.each([
@@ -117,12 +143,12 @@ describe('WorkspaceTable', () => {
     ]);
     expect(screen.getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     const status = screen.getAllByRole('cell')[0];
-    expect(status).toHaveTextContent('실패·실행 한도 초과');
-    // 가운뎃점은 읽지 않는다.
-    expect(within(status).getByText('·')).toHaveAttribute(
-      'aria-hidden',
-      'true',
+    // 배지와 사유는 따로 있고(줄이 나뉜다) 가운뎃점은 없다(041). 글자로 이으면 공백 하나로 띄운다.
+    expect(status).toHaveTextContent(/^실패 실행 한도 초과$/);
+    expect(within(status).getByText('실패')).not.toHaveTextContent(
+      '실행 한도 초과',
     );
+    expect(within(status).queryByText('·')).not.toBeInTheDocument();
     await userEvent.click(
       within(status).getByRole('button', { name: 'lab1 실패 사유' }),
     );
@@ -134,7 +160,7 @@ describe('WorkspaceTable', () => {
   it('유휴 자동 중지는 "자동 중지"와 ⓘ, 풍선은 036 문구', async () => {
     renderTable([row({ status: 'stopped', hint: { kind: 'idle' } })]);
     const status = screen.getAllByRole('cell')[0];
-    expect(status).toHaveTextContent('중지됨·자동 중지');
+    expect(status).toHaveTextContent(/^중지됨 자동 중지$/);
     await userEvent.click(
       within(status).getByRole('button', { name: 'lab1 자동 중지 안내' }),
     );

@@ -18,6 +18,7 @@ import { PriceText } from './PriceText';
 import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
 import { WorkspaceActions } from './WorkspaceActions';
+import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
 
@@ -106,30 +107,50 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
     <tr data-row-name={name}>
       <th scope="row" className={table.sticky}>
         <span className={table.stickyContent}>
-          <Link
-            ref={nameRef}
-            to={workspaceDetailPath(name)}
-            className={styles.name}
-          >
-            {name}
-          </Link>
+          <span className={styles.nameLine}>
+            {/* 종류 표시(041 SPEC "이름 칸"). Project Jupyter 공식 로고 마크를 바꾸지 않고 쓴다. 장식이라 읽지 않는다. */}
+            {row.logo === 'jupyter' && (
+              <img
+                src={jupyterLogoUrl}
+                alt=""
+                width={14}
+                height={18}
+                className={styles.logo}
+              />
+            )}
+            <Link
+              ref={nameRef}
+              to={workspaceDetailPath(name)}
+              className={styles.name}
+            >
+              {name}
+            </Link>
+          </span>
         </span>
       </th>
       <td>
+        {/* 배지 한 줄, 그 아래 안내 한 줄(041 SPEC "상태 칸"). 사이의 공백은 글자로 이어 읽을 때 두 말을 띄운다. */}
         <span className={styles.status}>
           <StatusBadge status={row.status} />
           {view !== null && (
             <>
-              {/* 가운뎃점은 읽지 않는다("가운뎃점"으로 소리 내는 화면 읽기 프로그램이 있다). */}
-              <span aria-hidden="true" className={styles.reason}>
-                ·
+              {' '}
+              <span className={styles.hintLine}>
+                <span
+                  className={
+                    hint?.kind === 'failure'
+                      ? styles.reasonFailure
+                      : styles.reason
+                  }
+                >
+                  {view.short}
+                </span>
+                <InfoTip
+                  label={view.label}
+                  text={view.text}
+                  onRemovedWithFocus={onHintRemovedWithFocus}
+                />
               </span>
-              <span className={styles.reason}>{view.short}</span>
-              <InfoTip
-                label={view.label}
-                text={view.text}
-                onRemovedWithFocus={onHintRemovedWithFocus}
-              />
             </>
           )}
         </span>
@@ -140,7 +161,12 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       <td className={table.number}>
         <PriceText price={row.price} />
       </td>
-      <td className={table.number}>{row.createdAtText}</td>
+      <td className={table.number}>
+        {/* 상대 시각, 마우스를 올리면 정확한 로컬 시각(041 SPEC "만든 시각 칸"). */}
+        <time dateTime={row.createdAt.iso} title={row.createdAt.exact}>
+          {row.createdAt.relative}
+        </time>
+      </td>
       <td>
         <WorkspaceActions
           name={name}
@@ -267,7 +293,9 @@ export function WorkspaceTable({
               sort={sort}
               onSortChange={onSortChange}
             />
-            <th scope="col">동작</th>
+            <th scope="col" className={table.end}>
+              동작
+            </th>
           </tr>
         </thead>
         <tbody>

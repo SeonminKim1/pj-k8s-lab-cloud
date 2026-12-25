@@ -1,7 +1,7 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useEffect, type ReactElement } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import {
   useWorkspaceList,
@@ -292,6 +292,16 @@ describe('화면 상태', () => {
 });
 
 describe('행', () => {
+  // 만든 시각 칸은 지금 시각과의 차이라 Date만 고정한다(폴링·userEvent·waitFor는 실제 타이머를 쓴다).
+  const CREATED = new Date(2026, 11, 17, 9, 5).getTime();
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(CREATED + 2 * 60 * 60_000);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('이름·상태·크기·요금·만든 시각', () => {
     renderPage({
       load: 'ready',
@@ -302,8 +312,21 @@ describe('행', () => {
       '실행 중',
       'medium',
       '시간당 2,400원',
-      '2026-12-17 09:05',
+      '2시간 전',
     ]);
+  });
+
+  it('만든 시각 칸은 화면을 다시 그리지 않아도 1분마다 바뀐다', () => {
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    vi.setSystemTime(CREATED + 59_000);
+    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
+    const createdCell = (): HTMLElement =>
+      within(row('lab1')).getAllByRole('cell')[3];
+    expect(createdCell()).toHaveTextContent('방금');
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+    });
+    expect(createdCell()).toHaveTextContent('1분 전');
   });
 
   it('실패면 상태 칸에 배지·짧은 사유·ⓘ, 이름 칸은 이름만, 요금은 과금 없음', async () => {
@@ -313,7 +336,7 @@ describe('행', () => {
     });
     const el = row('lab1');
     expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(
-      '실패·계속 종료됨',
+      '실패 계속 종료됨',
     );
     expect(within(el).getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     expect(within(el).getByText('과금 없음')).toBeInTheDocument();
@@ -344,7 +367,7 @@ describe('행', () => {
       ],
     });
     expect(within(row('lab1')).getAllByRole('cell')[0]).toHaveTextContent(
-      '중지됨·자동 중지',
+      '중지됨 자동 중지',
     );
     expect(within(row('lab1')).getByRole('rowheader')).toHaveTextContent(
       /^lab1$/,

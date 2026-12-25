@@ -1,4 +1,17 @@
+/* 이름 칸: 로고(줄어들지 않음) + 이름(줄바꿈). 로고는 이름 첫 줄 높이에 맞춘다(041 SPEC "이름 칸"). */
+.nameLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.logo {
+  flex: none;
+  margin-top: 2px;
+}
+
 .name {
+  min-width: 0;
   color: var(--color-brand);
   font-weight: 700;
   text-decoration: none;
@@ -18,17 +31,32 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* 상태 칸: 배지 · 짧은 사유 ⓘ를 한 줄로(038 SPEC "상태 칸"). */
+/* 상태 칸: 배지 줄과 안내 줄(짧은 사유 + ⓘ)을 위아래로(041 SPEC "상태 칸"). 각 줄은 줄바꿈하지 않는다. */
 .status {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-start;
+  white-space: nowrap;
+}
+
+.hintLine {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
-  white-space: nowrap;
+}
+
+/* 자동 중지 안내는 보조 글자, 실패 사유는 위험 색(041 SPEC "상태 칸"). */
+.reason,
+.reasonFailure {
+  font-size: var(--text-xs);
 }
 
 .reason {
   color: var(--color-text-sub);
-  font-size: var(--text-xs);
+}
+
+.reasonFailure {
+  color: var(--color-danger);
 }
 
 /* 정렬 머리 버튼(040 SPEC "표 머리"): 머리 글자 모양 그대로, 배경·테두리 없이 글자와 화살표만 감싼다. */

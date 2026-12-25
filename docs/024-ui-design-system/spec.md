@@ -20,11 +20,12 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-text-on-brand` | `#ffffff` | 주 버튼·위험 버튼(채움) 글자 | 브랜드 위 6.41, 위험 위 6.54 |
 | `--color-bg` | `#ffffff` | 카드, 머리글, 입력칸 | |
 | `--color-bg-soft` | `#f7f8f6` | 페이지 배경, 표 머리 | |
-| `--color-bg-muted` | `#eef0ee` | 중지됨·삭제 중·알 수 없음 배지 배경 | |
+| `--color-bg-muted` | `#eef0ee` | 삭제 중·알 수 없음 배지 배경 | |
 | `--color-line` | `#e5e7e4` | 카드·구분선 | 장식 |
 | `--color-line-strong` | `#808885` | 입력칸·보통 버튼 테두리 | 흰 위 3.63, `--color-bg-soft` 위 3.41 |
 | `--color-ok-text` / `--color-ok-bg` | `#146c4b` / `#e4f5ec` | 실행 중 배지 | 5.67 |
-| `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 준비 중·시작 중·중지 중 배지 | 5.86 |
+| `--color-info-text` / `--color-info-bg` | `#1f5fae` / `#e6effb` | 준비 중·시작 중·중지 중 배지(041) | 5.48 |
+| `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 중지됨 배지(041), 한도에 닿은 쿼터 | 5.86 |
 | `--color-danger` / `--color-danger-bg` | `#b3261e` / `#fcebea` | 실패 배지, 에러 글자·알림, 위험 버튼 글자·테두리 | 흰 위 6.54, 배경 위 5.67 |
 | `--color-muted-text` | `#5c6461` | 삭제 중·알 수 없음 배지 글자 | `--color-bg-muted` 위 5.31 |
 | `--color-overlay` | `rgb(20 26 24 / 35%)` | 대화상자 뒤 배경 | |
@@ -80,13 +81,13 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 에러 화면(`ErrorBoundary`) | 다시 시도(페이지 새로 고침) | `primary` |
 
 ### 상태 배지 (`StatusBadge`)
-- 모양: 모서리 `--radius-sm`, 글자 `--text-xs` 굵게, 문구 앞에 표시 하나. 문구는 지금 그대로다(색만으로 구분하지 않는다).
+- 모양: 모서리 `--radius-sm`, 글자 `--text-xs` 굵게, 문구 앞에 표시 하나. 최소 폭 76px, 가운데 맞춤(041). 문구는 지금 그대로다(색만으로 구분하지 않는다).
 
 | 상태 | 색 | 앞 표시 |
 |---|---|---|
 | 실행 중 | `ok` | 점 |
-| 준비 중, 시작 중, 중지 중 | `warn` | 도는 표시 |
-| 중지됨 | `--color-text` 계열 글자 + `--color-bg-muted` | 점 |
+| 준비 중, 시작 중, 중지 중 | `info`(041) | 도는 표시 |
+| 중지됨 | `warn`(041) | 점 |
 | 실패 | `danger` | 점 |
 | 삭제 중 | `--color-muted-text` + `--color-bg-muted` | 도는 표시 |
 | 알 수 없음 | `--color-muted-text` + `--color-bg-muted` | 점 |

@@ -4,6 +4,7 @@ import type {
   RowActions,
   Workspace,
   WorkspaceSort,
+  WorkspaceLogo,
   WorkspaceSortColumn,
   WorkspaceStatusFilter,
 } from '../types/workspace';
@@ -11,6 +12,11 @@ import { availableActions, toDisplayStatus } from './workspaceStatus';
 
 /** 검색어 최대 길이(SPEC "검색·필터"). URL에서 읽을 때 자르고 검색칸의 `maxLength`도 같다. */
 export const QUERY_MAX_LENGTH = 200;
+
+/** 이름 앞 종류 표시(041 SPEC "이름 칸"): `notebook`은 Jupyter 로고, 그 밖의 종류는 표시 없음. */
+export function logoOf(type: string): WorkspaceLogo | null {
+  return type === 'notebook' ? 'jupyter' : null;
+}
 
 /** `priceCellOf`의 입력. */
 export type PriceCellInput = {

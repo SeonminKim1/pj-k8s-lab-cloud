@@ -26,6 +26,8 @@
   /* 상태 */
   --color-ok-text: #146c4b;
   --color-ok-bg: #e4f5ec;
+  --color-info-text: #1f5fae;
+  --color-info-bg: #e6effb;
   --color-warn-text: #8a5200;
   --color-warn-bg: #fff4df;
   --color-danger: #b3261e;

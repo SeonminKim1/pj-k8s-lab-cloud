@@ -9,7 +9,7 @@ import {
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import type { WorkspaceTableRow } from '../types/workspace';
-import { formatLocalDateTime } from '../lib/dateFormat';
+import { createdAtViewOf } from '../lib/dateFormat';
 import {
   capacityGuideView,
   type CapacityGuideView,
@@ -19,6 +19,7 @@ import { deletedNameFromState } from '../lib/workspaceDetail';
 import {
   filterWorkspaces,
   isDefaultFilter,
+  logoOf,
   priceCellOf,
   rowActions,
   sizeFilterOptions,
@@ -33,6 +34,7 @@ import {
   useWorkspaceFilter,
   type WorkspaceFilterHandle,
 } from './useWorkspaceFilter';
+import { useMinuteClock } from './useMinuteClock';
 import { useWorkspaceList, type WorkspaceListHandle } from './useWorkspaceList';
 import { useQuotaContext } from './useQuotaContext';
 import { useWorkspacePricesContext } from './useWorkspacePricesContext';
@@ -152,6 +154,8 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     );
   }, [location, navigate, notifyDeleted]);
 
+  // 만든 시각 칸("N분 전")을 폴링과 상관없이 1분마다 다시 계산한다(041 SPEC "만든 시각 칸").
+  const now = useMinuteClock();
   const rows = useMemo<WorkspaceTableRow[]>(
     () =>
       sortWorkspaces({
@@ -163,11 +167,12 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
         size: ws.size,
         status: toDisplayStatus(ws),
         hint: tableStatusHintOf(ws),
-        createdAtText: formatLocalDateTime(ws.createdAt),
+        logo: logoOf(ws.type),
+        createdAt: createdAtViewOf({ date: ws.createdAt, now }),
         price: priceCellOf({ ws, prices }),
         actions: rowActions(ws, busy.includes(ws.name)),
       })),
-    [items, busy, filter.filter, filter.sort, prices],
+    [items, busy, filter.filter, filter.sort, prices, now],
   );
 
   const registerName = useCallback(

@@ -9,6 +9,7 @@ import {
   DEFAULT_SORT,
   filterWorkspaces,
   isDefaultFilter,
+  logoOf,
   nextSort,
   parseSizeParam,
   parseSortParam,
@@ -50,6 +51,17 @@ const prices = new Map([
   ['small', 100],
   ['medium', 1200],
 ]);
+
+describe('logoOf', () => {
+  it('notebook은 Jupyter 로고', () => {
+    expect(logoOf('notebook')).toBe('jupyter');
+  });
+
+  it('그 밖의 종류는 표시 없음', () => {
+    expect(logoOf('vscode')).toBeNull();
+    expect(logoOf('')).toBeNull();
+  });
+});
 
 describe('priceCellOf', () => {
   it.each<[string, Workspace, ReturnType<typeof priceCellOf>]>([

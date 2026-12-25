@@ -85,6 +85,11 @@
   }
 }
 
+/* 오른쪽 맞춤 열 머리(내용이 오른쪽에 붙는 동작 열, 041). `.table th`의 왼쪽 맞춤을 이기도록 `.table`을 붙인다. */
+.table .end {
+  text-align: right;
+}
+
 /* 숫자 열(금액·시각): 자릿수를 맞춘다. */
 .number {
   font-variant-numeric: tabular-nums;
