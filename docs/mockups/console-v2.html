@@ -1,0 +1,194 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  body{margin:0;font-family:var(--font-sans,system-ui,-apple-system,'Apple SD Gothic Neo',sans-serif);color:var(--foreground,#171717);background:var(--background,#fff)}
+  .hint{font-size:13px;color:var(--muted-foreground,#666);margin:0 0 10px}
+  .lab{--ink:#14201d;--sub:#5f6b68;--line:#e3e6e1;--paper:#f6f5f0;--card:#fff;--brand:#0e6b5c;--brand-2:#e3f1ec;--amber:#c97a06;--amber-bg:#fff4df;--red:#b3261e;--red-bg:#fcebea;--mono:ui-monospace,'SF Mono',Menlo,monospace;
+    color:var(--ink);background:var(--paper);border-radius:var(--radius,12px);overflow:hidden;font-size:13px;position:relative;color-scheme:light;border:1px solid var(--line)}
+  .lab *{box-sizing:border-box}
+  .nav{display:flex;align-items:center;gap:22px;height:54px;padding:0 24px;background:var(--card);border-bottom:1px solid var(--line)}
+  .brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:15px;letter-spacing:-.2px}
+  .brand svg{width:22px;height:22px}
+  .nav a{color:var(--sub);text-decoration:none;font-weight:600;padding:17px 2px;border-bottom:2px solid transparent;cursor:pointer}
+  .nav a.on{color:var(--ink);border-color:var(--ink)}
+  .nav .sp{flex:1}
+  .live{display:flex;align-items:center;gap:8px;background:var(--amber-bg);color:var(--amber);border-radius:999px;padding:5px 12px;font-weight:700}
+  .live .pulse{width:8px;height:8px;border-radius:50%;background:var(--amber);animation:pu 1.4s infinite}
+  .live.idle{background:#eef0ed;color:var(--sub)}.live.idle .pulse{background:#a9b1ae;animation:none}
+  @keyframes pu{0%{box-shadow:0 0 0 0 rgba(201,122,6,.5)}70%{box-shadow:0 0 0 7px rgba(201,122,6,0)}100%{box-shadow:0 0 0 0 rgba(201,122,6,0)}}
+  .num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+  .wrap{padding:22px 24px 28px;display:flex;flex-direction:column;gap:22px}
+  .launch{background:var(--ink);color:#f2f5f3;border-radius:14px;padding:18px 20px;display:flex;flex-wrap:wrap;align-items:center;gap:14px}
+  .launch .t{font-size:16px;font-weight:800;margin-right:6px}
+  .launch .t small{display:block;font-size:12px;font-weight:400;color:#a9bab4;margin-top:2px}
+  .launch input{height:38px;border-radius:9px;border:1px solid #33433f;background:#1f2e2a;color:#fff;padding:0 12px;font:inherit;font-family:var(--mono);width:190px}
+  .seg{display:flex;background:#1f2e2a;border:1px solid #33433f;border-radius:10px;padding:3px}
+  .seg button{border:0;background:none;color:#c9d6d1;font:inherit;padding:6px 12px;border-radius:7px;cursor:pointer;text-align:left;line-height:1.25}
+  .seg button b{display:block;font-size:13px}
+  .seg button span{font-size:11px;color:#8fa39c}
+  .seg button.on{background:#f2f5f3;color:var(--ink)}
+  .seg button.on span{color:var(--sub)}
+  .launch .go{margin-left:auto;height:40px;padding:0 20px;border-radius:10px;border:0;background:#5ee0b4;color:#06241c;font:inherit;font-weight:800;font-size:14px;cursor:pointer}
+  .launch .go:hover{filter:brightness(1.05)}
+  .sec h2{font-size:14px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+  .sec h2 .c{font-size:12px;color:var(--sub);font-weight:600;background:#eceee9;border-radius:999px;padding:1px 8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+  .ws{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:12px;transition:.2s}
+  .ws.run{border-color:#bfe0d5;box-shadow:0 1px 0 #bfe0d5}
+  .ws .h{display:flex;align-items:center;gap:8px}
+  .ws .n{font-weight:800;font-size:15px;font-family:var(--mono);letter-spacing:-.3px}
+  .ws .sz{margin-left:auto;font-size:11px;font-weight:700;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:1px 6px}
+  .state{display:flex;align-items:center;gap:6px;font-weight:700;font-size:12px}
+  .state i{width:8px;height:8px;border-radius:50%}
+  .s-run{color:var(--brand)}.s-run i{background:#22b07d}
+  .s-pend{color:var(--amber)}.s-pend i{background:var(--amber);animation:pu 1.4s infinite}
+  .s-fail{color:var(--red)}.s-fail i{background:var(--red)}
+  .meter{display:grid;grid-template-columns:1fr 1fr;background:var(--paper);border-radius:10px;padding:10px 12px}
+  .meter div small{display:block;color:var(--sub);font-size:11px}
+  .meter div b{font-size:18px}
+  .prog{height:6px;background:#f1e7d3;border-radius:4px;overflow:hidden;position:relative}
+  .prog::after{content:"";position:absolute;inset:0;width:40%;background:var(--amber);border-radius:4px;animation:pr 1.3s ease-in-out infinite}
+  @keyframes pr{0%{left:-40%}100%{left:100%}}
+  .note{color:var(--sub);font-size:12px;line-height:1.5}
+  .fail{background:var(--red-bg);color:var(--red);border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.5}
+  .acts{display:flex;gap:8px;align-items:center}
+  .b{height:34px;padding:0 14px;border-radius:9px;border:1px solid var(--line);background:#fff;font:inherit;font-weight:700;cursor:pointer;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+  .b:hover{background:#f3f4f1}
+  .b.main{background:var(--brand);border-color:var(--brand);color:#fff;flex:1;justify-content:center}
+  .b.main:hover{filter:brightness(1.08)}
+  .b:disabled{opacity:.45;cursor:not-allowed}
+  .b.ghost{border-color:transparent;color:var(--sub);padding:0 8px}
+  .b.ghost:hover{color:var(--red);background:var(--red-bg)}
+  .b.sm{height:30px;font-size:12px;padding:0 10px}
+  .confirm{border-top:1px dashed var(--line);padding-top:10px;display:none;flex-direction:column;gap:8px}
+  .confirm.open{display:flex}
+  .confirm input{height:32px;border:1px solid #e8b7b3;border-radius:8px;padding:0 10px;font:inherit;font-family:var(--mono)}
+  .confirm .row{display:flex;gap:6px}
+  .b.del{background:var(--red);border-color:var(--red);color:#fff}
+  .shelf{background:var(--card);border:1px solid var(--line);border-radius:14px}
+  .shelf .r{display:flex;align-items:center;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line)}
+  .shelf .r:last-child{border-bottom:0}
+  .shelf .n{font-family:var(--mono);font-weight:700;min-width:150px}
+  .shelf .m{color:var(--sub);flex:1}
+  .shelf .m .disk{display:inline-flex;align-items:center;gap:4px;color:var(--brand);font-weight:600}
+  .strip{display:flex;gap:28px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+  .strip .k small{display:block;color:var(--sub);font-size:11px}
+  .strip .k b{font-size:17px}
+  .spark{display:flex;align-items:flex-end;gap:3px;height:34px;flex:1;max-width:280px;margin-left:auto}
+  .spark i{flex:1;background:#cfe6dd;border-radius:2px}
+  .spark i.t{background:var(--brand)}
+  .dots{display:flex;gap:4px}
+  .dots i{width:12px;height:12px;border-radius:3px;background:#e2e5df}
+  .dots i.u{background:var(--ink)}
+  .toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,10px);background:var(--ink);color:#fff;border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center;opacity:0;transition:.2s;pointer-events:none;z-index:9}
+  .toast.show{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+  .toast a{color:#5ee0b4;font-weight:700;cursor:pointer}
+  .empty{color:var(--sub);padding:18px;text-align:center;border:1px dashed var(--line);border-radius:14px}
+</style>
+</head>
+<body>
+<p class="hint">눌러 볼 수 있는 곳: 위쪽 크기 선택과 <b>시작</b>(준비 중 → 실행 중), 실행 중 카드의 <b>중지</b>, 멈춤 목록의 <b>다시 시작</b>, 카드의 <b>삭제</b>(카드 안 확인). 실행 중 카드와 오른쪽 위 금액은 1초마다 올라갑니다.</p>
+
+<div class="lab">
+  <div class="nav">
+    <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="#0e6b5c" stroke-width="2.2" stroke-linecap="round"><path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4A2 2 0 0 0 19 18l-5-9V3"/><path d="M7.5 15h9"/></svg>k8s lab</div>
+    <a class="on">실습 환경</a><a>사용량</a>
+    <div class="sp"></div>
+    <div class="live" id="live"><span class="pulse"></span><span id="liveTxt"></span></div>
+    <div style="width:28px;height:28px;border-radius:50%;background:#dfe5e1;display:grid;place-items:center;font-weight:800;color:#41504b;font-size:12px">S</div>
+  </div>
+
+  <div class="wrap">
+    <div class="launch">
+      <div class="t">새 노트북<small>JupyterLab · 실행한 시간만 초 단위로 과금</small></div>
+      <input id="nm" value="ws-1223-7f3a" aria-label="이름">
+      <div class="seg" id="seg">
+        <button data-s="small" data-p="100" class="on"><b>S</b><span>0.5 vCore · ₩100/h</span></button>
+        <button data-s="medium" data-p="200"><b>M</b><span>1 vCore · ₩200/h</span></button>
+        <button data-s="large" data-p="400"><b>L</b><span>2 vCore · ₩400/h</span></button>
+      </div>
+      <button class="go" onclick="launch()">▶ 시작</button>
+    </div>
+
+    <div class="sec"><h2>실행 중 <span class="c" id="cRun"></span></h2><div class="grid" id="active"></div></div>
+
+    <div class="sec"><h2>멈춤 <span class="c" id="cStop"></span><span style="font-weight:400;color:var(--sub);font-size:12px">과금 없음 · 파일은 그대로</span></h2><div class="shelf" id="shelf"></div></div>
+
+    <div class="strip">
+      <div class="k"><small>12월 사용 금액</small><b class="num" id="month">₩0</b></div>
+      <div class="k"><small>환경 개수 (최대 10)</small><div class="dots" id="dots"></div></div>
+      <div class="spark" id="spark" title="12월 일별 금액"></div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"><span id="tt"></span><a id="ta"></a></div>
+</div>
+
+<script>
+const now=()=>Date.now();
+let ws=[
+  {n:'ml-practice',z:'medium',p:200,s:'run',since:now()-(1*3600+23*60+5)*1000},
+  {n:'pandas-101',z:'small',p:100,s:'pend',since:now()},
+  {n:'big-train',z:'large',p:400,s:'fail',reason:'동시 실행 한도(CPU)를 넘었어요. 다른 환경을 멈추면 자동으로 다시 시도합니다.'},
+  {n:'old-notebook',z:'small',p:100,s:'stop',last:'어제 18:40'},
+  {n:'sql-basics',z:'medium',p:200,s:'stop',last:'12/18 11:02'},
+];
+let monthBase=1284.40;
+const won=v=>'₩'+v.toLocaleString('ko-KR',{minimumFractionDigits:2,maximumFractionDigits:2});
+const dur=ms=>{const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return `${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`};
+function card(w){
+  const open=`<div class="confirm" id="cf-${w.n}"><span class="note">파일까지 지워지고 되돌릴 수 없어요. <b>${w.n}</b>을 입력하세요.</span><input oninput="this.nextElementSibling.querySelector('.del').disabled=this.value!=='${w.n}'"><div class="row"><button class="b sm del" disabled onclick="del('${w.n}')">삭제</button><button class="b sm" onclick="cf('${w.n}')">취소</button></div></div>`;
+  const head=`<div class="h"><span class="n">${w.n}</span><span class="sz">${w.z.toUpperCase()}</span></div>`;
+  if(w.s==='run')return `<div class="ws run">${head}<div class="state s-run"><i></i>실행 중</div>
+    <div class="meter"><div><small>켜진 시간</small><b class="num" data-t="${w.n}"></b></div><div><small>이번 실행 요금</small><b class="num" data-c="${w.n}"></b></div></div>
+    <div class="acts"><button class="b main" onclick="toast('새 탭에서 ${w.n}을 엽니다')">↗ JupyterLab 열기</button><button class="b" onclick="stop('${w.n}')">■ 중지</button><button class="b ghost" onclick="cf('${w.n}')">삭제</button></div>${open}</div>`;
+  if(w.s==='pend')return `<div class="ws">${head}<div class="state s-pend"><i></i>준비 중 · <span class="num" data-t="${w.n}"></span></div>
+    <div class="prog"></div><div class="note">노트북이 준비되면 열 수 있고, 그때부터 과금이 시작됩니다.</div>
+    <div class="acts"><button class="b main" disabled>↗ JupyterLab 열기</button><button class="b ghost" onclick="cf('${w.n}')">삭제</button></div>${open}</div>`;
+  return `<div class="ws">${head}<div class="state s-fail"><i></i>실행 못 함</div><div class="fail">${w.reason}</div>
+    <div class="acts"><button class="b" style="flex:1;justify-content:center" onclick="stop('${w.n}')">멈춰 두기</button><button class="b ghost" onclick="cf('${w.n}')">삭제</button></div>${open}</div>`;
+}
+function render(){
+  const act=ws.filter(w=>w.s!=='stop'),st=ws.filter(w=>w.s==='stop');
+  document.getElementById('active').innerHTML=act.length?act.map(card).join(''):'<div class="empty">실행 중인 환경이 없어요. 위에서 새 노트북을 시작해 보세요.</div>';
+  document.getElementById('shelf').innerHTML=st.length?st.map(w=>`<div class="r"><span class="n">${w.n}</span><span class="sz" style="font-size:11px;font-weight:700;color:var(--sub);border:1px solid var(--line);border-radius:6px;padding:1px 6px">${w.z.toUpperCase()}</span><span class="m">마지막 사용 ${w.last} · <span class="disk">● 파일 보존</span></span><button class="b sm" onclick="start('${w.n}')">▶ 다시 시작</button><button class="b sm ghost" onclick="if(confirmDel('${w.n}'))del('${w.n}')">삭제</button></div>`).join(''):'<div class="empty" style="border:0">멈춘 환경이 없어요.</div>';
+  document.getElementById('cRun').textContent=act.length;document.getElementById('cStop').textContent=st.length;
+  document.getElementById('dots').innerHTML=Array.from({length:10},(_,i)=>`<i class="${i<ws.length?'u':''}"></i>`).join('');
+  tick();
+}
+function confirmDel(n){return prompt(`파일까지 지워지고 되돌릴 수 없어요. 삭제하려면 ${n}을 입력하세요.`)===n}
+function tick(){
+  let rate=0;
+  ws.forEach(w=>{
+    const t=document.querySelector(`[data-t="${w.n}"]`);if(t&&w.since)t.textContent=dur(now()-w.since);
+    const c=document.querySelector(`[data-c="${w.n}"]`);if(c)c.textContent=won(w.p*(now()-w.since)/3600000);
+    if(w.s==='run')rate+=w.p;
+  });
+  const run=ws.filter(w=>w.s==='run').reduce((a,w)=>a+w.p*(now()-w.since)/3600000,0);
+  document.getElementById('month').textContent=won(monthBase+run);
+  const live=document.getElementById('live');
+  live.classList.toggle('idle',rate===0);
+  document.getElementById('liveTxt').innerHTML=rate?`지금 <span class="num">₩${rate}</span>/시간 과금 중`:'과금 중인 환경 없음';
+}
+setInterval(tick,1000);
+let tmr;
+function toast(msg,actLabel,act){document.getElementById('tt').textContent=msg;const a=document.getElementById('ta');a.textContent=actLabel||'';a.onclick=act||null;const t=document.getElementById('toast');t.classList.add('show');clearTimeout(tmr);tmr=setTimeout(()=>t.classList.remove('show'),3200)}
+function find(n){return ws.find(w=>w.n===n)}
+function stop(n){const w=find(n);if(w.s==='run')monthBase+=w.p*(now()-w.since)/3600000;Object.assign(w,{s:'stop',last:'방금',since:null});render();toast(`${n}을 멈췄어요. 과금이 멈추고 파일은 남아요.`,'다시 시작',()=>start(n))}
+function start(n){const w=find(n);Object.assign(w,{s:'pend',since:now()});render();toast(`${n}을 시작하고 있어요`);setTimeout(()=>{if(w.s==='pend'){Object.assign(w,{s:'run',since:now()});render();toast(`${n}이 준비됐어요`,'열기',()=>toast(`새 탭에서 ${n}을 엽니다`))}},3500)}
+function cf(n){document.getElementById('cf-'+n).classList.toggle('open')}
+function del(n){const w=find(n);if(w&&w.s==='run')monthBase+=w.p*(now()-w.since)/3600000;ws=ws.filter(x=>x.n!==n);render();toast(`${n}을 지우고 있어요`)}
+document.querySelectorAll('#seg button').forEach(b=>b.onclick=()=>{document.querySelectorAll('#seg button').forEach(x=>x.classList.remove('on'));b.classList.add('on')});
+function launch(){const b=document.querySelector('#seg .on');const n=document.getElementById('nm').value.trim();if(!n||find(n)){toast('같은 이름이 이미 있어요');return}
+  if(ws.length>=10){toast('환경은 10개까지 만들 수 있어요');return}
+  ws.unshift({n,z:b.dataset.s,p:+b.dataset.p,s:'pend',since:now()});render();
+  document.getElementById('nm').value='ws-1223-'+Math.random().toString(16).slice(2,6);
+  setTimeout(()=>{const w=find(n);if(w&&w.s==='pend'){Object.assign(w,{s:'run',since:now()});render();toast(`${n}이 준비됐어요`,'열기',()=>toast(`새 탭에서 ${n}을 엽니다`))}},3500)}
+const v=[0,30,55,10,0,0,70,45,20,0,0,80,60,35,0,0,25,90,50,15,0,40,30];
+document.getElementById('spark').innerHTML=v.map((h,i)=>`<i class="${i===v.length-1?'t':''}" style="height:${Math.max(h,6)}%;${h===0?'background:#eceee9':''}"></i>`).join('');
+render();
+</script>
+</body>
+</html>

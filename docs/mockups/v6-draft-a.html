@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<style>
+  body { margin:0; font-family: var(--font-sans, -apple-system, "Apple SD Gothic Neo", sans-serif); color: var(--foreground,#171717); background: var(--background,#fff); }
+  h2.sec { font-size:15px; margin:28px 0 8px; }
+  h2.sec:first-child { margin-top:4px; }
+  .legend { font-size:13px; line-height:1.7; margin:10px 0 0; padding-left:0; list-style:none; color: var(--foreground,#171717); }
+  .legend b.n { display:inline-block; width:18px; height:18px; border-radius:9px; background:#e8590c; color:#fff; font-size:11px; text-align:center; line-height:18px; margin-right:6px; }
+
+  /* ---------- 목업 고정 팔레트 (콘솔 tokens.css 기준) ---------- */
+  .m { --brand:#0e6b5c; --brand-weak:#e3f1ec; --text:#17201e; --sub:#636d6a; --line:#e5e7e4; --soft:#f7f8f6; --muted:#eef0ee;
+       --ok:#146c4b; --ok-bg:#e4f5ec; --info:#1f5fae; --info-bg:#e6effb; --stop:#8a5200; --stop-bg:#fff1d6; --danger:#b3261e; --danger-bg:#fcebea;
+       --jup:#f37726;
+       background:#fff; color:var(--text); border:1px solid #d9dcd8; border-radius: var(--radius, 10px); overflow:hidden; font-size:13px; }
+  .n { display:inline-block; width:16px; height:16px; border-radius:8px; background:#e8590c; color:#fff; font-size:10px; font-weight:700; text-align:center; line-height:16px; vertical-align:middle; margin-left:4px; }
+
+  .top { display:flex; align-items:center; justify-content:space-between; padding:10px 16px; border-bottom:1px solid var(--line); }
+  .brand { display:flex; align-items:center; gap:8px; font-weight:800; color:var(--text); text-decoration:none; }
+  .logo { width:22px; height:22px; border-radius:6px; background:var(--brand); display:grid; place-items:center; color:#fff; font-size:11px; }
+  .brand:hover span.t { text-decoration:underline; }
+  .spend { display:flex; align-items:center; gap:14px; }
+  .spendBox { display:flex; flex-direction:column; align-items:flex-end; padding-left:14px; border-left:1px solid var(--line); line-height:1.25; }
+  .spendBox small { color:var(--sub); font-size:11px; }
+  .spendBox strong { font-size:16px; font-variant-numeric: tabular-nums; }
+  .user { width:28px; height:28px; border-radius:14px; background:var(--muted); display:grid; place-items:center; font-size:12px; color:var(--sub); }
+
+  .body { display:flex; }
+  .side { width:168px; flex-shrink:0; border-right:1px solid var(--line); background:var(--soft); padding:12px 10px; display:flex; flex-direction:column; gap:4px; }
+  .side .grp { font-size:11px; color:var(--sub); margin:8px 6px 2px; }
+  .side a { padding:6px 8px; border-radius:6px; color:var(--text); text-decoration:none; }
+  .side a.on { background:var(--brand-weak); color:var(--brand); font-weight:700; }
+  .sideCard { margin-top:18px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:10px; box-shadow:0 1px 2px rgb(0 0 0 / 4%); }
+  .sideCard .row { display:flex; justify-content:space-between; align-items:baseline; }
+  .sideCard .k { font-size:11px; color:var(--sub); }
+  .sideCard .v { font-weight:800; font-size:15px; font-variant-numeric: tabular-nums; }
+  .meter { height:6px; border-radius:3px; background:var(--muted); margin:6px 0 10px; overflow:hidden; }
+  .meter i { display:block; height:100%; width:30%; background:var(--brand); }
+  .live { display:flex; align-items:center; gap:6px; font-size:12px; }
+  .live i { width:7px; height:7px; border-radius:4px; background:var(--ok); }
+
+  .main { flex:1; min-width:0; padding:16px; }
+  .ph { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .ph h1 { font-size:18px; margin:0; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:7px; padding:6px 10px; font:inherit; font-weight:600; display:inline-flex; align-items:center; gap:6px; cursor:pointer; color:var(--text); }
+  .btn.pri { background:var(--brand); border-color:var(--brand); color:#fff; }
+  .filter { display:flex; gap:8px; margin-bottom:10px; flex-wrap:wrap; }
+  .filter .in { border:1px solid var(--line); border-radius:7px; padding:6px 10px; color:var(--sub); }
+
+  table { width:100%; border-collapse:collapse; }
+  th { text-align:left; font-size:12px; color:var(--sub); font-weight:600; padding:8px; border-bottom:1px solid var(--line); white-space:nowrap; }
+  td { padding:10px 8px; border-bottom:1px solid var(--line); vertical-align:middle; }
+  th.r, td.r { text-align:right; font-variant-numeric: tabular-nums; }
+  td.name { font-weight:700; color:var(--brand); }
+
+  .badge { display:inline-flex; align-items:center; justify-content:center; gap:6px; min-width:72px; box-sizing:border-box; padding:2px 8px; border-radius:6px; font-size:12px; font-weight:700; white-space:nowrap; }
+  .badge i { width:7px; height:7px; border-radius:4px; background:currentColor; }
+  .badge s { width:9px; height:9px; border:2px solid currentColor; border-right-color:transparent; border-radius:50%; text-decoration:none; }
+  .b-run { background:var(--ok-bg); color:var(--ok); }
+  .b-prog { background:var(--info-bg); color:var(--info); }
+  .b-stop { background:var(--stop-bg); color:var(--stop); }
+  .b-fail { background:var(--danger-bg); color:var(--danger); }
+  .reason { display:flex; align-items:center; gap:4px; margin-top:4px; font-size:11px; color:var(--danger); }
+  .tip { display:inline-grid; place-items:center; width:13px; height:13px; border-radius:7px; border:1px solid currentColor; font-size:9px; font-weight:700; }
+
+  .size { display:inline-flex; align-items:center; gap:6px; }
+  .chip { display:inline-block; min-width:56px; text-align:center; padding:1px 8px; border-radius:6px; font-size:12px; font-weight:700; }
+  .s-s { background:#eef1fb; color:#3d4f9a; }
+  .s-m { background:#d9e0f7; color:#2c3d86; }
+  .s-l { background:#3d4f9a; color:#fff; }
+  .rate { font-size:12px; color:var(--sub); font-variant-numeric: tabular-nums; }
+  .money { font-weight:700; }
+  .money small { display:block; font-weight:400; font-size:11px; color:var(--sub); }
+
+  .acts { display:flex; align-items:center; gap:6px; justify-content:flex-end; }
+  .open { width:92px; justify-content:center; }
+  .open svg { flex-shrink:0; }
+  .more { width:30px; height:30px; padding:0; justify-content:center; }
+
+  .guide { margin-top:16px; border:1px solid var(--line); border-left:3px solid var(--brand); border-radius:8px; padding:12px 14px; background:var(--soft); }
+  .guide h3 { margin:0 0 6px; font-size:14px; }
+  .guide p, .guide li { margin:3px 0; line-height:1.6; }
+  .guide ul { margin:6px 0 0; padding-left:18px; }
+  .em { color:var(--info); font-weight:700; }
+
+  .row2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+  @media (max-width:760px){ .row2 { grid-template-columns:1fr; } }
+  .pad { padding:16px; }
+  .modal h3 { margin:0 0 10px; font-size:15px; }
+  .note ul { margin:6px 0 0; padding-left:18px; color:var(--sub); line-height:1.7; }
+  .opt { display:flex; gap:8px; margin-bottom:10px; }
+  .opt div { flex:1; border:1px solid var(--line); border-radius:8px; padding:8px; text-align:center; }
+  .opt div.on { border-color:var(--brand); background:var(--brand-weak); }
+  .opt b { display:block; }
+  .opt small { color:var(--sub); }
+
+  .uHead { display:flex; justify-content:space-between; align-items:center; margin:14px 0 8px; }
+  .uHead h3 { margin:0; font-size:14px; }
+  .nav { display:flex; align-items:center; gap:6px; }
+  .qcards { display:flex; gap:8px; }
+  .qcards div { flex:1; border:1px solid var(--line); border-radius:8px; padding:8px; }
+  .qcards small { color:var(--sub); }
+  .sep { border:0; border-top:1px dashed var(--line); margin:14px 0 0; }
+
+  .auth { background:linear-gradient(135deg,#0e6b5c,#14806e); color:#fff; padding:22px; }
+  .auth h3 { margin:0 0 6px; font-size:18px; }
+  .auth p { margin:0; line-height:1.6; opacity:.95; }
+  .auth .alt { margin-top:14px; padding-top:12px; border-top:1px solid rgb(255 255 255 / 25%); font-size:12px; opacity:.85; }
+</style>
+</head>
+<body>
+
+<h2 class="sec">1. 목록 화면</h2>
+<div class="m">
+  <div class="top">
+    <a class="brand" href="#"><span class="logo">K8</span><span class="t">K8s Lab Console</span><span class="n">1</span></a>
+    <div class="spend">
+      <div class="spendBox"><small>12월 사용</small><strong>₩3,240</strong></div><span class="n">2</span>
+      <span class="user">S</span>
+    </div>
+  </div>
+  <div class="body">
+    <nav class="side">
+      <span class="grp">실습</span>
+      <a class="on" href="#">Workspace</a>
+      <span class="grp">관리</span>
+      <a href="#">사용량</a>
+      <div class="sideCard"><span class="n" style="float:right">3</span>
+        <div class="row"><span class="k">Workspace</span><span class="v">3 <span style="font-weight:400;font-size:12px;color:var(--sub)">/ 10</span></span></div>
+        <div class="meter"><i></i></div>
+        <div class="live"><i></i>실행 중 1 · ₩100/h</div>
+      </div>
+    </nav>
+
+    <main class="main">
+      <div class="ph"><h1>Workspace</h1><button class="btn pri">+ 만들기</button></div>
+      <div class="filter"><span class="in">🔍 이름 검색</span><span class="in">모든 상태 ▾</span><span class="in">모든 크기 ▾</span></div>
+      <table>
+        <thead><tr>
+          <th>이름</th><th>상태 <span class="n">4</span></th><th>크기 · 단가 <span class="n">5</span></th><th class="r">12월 금액 <span class="n">6</span></th><th class="r">만든 날</th><th class="r">동작 <span class="n">7</span></th>
+        </tr></thead>
+        <tbody>
+          <tr>
+            <td class="name">lab-a</td>
+            <td><span class="badge b-run"><i></i>실행 중</span></td>
+            <td><span class="size"><span class="chip s-m">Medium</span><span class="rate">₩100/h</span></span></td>
+            <td class="r money">₩1,820<small>지금 과금 중</small></td>
+            <td class="r">12/24</td>
+            <td><div class="acts">
+              <button class="btn open"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 9a9 4 0 0 1 16 0" fill="none" stroke="#f37726" stroke-width="2.6" stroke-linecap="round"/><path d="M4 15a9 4 0 0 0 16 0" fill="none" stroke="#f37726" stroke-width="2.6" stroke-linecap="round"/><circle cx="19" cy="4" r="1.6" fill="#767677"/><circle cx="5" cy="20" r="1.4" fill="#767677"/></svg>열기 ↗</button>
+              <button class="btn more">⋯</button></div></td>
+          </tr>
+          <tr>
+            <td class="name">lab-b</td>
+            <td><span class="badge b-prog"><s></s>준비 중</span></td>
+            <td><span class="size"><span class="chip s-s">Small</span><span class="rate">₩50/h</span></span></td>
+            <td class="r money">₩0<small>준비되면 과금</small></td>
+            <td class="r">12/25</td>
+            <td><div class="acts">
+              <button class="btn open" disabled style="opacity:.45"><svg width="16" height="16" viewBox="0 0 24 24"><path d="M4 9a9 4 0 0 1 16 0" fill="none" stroke="#f37726" stroke-width="2.6" stroke-linecap="round"/><path d="M4 15a9 4 0 0 0 16 0" fill="none" stroke="#f37726" stroke-width="2.6" stroke-linecap="round"/></svg>열기 ↗</button>
+              <button class="btn more">⋯</button></div></td>
+          </tr>
+          <tr>
+            <td class="name">data-prep</td>
+            <td><span class="badge b-stop"><i></i>중지됨</span></td>
+            <td><span class="size"><span class="chip s-l">Large</span><span class="rate">₩200/h</span></span></td>
+            <td class="r money">₩1,420<small>과금 없음 · 파일 보존</small></td>
+            <td class="r">12/20</td>
+            <td><div class="acts"><button class="btn open">▶ 시작</button><button class="btn more">⋯</button></div></td>
+          </tr>
+          <tr>
+            <td class="name">big-model</td>
+            <td><span class="badge b-fail"><i></i>실패</span>
+                <div class="reason">실행 한도 초과 <span class="tip">i</span></div></td>
+            <td><span class="size"><span class="chip s-l">Large</span><span class="rate">₩200/h</span></span></td>
+            <td class="r money">₩0<small>과금 없음</small></td>
+            <td class="r">12/25</td>
+            <td><div class="acts"><button class="btn open" disabled style="opacity:.45">열기 ↗</button><button class="btn more">⋯</button></div></td>
+          </tr>
+        </tbody>
+      </table>
+
+      <section class="guide"><span class="n" style="float:right">8</span>
+        <h3>실행 여유와 요금</h3>
+        <p>지금 더 실행할 수 있어요: <span class="em">Small 3개</span> · <span class="em">Medium 1개</span> · Large 0개</p>
+        <ul>
+          <li>준비가 끝나 접속할 수 있는 동안만 <span class="em">초 단위</span>로 과금돼요.</li>
+          <li><span class="em">30분</span> 동안 쓰지 않으면 자동으로 중지돼요. 다시 시작하면 이어서 쓸 수 있어요.</li>
+          <li>중지해도 파일은 남고 <span class="em">보관 요금은 없어요</span>. 삭제하면 파일도 함께 지워져요.</li>
+        </ul>
+      </section>
+    </main>
+  </div>
+</div>
+<ul class="legend">
+  <li><b class="n">1</b>제목을 누르면 목록으로 갑니다.</li>
+  <li><b class="n">2</b>"12월 사용"은 작은 라벨, 금액은 크게 씁니다. 왼쪽 세로선으로 영역을 나눕니다.</li>
+  <li><b class="n">3</b>사이드바 카드: 흰 카드에 개수와 막대, 실행 중 개수와 시간당 합계를 둡니다.</li>
+  <li><b class="n">4</b>상태 배지 폭을 같게 맞춥니다. 색은 실행 중 초록, 진행 중 파랑과 스피너, 중지됨 노랑, 실패 빨강입니다. 사유는 배지 아래 줄에 씁니다.</li>
+  <li><b class="n">5</b>크기는 남색 한 가지의 진하기로 단계를 보여 주고, 옆에 단가 <code>₩100/h</code>를 붙입니다.</li>
+  <li><b class="n">6</b>요금 열을 이번 달에 쓴 금액으로 바꿉니다. 아래 작은 글자는 지금 과금 여부입니다.</li>
+  <li><b class="n">7</b>주 버튼 폭을 고정해 <code>⋯</code> 위치를 맞춥니다. Jupyter 아이콘에 "열기 ↗"를 붙입니다. 아이콘은 실제 공식 로고 SVG로 바꿀 예정입니다.</li>
+  <li><b class="n">8</b>카드 제목을 "실행 여유와 요금"으로 바꾸고, 핵심 숫자와 규칙만 파란 굵은 글씨로 강조합니다.</li>
+</ul>
+
+<h2 class="sec">2. 만들기 모달과 사용량 화면</h2>
+<div class="row2">
+  <div class="m pad modal">
+    <h3>Workspace 만들기</h3>
+    <div class="opt">
+      <div><b>Small</b><small>₩50/h</small></div>
+      <div class="on"><b>Medium</b><small>₩100/h</small></div>
+      <div><b>Large</b><small>₩200/h</small></div>
+    </div>
+    <div class="note">요금 안내 <span class="n">9</span>
+      <ul>
+        <li>가격은 지금 기준이에요.</li>
+        <li>실행 중인 시간만큼 초 단위로 과금돼요.</li>
+        <li>디스크는 과금하지 않아요.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="m pad">
+    <div class="uHead" style="margin-top:0"><h3>지금 실행 중인 자원 <span class="n">10</span></h3></div>
+    <div class="qcards">
+      <div><small>CPU</small><br><b>1</b> / 4</div>
+      <div><small>메모리</small><br><b>2Gi</b> / 8Gi</div>
+      <div><small>Workspace</small><br><b>3</b> / 10</div>
+    </div>
+    <hr class="sep">
+    <div class="uHead"><h3>월 사용량</h3>
+      <div class="nav"><button class="btn">‹</button><b>2026년 12월</b><button class="btn">›</button>
+        <button class="btn" title="새로 고침">⟳ 새로 고침</button><span class="n">11</span></div>
+    </div>
+    <div style="color:var(--sub)">… 일별 그래프 · workspace별 표 …</div>
+  </div>
+</div>
+<ul class="legend">
+  <li><b class="n">9</b>요금 안내를 글머리 기호 목록으로 나눕니다.</li>
+  <li><b class="n">10</b>"지금 시점 기준 · 달을 바꿔도 같아요"를 빼고, 제목을 "지금 실행 중인 자원"으로 바꿉니다. 점선으로 달 영역과 분리합니다.</li>
+  <li><b class="n">11</b>새로 고침에 회전 화살표를 붙이고, 불러오는 동안 화살표가 돕니다.</li>
+</ul>
+
+<h2 class="sec">3. 첫 화면(로그인·가입) 문구</h2>
+<div class="m auth">
+  <h3>K8s Lab Console</h3>
+  <p>나만의 JupyterLab 실습 환경을 클릭 한 번으로.<br>30분 동안 쓰지 않으면 알아서 멈춰서 요금이 새지 않아요.</p>
+  <div class="alt">다른 후보: "설치 없이 브라우저에서 바로 JupyterLab. 켜 둔 시간만큼만 초 단위로 계산해요."</div>
+</div>
+
+</body>
+</html>

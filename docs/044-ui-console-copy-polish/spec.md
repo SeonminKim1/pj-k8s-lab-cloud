@@ -1,6 +1,6 @@
 # SPEC: ui-console-copy-polish
 
-PRD: `docs/044-ui-console-copy-polish/prd.md`. 합의 시안: `docs/ui-mockup-v6.html` 8·9·10·11번.
+PRD: `docs/044-ui-console-copy-polish/prd.md`. 합의 시안: `docs/mockups/v6.html` 8·9·10·11번.
 
 글자, 강조, 버튼 모양만 바뀐다. 값, 불러오는 때, 실패 처리, 동작, 초점 규칙은 039·022·029·023·032 SPEC을 그대로 따른다. 새 경로·API·에러 식별자·색 토큰은 없다.
 

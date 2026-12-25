@@ -7,7 +7,7 @@
 - 동작 열은 "JupyterLab 열기 ↗"와 "시작"의 폭이 달라 `⋯`의 자리가 행마다 다르다.
 - 만든 시각 `2026-12-24 10:31`은 길고 한눈에 얼마나 오래됐는지 알기 어렵다.
 
-이 기능은 합의 시안(`docs/ui-mockup-v6.html`의 4·7·12번)대로 목록 표의 상태·이름·동작·만든 시각 칸의 모양을 바꾼다. 크기·요금 칸은 다음 기능(`ui-workspace-month-usage-column`)이 맡는다.
+이 기능은 합의 시안(`docs/mockups/v6.html`의 4·7·12번)대로 목록 표의 상태·이름·동작·만든 시각 칸의 모양을 바꾼다. 크기·요금 칸은 다음 기능(`ui-workspace-month-usage-column`)이 맡는다.
 
 ## 대상
 - 유저: 목록에서 글을 읽지 않고도 색과 기호로 상태를 알아보고, 행마다 같은 자리에서 동작 버튼을 누른다.
@@ -41,6 +41,6 @@
 | 정렬 규칙 | 바뀌지 않음. 만든 시각 정렬은 그대로 실제 시각 기준이다 |
 
 ## 관련 문서
-- `docs/ui-mockup-v6.html` 합의 시안(4·7·12번)
+- `docs/mockups/v6.html` 합의 시안(4·7·12번)
 - `docs/024-ui-design-system/spec.md` 색 표, `docs/ui-design.md` 상태 배지·말투
 - `docs/026-ui-workspace-table/spec.md` 표 열·동작 배치, `docs/037-ui-console-polish/spec.md` 열기 버튼, `docs/038-ui-workspace-status-hint/spec.md` 상태 칸

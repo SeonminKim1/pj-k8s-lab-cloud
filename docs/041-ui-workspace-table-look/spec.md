@@ -1,6 +1,6 @@
 # SPEC: ui-workspace-table-look
 
-PRD: `docs/041-ui-workspace-table-look/prd.md`. 합의 시안: `docs/ui-mockup-v6.html`의 4·7·12번.
+PRD: `docs/041-ui-workspace-table-look/prd.md`. 합의 시안: `docs/mockups/v6.html`의 4·7·12번.
 
 목록 화면(`/`) 표의 상태·이름·동작·만든 시각 칸이 바뀐다. 상태 배지와 동작 버튼은 상세 화면(`/workspaces/:name`)과 같은 컴포넌트라 상세 머리도 함께 바뀐다. 표의 열 구성, 정렬, 필터, 초점, 폴링은 `docs/026-ui-workspace-table/spec.md`와 `docs/040-ui-workspace-list-tools/spec.md`를 그대로 따른다. 새 경로, 요청, 에러는 없다.
 

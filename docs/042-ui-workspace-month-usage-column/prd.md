@@ -1,7 +1,7 @@
 # PRD: ui-workspace-month-usage-column
 
 ## 배경과 목적
-목록 표의 요금 열("시간당 200원")은 크기를 정하면 따라 정해지는 값이라 크기 칸을 되풀이할 뿐이다. 크기 칸도 `medium` 같은 이름만 있어 무엇을 받는지 알 수 없다. 한편 "지금까지 어느 workspace에 얼마를 썼나"는 사용량 화면에 가야만 보인다(2026-12-25 VM에서 써 본 의견, 시안 `docs/ui-mockup-v6.html` 5·6번).
+목록 표의 요금 열("시간당 200원")은 크기를 정하면 따라 정해지는 값이라 크기 칸을 되풀이할 뿐이다. 크기 칸도 `medium` 같은 이름만 있어 무엇을 받는지 알 수 없다. 한편 "지금까지 어느 workspace에 얼마를 썼나"는 사용량 화면에 가야만 보인다(2026-12-25 VM에서 써 본 의견, 시안 `docs/mockups/v6.html` 5·6번).
 
 이 기능은 요금 열을 "12월 사용"(workspace별 이번 달 금액과 사용 시간)으로 바꾸고, 크기 칸을 단계 막대·이름·사양(CPU·메모리)으로 바꾼다. 단가는 목록에서 빠진다(만들기 대화상자와 상세 화면에 남는다).
 
@@ -35,6 +35,6 @@
 | API 변경 | 없음. 사용량 API의 `workspaces`를 그대로 쓴다 |
 
 ## 관련 문서
-- `docs/ui-mockup-v6.html` 5·6번
+- `docs/mockups/v6.html` 5·6번
 - `docs/026-ui-workspace-table/spec.md` 요금 칸, `docs/040-ui-workspace-list-tools/spec.md` 정렬
 - `docs/027-ui-workspace-detail/spec.md` 항목 고르기, `docs/025-ui-console-layout/spec.md` 상단바 이번 달 금액
