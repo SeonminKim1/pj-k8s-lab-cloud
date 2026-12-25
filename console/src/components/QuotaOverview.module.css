@@ -2,12 +2,8 @@
   margin-bottom: var(--space-5);
 }
 
+/* 머리에는 제목만 있다(044에서 보조 문장을 지움). */
 .head {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: var(--space-1) var(--space-3);
   margin-bottom: var(--space-3);
 }
 
