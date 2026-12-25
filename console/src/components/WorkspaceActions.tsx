@@ -4,6 +4,27 @@ import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import { Button, type ButtonSize } from './Button';
 import styles from './WorkspaceActions.module.css';
 
+/** 새 탭으로 여는 표시(바깥 화살표). 이름에 "새 탭"이 있어 읽지 않는다(041 SPEC "동작 칸"). */
+function ExternalIcon(): ReactElement {
+  return (
+    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+      <path
+        d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"
+        className={styles.stroke}
+      />
+    </svg>
+  );
+}
+
+/** 시작 표시(재생 삼각형). 장식이라 읽지 않는다. */
+function PlayIcon(): ReactElement {
+  return (
+    <svg className={styles.icon} viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M7 4.5v15l12.5-7.5z" className={styles.fill} />
+    </svg>
+  );
+}
+
 export type WorkspaceActionsProps = {
   name: string;
   actions: RowActions;
@@ -19,7 +40,7 @@ export type WorkspaceActionsProps = {
 };
 
 /**
- * workspace 동작 배치(026 SPEC "동작 배치"): 주 버튼("JupyterLab 열기 ↗" 또는 시작) 하나와 `⋯` 메뉴(중지·삭제).
+ * workspace 동작 배치(026 SPEC "동작 배치"): 주 버튼("↗ 열기" 또는 "▶ 시작", 041 SPEC "동작 칸") 하나와 `⋯` 메뉴(중지·삭제).
  * 목록 표의 행과 상세 화면 머리가 함께 쓴다. 버튼 이름에 workspace 이름을 넣는다.
  */
 export function WorkspaceActions({
@@ -60,10 +81,10 @@ export function WorkspaceActions({
           aria-label={`${name} JupyterLab 열기, 새 탭`}
           disabled={primary.availability !== 'enabled'}
           onClick={() => onOpen(name)}
+          className={styles.primary}
         >
-          JupyterLab 열기
-          {/* 새 탭 표시. 이름에 "새 탭"이 있어 읽지 않는다(037 SPEC "열기 버튼"). */}
-          <span aria-hidden="true">↗</span>
+          <ExternalIcon />
+          열기
         </Button>
       ) : (
         <Button
@@ -72,7 +93,9 @@ export function WorkspaceActions({
           aria-label={`${name} 시작`}
           disabled={primary.availability !== 'enabled'}
           onClick={() => onStart(name)}
+          className={styles.primary}
         >
+          <PlayIcon />
           시작
         </Button>
       )}

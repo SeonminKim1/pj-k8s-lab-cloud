@@ -1,4 +1,17 @@
+/* 이름 칸: 로고(줄어들지 않음) + 이름(줄바꿈). 로고는 이름 첫 줄 높이에 맞춘다(041 SPEC "이름 칸"). */
+.nameLine {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+}
+
+.logo {
+  flex: none;
+  margin-top: 2px;
+}
+
 .name {
+  min-width: 0;
   color: var(--color-brand);
   font-weight: 700;
   text-decoration: none;

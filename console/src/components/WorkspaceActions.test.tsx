@@ -29,8 +29,9 @@ describe('WorkspaceActions', () => {
     const open = screen.getByRole('button', {
       name: 'lab1 JupyterLab 열기, 새 탭',
     });
-    // 무엇을 어디에 여는지 글자로 보인다(037 SPEC "열기 버튼"). `↗`는 이름에 들지 않는다.
-    expect(open).toHaveTextContent('JupyterLab 열기↗');
+    // 보이는 글자는 "열기"뿐이고 아이콘은 읽지 않는다. 보이는 글자가 화면 읽기 이름 안에 있다(041 SPEC "동작 칸").
+    expect(open).toHaveTextContent(/^열기$/);
+    expect(open.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     await user.click(open);
     expect(handlers.onOpen).toHaveBeenCalledWith('lab1');
 
@@ -50,6 +51,8 @@ describe('WorkspaceActions', () => {
       menu: [{ action: 'delete', availability: 'disabled' }],
     });
     const start = screen.getByRole('button', { name: 'lab1 시작' });
+    expect(start).toHaveTextContent(/^시작$/);
+    expect(start.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
     expect(start).toBeDisabled();
     await user.click(start);
     expect(handlers.onStart).not.toHaveBeenCalled();

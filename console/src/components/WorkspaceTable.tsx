@@ -18,6 +18,7 @@ import { PriceText } from './PriceText';
 import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
 import { WorkspaceActions } from './WorkspaceActions';
+import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
 
@@ -106,13 +107,25 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
     <tr data-row-name={name}>
       <th scope="row" className={table.sticky}>
         <span className={table.stickyContent}>
-          <Link
-            ref={nameRef}
-            to={workspaceDetailPath(name)}
-            className={styles.name}
-          >
-            {name}
-          </Link>
+          <span className={styles.nameLine}>
+            {/* 종류 표시(041 SPEC "이름 칸"). Project Jupyter 공식 로고 마크를 바꾸지 않고 쓴다. 장식이라 읽지 않는다. */}
+            {row.logo === 'jupyter' && (
+              <img
+                src={jupyterLogoUrl}
+                alt=""
+                width={14}
+                height={18}
+                className={styles.logo}
+              />
+            )}
+            <Link
+              ref={nameRef}
+              to={workspaceDetailPath(name)}
+              className={styles.name}
+            >
+              {name}
+            </Link>
+          </span>
         </span>
       </th>
       <td>
@@ -148,7 +161,12 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       <td className={table.number}>
         <PriceText price={row.price} />
       </td>
-      <td className={table.number}>{row.createdAt.relative}</td>
+      <td className={table.number}>
+        {/* 상대 시각, 마우스를 올리면 정확한 로컬 시각(041 SPEC "만든 시각 칸"). */}
+        <time dateTime={row.createdAt.iso} title={row.createdAt.exact}>
+          {row.createdAt.relative}
+        </time>
+      </td>
       <td>
         <WorkspaceActions
           name={name}
@@ -275,7 +293,9 @@ export function WorkspaceTable({
               sort={sort}
               onSortChange={onSortChange}
             />
-            <th scope="col">동작</th>
+            <th scope="col" className={table.end}>
+              동작
+            </th>
           </tr>
         </thead>
         <tbody>

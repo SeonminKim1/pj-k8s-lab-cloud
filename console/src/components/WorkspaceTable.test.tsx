@@ -90,8 +90,29 @@ describe('WorkspaceTable', () => {
       'small',
       '시간당 1,200원',
       '3일 전',
-      'JupyterLab 열기↗⋯',
+      '열기⋯',
     ]);
+  });
+
+  it('만든 시각은 상대 시각이고 정확한 시각을 제목으로 둔다', () => {
+    renderTable([row()]);
+    const time = screen.getByText('3일 전');
+    expect(time.tagName).toBe('TIME');
+    expect(time).toHaveAttribute('title', '2026-12-01 09:30');
+    expect(time).toHaveAttribute('dateTime', '2026-12-01T00:30:00.000Z');
+  });
+
+  it('Jupyter 로고는 이름 앞의 장식이고 이름 링크에 들지 않는다', () => {
+    renderTable([row(), row({ name: 'lab2', logo: null })]);
+    const [first, second] = screen.getAllByRole('rowheader');
+    const logo = first.querySelector('img');
+    expect(logo).toHaveAttribute('alt', '');
+    expect(logo?.getAttribute('src')).toMatch(/jupyter-logomark/);
+    expect(
+      within(first).getByRole('link', { name: 'lab1' }),
+    ).not.toContainElement(logo);
+    // 로고 없는 종류는 이름만 있다.
+    expect(second.querySelector('img')).toBeNull();
   });
 
   it.each([
