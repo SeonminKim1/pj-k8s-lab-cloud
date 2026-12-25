@@ -1,6 +1,6 @@
 # SPEC: ui-workspace-month-usage-column
 
-PRD: `docs/042-ui-workspace-month-usage-column/prd.md`. 합의 시안: `docs/ui-mockup-v6.html`의 5·6번.
+PRD: `docs/042-ui-workspace-month-usage-column/prd.md`. 합의 시안: `docs/mockups/v6.html`의 5·6번.
 
 목록 화면(`/`) 표의 크기 칸과 요금 열, 그리고 레이아웃의 이번 달 사용량 요청이 바뀐다. 표의 다른 칸, 필터, 초점은 `docs/026-ui-workspace-table/spec.md`·`docs/040-ui-workspace-list-tools/spec.md`·`docs/041-ui-workspace-table-look/spec.md`를 그대로 따른다. 새 경로·API·에러 식별자는 없다.
 

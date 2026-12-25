@@ -1,6 +1,6 @@
 # SPEC: ui-console-frame-polish
 
-PRD: `docs/043-ui-console-frame-polish/prd.md`. 합의 시안: `docs/ui-mockup-v6.html`의 1·2·3번과 "첫 화면 문구".
+PRD: `docs/043-ui-console-frame-polish/prd.md`. 합의 시안: `docs/mockups/v6.html`의 1·2·3번과 "첫 화면 문구".
 
 틀(상단바·사이드바)과 로그인·가입 카드의 모양과 문구만 바뀐다. 보이는 값, 불러오는 때, 실패 처리는 `docs/025-ui-console-layout/spec.md`·`docs/029-ui-quota/spec.md`·`docs/037-ui-console-polish/spec.md`를 그대로 따른다. 새 경로·API·에러 식별자는 없다.
 
