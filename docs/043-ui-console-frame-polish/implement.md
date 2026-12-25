@@ -20,6 +20,7 @@
 - [x] 레이어 규칙 준수(컴포넌트 마크업·CSS만 바뀜)
 - [x] 360px·1280px 화면 확인(개발 서버, 빌드 결과), 브라우저 콘솔 에러는 위의 정상 400뿐
 - [x] `npm run typecheck`·`npm test`(1479)·`npm run build` 통과
+- [x] `deploy/install.sh local` 뒤 `npm run e2e` 2 passed(겹침 검사·연기 테스트)
 - [x] web-design-guidelines 점검: 링크는 `Link`, 초점 링 `:focus-visible`, 링크 hover 밑줄, 로고 `aria-hidden`, 숫자 `tabular-nums`, 줄이는 링크에 `min-width: 0`. 고칠 것 없음(제품 이름의 `translate="no"`는 다른 화면도 쓰지 않아 이번에 더하지 않음)
 
 ## 메모
