@@ -23,9 +23,12 @@ import styles from './WorkspaceCreateDialog.module.css';
 export const WORKSPACE_NAME_HINT =
   "영소문자로 시작하고 영소문자·숫자·'-'만, 30자 이하. 영소문자나 숫자로 끝나야 해요.";
 
-/** 크기 선택지 아래 과금 안내(021 넘김 규칙). */
-export const BILLING_NOTE =
-  '가격은 지금 기준이며, 실행 중인 시간만큼 초 단위로 과금돼요. 디스크는 과금하지 않아요.';
+/** 크기 선택지 아래 과금 안내(021 넘김 규칙). 머리 아래 글머리 기호 목록으로 보인다(044). */
+const BILLING_NOTE_ITEMS: readonly string[] = [
+  '가격은 지금 기준이에요.',
+  '실행 중인 시간만큼 초 단위로 과금돼요.',
+  '디스크는 과금하지 않아요.',
+];
 
 export type WorkspaceCreateDialogProps = {
   name: string;
@@ -166,7 +169,14 @@ export function WorkspaceCreateDialog({
                   </li>
                 ))}
               </ul>
-              <p className={styles.note}>{BILLING_NOTE}</p>
+              <div className={styles.note}>
+                <p className={styles.noteTitle}>요금 안내</p>
+                <ul className={styles.noteList}>
+                  {BILLING_NOTE_ITEMS.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
             </>
           )}
         </fieldset>

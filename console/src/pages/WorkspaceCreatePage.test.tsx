@@ -2,10 +2,7 @@ import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createRef } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import {
-  BILLING_NOTE,
-  WORKSPACE_NAME_HINT,
-} from '../components/WorkspaceCreateDialog';
+import { WORKSPACE_NAME_HINT } from '../components/WorkspaceCreateDialog';
 import { ErrorCode } from '../errors/AppError';
 import {
   useWorkspaceCreate,
@@ -148,7 +145,17 @@ describe('크기', () => {
       }),
     ).toBeChecked();
     expect(screen.getByRole('group', { name: '크기' })).toBeInTheDocument();
-    expect(screen.getByText(BILLING_NOTE)).toBeInTheDocument();
+    // 요금 안내: 머리 아래 세 줄 목록(044).
+    const note = screen.getByText('요금 안내').parentElement as HTMLElement;
+    expect(
+      within(note)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      '가격은 지금 기준이에요.',
+      '실행 중인 시간만큼 초 단위로 과금돼요.',
+      '디스크는 과금하지 않아요.',
+    ]);
     expect(submitButton()).toHaveAttribute('aria-disabled', 'false');
   });
 
