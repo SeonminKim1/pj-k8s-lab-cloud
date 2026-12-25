@@ -54,9 +54,9 @@ PRD: `docs/037-ui-console-polish/prd.md`. 화면 틀은 `docs/025-ui-console-lay
 ### 열기 버튼
 | 자리 | 보이는 글자 | 화면 읽기 이름 |
 |---|---|---|
-| 목록 표의 행, 상세 머리 | "JupyterLab 열기 ↗" | "`{name}` JupyterLab 열기, 새 탭" |
+| 목록 표의 행, 상세 머리 | 바깥 화살표 아이콘 + "열기"(041에서 바꿨다, `docs/041-ui-workspace-table-look/spec.md` "동작 칸") | "`{name}` JupyterLab 열기, 새 탭" |
 
-- `↗`는 `aria-hidden`이다(이름에 "새 탭"이 있다).
+- 아이콘은 `aria-hidden`이다(이름에 "새 탭"이 있다).
 - 켜짐·꺼짐 조건, 열기 흐름, 토스트 문구는 020·026 그대로다.
 - 표의 "동작" 열 머리는 그대로다.
 
