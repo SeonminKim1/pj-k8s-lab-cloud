@@ -5,6 +5,7 @@
 |---|---|---|
 | T1 types·lib | 완료 | `CreatedAtView`·`WorkspaceLogo` 타입, `formatRelativeTime`·`formatLocalDate`·`createdAtViewOf`, `logoOf`. lib 테스트(경계값 59초·60초, 59분·60분, 23시간·24시간, 29일·30일, 미래 시각). lint·format·typecheck·`npm test`(1448) 통과 |
 | T2 지금 시각 hook과 행 연결 | 완료 | `useMinuteClock`(60초마다, 언마운트 때 해제) hook 테스트 3. 표의 행에 `logo`·`createdAt`(`createdAtText` 대신). 목록 화면 테스트는 Date만 고정해 기대값을 "2시간 전"으로 바꾸고 1분 뒤 "방금" → "1분 전"을 더했다(`now`를 행 계산의 deps에서 빼면 실패함을 확인). 표는 아직 상대 시각 글자만 그린다(`<time>`은 T4). `npm test`(1452)·build 통과 |
+| T3 상태 배지·상태 칸 | 완료 | `tokens.css` info 색, 배지 최소 폭 76px·가운데, 준비·시작·중지 중 파랑, 중지됨 노랑. 상태 칸을 배지 줄과 안내 줄로 나누고 "·"를 없앴다(글자로 이을 때는 공백 하나). 실패 사유는 위험 색. 컴포넌트·화면 테스트 기대값을 두 줄 배치로 바꿨다(색·클래스는 테스트하지 않는다). 개발 서버 + 가짜 API로 360px·1280px 화면을 찍어 가로 넘침 0, 콘솔 에러 없음. `npm test`(1452)·build 통과 |
 
 ## spec과 달라진 점
 - 없음

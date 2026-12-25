@@ -1,6 +1,10 @@
+/* 상태마다 같은 최소 폭(041 SPEC "상태 배지"). 더 긴 문구("알 수 없음")는 그만큼 넓어진다. */
 .badge {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  box-sizing: border-box;
   gap: 6px;
   padding: 2px var(--space-2);
   border-radius: var(--radius-sm);
@@ -47,16 +51,17 @@
   color: var(--color-ok-text);
 }
 
+/* 기다리면 바뀌는 상태는 파랑, 멈춰 있는 상태는 노랑(041 SPEC "상태 배지"). */
 .pending,
 .starting,
 .stopping {
-  background: var(--color-warn-bg);
-  color: var(--color-warn-text);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
 }
 
 .stopped {
-  background: var(--color-bg-muted);
-  color: var(--color-text);
+  background: var(--color-warn-bg);
+  color: var(--color-warn-text);
 }
 
 .failed {

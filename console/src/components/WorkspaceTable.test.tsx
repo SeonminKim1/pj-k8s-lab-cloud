@@ -122,12 +122,12 @@ describe('WorkspaceTable', () => {
     ]);
     expect(screen.getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     const status = screen.getAllByRole('cell')[0];
-    expect(status).toHaveTextContent('실패·실행 한도 초과');
-    // 가운뎃점은 읽지 않는다.
-    expect(within(status).getByText('·')).toHaveAttribute(
-      'aria-hidden',
-      'true',
+    // 배지와 사유는 따로 있고(줄이 나뉜다) 가운뎃점은 없다(041). 글자로 이으면 공백 하나로 띄운다.
+    expect(status).toHaveTextContent(/^실패 실행 한도 초과$/);
+    expect(within(status).getByText('실패')).not.toHaveTextContent(
+      '실행 한도 초과',
     );
+    expect(within(status).queryByText('·')).not.toBeInTheDocument();
     await userEvent.click(
       within(status).getByRole('button', { name: 'lab1 실패 사유' }),
     );
@@ -139,7 +139,7 @@ describe('WorkspaceTable', () => {
   it('유휴 자동 중지는 "자동 중지"와 ⓘ, 풍선은 036 문구', async () => {
     renderTable([row({ status: 'stopped', hint: { kind: 'idle' } })]);
     const status = screen.getAllByRole('cell')[0];
-    expect(status).toHaveTextContent('중지됨·자동 중지');
+    expect(status).toHaveTextContent(/^중지됨 자동 중지$/);
     await userEvent.click(
       within(status).getByRole('button', { name: 'lab1 자동 중지 안내' }),
     );

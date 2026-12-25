@@ -116,20 +116,28 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
         </span>
       </th>
       <td>
+        {/* 배지 한 줄, 그 아래 안내 한 줄(041 SPEC "상태 칸"). 사이의 공백은 글자로 이어 읽을 때 두 말을 띄운다. */}
         <span className={styles.status}>
           <StatusBadge status={row.status} />
           {view !== null && (
             <>
-              {/* 가운뎃점은 읽지 않는다("가운뎃점"으로 소리 내는 화면 읽기 프로그램이 있다). */}
-              <span aria-hidden="true" className={styles.reason}>
-                ·
+              {' '}
+              <span className={styles.hintLine}>
+                <span
+                  className={
+                    hint?.kind === 'failure'
+                      ? styles.reasonFailure
+                      : styles.reason
+                  }
+                >
+                  {view.short}
+                </span>
+                <InfoTip
+                  label={view.label}
+                  text={view.text}
+                  onRemovedWithFocus={onHintRemovedWithFocus}
+                />
               </span>
-              <span className={styles.reason}>{view.short}</span>
-              <InfoTip
-                label={view.label}
-                text={view.text}
-                onRemovedWithFocus={onHintRemovedWithFocus}
-              />
             </>
           )}
         </span>

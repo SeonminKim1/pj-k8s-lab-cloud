@@ -336,7 +336,7 @@ describe('행', () => {
     });
     const el = row('lab1');
     expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(
-      '실패·계속 종료됨',
+      '실패 계속 종료됨',
     );
     expect(within(el).getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     expect(within(el).getByText('과금 없음')).toBeInTheDocument();
@@ -367,7 +367,7 @@ describe('행', () => {
       ],
     });
     expect(within(row('lab1')).getAllByRole('cell')[0]).toHaveTextContent(
-      '중지됨·자동 중지',
+      '중지됨 자동 중지',
     );
     expect(within(row('lab1')).getByRole('rowheader')).toHaveTextContent(
       /^lab1$/,
