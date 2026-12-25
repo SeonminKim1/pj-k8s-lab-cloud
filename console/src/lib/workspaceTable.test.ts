@@ -4,19 +4,23 @@ import type {
   Workspace,
   WorkspaceStatus,
 } from '../types/workspace';
-import type { WorkspaceSort } from '../types/workspace';
+import type { UsageWorkspace } from '../types/usage';
+import type { WorkspaceSizeOption, WorkspaceSort } from '../types/workspace';
 import {
   DEFAULT_SORT,
   filterWorkspaces,
   isDefaultFilter,
   logoOf,
+  monthUsageCellOf,
   nextSort,
   parseSizeParam,
   parseSortParam,
   priceSortValue,
+  sizeCellOf,
   sizeFilterOptions,
   sortParamOf,
   sortWorkspaces,
+  usageSortValue,
   STATUS_SORT_RANK,
   matchesFilter,
   normalizeQuery,
@@ -609,5 +613,131 @@ describe('sortWorkspaces', () => {
     const before = items.map((item) => item.name);
     names(items, { column: 'name', direction: 'asc' });
     expect(items.map((item) => item.name)).toEqual(before);
+  });
+});
+
+function sizeOption(size: string, cpuMillicores: number, gib: number) {
+  const option: WorkspaceSizeOption = {
+    size,
+    cpuMillicores,
+    memoryBytes: gib * 1024 ** 3,
+    storageBytes: 10 * 1024 ** 3,
+    pricePerHour: 100,
+  };
+  return [size, option] as const;
+}
+
+describe('sizeCellOf', () => {
+  const sizes = new Map([
+    sizeOption('small', 500, 1),
+    sizeOption('medium', 1000, 2),
+    sizeOption('large', 2000, 4),
+  ]);
+
+  it('목록 순서까지 채운 막대와 사양', () => {
+    expect(sizeCellOf({ size: 'small', sizes })).toEqual({
+      name: 'small',
+      level: { filled: 1, total: 3 },
+      spec: '0.5 vCPU · 1 GiB',
+    });
+    expect(sizeCellOf({ size: 'medium', sizes })).toEqual({
+      name: 'medium',
+      level: { filled: 2, total: 3 },
+      spec: '1 vCPU · 2 GiB',
+    });
+    expect(sizeCellOf({ size: 'large', sizes }).level).toEqual({
+      filled: 3,
+      total: 3,
+    });
+  });
+
+  it('크기 목록을 모르면 이름만', () => {
+    expect(sizeCellOf({ size: 'medium', sizes: null })).toEqual({
+      name: 'medium',
+      level: null,
+      spec: null,
+    });
+  });
+
+  it('목록에 없는 크기(옛 프리셋)는 이름만', () => {
+    expect(sizeCellOf({ size: 'xlarge', sizes })).toEqual({
+      name: 'xlarge',
+      level: null,
+      spec: null,
+    });
+  });
+});
+
+describe('monthUsageCellOf', () => {
+  it('사용량을 모르면 "—"만', () => {
+    expect(monthUsageCellOf(null)).toEqual({ amount: '—', detail: null });
+  });
+
+  it('고른 항목 0개면 0.00원·0분', () => {
+    expect(monthUsageCellOf({ kind: 'none' })).toEqual({
+      amount: '0.00원',
+      detail: '0분',
+    });
+  });
+
+  it('고른 항목 1개면 금액과 사용 시간', () => {
+    expect(
+      monthUsageCellOf({
+        kind: 'one',
+        amount: '1820.35',
+        usageMs: (18 * 60 + 12) * 60_000 + 59_000,
+      }),
+    ).toEqual({ amount: '1,820.35원', detail: '18시간 12분' });
+  });
+
+  it('고른 항목 2개 이상이면 "—"와 사용량 화면 안내', () => {
+    expect(monthUsageCellOf({ kind: 'ambiguous' })).toEqual({
+      amount: '—',
+      detail: '사용량 화면에서 확인',
+    });
+  });
+});
+
+describe('usageSortValue', () => {
+  const target = {
+    name: 'lab-a',
+    createdAt: new Date('2026-12-10T05:00:00.000Z'),
+  };
+  function usage(
+    name: string,
+    firstDate: string,
+    amount: string,
+  ): UsageWorkspace {
+    return { name, firstDate, lastDate: '2026-12-20', usageMs: 60_000, amount };
+  }
+
+  it('고른 항목 1개면 그 금액(1/100원)', () => {
+    expect(
+      usageSortValue({
+        ws: target,
+        usages: [usage('lab-a', '2026-12-10', '1820.35')],
+      }),
+    ).toBe(182035n);
+  });
+
+  it('사용량을 모르거나 0개·2개 이상이면 0', () => {
+    expect(usageSortValue({ ws: target, usages: null })).toBe(0n);
+    expect(usageSortValue({ ws: target, usages: [] })).toBe(0n);
+    // 만든 날 이전에 시작한 항목은 지운 같은 이름이라 고르지 않는다.
+    expect(
+      usageSortValue({
+        ws: target,
+        usages: [usage('lab-a', '2026-12-01', '99.00')],
+      }),
+    ).toBe(0n);
+    expect(
+      usageSortValue({
+        ws: target,
+        usages: [
+          usage('lab-a', '2026-12-10', '1.00'),
+          usage('lab-a', '2026-12-11', '2.00'),
+        ],
+      }),
+    ).toBe(0n);
   });
 });

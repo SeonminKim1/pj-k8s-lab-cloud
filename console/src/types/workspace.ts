@@ -157,6 +157,24 @@ export type CreatedAtView = {
   iso: string;
 };
 
+/** 목록 표 크기 칸(042 SPEC "크기 칸"). 크기 목록을 모르거나 `size`가 목록에 없으면 `level`·`spec`이 null(이름만). */
+export type SizeCellView = {
+  /** 크기 이름(`size` 값 그대로). */
+  name: string;
+  /** 단계 막대: 목록 순서의 몇 번째까지 채울지(`filled`, 1부터)와 막대 수(`total`). */
+  level: { filled: number; total: number } | null;
+  /** 사양 "1 vCPU · 2 GiB". */
+  spec: string | null;
+};
+
+/** 목록 표 이번 달 사용 칸(042 SPEC "이번 달 사용 칸"). */
+export type MonthUsageCellView = {
+  /** 금액 줄("1,820.35원" 또는 "—"). */
+  amount: string;
+  /** 둘째 줄(사용 시간 또는 안내). 없으면 null. */
+  detail: string | null;
+};
+
 /** 이름 앞 종류 표시(041 SPEC "이름 칸"). 표시가 없는 종류는 null. */
 export type WorkspaceLogo = 'jupyter';
 

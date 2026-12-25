@@ -8,8 +8,8 @@ import {
 } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { ErrorDetail } from '../errors/AppError';
+import { selectMonthUsage } from '../lib/monthUsageSelection';
 import {
-  selectMonthUsage,
   toDetailView,
   type DeletedWorkspaceState,
 } from '../lib/workspaceDetail';

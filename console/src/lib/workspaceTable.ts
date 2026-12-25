@@ -1,14 +1,21 @@
+import type { MonthUsageSelection, UsageWorkspace } from '../types/usage';
 import type {
   DisplayStatus,
+  MonthUsageCellView,
   PriceCell,
   RowActions,
+  SizeCellView,
   Workspace,
+  WorkspaceSizeOption,
   WorkspaceSort,
   WorkspaceLogo,
   WorkspaceSortColumn,
   WorkspaceStatusFilter,
 } from '../types/workspace';
+import { selectMonthUsage } from './monthUsageSelection';
+import { amountCents, formatAmount, formatDuration } from './usageFormat';
 import { availableActions, toDisplayStatus } from './workspaceStatus';
+import { formatBytes, formatCpu } from './workspaceSizeFormat';
 
 /** 검색어 최대 길이(SPEC "검색·필터"). URL에서 읽을 때 자르고 검색칸의 `maxLength`도 같다. */
 export const QUERY_MAX_LENGTH = 200;
@@ -40,6 +47,63 @@ export function priceCellOf({ ws, prices }: PriceCellInput): PriceCell {
   // 남은 것은 pending. 중지를 요청했으면 Ready가 되기 전에 내려가 과금되지 않는다.
   if (desiredState === 'stopped') return { kind: 'free' };
   return { kind: 'perHourPending', price };
+}
+
+/** `sizeCellOf`의 입력. */
+export type SizeCellInput = {
+  size: string;
+  /** 크기 목록(API 순서, 작은 것부터). 모르면(불러오는 중·실패) null. */
+  sizes: ReadonlyMap<string, WorkspaceSizeOption> | null;
+};
+
+/** 크기 칸(042 SPEC "크기 칸"): 목록 안 순서까지 채운 막대와 사양. 목록을 모르거나 없는 크기면 이름만. */
+export function sizeCellOf({ size, sizes }: SizeCellInput): SizeCellView {
+  const option = sizes?.get(size);
+  if (sizes === null || option === undefined) {
+    return { name: size, level: null, spec: null };
+  }
+  const filled = [...sizes.keys()].indexOf(size) + 1;
+  return {
+    name: size,
+    level: { filled, total: sizes.size },
+    spec: `${formatCpu(option.cpuMillicores)} · ${formatBytes(option.memoryBytes)}`,
+  };
+}
+
+/** 이번 달 사용 칸(042 SPEC "이번 달 사용 칸" 표). 사용량을 모르면 null을 넘긴다. */
+export function monthUsageCellOf(
+  selection: MonthUsageSelection | null,
+): MonthUsageCellView {
+  if (selection === null) return { amount: '—', detail: null };
+  switch (selection.kind) {
+    case 'none':
+      return { amount: formatAmount('0.00'), detail: formatDuration(0) };
+    case 'one':
+      return {
+        amount: formatAmount(selection.amount),
+        detail: formatDuration(selection.usageMs),
+      };
+    case 'ambiguous':
+      return { amount: '—', detail: '사용량 화면에서 확인' };
+  }
+}
+
+/** `usageSortValue`의 입력. */
+export type UsageSortValueInput = {
+  ws: Pick<Workspace, 'name' | 'createdAt'>;
+  /** 이번 달 사용량의 workspace별 항목. 모르면 null. */
+  usages: readonly UsageWorkspace[] | null;
+};
+
+/** "{M}월 사용" 정렬 값(042 SPEC "정렬"): 고른 항목이 1개면 그 금액(1/100원), 그 밖은 0. */
+export function usageSortValue({ ws, usages }: UsageSortValueInput): bigint {
+  if (usages === null) return 0n;
+  const selection = selectMonthUsage({
+    workspaces: usages,
+    name: ws.name,
+    createdAt: ws.createdAt,
+  });
+  return selection.kind === 'one' ? amountCents(selection.amount) : 0n;
 }
 
 /** URL `status`로 쓰는 필터 값(SPEC 표 순서). `all`은 쿼리에서 뺀다. */

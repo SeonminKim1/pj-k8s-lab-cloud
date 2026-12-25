@@ -28,6 +28,16 @@ export function formatAmount(amount: string): string {
 }
 
 /**
+ * 금액 문자열을 1/100원 단위 정수로 바꾼다(정렬 비교 전용, 042 SPEC "정렬"). float로 바꾸지 않는다.
+ * 형식(소수 두 자리)이 아니면 예외다(repository가 검사한 값만 들어온다).
+ */
+export function amountCents(amount: string): bigint {
+  const match = AMOUNT_PATTERN.exec(amount);
+  if (match === null) throw new Error('금액 형식이 아니다');
+  return BigInt(match[1]) * 100n + BigInt(match[2]);
+}
+
+/**
  * 사용 시간을 분으로 내림해 보인다("1시간 30분", "1시간", "45분").
  * 0이면 "0분", 0보다 크고 1분 미만이면 "1분 미만". 표시가 실제보다 많아지지 않게 내림한다.
  */

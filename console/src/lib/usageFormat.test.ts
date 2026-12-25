@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { UsageReport } from '../types/usage';
 import {
+  amountCents,
   formatAmount,
   formatAxisAmount,
   formatDayLabel,
@@ -140,5 +141,19 @@ describe('formatMonthUsageLabel', () => {
   it('응답의 달을 "N월 사용"으로 보인다', () => {
     expect(formatMonthUsageLabel({ year: 2026, month: 12 })).toBe('12월 사용');
     expect(formatMonthUsageLabel({ year: 2027, month: 1 })).toBe('1월 사용');
+  });
+});
+
+describe('amountCents', () => {
+  it('금액 문자열을 1/100원 정수로 바꾼다', () => {
+    expect(amountCents('0.00')).toBe(0n);
+    expect(amountCents('1820.35')).toBe(182035n);
+    expect(amountCents('9007199254740993.01')).toBe(900719925474099301n);
+  });
+
+  it('소수 두 자리 형식이 아니면 예외', () => {
+    expect(() => amountCents('1.5')).toThrow();
+    expect(() => amountCents('-1.00')).toThrow();
+    expect(() => amountCents('1e3')).toThrow();
   });
 });
