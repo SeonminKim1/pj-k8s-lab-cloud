@@ -4,6 +4,7 @@ import {
   type ReactElement,
   type Ref,
 } from 'react';
+import { Link } from 'react-router';
 import type { CurrentUserState } from '../hooks/useCurrentUser';
 import { formatAmount, formatMonthUsageLabel } from '../lib/usageFormat';
 import type { MonthlyTotal } from '../types/usage';
@@ -58,7 +59,7 @@ function PersonIcon(): ReactElement {
 }
 
 /**
- * 상단바: 좁은 화면의 메뉴 버튼, 제품 이름, 그 달 금액(025 SPEC "구성", "상단바 이번 달 금액"), 오른쪽 끝의
+ * 상단바: 좁은 화면의 메뉴 버튼, 제품 이름(목록 링크, 043), 그 달 금액(라벨·금액 두 줄, 043)(025 SPEC "구성", "상단바 이번 달 금액"), 오른쪽 끝의
  * 계정 메뉴(037 SPEC "계정 메뉴"). 메뉴를 열면 초점이 항목으로 가 머리가 읽히지 않으므로, 같은 글자를 늘 있는
  * 숨긴 글자로 두고 계정 버튼의 설명으로 준다(불러오는 중에는 설명 없음).
  * 메뉴 버튼은 768px 이상에서 CSS로 숨긴다. 금액은 `role="status"`가 아니다(화면 이동마다 읽지 않게).
@@ -111,22 +112,24 @@ export function AppTopBar({
       >
         메뉴
       </Button>
+      {/* 링크는 로고·이름 폭만 차지하고, 남는 빈 칸은 바깥 `p`가 채운다(043 SPEC "제품 이름 링크"). */}
       <p className={styles.brand}>
-        <BrandMark />
-        <span className={styles.name}>K8s Lab Console</span>
+        <Link to="/" className={styles.brandLink}>
+          <BrandMark />
+          <span className={styles.name}>K8s Lab Console</span>
+        </Link>
       </p>
-      <p className={styles.month}>
-        {monthlyTotal !== null && (
-          <>
-            <span className={styles.monthLabel}>
-              {formatMonthUsageLabel(monthlyTotal.month)}
-            </span>{' '}
-            <strong className={styles.amount}>
-              {formatAmount(monthlyTotal.amount)}
-            </strong>
-          </>
-        )}
-      </p>
+      {/* 값을 모르면 세로선도 그리지 않는다(043 SPEC "금액 영역"). */}
+      {monthlyTotal !== null && (
+        <p className={styles.month}>
+          <span className={styles.monthLabel}>
+            {formatMonthUsageLabel(monthlyTotal.month)}
+          </span>{' '}
+          <strong className={styles.amount}>
+            {formatAmount(monthlyTotal.amount)}
+          </strong>
+        </p>
+      )}
       <ActionMenu
         label="계정 메뉴"
         trigger={<PersonIcon />}

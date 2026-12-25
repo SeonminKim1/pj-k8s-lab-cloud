@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import { AppTopBar, type AppTopBarProps } from './AppTopBar';
@@ -21,7 +22,11 @@ function renderBar(patch: Partial<AppTopBarProps> = {}) {
     onLogout: vi.fn(),
     ...patch,
   };
-  render(<AppTopBar {...props} />);
+  render(
+    <MemoryRouter>
+      <AppTopBar {...props} />
+    </MemoryRouter>,
+  );
   return props;
 }
 
@@ -31,6 +36,13 @@ describe('AppTopBar', () => {
     const bar = screen.getByRole('banner');
     expect(bar).toHaveTextContent('K8s Lab Console');
     expect(bar).not.toHaveTextContent('사용');
+  });
+
+  it('로고와 제품 이름이 목록(/)으로 가는 링크 하나다', () => {
+    renderBar();
+    expect(
+      screen.getByRole('link', { name: 'K8s Lab Console' }),
+    ).toHaveAttribute('href', '/');
   });
 
   it('그 달 금액을 "N월 사용 금액"으로 보인다', () => {

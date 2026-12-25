@@ -183,6 +183,19 @@ describe('구성', () => {
     expect(listMock).toHaveBeenCalledTimes(1);
   });
 
+  it('상단바 제품 이름을 누르면 목록 화면으로 간다', async () => {
+    renderLayout('/usage');
+    await flush();
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'K8s Lab Console',
+      }),
+    );
+    await flush();
+    expect(screen.getByRole('main')).toHaveTextContent('본문');
+    expect(screen.getByRole('main')).not.toHaveTextContent('사용량 본문');
+  });
+
   it('본문으로 건너뛰기 링크가 맨 앞에 있고 main을 가리킨다', async () => {
     renderLayout();
     await flush();
@@ -408,6 +421,20 @@ describe('좁은 화면', () => {
     await userEvent.click(button);
     await userEvent.click(
       within(sidebar()).getByRole('link', { name: '사용량 보기' }),
+    );
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('제품 이름으로 이동해도 닫힌다(같은 목록 경로여도)', async () => {
+    setWideLayout(false);
+    renderLayout();
+    await flush();
+    const button = screen.getByRole('button', { name: '메뉴' });
+    await userEvent.click(button);
+    await userEvent.click(
+      within(screen.getByRole('banner')).getByRole('link', {
+        name: 'K8s Lab Console',
+      }),
     );
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
