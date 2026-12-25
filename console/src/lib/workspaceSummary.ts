@@ -42,7 +42,7 @@ export function summarizeWorkspaces({
 }
 
 /**
- * 요약의 실행 중 글자 조각(사이드바와 목록의 "알아 두기" 카드가 함께 쓴다, 039).
+ * 요약의 실행 중 글자 조각(사이드바와 목록의 "실행 여유와 요금" 카드가 함께 쓴다, 039).
  * 0개면 "과금 중인 workspace 없음", 아니면 "실행 중 n개"와 합계를 알 때만 "시간당 N원".
  */
 export function summaryRunningParts(summary: WorkspaceSummary): string[] {

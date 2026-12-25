@@ -22,9 +22,9 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-bg-soft` | `#f7f8f6` | 페이지 배경, 표 머리 | |
 | `--color-bg-muted` | `#eef0ee` | 삭제 중·알 수 없음 배지 배경, 크기 단계 막대의 빈 칸(042) | |
 | `--color-line` | `#e5e7e4` | 카드·구분선 | 장식 |
-| `--color-line-strong` | `#808885` | 입력칸·보통 버튼 테두리 | 흰 위 3.63, `--color-bg-soft` 위 3.41 |
+| `--color-line-strong` | `#808885` | 입력칸·보통 버튼 테두리, 사용량 화면 영역 사이 점선(044) | 흰 위 3.63, `--color-bg-soft` 위 3.41 |
 | `--color-ok-text` / `--color-ok-bg` | `#146c4b` / `#e4f5ec` | 실행 중 배지 | 5.67 |
-| `--color-info-text` / `--color-info-bg` | `#1f5fae` / `#e6effb` | 준비 중·시작 중·중지 중 배지(041) | 5.48 |
+| `--color-info-text` / `--color-info-bg` | `#1f5fae` / `#e6effb` | 준비 중·시작 중·중지 중 배지(041), 안내 글의 핵심 숫자·낱말 강조(글자만 굵게, 044) | 5.48 |
 | `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 중지됨 배지(041), 한도에 닿은 쿼터 | 5.86 |
 | `--color-danger` / `--color-danger-bg` | `#b3261e` / `#fcebea` | 실패 배지, 에러 글자·알림, 위험 버튼 글자·테두리 | 흰 위 6.54, 배경 위 5.67 |
 | `--color-muted-text` | `#5c6461` | 삭제 중·알 수 없음 배지 글자 | `--color-bg-muted` 위 5.31 |
@@ -77,7 +77,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 만들기 대화상자 | 만들기(제출) | `primary` |
 | 만들기 대화상자 | 취소, 크기 다시 시도 | `secondary` |
 | 만들기 대화상자 | 닫기(×) | `ghost` `sm` |
-| 사용량 | 이전 달, 다음 달, 새로 고침 | `secondary` `sm` |
+| 사용량 | 이전 달, 다음 달, 새로 고침 | `secondary` `iconSm`(아이콘, 044) |
 | 사용량 | 다시 시도 | `secondary` |
 | 에러 화면(`ErrorBoundary`) | 다시 시도(페이지 새로 고침) | `primary` |
 

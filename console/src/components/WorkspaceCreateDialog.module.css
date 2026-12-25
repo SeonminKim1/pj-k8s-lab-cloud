@@ -169,6 +169,21 @@
   font-size: var(--text-xs);
 }
 
+/* 머리는 본문 글자색 굵게(044). 제목 요소가 아니다(대화상자의 단계를 늘리지 않는다). */
+.noteTitle {
+  margin: 0 0 var(--space-1);
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.noteList {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
 /* 버튼 줄은 구분선으로 본문과 나눈다. */
 .actions {
   display: grid;

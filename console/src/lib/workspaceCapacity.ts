@@ -15,10 +15,16 @@ export type SizeCapacity = {
   count: number | null;
 };
 
-/** "알아 두기" 카드의 실행 여유 부분(039 SPEC "화면 상태"). */
+/** 크기별 개수 항목 하나. `strong`은 강조(1개 이상이거나 제한 없음, 044 SPEC). */
+export type CapacityPart = {
+  text: string;
+  strong: boolean;
+};
+
+/** "실행 여유와 요금" 카드의 실행 여유 부분(039 SPEC "화면 상태"). */
 export type CapacityLine =
   /** 크기별 개수. `parts`는 "small 3개"처럼 항목 하나씩이다. */
-  | { kind: 'sizes'; parts: readonly string[]; remaining: string }
+  | { kind: 'sizes'; parts: readonly CapacityPart[]; remaining: string }
   /** 모든 크기가 0개. `text`는 쓰는 것이 있으면 중지 안내, 없으면 한도 없음 안내. */
   | { kind: 'full'; text: string; remaining: string }
   /** 쿼터·크기 목록을 몰라 셀 수 없다. */
@@ -98,8 +104,11 @@ function capacityLine(
   }
   return {
     kind: 'sizes',
+    // 0개는 강조하지 않는다(핵심 숫자만, 044 SPEC).
     parts: counts.map(({ size, count }) =>
-      count === null ? `${size} 제한 없음` : `${size} ${count}개`,
+      count === null
+        ? { text: `${size} 제한 없음`, strong: true }
+        : { text: `${size} ${count}개`, strong: count > 0 },
     ),
     remaining,
   };

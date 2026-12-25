@@ -135,7 +135,11 @@ describe('capacityGuideView 실행 여유', () => {
     });
     expect(view.capacity).toEqual({
       kind: 'sizes',
-      parts: ['small 3개', 'medium 1개', 'large 0개'],
+      parts: [
+        { text: 'small 3개', strong: true },
+        { text: 'medium 1개', strong: true },
+        { text: 'large 0개', strong: false },
+      ],
       remaining: '남은 동시 실행 한도 1.5 vCPU · 3 GiB 기준이에요.',
     });
   });
@@ -146,7 +150,9 @@ describe('capacityGuideView 실행 여유', () => {
       sizes: [size('free', 0, 0)],
       summary: NO_RUNNING,
     });
-    expect(view.capacity).toMatchObject({ parts: ['free 제한 없음'] });
+    expect(view.capacity).toMatchObject({
+      parts: [{ text: 'free 제한 없음', strong: true }],
+    });
   });
 
   it('모든 크기가 0개면 안내 문장 쪽이고 보조 줄(0)은 남긴다', () => {

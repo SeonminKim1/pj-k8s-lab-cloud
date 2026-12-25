@@ -149,7 +149,7 @@ export function WorkspaceListPage(): ReactElement {
         </>
       )}
 
-      {/* 표 아래 "알아 두기"(039). 빈 목록·필터 결과 없음에도 둔다. 불러오는 중·실패에는 그 안내가 자리다. */}
+      {/* 표 아래 "실행 여유와 요금"(039). 빈 목록·필터 결과 없음에도 둔다. 불러오는 중·실패에는 그 안내가 자리다. */}
       {ready && <WorkspaceCapacityGuide guide={view.guide} />}
 
       {view.deleteTarget !== null && (

@@ -13,7 +13,7 @@ import { daysWithUsage, hasUsage } from '../lib/usageFormat';
 import styles from './UsagePage.module.css';
 
 /**
- * 사용량 화면(`/usage`). 판단은 lib·hook이 하고 여기서는 상태별로 조립한다. 맨 위 "지금 쓰는 한도"는
+ * 사용량 화면(`/usage`). 판단은 lib·hook이 하고 여기서는 상태별로 조립한다. 맨 위 "지금 실행 중인 자원"은
  * 레이아웃의 쿼터를 그린다(`useUsage`가 Context에서 읽어 준다). 그 아래 "월 사용량" 영역이 달 이동 줄과
  * 달에 따라 바뀌는 값을 묶는다.
  * recharts를 쓰므로 `App.tsx`가 지연 로딩한다(default export).
@@ -68,6 +68,7 @@ export function UsagePage(): ReactElement {
             nextIsLast={nextIsLast}
             onPrev={goPrev}
             onNext={goNext}
+            loading={view.status === 'loading'}
             onReload={reload}
           />
         </div>

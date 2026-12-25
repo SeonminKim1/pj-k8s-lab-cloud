@@ -999,9 +999,9 @@ describe('만들기', () => {
   });
 });
 
-describe('알아 두기 카드(039)', () => {
+describe('실행 여유와 요금 카드(039, 044)', () => {
   function guide(): HTMLElement {
-    return screen.getByRole('region', { name: '알아 두기' });
+    return screen.getByRole('region', { name: '실행 여유와 요금' });
   }
 
   it('표 아래에 사이드바와 같은 요약, 크기별 실행 여유, 규칙을 보인다', () => {
@@ -1059,7 +1059,9 @@ describe('알아 두기 카드(039)', () => {
     ],
   ])('%s에는 없다', (_, patch) => {
     renderPage(patch);
-    expect(screen.queryByRole('region', { name: '알아 두기' })).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: '실행 여유와 요금' }),
+    ).toBeNull();
   });
 
   it('쿼터·크기 목록을 모르면 그 부분만 확인하지 못했다고 하고 나머지는 보인다', () => {

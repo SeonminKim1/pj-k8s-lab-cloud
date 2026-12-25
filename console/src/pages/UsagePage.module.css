@@ -13,14 +13,19 @@
   align-self: flex-start;
 }
 
-/* 달에 따라 바뀌는 영역. 머리 모양은 쿼터 영역(QuotaOverview.module.css)과 같게 둔다. */
+/*
+ * 달에 따라 바뀌는 영역. 제목 크기·아래 여백은 쿼터 영역(QuotaOverview.module.css)과 같다.
+ * 위 점선으로 지금 값(쿼터)과 나눈다(044). 선 위 여백은 쿼터 영역의 아래 여백이다.
+ */
 .month {
   display: flex;
   flex-direction: column;
   min-width: 0;
+  padding-top: var(--space-5);
+  border-top: 1px dashed var(--color-line-strong);
 }
 
-/* 오른쪽이 버튼 줄이라 세로 가운데 정렬(쿼터 머리는 문장이라 baseline). */
+/* 오른쪽이 버튼 줄이라 세로 가운데 정렬. */
 .head {
   display: flex;
   flex-wrap: wrap;
