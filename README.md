@@ -25,7 +25,7 @@
 |:---:|---|:---:|
 | 1. 설계<br>(12/9 · 1일) | 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정하고(설계 개요),<br>기능 순서를 정함(로드맵).<br>[`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로<br>백엔드 · 프론트 뼈대를 만들고, 서비스 요구사항을 `CLAUDE.md` 한 곳에 모아<br>사람과 AI가 같은 규칙으로 작업 | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
 | 2. 기능 구현<br>(12/10 ~ 12/25) | [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행<br>(기능 하나 = 문서 폴더 · 브랜치 · PR 하나).<br>기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드)<br>→ TASK(작업 순서) 문서를 쓰고, TASK 단위로 구현 · 커밋.<br>**단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고,<br>사람이 확인한 뒤 넘어감.** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
-| 3. 기록<br>(기능마다) | 어려웠던 문제를 문제 → 선택지 → 결정 → 대가 → 검증 순서로 남김<br>(설계 고민 기록).<br>써 보고 낸 의견으로 고친 과정도 남김(만든 과정) | [`design-notes.md`](docs/design-notes.md)<br>[`process-notes.md`](docs/process-notes.md) |
+| 3. 기록<br>(기능마다) | 어려웠던 문제를 문제 → 선택지 → 결정 → 대가 → 검증 순서로 남김<br>(설계 고민 기록).<br>개발 방식과 방향을 바꾼 결정도 남김(만든 과정) | [`design-notes.md`](docs/design-notes.md)<br>[`process-notes.md`](docs/process-notes.md) |
 
 ## ✨ 핵심 기능
 
@@ -142,7 +142,7 @@ erDiagram
 │   ├── overview.md          # 설계 개요: 범위, 핵심 결정과 이유, 아키텍처, 데이터 모델
 │   ├── roadmap.md           # 로드맵: 단계별 기능 순서와 진행
 │   ├── design-notes.md      # 설계 고민 기록: 문제 → 선택지 → 결정 → 대가 → 검증
-│   ├── process-notes.md     # 만든 과정: 쓴 스킬, 결과물을 바꾼 고비, 일하는 방식을 바꾼 의견
+│   ├── process-notes.md     # 만든 과정: 개발 방식, 방향을 바꾼 결정, 일하는 방식 규칙
 │   ├── getting-started.md   # 실행 방법: 로컬 실행, 테스트, 환경 변수, API · 화면 목록
 │   ├── architecture/        # 아키텍처 그림(SVG)과 원본(JSON), /arch-diagram으로 생성
 │   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement
