@@ -241,6 +241,24 @@ describe('UsagePage', () => {
     ).toEqual(['월 합계', 'workspace별 합계']);
   });
 
+  it.each([
+    [
+      '불러오는 중이면 돈다',
+      { status: 'loading', key: 'k', month: december },
+      'true',
+    ],
+    [
+      '값을 받으면 멈춘다',
+      { status: 'ready', key: 'k', report: report() },
+      'false',
+    ],
+  ] as const)('새로 고침 아이콘: %s(044)', (_, view, spinning) => {
+    renderPage({ view });
+    expect(
+      screen.getByRole('button', { name: '새로 고침' }).querySelector('svg'),
+    ).toHaveAttribute('data-spinning', spinning);
+  });
+
   it('새로 고침·다음 달은 hook에 올린다', async () => {
     const handle = renderPage({
       view: { status: 'ready', key: 'k', report: report() },

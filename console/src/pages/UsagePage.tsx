@@ -68,6 +68,7 @@ export function UsagePage(): ReactElement {
             nextIsLast={nextIsLast}
             onPrev={goPrev}
             onNext={goNext}
+            loading={view.status === 'loading'}
             onReload={reload}
           />
         </div>

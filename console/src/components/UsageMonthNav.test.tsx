@@ -13,6 +13,7 @@ function props(overrides: Partial<UsageMonthNavProps>): UsageMonthNavProps {
     canGoPrev: true,
     canGoNext: true,
     nextIsLast: false,
+    loading: false,
     onPrev: vi.fn(),
     onNext: vi.fn(),
     onReload: vi.fn(),
@@ -34,10 +35,56 @@ describe('UsageMonthNav', () => {
         {...props({ month: null, canGoPrev: false, canGoNext: false })}
       />,
     );
-    expect(container).toHaveTextContent(/^이전 달다음 달새로 고침$/);
+    // 버튼은 아이콘이라 보이는 글자가 없다(044).
+    expect(container.textContent).toBe('');
     expect(screen.getByRole('status')).toBeEmptyDOMElement();
     expect(screen.getByRole('button', { name: '이전 달' })).toBeDisabled();
     expect(screen.getByRole('button', { name: '다음 달' })).toBeDisabled();
+  });
+
+  it('버튼 셋은 이름만 있는 아이콘이고 이전 달 → 달 제목 → 다음 달 → 새로 고침 순이다', () => {
+    const { container } = render(<UsageMonthNav {...props({})} />);
+    const buttons = screen.getAllByRole('button');
+    expect(buttons.map((b) => b.getAttribute('aria-label'))).toEqual([
+      '이전 달',
+      '다음 달',
+      '새로 고침',
+    ]);
+    for (const button of buttons) {
+      expect(button).toHaveTextContent(/^$/);
+      // 보이는 툴팁을 두지 않는다.
+      expect(button).not.toHaveAttribute('title');
+    }
+    const title = screen.getByText('2026년 11월 (UTC)', {
+      selector: 'p:not([role])',
+    });
+    expect(
+      buttons[0].compareDocumentPosition(title) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      title.compareDocumentPosition(buttons[1]) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    // 사용량 화면의 장식 규칙(024).
+    expect(container.querySelector('[aria-hidden="true"]')).toBeNull();
+  });
+
+  it('불러오는 중에만 새로 고침 아이콘이 돌고 버튼은 켜진 채다', () => {
+    const { rerender } = render(
+      <UsageMonthNav {...props({ loading: true })} />,
+    );
+    const reload = screen.getByRole('button', { name: '새로 고침' });
+    expect(reload).toBeEnabled();
+    expect(reload.querySelector('svg')).toHaveAttribute(
+      'data-spinning',
+      'true',
+    );
+    rerender(<UsageMonthNav {...props({ loading: false })} />);
+    expect(reload.querySelector('svg')).toHaveAttribute(
+      'data-spinning',
+      'false',
+    );
   });
 
   it('버튼은 콜백을 부르고 꺼짐 상태를 따른다', async () => {
