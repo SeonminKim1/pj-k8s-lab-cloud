@@ -16,5 +16,5 @@
   - `routers/job_router.py`: `DELETE "/{job_id}"`(`status_code=204`, `response_class=Response`, 반환 타입 `None`, `JobIdPath`, `ERROR_404`, `summary`·`description`에 `_DELETE_ERRORS_DOC`(에러 경로 007 spec)), 400 부착 주석을 상세·삭제로
   - 테스트: `tests/test_job_router.py`(`_App`에 `delete` 헬퍼는 `client.request("DELETE", ...)`. 정상 204·본문 없음·`content-type` 없음, 삭제 뒤 상세 404·목록에서 빠짐·같은 이름 재생성 201, 10개에서 하나 지우고 생성 201, 네 가지 404 본문 동일·남의 job 남음, 재삭제 404, 토큰 없이 잘못된 ID → 401, 본문·쿼리 무시, OpenAPI 응답 집합 `{204, 401, 404, 500}`·204 문서 모양·404 example·Bearer·path 파라미터 제약 없음과 example)
   - 루트 `README.md` API 표, `backend/CLAUDE.md` 고유 모듈(`error_response.py`, `job_service.py`)
-  - `docs/design-notes.md`(재삭제를 404로 둔 결정, operator 필드 단위 갱신 규칙, 이력서 요약), `docs/roadmap.md` 완료 표시
+  - `docs/design-notes.md`(재삭제를 404로 둔 결정, operator 필드 단위 갱신 규칙, "한눈에 보기"), `docs/roadmap.md` 완료 표시
   - `/redoc` 확인(서버 실행 권한이 없으면 사용자에게 요청)

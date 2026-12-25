@@ -14,7 +14,7 @@
 - ■ 4단계 완료 — 다음: 5단계 T6 (클러스터 테스트)
 - ✔ T6 클러스터 테스트: API 서비스 계정 권한의 실제 저장소 + tenant operator로 한 바퀴, 정리 중 이름, 한도(정리 중 포함 10개), `Tenant` 재생성 확인. 이름이 겹친 생성(409)이 Quota를 약 5분(302초) 쓰는 것을 실측해 생성 전 이름 조회를 더함(유저 결정, spec 반영). 선조회를 빼면 한도 테스트가 실패하는 것 확인. 단위 570·클러스터 66 통과
 - ■ 5단계 완료 — 다음: 6단계 T7 (문서 갱신)
-- ✔ T7 문서 갱신: README API 표·MongoDB 안내 삭제, `backend/CLAUDE.md` 고유 모듈, overview·roadmap, design-notes 9장(이름이 겹친 생성의 Quota 사용, 정리 중 목록 표시)과 이력서 요약
+- ✔ T7 문서 갱신: README API 표·MongoDB 안내 삭제, `backend/CLAUDE.md` 고유 모듈, overview·roadmap, design-notes 9장(이름이 겹친 생성의 Quota 사용, 정리 중 목록 표시)과 "한눈에 보기"
 - ■ 6단계 완료 — 구현 끝. 완료 체크리스트 확인
 
 ## spec과 달라진 점

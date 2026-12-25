@@ -17,7 +17,7 @@
 - ✔ T6 완료 — `operators/billing_handlers.py`(`run_daily_usage_aggregation`), `main.py`(백그라운드 태스크 목록 `MEMO_BACKGROUND_TASKS`, cleanup이 모두 취소·대기 후 엔진 닫기). 단위 922 통과, 클러스터 `test_workspace_metering.py` 5 통과. 직접 확인: operator 재시작 뒤 테스트 DB의 닫힌 구간 7개 중 6개가 반영되고 `daily_usage` 합이 구간 길이와 밀리초까지 같다(1개는 마지막 시작 뒤 닫혀 다음 주기 몫).
 - ■ 4단계 완료 — 다음: 5단계 T7 (문서)
 - ▶ 5단계 T7 시작 — 문서.
-- ✔ T7 완료 — `backend/CLAUDE.md`(새 모듈 셋, `models/` 순수 함수 예외, operator·설정·`db_tables`·구간 저장소 줄), README 환경 변수, `docs/design-notes.md` 18절과 이력서 요약, `docs/roadmap.md`. 컬럼은 SPEC 그대로라 `docs/overview.md`는 고치지 않았다. task의 "새 모듈 넷" 중 `billing_handlers.py`는 별도 항목이 아니라 기존 operator 줄에 합쳤다.
+- ✔ T7 완료 — `backend/CLAUDE.md`(새 모듈 셋, `models/` 순수 함수 예외, operator·설정·`db_tables`·구간 저장소 줄), README 환경 변수, `docs/design-notes.md` 18절과 "한눈에 보기", `docs/roadmap.md`. 컬럼은 SPEC 그대로라 `docs/overview.md`는 고치지 않았다. task의 "새 모듈 넷" 중 `billing_handlers.py`는 별도 항목이 아니라 기존 operator 줄에 합쳤다.
 - ■ 5단계 완료 — 모든 작업 완료
 - ▶ T8 시작 — 코드 리뷰: 집계와 metering 닫기·열기의 경합.
 - ✔ T8 완료 — 집계가 대상 workspace 잠금(`lock_workspace`)을 uid 순서로 건 뒤 대상 구간을 다시 읽는다. 결정적 경합 테스트와 같은 workspace 밀린 구간 테스트 추가, 밀린 구간 테스트는 여러 workspace로 바꿈(같은 workspace는 한 배치에 모두 반영). 변형 둘(잠금 빼기, 잠금 뒤 다시 읽기 빼기)이 실패함을 확인. 단위 922·통합 72·클러스터 metering 5 통과.

@@ -21,7 +21,7 @@
 - ✔ T7 완료 — 아래 "브라우저 확인". 39/39 통과, preview 확인. 코드 변경 없음.
 - ■ 5단계 완료 — 다음: 6단계 T8 (문서)
 - ▶ 6단계 (순차) T8 시작 — README·`console/CLAUDE.md`·design-notes·roadmap·완료 체크리스트.
-- ✔ T8 완료 — `README.md` 화면 표(만들기 대화상자 행), `console/CLAUDE.md` 고유 모듈(`workspaceRepository`·`useWorkspaceList`·`NoticeBar` 행 갱신, `WorkspaceCreatePage`·`useWorkspaceCreate` 행과 `test/setup.ts` 행 추가), `docs/design-notes.md` 23절(23.1 처리 중 닫기와 결과 모름, 23.2 모달 초점)과 이력서 요약 2줄, `docs/roadmap.md`(체크, 현재 상태 24/25, 다음 `ui-usage`), `task.md` 체크. 리뷰 반영: 고유 모듈의 크기 목록 거절 조건을 코드대로, 이력서 요약 두 줄의 부정확한 표현(cleanup이 맡는 범위, 39개가 가리키는 대상), 23.1에서 주제가 다른 이름 판정 문장 제거, 이름 안내 문구의 파일 경로 추가.
+- ✔ T8 완료 — `README.md` 화면 표(만들기 대화상자 행), `console/CLAUDE.md` 고유 모듈(`workspaceRepository`·`useWorkspaceList`·`NoticeBar` 행 갱신, `WorkspaceCreatePage`·`useWorkspaceCreate` 행과 `test/setup.ts` 행 추가), `docs/design-notes.md` 23절(23.1 처리 중 닫기와 결과 모름, 23.2 모달 초점)과 "한눈에 보기" 2줄, `docs/roadmap.md`(체크, 현재 상태 24/25, 다음 `ui-usage`), `task.md` 체크. 리뷰 반영: 고유 모듈의 크기 목록 거절 조건을 코드대로, "한눈에 보기" 두 줄의 부정확한 표현(cleanup이 맡는 범위, 39개가 가리키는 대상), 23.1에서 주제가 다른 이름 판정 문장 제거, 이름 안내 문구의 파일 경로 추가.
 
 ## 브라우저 확인 (2026-12-22)
 헤드리스 Chromium(playwright-core, ui-workspace-list와 같은 방식)으로 `npm run dev`와 실제 백엔드·operator·k3d(로컬 PostgreSQL)를 확인했다. 스크립트와 로그·스크린숏은 저장소 밖(`/tmp/k8slab-browser/create.mjs`, `create-run2.log`, `create-*.png`)에 두었다. 첫 실행의 실패 2건은 스크립트 문제였다: 생성 요청을 서버에 보내기 전에 늦춰서 페이지가 취소하면 요청이 아예 가지 않았고(서버에 먼저 보내고 응답만 늦추게 고침), Playwright가 `aria-disabled` 버튼을 누르기를 기다렸다(`force`로 고침).

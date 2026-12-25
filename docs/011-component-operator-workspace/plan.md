@@ -121,7 +121,7 @@
 ### 문서
 - `backend/CLAUDE.md` 고유 모듈: `workspace_status.py`, `workspace_reconcile_service.py`, `workspace_handlers.py`를 새로 적고, `k8s_service.py`·`operator_settings.py`·`tenant_manifests.py`·`k8s_common.py` 항목을 고친다.
 - 루트 `README.md`: operator 환경 변수 표에 `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S`를 더한다(API 표는 바뀌지 않음).
-- `docs/design-notes.md`: 설계 고민 항목과 이력서 요약. `docs/roadmap.md` 체크.
+- `docs/design-notes.md`: 설계 고민 항목과 "한눈에 보기". `docs/roadmap.md` 체크.
 
 ## 데이터 변경
 - DB: 없음.

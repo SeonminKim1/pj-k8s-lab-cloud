@@ -14,7 +14,7 @@
 - ▶ 4단계 (순차) T6 시작 — 저장소를 실제 클러스터에 붙여 SPEC의 실측 값을 다시 확인
 - ✔ T6 완료 — `tests/k8s/test_workspace_repository.py`(왕복, 같은 이름 동시 생성 1개 성공, 없는 네임스페이스, 정리 중 CR, Quota 3에 동시 8개 → 3개 성공·5개 `WorkspaceQuotaExceeded`), `test_tenant_repository.py`(`ensure` 동시 5번). `-m k8s` 36 통과. 동시 호출 8개가 2ms 안에 시작해 서로 겹치는 것을 따로 확인. SPEC 실측 값과 달라진 것 없음
 - ■ 4단계 완료 — 다음: 5단계 T7 (문서 갱신)
-- ✔ T7 완료 — 루트 `CLAUDE.md`(`deploy/` 행), `backend/CLAUDE.md`(클러스터 테스트, CR 저장소 예외, 고유 모듈), README(k3d 설치, `K8S_REQUEST_TIMEOUT_S`, `-m k8s`), `docs/design-notes.md` 6장(6.1~6.5)과 이력서 요약 2줄
+- ✔ T7 완료 — 루트 `CLAUDE.md`(`deploy/` 행), `backend/CLAUDE.md`(클러스터 테스트, CR 저장소 예외, 고유 모듈), README(k3d 설치, `K8S_REQUEST_TIMEOUT_S`, `-m k8s`), `docs/design-notes.md` 6장(6.1~6.5)과 "한눈에 보기" 2줄
 
 ## spec과 달라진 점
 - `Workspace.owner_id`는 변환할 때가 아니라 읽을 때 `ValueError`를 낸다(`spec.md` 수정).

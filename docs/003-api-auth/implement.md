@@ -27,10 +27,10 @@
   - 독립 리뷰: 고칠 것 없음. 변이 검사로 테스트가 실제로 실패하는지 확인했다(핸들러가 errors·body를 로그·응답에 싣기, OpenAPI 후처리 연결 제거, 500에 예외 메시지 싣기·핸들러 제거). 테스트 순서를 바꿔도 통과. 케이스별 목적을 주석·id로 남겼다. `print` 같은 stdout 출력은 규칙("로그")의 범위 밖이라 확인하지 않는다.
 - ■ 5단계 완료 — 다음: 6단계 T7 (통합 테스트와 문서)
 - ▶ 6단계 (순차) T7 시작 — 실제 MongoDB 통합 테스트와 README·모듈 문서·설계 기록·로드맵 갱신.
-- ✔ T7 완료 — `tests/integration/test_auth_api.py`, 루트 `README.md`(API 표, 환경 변수, 실행 시 `JWT_SECRET_KEY`), `backend/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 4장(인증)·이력서 요약, `docs/roadmap.md`. 기본 232개, 통합 21개 통과.
+- ✔ T7 완료 — `tests/integration/test_auth_api.py`, 루트 `README.md`(API 표, 환경 변수, 실행 시 `JWT_SECRET_KEY`), `backend/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 4장(인증)·"한눈에 보기", `docs/roadmap.md`. 기본 232개, 통합 21개 통과.
   - 서버를 띄워 `/docs`·`/redoc`을 직접 확인하는 명령은 이 세션에서 실행 권한이 거부되어 하지 못했다. 같은 흐름은 통합 테스트(실제 lifespan·MongoDB·argon2·JWT)로, OpenAPI example은 T6 테스트로 확인했다.
 - ■ 6단계 완료 — 모든 작업 완료.
-- T7 독립 리뷰 반영: design-notes의 "401 케이스 12가지"를 "11가지와 만료"로, 이력서 요약의 "35종이 모두 401"을 테스트로 확인한 것과 리뷰어 실험(500 없음)으로 나눠 고쳤다. 4.3에 버린 선택지와 대가를 채웠다.
+- T7 독립 리뷰 반영: design-notes의 "401 케이스 12가지"를 "11가지와 만료"로, "한눈에 보기"의 "35종이 모두 401"을 테스트로 확인한 것과 리뷰어 실험(500 없음)으로 나눠 고쳤다. 4.3에 버린 선택지와 대가를 채웠다.
 - 코드 리뷰(`/code-review`) 반영
   - 로그인 401 문서 example이 `auth_invalid_token`이었다 → `LOGIN_ERROR_401`(`user_invalid_credentials`)로 분리하고 OpenAPI 테스트에 example code 확인을 더했다.
   - `WWW-Authenticate`를 토큰 401에만 붙인다(사용자 결정). spec 수정.
@@ -67,7 +67,7 @@
   - 독립 리뷰: 고칠 것 없음. 통합 테스트의 `app_databases` 타입 표기를 `FakeTenantRepository`로 맞췄다.
 - ■ 2단계 완료 — 다음: 3단계 T10 (문서 갱신)
 - ▶ 3단계 (순차) T10 시작 — 고유 모듈·README·로드맵·설계 기록을 갱신한다.
-- ✔ T10 완료 — `backend/CLAUDE.md`(`core/k8s.py`, `dependencies.py`, `auth_service.py`, `signup_service.py`), `README.md`(가입 설명, `K8S_REQUEST_TIMEOUT_S`), `docs/roadmap.md`(`domain-workspace-crd`·`api-auth` 수정 체크), `docs/design-notes.md`(4.5, 이력서 요약).
+- ✔ T10 완료 — `backend/CLAUDE.md`(`core/k8s.py`, `dependencies.py`, `auth_service.py`, `signup_service.py`), `README.md`(가입 설명, `K8S_REQUEST_TIMEOUT_S`), `docs/roadmap.md`(`domain-workspace-crd`·`api-auth` 수정 체크), `docs/design-notes.md`(4.5, "한눈에 보기").
 
 ### spec과 달라진 점
 - 없음. plan과 달라진 점: `test_job_router.py`는 유저를 가입 API로 만들어 `get_tenant_repository`도 가짜로 덮어야 했다(plan은 "바꾸지 않는다"로 적었다).

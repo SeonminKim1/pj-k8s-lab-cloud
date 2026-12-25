@@ -14,7 +14,7 @@
   - 첫 받기 여유가 23초뿐이라 `deploy/k3d/install.sh`가 노트북 이미지를 모든 노드에 미리 받는다(6단계, 이미지 이름은 `NOTEBOOK_IMAGE`에서 읽음). 사용자 결정
 - ✔ T6 `tests/k8s/test_operator_workspace.py`(시나리오 1~7, 8개)와 conftest 확장(모듈별 `OPERATOR_ENV_OVERRIDES`, 남은 Workspace의 kopf finalizer 정리). 8개 130초, tenant 테스트와 함께 14개 169초. 가장 긴 것: Quota 회복 32초, 주기 복원 32초. `workspaces/finalizers` 권한 없이 통과
 - ✔ T7 기존 클러스터 테스트 회귀: `test_workspace_api.py`(삭제 대기 60초, HOLD finalizer만 더하고 빼기, 개수 한도 테스트의 Pod 허용), `test_network_policy.py`(seccompProfile). plan에 없던 것: `test_rbac.py`의 operator 거절 목록에 있던 Deployment create를 이번 기능이 허용하므로, 권한 표에 없는 동작(CR 만들기·지우기·update, Pod 지우기, Deployment update, ReplicaSet 지우기)으로 바꿨다. `-m k8s` 전체 79개 통과(331초), 끝난 뒤 테스트 네임스페이스는 Pod 종료를 기다려 약 1~2분 안에 모두 사라짐
-- ✔ T8 문서: `backend/CLAUDE.md` 고유 모듈, README(operator 설명·환경 변수·이미지 미리 받기), `docs/roadmap.md` 체크, `docs/design-notes.md` 10장과 이력서 요약 두 줄
+- ✔ T8 문서: `backend/CLAUDE.md` 고유 모듈, README(operator 설명·환경 변수·이미지 미리 받기), `docs/roadmap.md` 체크, `docs/design-notes.md` 10장과 "한눈에 보기" 두 줄
 - ✔ 코드 리뷰 반영: 중지(replicas 0)는 앞 리소스 거절·`Tenant` 미준비와 상관없이 Deployment에 반영한다(spec 3단계 중지 예외). 단위 테스트 6개 추가, 예외를 빼는 변이가 3개에 걸림
 
 ## spec과 달라진 점
@@ -26,7 +26,7 @@
 - [x] 로컬 operator로 생성·중지·삭제를 직접 실행해 확인
 - [x] `uv run pytest`, `uv run pytest -m k8s` 통과(상태 표·실패 신호 표의 행마다 테스트)
 - [x] README operator 환경 변수, `backend/CLAUDE.md` 고유 모듈 갱신
-- [x] `docs/design-notes.md` 설계 기록·이력서 요약, `docs/roadmap.md` 체크
+- [x] `docs/design-notes.md` 설계 기록·"한눈에 보기", `docs/roadmap.md` 체크
 - [x] task.md 체크리스트 모두 완료
 
 ## 메모

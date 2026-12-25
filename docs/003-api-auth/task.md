@@ -41,7 +41,7 @@
   - 루트 `README.md`: API 표, 환경 변수 표(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`)
   - `backend/CLAUDE.md` "고유 모듈": 새 모듈과 `CurrentUser` 레이어 예외
   - `/redoc`에서 example이 실제 값으로 보이는지 확인
-  - `docs/design-notes.md`: 설계 고민(만료 검증 기준 시각과 PyJWT, 검증 에러에 비밀번호 원문이 실리는 문제, 422 제거)과 맨 위 "이력서 요약"
+  - `docs/design-notes.md`: 설계 고민(만료 검증 기준 시각과 PyJWT, 검증 에러에 비밀번호 원문이 실리는 문제, 422 제거)과 맨 위 "한눈에 보기"
   - `docs/roadmap.md`: `api-auth` 완료 표시
 
 ## 변경: 2026-12-17 가입한 유저의 `Tenant` 만들기
@@ -65,4 +65,4 @@
 - [x] T10 [api-auth] 문서 갱신 — 선행: T9
   - `backend/CLAUDE.md` 고유 모듈(`core/k8s.py`, `core/dependencies.py`, `signup_service.py`, `auth_service.py`), README 환경 변수(기동 때 쿠버네티스 설정 필요, `K8S_REQUEST_TIMEOUT_S`는 요청 하나의 전체 시간이고 재시도 없음)
   - `docs/roadmap.md`: `domain-workspace-crd`·`api-auth`(수정) 체크
-  - `docs/design-notes.md`: 가입과 `Tenant` 생성의 비원자성(보정 방식) 항목, 이력서 요약
+  - `docs/design-notes.md`: 가입과 `Tenant` 생성의 비원자성(보정 방식) 항목, "한눈에 보기"

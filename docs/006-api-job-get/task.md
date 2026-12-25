@@ -22,5 +22,5 @@
   - `routers/job_router.py`: `GET "/{job_id}"`(제약 없는 `Path`, example), `ERROR_400`을 라우터 수준에서 생성·목록 엔드포인트로 이동
   - 테스트: `tests/test_job_router.py`(SPEC 에러 표의 500을 뺀 모든 행, 정상 200·`failed`의 `reason`, 404 본문 네 경우 동일, 토큰 없이 잘못된 ID → 401, 정의되지 않은 쿼리 무시, 응답 example, OpenAPI 응답 집합 `{200, 401, 404, 500}`·404 example `job_not_found`·path 파라미터에 제약 없음과 example), `tests/integration/test_job_api.py`(HTTP 생성 → 상세 200, 대문자 ID 404)
   - 루트 `README.md` API 표, `backend/CLAUDE.md` 고유 모듈
-  - `docs/design-notes.md`(대문자 ObjectId와 형식 에러를 404로 둔 결정, 이력서 요약), `docs/roadmap.md` 완료 표시
+  - `docs/design-notes.md`(대문자 ObjectId와 형식 에러를 404로 둔 결정, "한눈에 보기"), `docs/roadmap.md` 완료 표시
   - `/redoc` 확인(서버 실행 권한이 없으면 사용자에게 요청)

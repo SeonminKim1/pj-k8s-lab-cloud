@@ -9,7 +9,7 @@
 - ✔ T6 operator 클러스터 테스트: operator 서비스 계정 토큰으로 하위 프로세스 실행, 로그의 권한 거절 검사. `bind` 권한을 빼면 실패함을 확인
 - ✔ T7 권한 클러스터 테스트: API 계정 Secret `get`만(RoleBinding 있는 네임스페이스), operator 계정 거절과 허용 대조군
 - ✔ T8 NetworkPolicy 클러스터 테스트: 출처 7개. OR로 망가뜨린 정책을 잡는지 변이로 확인
-- ✔ T9 문서 갱신: README(operator 실행·환경 변수), `CLAUDE.md` 두 곳, 로드맵, 설계 기록 7절·이력서 요약
+- ✔ T9 문서 갱신: README(operator 실행·환경 변수), `CLAUDE.md` 두 곳, 로드맵, 설계 기록 7절·"한눈에 보기"
 
 ## spec과 달라진 점
 - **트리거**: 타이머 + `TemporaryError` → 객체별 daemon(사용자 확인). kopf가 `TemporaryError`를 항상 에러 로그로 남겨 정상 `Pending`까지 에러가 된다. spec "트리거 조건"·PLAN·TASK·PRD·루트 `CLAUDE.md` "operator 패턴"을 고쳤다

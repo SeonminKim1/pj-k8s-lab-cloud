@@ -91,7 +91,7 @@
 ### 문서
 - `README.md` 콘솔 화면 표: `/` 행의 "내 이메일과 로그아웃"을 workspace 목록(상태, 열기·중지·시작·삭제, 상태 폴링)으로 바꾸고, 머리글(이메일·로그아웃)은 로그인 필요 화면 공통이라고 적는다.
 - `console/CLAUDE.md` 고유 모듈: `workspaceRepository`, `lib/workspaceStatus.ts`(표시 상태·실패 사유 문구, 새 사유 코드를 더할 곳), `useWorkspaceList`(폴링·열기 순서), `ConsoleLayoutPage`(로그인 필요 화면의 레이아웃).
-- `docs/design-notes.md`와 이력서 요약: 폴링 주기(apiserver 부하와 operator 관찰 주기로 정한 근거), 빈 탭을 먼저 여는 열기 순서와 쿼리 토큰의 대가.
+- `docs/design-notes.md`와 "한눈에 보기": 폴링 주기(apiserver 부하와 operator 관찰 주기로 정한 근거), 빈 탭을 먼저 여는 열기 순서와 쿼리 토큰의 대가.
 - `docs/roadmap.md`: `ui-workspace-list` 체크, 현재 상태.
 
 ## 데이터 변경
