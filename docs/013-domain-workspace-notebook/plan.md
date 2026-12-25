@@ -39,7 +39,7 @@
   - ClusterRole `k8slab-operator`: `ingresses`에 get·create·patch·delete, `clusterroles` `bind`의 `resourceNames`에 `k8slab-operator-secret-manager`를 더한다.
   - 새 ClusterRole `k8slab-operator-secret-manager`: `secrets`에 get·create·patch·delete. ClusterRoleBinding은 만들지 않는다.
 - `deploy/k3d/install.sh`: `k3d cluster create "${CLUSTER}" -p "8080:80@loadbalancer"`.
-- 문서: 루트 `CLAUDE.md` "operator 권한" 규칙(Secret은 유저 네임스페이스에만), `docs/009-component-operator-tenant/spec.md` 리소스 표와 `implement.md` 변경 섹션, `backend/CLAUDE.md`(workspace_access·workspace_templates·k8s_service·tenant_manifests·operator_settings 항목), README(설정이 있으면), `docs/roadmap.md`, `docs/design-notes.md`와 이력서 요약.
+- 문서: 루트 `CLAUDE.md` "operator 권한" 규칙(Secret은 유저 네임스페이스에만), `docs/009-component-operator-tenant/spec.md` 리소스 표와 `implement.md` 변경 섹션, `backend/CLAUDE.md`(workspace_access·workspace_templates·k8s_service·tenant_manifests·operator_settings 항목), README(설정이 있으면), `docs/roadmap.md`, `docs/design-notes.md`와 "한눈에 보기".
 
 ## 테스트
 | 파일 | 확인 |

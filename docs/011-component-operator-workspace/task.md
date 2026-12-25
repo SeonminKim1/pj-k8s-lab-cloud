@@ -58,7 +58,7 @@
   - `uv run pytest -m k8s` 전체를 돌린다(Strict 필드 검증이 tenant apply에 주는 영향 포함)
 - [x] T8 [component-operator-workspace] 문서 갱신 — 선행: T7
   - `backend/CLAUDE.md` 고유 모듈(`k8s_service.py` 항목: kind 표 셋, 일시적 오류에 Quota 준비 전 403), 루트 `README.md` operator 환경 변수 표
-  - `docs/roadmap.md` 체크, `docs/design-notes.md` 설계 기록·이력서 요약
+  - `docs/roadmap.md` 체크, `docs/design-notes.md` 설계 기록·"한눈에 보기"
 
 ## 변경: 2026-12-18 Strict 필드 검증 제외
 - T2의 "Strict 필드 검증"과 "Strict가 tenant apply를 깨지 않는지 확인", T7의 "Strict 영향 포함"은 하지 않는다(plan 변경 섹션). T2에서는 PSA 라벨과 생성자 변경을 확인하려고 tenant 클러스터 테스트를 그대로 돌린다.

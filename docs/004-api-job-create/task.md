@@ -25,5 +25,5 @@
 - [x] T4 [api-job-create] 동시 생성 통합 테스트와 문서 — 선행: T3
   - 테스트: `tests/integration/test_job_api.py`(이름이 다른 15개 동시 POST → 201 정확히 10개, 나머지 `job_limit_exceeded`, DB 10개, 슬롯 충돌 1회 이상). 기본 `uv run pytest`에서는 빠지므로 `uv run pytest -m integration`(MongoDB 필요)으로 확인한다
   - 루트 `README.md` API 표, `backend/CLAUDE.md` 고유 모듈
-  - `docs/design-notes.md`(설계 고민과 이력서 요약), `docs/roadmap.md` 완료 표시
+  - `docs/design-notes.md`(설계 고민과 "한눈에 보기"), `docs/roadmap.md` 완료 표시
   - `/redoc` 확인(서버 실행 권한이 없으면 사용자에게 요청)

@@ -23,5 +23,5 @@
   - `routers/job_router.py`: `GET ""`(`CurrentUser` 첫 인자, `status_filter`는 `alias="status"`)
   - 테스트: `tests/test_job_router.py`(SPEC 에러 표의 500을 뺀 모든 행, 자기 것만·삭제 제외·최신순, 같은 시각 ID 순, 필터, 빈 목록, `status` 반복은 마지막 값, 정의되지 않은 쿼리 무시, 토큰 없이 잘못된 `status` → 401, 응답 example, OpenAPI)
   - 루트 `README.md` API 표, `backend/CLAUDE.md` 고유 모듈
-  - `docs/design-notes.md`(cursor를 뺀 결정과 이력서 요약), `docs/roadmap.md` 완료 표시
+  - `docs/design-notes.md`(cursor를 뺀 결정과 "한눈에 보기"), `docs/roadmap.md` 완료 표시
   - `/redoc` 확인(서버 실행 권한이 없으면 사용자에게 요청)

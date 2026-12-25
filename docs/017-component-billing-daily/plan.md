@@ -40,7 +40,7 @@
   - `integration/test_daily_usage_repository.py`(새): PRD 완료 기준 전부와 SPEC 테스트 범위의 통합 항목(배치 경계, 고정 시드 임의 시나리오 포함). 밀린 구간은 저장소를 작은 `batch_size`로 여러 번 불러 확인한다(구간을 500개 넘게 만들지 않는다). "처음부터 다시 만든 것과 같다"는 `daily_usage`를 비우고 `aggregated_at`을 null로 돌려 다시 돌린 결과와 비교하는 헬퍼로 확인한다. 겹침은 다른 연결이 같은 잠금을 쥔 동안 None인지로, 읽은 뒤 커밋된 닫기는 집계 뒤 닫고 다시 돌려 확인한다
   - `integration/test_migrations.py`: 기존 `test_usage_segment_constraints`에 `ck_usage_segments_aggregated_closed`를 더하고, `test_usage_segment_indexes`에서 `ix_usage_segments_closed_at`을 빼고 `ix_usage_segments_unaggregated`를 더한다. `daily_usage`는 CHECK를 Alembic 비교가 보지 않으므로 기대 문자열 테스트 `test_daily_usage_constraints`·`_indexes`를 새로 만든다. 기존 `test_downgrade_and_upgrade`(base까지 내렸다 올림)가 0003을 지나므로, 다시 올린 뒤에도 위 기대값이 맞는지로 downgrade 정의도 확인된다
   - `integration/conftest.py`: `TRUNCATE`에 `daily_usage` 추가
-- 문서: `backend/CLAUDE.md` 고유 모듈(새 모듈 넷, `db_tables.py`·`usage_segment_repository.py` 줄 수정), `README.md` 환경 변수 표(`OPERATOR_BILLING_INTERVAL_S`), `docs/design-notes.md`(집계 설계 고민·이력서 요약), `docs/roadmap.md` 현재 상태
+- 문서: `backend/CLAUDE.md` 고유 모듈(새 모듈 넷, `db_tables.py`·`usage_segment_repository.py` 줄 수정), `README.md` 환경 변수 표(`OPERATOR_BILLING_INTERVAL_S`), `docs/design-notes.md`(집계 설계 고민·"한눈에 보기"), `docs/roadmap.md` 현재 상태
 
 ## 데이터 변경
 마이그레이션 `0003`(`--rev-id 0003`):

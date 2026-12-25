@@ -52,7 +52,7 @@
 - `README.md` API 표에 한 줄.
 - `backend/CLAUDE.md` 고유 모듈: `usage_summary.py`·`usage_service.py`, `daily_usage_repository.py` 항목에 읽기 메서드.
 - `docs/roadmap.md`(`api-usage` 체크, 현재 상태), `docs/overview.md` 6단계 행 확인.
-- `docs/design-notes.md`와 이력서 요약(설계 고민: 금액 문자열과 한 번만 반올림, uid를 숨긴 채 같은 이름 구분).
+- `docs/design-notes.md`와 "한눈에 보기"(설계 고민: 금액 문자열과 한 번만 반올림, uid를 숨긴 채 같은 이름 구분).
 
 ## 데이터 변경
 - 없음. 기존 `daily_usage`와 인덱스 `ix_daily_usage_owner_id_usage_date`를 읽기만 한다. 마이그레이션 없음.

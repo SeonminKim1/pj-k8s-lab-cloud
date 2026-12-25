@@ -77,7 +77,7 @@
 |---|---|
 | `README.md` | 화면 표의 `/` 설명에 만들기 대화상자 |
 | `console/CLAUDE.md` 고유 모듈 | `workspaceRepository`(크기 목록·생성), `useWorkspaceList`(`reload`), 새 행 `useWorkspaceCreate`·`WorkspaceCreatePage`(대화상자는 별도 page로 마운트) |
-| `docs/design-notes.md` | 대화상자를 별도 page로 마운트한 이유, 처리 중 닫기 허용과 결과를 모를 때 목록 다시 읽기, 초점 직접 옮기기. 이력서 요약 |
+| `docs/design-notes.md` | 대화상자를 별도 page로 마운트한 이유, 처리 중 닫기 허용과 결과를 모를 때 목록 다시 읽기, 초점 직접 옮기기. "한눈에 보기" |
 | `docs/roadmap.md` | `ui-workspace-create` 체크, 현재 상태, 다음 `ui-usage` |
 
 ## 데이터 변경

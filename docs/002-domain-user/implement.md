@@ -66,7 +66,7 @@
   - 독립 리뷰: 고칠 것 없음. 리뷰어 실측: 개발 DB로 uvicorn을 띄워 가입 201, 중복 400, 대문자 이메일 로그인 200, `/users/me` 200, 틀린 비밀번호 401(만든 행은 지움). PostgreSQL 연결 거부면 1초 안에, 응답 없는 주소면 약 6초 뒤 기동 실패하고 로그에 자격 정보가 없다. 반영: dispose 검증을 종료 전 풀을 잡아 두고 보도록 고침(dispose는 새 풀로 바꿔 끼운다), 헬퍼를 `db`·`engine`을 함께 요청하는 fixture로 바꿈, 쓰지 않는 가짜 메서드 삭제.
 - ■ 3단계 완료 — 다음: 4단계 T11 (문서 갱신과 MongoDB 흔적 확인)
 - ▶ 4단계 (순차) T11 시작 — 문서를 현재 상태로 맞추고 남은 MongoDB 흔적이 모두 job 쪽인지 확인한다.
-- ✔ T11 완료 — `backend/CLAUDE.md`(테스트 예외, 고유 모듈: `postgres.py`·`db_tables.py`·마이그레이션·통합 conftest, 유저 모듈 설명), `pyproject.toml`(markers·주석), README(스택, DB 컨테이너, 마이그레이션 순서, 환경 변수 3개, 통합 테스트 준비), `docs/overview.md`(`users` 제약 이름), `core/clock.py` docstring, `docs/design-notes.md`(3.7 추가, 3.1·3.5 보정, 이력서 요약), `docs/roadmap.md` 체크.
+- ✔ T11 완료 — `backend/CLAUDE.md`(테스트 예외, 고유 모듈: `postgres.py`·`db_tables.py`·마이그레이션·통합 conftest, 유저 모듈 설명), `pyproject.toml`(markers·주석), README(스택, DB 컨테이너, 마이그레이션 순서, 환경 변수 3개, 통합 테스트 준비), `docs/overview.md`(`users` 제약 이름), `core/clock.py` docstring, `docs/design-notes.md`(3.7 추가, 3.1·3.5 보정, "한눈에 보기"), `docs/roadmap.md` 체크.
   - 독립 리뷰 반영: 설계 노트의 풀 대기 설명을 "SQLAlchemy 기본 30초"로 정정(직접 정한 값이 아님), README `MONGODB_DB_NAME` 설명, overview 1단계 비고, auth 통합 테스트 주석(`uq_users_email`).
   - `git grep`으로 남은 MongoDB 흔적을 확인했다. 모두 job 쪽이다(`core/db/mongodb.py`, lifespan의 Mongo 클라이언트·job 인덱스, `get_db`, job 통합 fixture, `pymongo`, `MONGODB_*`).
 - ■ 4단계 완료 — 모든 작업 완료.

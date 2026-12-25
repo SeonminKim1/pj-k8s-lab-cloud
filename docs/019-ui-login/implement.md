@@ -20,7 +20,7 @@
 - ✔ T7 완료 — `App.tsx`(`RequireAuth`·`RequireGuest`, 모르는 경로는 `/`), `App.test.tsx`(접근 제한, 원래 경로 복귀 통합), `index.html` 빈 아이콘(`/favicon.ico` 404 제거). 전체 196개 통과. 브라우저 확인은 아래 표.
 - ■ 6단계 완료 — 다음: 7단계 T8 (문서). 리뷰 반영으로 로그인 상태의 모르는 경로 테스트를 더하고 mock 초기화를 `vi.resetAllMocks()`로 바꿨다(197개).
 - ▶ 7단계 T8 시작 — README·`console/CLAUDE.md`·설계 기록·로드맵을 갱신하고 완료 체크리스트를 채운다.
-- ✔ T8 완료 — README 콘솔 절(화면 표, 개발 프록시), `console/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 20장과 이력서 요약 "콘솔", `docs/roadmap.md`(`ui-login` 체크, 현재 상태), `task.md` 체크.
+- ✔ T8 완료 — README 콘솔 절(화면 표, 개발 프록시), `console/CLAUDE.md` 고유 모듈, `docs/design-notes.md` 20장과 "한눈에 보기" "콘솔", `docs/roadmap.md`(`ui-login` 체크, 현재 상태), `task.md` 체크.
 
 ## 브라우저 확인 (2026-12-21)
 Chrome 확장을 쓸 수 없어 헤드리스 Chromium(playwright-core)으로 `npm run dev`와 실제 백엔드(`JWT_EXPIRE_MINUTES=1`, 로컬 PostgreSQL·k3d)를 확인했다. 확인 스크립트의 검사 25개가 모두 통과했고, 아래 표는 그것을 묶은 것이다.

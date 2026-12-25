@@ -23,7 +23,7 @@
 - [ ] `/docs`에서 상세·목록을 직접 호출해 `url`·`token`·`Cache-Control` 확인 — 실행 서버(DB·클러스터)로는 하지 않았다. 같은 동작을 `TestClient` 테스트와 클러스터 테스트(`test_detail_api_opens_lab`)로 확인했다
 - [x] `uv run pytest`(817개), `uv run pytest -m k8s`(91개) 통과
 - [x] `/redoc` example: 상세 200 example이 `WORKSPACE_DETAIL_RESPONSE_EXAMPLE`(실제 형식의 url·token)이고 스키마를 통과함을 테스트로 확인
-- [x] README API 표, `backend/CLAUDE.md`, 010·013 spec, `docs/design-notes.md`(15장, 이력서 요약), `docs/roadmap.md` 갱신
+- [x] README API 표, `backend/CLAUDE.md`, 010·013 spec, `docs/design-notes.md`(15장, "한눈에 보기"), `docs/roadmap.md` 갱신
 - [x] task.md 체크리스트 모두 완료
 
 ## 메모
