@@ -114,7 +114,7 @@ PRD: `docs/042-ui-workspace-month-usage-column/prd.md`. 합의 시안: `docs/ui-
 | 리소스 | 쓰는 곳 |
 |---|---|
 | `GET /api/v1/usage`(`data/usageRepository.ts`) | 레이아웃의 이번 달 사용량 |
-| `lib/workspaceDetail.ts` `selectMonthUsage` | 항목 고르기 |
+| `lib/monthUsageSelection.ts` `selectMonthUsage`(이 기능에서 `workspaceDetail.ts`에서 옮김) | 항목 고르기 |
 | `lib/usageFormat.ts` `formatAmount`·`formatDuration`·`formatMonthUsageLabel` | 칸 글자, 열 머리 |
 | `lib/workspaceSizeFormat.ts` `formatCpu`·`formatBytes` | 사양 |
 | `InfoTip` | 열 머리 ⓘ |

@@ -33,7 +33,7 @@ export type PriceCellInput = {
 };
 
 /**
- * 요금 칸(SPEC "요금 칸" 1~7행, 위에서부터 처음 맞는 줄). 과금 여부는 표시 상태가 아니라 서버 `status`로
+ * 요금 칸(026 SPEC "요금 칸" 1~7행, 위에서부터 처음 맞는 줄). 042부터 목록 표는 쓰지 않고 상세 화면(027)만 쓴다. 과금 여부는 표시 상태가 아니라 서버 `status`로
  * 정한다. 그래서 `running` 행의 단가 합이 사이드바 합계(`summarizeWorkspaces`)와 같다.
  */
 export function priceCellOf({ ws, prices }: PriceCellInput): PriceCell {
@@ -267,7 +267,7 @@ export function parseSortParam(
   return { value: sort, shouldClear: isDefaultSort(sort) };
 }
 
-/** 열을 처음 누를 때의 방향: 요금은 내림(비싼 것부터), 그 밖은 오름. 만든 시각은 기본이 내림이라 누르면 오름이 된다. */
+/** 열을 처음 누를 때의 방향: 이번 달 사용은 내림(금액 큰 것부터, 042), 그 밖은 오름. 만든 시각은 기본이 내림이라 누르면 오름이 된다. */
 const FIRST_DIRECTION: Readonly<
   Record<WorkspaceSortColumn, WorkspaceSort['direction']>
 > = {

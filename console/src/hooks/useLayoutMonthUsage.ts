@@ -61,6 +61,7 @@ export function useLayoutMonthUsage(): UsageReport | null {
         onFailure(error);
       },
     );
+    // 숨은 탭에서 시간이 되면 다시 걸지 않는다. 다시 보일 때 아래 `visibilitychange`가 5분을 따져 부른다(SPEC).
     const timer = setTimeout(() => {
       if (isTabVisible()) setTick((value) => value + 1);
     }, LAYOUT_MONTH_USAGE_REFRESH_MS);
