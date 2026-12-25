@@ -33,6 +33,9 @@
   --color-danger: #b3261e;
   --color-danger-bg: #fcebea;
   --color-muted-text: #5c6461;
+
+  /* 크기 단계 막대의 채운 칸(042). 흰 배경 7.54, bg-soft 위 7.08 */
+  --color-level: #3d4f9a;
   --color-overlay: rgb(20 26 24 / 35%);
 
   /* 간격 */

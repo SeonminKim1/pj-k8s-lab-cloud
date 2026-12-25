@@ -1,14 +1,21 @@
+import type { MonthUsageSelection, UsageWorkspace } from '../types/usage';
 import type {
   DisplayStatus,
+  MonthUsageCellView,
   PriceCell,
   RowActions,
+  SizeCellView,
   Workspace,
+  WorkspaceSizeOption,
   WorkspaceSort,
   WorkspaceLogo,
   WorkspaceSortColumn,
   WorkspaceStatusFilter,
 } from '../types/workspace';
+import { selectMonthUsage } from './monthUsageSelection';
+import { amountCents, formatAmount, formatDuration } from './usageFormat';
 import { availableActions, toDisplayStatus } from './workspaceStatus';
+import { formatBytes, formatCpu } from './workspaceSizeFormat';
 
 /** 검색어 최대 길이(SPEC "검색·필터"). URL에서 읽을 때 자르고 검색칸의 `maxLength`도 같다. */
 export const QUERY_MAX_LENGTH = 200;
@@ -26,7 +33,7 @@ export type PriceCellInput = {
 };
 
 /**
- * 요금 칸(SPEC "요금 칸" 1~7행, 위에서부터 처음 맞는 줄). 과금 여부는 표시 상태가 아니라 서버 `status`로
+ * 요금 칸(026 SPEC "요금 칸" 1~7행, 위에서부터 처음 맞는 줄). 042부터 목록 표는 쓰지 않고 상세 화면(027)만 쓴다. 과금 여부는 표시 상태가 아니라 서버 `status`로
  * 정한다. 그래서 `running` 행의 단가 합이 사이드바 합계(`summarizeWorkspaces`)와 같다.
  */
 export function priceCellOf({ ws, prices }: PriceCellInput): PriceCell {
@@ -40,6 +47,63 @@ export function priceCellOf({ ws, prices }: PriceCellInput): PriceCell {
   // 남은 것은 pending. 중지를 요청했으면 Ready가 되기 전에 내려가 과금되지 않는다.
   if (desiredState === 'stopped') return { kind: 'free' };
   return { kind: 'perHourPending', price };
+}
+
+/** `sizeCellOf`의 입력. */
+export type SizeCellInput = {
+  size: string;
+  /** 크기 목록(API 순서, 작은 것부터). 모르면(불러오는 중·실패) null. */
+  sizes: ReadonlyMap<string, WorkspaceSizeOption> | null;
+};
+
+/** 크기 칸(042 SPEC "크기 칸"): 목록 안 순서까지 채운 막대와 사양. 목록을 모르거나 없는 크기면 이름만. */
+export function sizeCellOf({ size, sizes }: SizeCellInput): SizeCellView {
+  const option = sizes?.get(size);
+  if (sizes === null || option === undefined) {
+    return { name: size, level: null, spec: null };
+  }
+  const filled = [...sizes.keys()].indexOf(size) + 1;
+  return {
+    name: size,
+    level: { filled, total: sizes.size },
+    spec: `${formatCpu(option.cpuMillicores)} · ${formatBytes(option.memoryBytes)}`,
+  };
+}
+
+/** 이번 달 사용 칸(042 SPEC "이번 달 사용 칸" 표). 사용량을 모르면 null을 넘긴다. */
+export function monthUsageCellOf(
+  selection: MonthUsageSelection | null,
+): MonthUsageCellView {
+  if (selection === null) return { amount: '—', detail: null };
+  switch (selection.kind) {
+    case 'none':
+      return { amount: formatAmount('0.00'), detail: formatDuration(0) };
+    case 'one':
+      return {
+        amount: formatAmount(selection.amount),
+        detail: formatDuration(selection.usageMs),
+      };
+    case 'ambiguous':
+      return { amount: '—', detail: '사용량 화면에서 확인' };
+  }
+}
+
+/** `usageSortValue`의 입력. */
+export type UsageSortValueInput = {
+  ws: Pick<Workspace, 'name' | 'createdAt'>;
+  /** 이번 달 사용량의 workspace별 항목. 모르면 null. */
+  usages: readonly UsageWorkspace[] | null;
+};
+
+/** "{M}월 사용" 정렬 값(042 SPEC "정렬"): 고른 항목이 1개면 그 금액(1/100원), 그 밖은 0. */
+export function usageSortValue({ ws, usages }: UsageSortValueInput): bigint {
+  if (usages === null) return 0n;
+  const selection = selectMonthUsage({
+    workspaces: usages,
+    name: ws.name,
+    createdAt: ws.createdAt,
+  });
+  return selection.kind === 'one' ? amountCents(selection.amount) : 0n;
 }
 
 /** URL `status`로 쓰는 필터 값(SPEC 표 순서). `all`은 쿼리에서 뺀다. */
@@ -172,7 +236,7 @@ export const DEFAULT_SORT: WorkspaceSort = {
 const SORT_COLUMNS: readonly WorkspaceSortColumn[] = [
   'name',
   'status',
-  'price',
+  'usage',
   'created',
 ];
 
@@ -203,13 +267,13 @@ export function parseSortParam(
   return { value: sort, shouldClear: isDefaultSort(sort) };
 }
 
-/** 열을 처음 누를 때의 방향: 요금은 내림(비싼 것부터), 그 밖은 오름. 만든 시각은 기본이 내림이라 누르면 오름이 된다. */
+/** 열을 처음 누를 때의 방향: 이번 달 사용은 내림(금액 큰 것부터, 042), 그 밖은 오름. 만든 시각은 기본이 내림이라 누르면 오름이 된다. */
 const FIRST_DIRECTION: Readonly<
   Record<WorkspaceSortColumn, WorkspaceSort['direction']>
 > = {
   name: 'asc',
   status: 'asc',
-  price: 'desc',
+  usage: 'desc',
   created: 'desc',
 };
 
@@ -239,12 +303,6 @@ export const STATUS_SORT_RANK: Readonly<Record<DisplayStatus, number>> = {
   unknown: 7,
 };
 
-/** 요금 정렬 값: 지금 과금 중(`perHour`)이면 시간당 단가, 그 밖은 0(사이드바 합계와 같은 기준). */
-export function priceSortValue(input: PriceCellInput): number {
-  const cell = priceCellOf(input);
-  return cell.kind === 'perHour' ? cell.price : 0;
-}
-
 /** 문자 코드 순 비교(이름은 소문자·숫자·`-`뿐이라 사전순과 같다). */
 function compareText(a: string, b: string): number {
   if (a === b) return 0;
@@ -261,8 +319,8 @@ type SortTarget = Pick<
 export type SortWorkspacesInput<T extends SortTarget> = {
   items: readonly T[];
   sort: WorkspaceSort;
-  /** 크기별 시간당 단가(`priceCellOf`와 같다). */
-  prices: ReadonlyMap<string, number> | null;
+  /** 이번 달 사용량의 workspace별 항목(`usageSortValue`). 모르면 null. */
+  usages: readonly UsageWorkspace[] | null;
 };
 
 /**
@@ -272,18 +330,17 @@ export type SortWorkspacesInput<T extends SortTarget> = {
 export function sortWorkspaces<T extends SortTarget>({
   items,
   sort,
-  prices,
+  usages,
 }: SortWorkspacesInput<T>): T[] {
   const keyed = items.map((ws) => ({
     ws,
-    key: sortKeyOf({ ws, sort, prices }),
+    key: sortKeyOf({ ws, sort, usages }),
   }));
   const sign = sort.direction === 'asc' ? 1 : -1;
   keyed.sort((a, b) => {
-    const primary =
-      typeof a.key === 'string' && typeof b.key === 'string'
-        ? compareText(a.key, b.key)
-        : Number(a.key) - Number(b.key);
+    // 열마다 키 종류가 하나(이름 string, 상태·만든 시각 number, 사용 금액 bigint)라 `<`·`>`로 비교한다.
+    // string은 문자 코드 순이라 `compareText`와 같다.
+    const primary = a.key < b.key ? -1 : a.key > b.key ? 1 : 0;
     if (primary !== 0) return primary * sign;
     const created = b.ws.createdAt.getTime() - a.ws.createdAt.getTime();
     if (created !== 0) return created;
@@ -295,19 +352,19 @@ export function sortWorkspaces<T extends SortTarget>({
 function sortKeyOf({
   ws,
   sort,
-  prices,
+  usages,
 }: {
   ws: SortTarget;
   sort: WorkspaceSort;
-  prices: ReadonlyMap<string, number> | null;
-}): string | number {
+  usages: readonly UsageWorkspace[] | null;
+}): string | number | bigint {
   switch (sort.column) {
     case 'name':
       return ws.name;
     case 'status':
       return STATUS_SORT_RANK[toDisplayStatus(ws)];
-    case 'price':
-      return priceSortValue({ ws, prices });
+    case 'usage':
+      return usageSortValue({ ws, usages });
     case 'created':
       return ws.createdAt.getTime();
   }

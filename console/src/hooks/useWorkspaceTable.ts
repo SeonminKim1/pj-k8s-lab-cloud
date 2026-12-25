@@ -10,6 +10,9 @@ import {
 import { useLocation, useNavigate } from 'react-router';
 import type { WorkspaceTableRow } from '../types/workspace';
 import { createdAtViewOf } from '../lib/dateFormat';
+import { selectMonthUsage } from '../lib/monthUsageSelection';
+import { formatMonthUsageLabel } from '../lib/usageFormat';
+import { currentUtcMonth } from '../lib/usageMonth';
 import {
   capacityGuideView,
   type CapacityGuideView,
@@ -20,8 +23,9 @@ import {
   filterWorkspaces,
   isDefaultFilter,
   logoOf,
-  priceCellOf,
+  monthUsageCellOf,
   rowActions,
+  sizeCellOf,
   sizeFilterOptions,
   sortWorkspaces,
 } from '../lib/workspaceTable';
@@ -34,6 +38,7 @@ import {
   useWorkspaceFilter,
   type WorkspaceFilterHandle,
 } from './useWorkspaceFilter';
+import { useLayoutMonthUsageContext } from './useLayoutMonthUsageContext';
 import { useMinuteClock } from './useMinuteClock';
 import { useWorkspaceList, type WorkspaceListHandle } from './useWorkspaceList';
 import { useQuotaContext } from './useQuotaContext';
@@ -74,6 +79,8 @@ export type WorkspaceTableHandle = {
   requestDelete: (name: string) => void;
   confirmDelete: () => void;
   cancelDelete: () => void;
+  /** "{M}월 사용" 열 머리 글자(042). 사용량 응답의 달, 없으면 브라우저 시계의 UTC 달. */
+  usageColumnLabel: string;
   /** 표 아래 "알아 두기" 카드의 글자(039). 사이드바와 같은 요약, 쿼터·크기 목록으로 센 실행 여유. */
   guide: CapacityGuideView;
 };
@@ -156,23 +163,36 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
 
   // 만든 시각 칸("N분 전")을 폴링과 상관없이 1분마다 다시 계산한다(041 SPEC "만든 시각 칸").
   const now = useMinuteClock();
+  const monthUsage = useLayoutMonthUsageContext();
+  const usages = monthUsage?.workspaces ?? null;
   const rows = useMemo<WorkspaceTableRow[]>(
     () =>
       sortWorkspaces({
         items: filterWorkspaces(items, filter.filter),
         sort: filter.sort,
-        prices,
+        usages,
       }).map((ws) => ({
         name: ws.name,
-        size: ws.size,
+        size: sizeCellOf({ size: ws.size, sizes }),
         status: toDisplayStatus(ws),
         hint: tableStatusHintOf(ws),
         logo: logoOf(ws.type),
         createdAt: createdAtViewOf({ date: ws.createdAt, now }),
-        price: priceCellOf({ ws, prices }),
+        monthUsage: monthUsageCellOf(
+          usages === null
+            ? null
+            : selectMonthUsage({
+                workspaces: usages,
+                name: ws.name,
+                createdAt: ws.createdAt,
+              }),
+        ),
         actions: rowActions(ws, busy.includes(ws.name)),
       })),
-    [items, busy, filter.filter, filter.sort, prices, now],
+    [items, busy, filter.filter, filter.sort, sizes, usages, now],
+  );
+  const usageColumnLabel = formatMonthUsageLabel(
+    monthUsage?.month ?? currentUtcMonth(new Date(now)),
   );
 
   const registerName = useCallback(
@@ -304,6 +324,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     requestDelete,
     confirmDelete,
     cancelDelete,
+    usageColumnLabel,
     guide,
   };
 }

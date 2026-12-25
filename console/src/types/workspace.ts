@@ -84,7 +84,7 @@ export type WorkspaceStatusFilter =
   'all' | 'running' | 'pending' | 'stopped' | 'failed' | 'deleting';
 
 /** 목록 표에서 정렬할 수 있는 열(040 SPEC "열과 방향"). */
-export type WorkspaceSortColumn = 'name' | 'status' | 'price' | 'created';
+export type WorkspaceSortColumn = 'name' | 'status' | 'usage' | 'created';
 
 /** 목록 표의 정렬. 기본은 만든 시각 내림(최신순). */
 export type WorkspaceSort = {
@@ -157,13 +157,32 @@ export type CreatedAtView = {
   iso: string;
 };
 
+/** 목록 표 크기 칸(042 SPEC "크기 칸"). 크기 목록을 모르거나 `size`가 목록에 없으면 `level`·`spec`이 null(이름만). */
+export type SizeCellView = {
+  /** 크기 이름(`size` 값 그대로). */
+  name: string;
+  /** 단계 막대: 목록 순서의 몇 번째까지 채울지(`filled`, 1부터)와 막대 수(`total`). */
+  level: { filled: number; total: number } | null;
+  /** 사양 "1 vCPU · 2 GiB". */
+  spec: string | null;
+};
+
+/** 목록 표 이번 달 사용 칸(042 SPEC "이번 달 사용 칸"). */
+export type MonthUsageCellView = {
+  /** 금액 줄("1,820.35원" 또는 "—"). */
+  amount: string;
+  /** 둘째 줄(사용 시간 또는 안내). 없으면 null. */
+  detail: string | null;
+};
+
 /** 이름 앞 종류 표시(041 SPEC "이름 칸"). 표시가 없는 종류는 null. */
 export type WorkspaceLogo = 'jupyter';
 
 /** 표의 행 하나. 값은 화면이 lib로 정해 넘긴다(표시 전용). */
 export type WorkspaceTableRow = {
   name: string;
-  size: string;
+  /** 크기 칸(막대·이름·사양, 042). */
+  size: SizeCellView;
   status: DisplayStatus;
   /** 상태 칸의 안내(짧은 사유 + ⓘ). 없으면 null. */
   hint: TableStatusHint | null;
@@ -171,6 +190,7 @@ export type WorkspaceTableRow = {
   logo: WorkspaceLogo | null;
   /** 만든 시각 칸의 글자(상대 시각, 정확한 시각). */
   createdAt: CreatedAtView;
-  price: PriceCell;
+  /** "{M}월 사용" 칸(042). */
+  monthUsage: MonthUsageCellView;
   actions: RowActions;
 };

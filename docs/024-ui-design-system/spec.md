@@ -20,7 +20,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-text-on-brand` | `#ffffff` | 주 버튼·위험 버튼(채움) 글자 | 브랜드 위 6.41, 위험 위 6.54 |
 | `--color-bg` | `#ffffff` | 카드, 머리글, 입력칸 | |
 | `--color-bg-soft` | `#f7f8f6` | 페이지 배경, 표 머리 | |
-| `--color-bg-muted` | `#eef0ee` | 삭제 중·알 수 없음 배지 배경 | |
+| `--color-bg-muted` | `#eef0ee` | 삭제 중·알 수 없음 배지 배경, 크기 단계 막대의 빈 칸(042) | |
 | `--color-line` | `#e5e7e4` | 카드·구분선 | 장식 |
 | `--color-line-strong` | `#808885` | 입력칸·보통 버튼 테두리 | 흰 위 3.63, `--color-bg-soft` 위 3.41 |
 | `--color-ok-text` / `--color-ok-bg` | `#146c4b` / `#e4f5ec` | 실행 중 배지 | 5.67 |
@@ -28,6 +28,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 중지됨 배지(041), 한도에 닿은 쿼터 | 5.86 |
 | `--color-danger` / `--color-danger-bg` | `#b3261e` / `#fcebea` | 실패 배지, 에러 글자·알림, 위험 버튼 글자·테두리 | 흰 위 6.54, 배경 위 5.67 |
 | `--color-muted-text` | `#5c6461` | 삭제 중·알 수 없음 배지 글자 | `--color-bg-muted` 위 5.31 |
+| `--color-level` | `#3d4f9a` | 크기 단계 막대의 채운 칸(042, 장식) | 흰 위 7.54, `--color-bg-soft` 위 7.08 |
 | `--color-overlay` | `rgb(20 26 24 / 35%)` | 대화상자 뒤 배경 | |
 
 ### 그 밖의 값

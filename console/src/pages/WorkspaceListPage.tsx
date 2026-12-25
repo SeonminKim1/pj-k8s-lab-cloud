@@ -134,6 +134,7 @@ export function WorkspaceListPage(): ReactElement {
               <WorkspaceTable
                 rows={view.rows}
                 sort={filter.sort}
+                usageColumnLabel={view.usageColumnLabel}
                 onSortChange={filter.toggleSort}
                 // await 없이 부른다: 빈 탭을 클릭 핸들러 안에서 동기로 열어야 한다.
                 onOpen={open}

@@ -4,18 +4,19 @@ import {
   useLayoutEffect,
   useRef,
   type ReactElement,
+  type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
 import type {
+  MonthUsageCellView,
+  SizeCellView,
   TableStatusHint,
   WorkspaceSort,
   WorkspaceSortColumn,
   WorkspaceTableRow,
 } from '../types/workspace';
 import { InfoTip } from './InfoTip';
-import { PriceText } from './PriceText';
-import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
 import { WorkspaceActions } from './WorkspaceActions';
 import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
@@ -25,6 +26,69 @@ import styles from './WorkspaceTable.module.css';
 /** 유휴 자동 중지의 짧은 사유와 풍선 문장(036 SPEC "문구와 자리", 038). 유휴 시간은 바뀔 수 있어 적지 않는다. */
 const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
+
+/** "{M}월 사용" 머리 ⓘ의 이름과 풍선 문장(042 SPEC "열 머리"). 집계 주기(운영 설정)는 적지 않는다. */
+const USAGE_TIP_LABEL = '이번 달 사용 안내';
+const USAGE_TIP_TEXT =
+  '이번 달(UTC 기준) 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.';
+
+/** 단계 막대 높이(px): 마지막 막대가 가장 높고 앞으로 갈수록 4px씩 낮다(최소 4px, 042 SPEC "크기 칸"). */
+const LEVEL_BAR_MAX = 14;
+const LEVEL_BAR_STEP = 4;
+const LEVEL_BAR_MIN = 4;
+
+function levelBarHeight(index: number, total: number): number {
+  return Math.max(
+    LEVEL_BAR_MIN,
+    LEVEL_BAR_MAX - (total - 1 - index) * LEVEL_BAR_STEP,
+  );
+}
+
+/** 크기 칸: 단계 막대(장식) + 이름, 아래 줄에 사양(042 SPEC "크기 칸"). */
+function SizeCell({ cell }: { cell: SizeCellView }): ReactElement {
+  const { level } = cell;
+  return (
+    <span className={styles.twoLine}>
+      <span className={styles.sizeLine}>
+        {level !== null && (
+          <span className={styles.levelBars} aria-hidden="true">
+            {Array.from({ length: level.total }, (_, index) => (
+              <span
+                key={index}
+                className={
+                  index < level.filled ? styles.levelBarFilled : styles.levelBar
+                }
+                style={{ height: levelBarHeight(index, level.total) }}
+              />
+            ))}
+          </span>
+        )}
+        <span className={styles.sizeName}>{cell.name}</span>
+      </span>
+      {cell.spec !== null && (
+        <>
+          {' '}
+          <span className={styles.sub}>{cell.spec}</span>
+        </>
+      )}
+    </span>
+  );
+}
+
+/** 이번 달 사용 칸: 금액, 아래 줄에 사용 시간 또는 안내(042 SPEC "이번 달 사용 칸"). */
+function MonthUsageCell({ cell }: { cell: MonthUsageCellView }): ReactElement {
+  return (
+    <span className={styles.twoLine}>
+      <span>{cell.amount}</span>
+      {cell.detail !== null && (
+        <>
+          {' '}
+          <span className={styles.sub}>{cell.detail}</span>
+        </>
+      )}
+    </span>
+  );
+}
 
 /** 상태 칸 안내의 짧은 사유·풍선 문장·ⓘ 이름(038 SPEC "상태 칸"). */
 function hintView(
@@ -44,6 +108,8 @@ export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
   /** 지금 정렬(행은 이미 이 순서다). 머리 화살표·`aria-sort`만 그린다. */
   sort: WorkspaceSort;
+  /** "{M}월 사용" 열 머리 글자(042). */
+  usageColumnLabel: string;
   /** 정렬할 수 있는 열 머리를 누름(040 SPEC "누르기"). */
   onSortChange: (column: WorkspaceSortColumn) => void;
   onOpen: (name: string) => void;
@@ -61,7 +127,7 @@ export type WorkspaceTableProps = {
 
 type WorkspaceTableRowViewProps = Omit<
   WorkspaceTableProps,
-  'rows' | 'sort' | 'onSortChange'
+  'rows' | 'sort' | 'usageColumnLabel' | 'onSortChange'
 > & {
   row: WorkspaceTableRow;
 };
@@ -156,10 +222,10 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
         </span>
       </td>
       <td>
-        <SizeTag size={row.size} />
+        <SizeCell cell={row.size} />
       </td>
       <td className={table.number}>
-        <PriceText price={row.price} />
+        <MonthUsageCell cell={row.monthUsage} />
       </td>
       <td className={table.number}>
         {/* 상대 시각, 마우스를 올리면 정확한 로컬 시각(041 SPEC "만든 시각 칸"). */}
@@ -195,6 +261,8 @@ type SortHeaderProps = {
   sort: WorkspaceSort;
   onSortChange: (column: WorkspaceSortColumn) => void;
   className?: string;
+  /** 정렬 버튼 뒤에 둘 것(예: ⓘ). 버튼 바깥이라 머리의 이름에 함께 읽힌다. */
+  extra?: ReactNode;
 };
 
 /**
@@ -207,6 +275,7 @@ function SortHeader({
   sort,
   onSortChange,
   className,
+  extra,
 }: SortHeaderProps): ReactElement {
   const direction = sort.column === column ? sort.direction : null;
   return (
@@ -236,6 +305,7 @@ function SortHeader({
           <path d={SORT_ARROW_PATHS[direction ?? 'none']} />
         </svg>
       </button>
+      {extra !== undefined && <> {extra}</>}
     </th>
   );
 }
@@ -247,6 +317,7 @@ function SortHeader({
 export function WorkspaceTable({
   rows,
   sort,
+  usageColumnLabel,
   onSortChange,
   onOpen,
   onStart,
@@ -282,10 +353,11 @@ export function WorkspaceTable({
             />
             <th scope="col">크기</th>
             <SortHeader
-              column="price"
-              label="요금"
+              column="usage"
+              label={usageColumnLabel}
               sort={sort}
               onSortChange={onSortChange}
+              extra={<InfoTip label={USAGE_TIP_LABEL} text={USAGE_TIP_TEXT} />}
             />
             <SortHeader
               column="created"
