@@ -283,10 +283,10 @@ describe('요약 패널', () => {
     renderLayout();
     await flush();
     expect(summary()).toHaveTextContent('실행 중 2개 · 시간당 300원');
-    expect(summary()).toHaveTextContent('Workspace 3개');
+    expect(summary()).toHaveTextContent('Workspace 3');
   });
 
-  it('쿼터를 받으면 전체 개수 줄이 "사용량 / 한도"이고, 본문도 같은 쿼터를 받는다', async () => {
+  it('쿼터를 받으면 개수 줄이 "Workspace 사용량 / 한도"이고, 본문도 같은 쿼터를 받는다', async () => {
     quotaMock.mockReset();
     quotaMock.mockResolvedValue({
       workspaces: { used: 3, limit: 10 },
@@ -296,7 +296,7 @@ describe('요약 패널', () => {
     listMock.mockResolvedValue([ws('a', 'stopped')]);
     renderLayout('/quota');
     await flush();
-    expect(summary()).toHaveTextContent('3 / 10 Workspace');
+    expect(summary()).toHaveTextContent('Workspace 3 / 10');
     expect(screen.getByText('본문 쿼터 3')).toBeInTheDocument();
   });
 
@@ -327,7 +327,7 @@ describe('요약 패널', () => {
     ).toHaveFocus();
     await flush();
     expect(summary()).toHaveTextContent('과금 중인 workspace 없음');
-    expect(summary()).toHaveTextContent('Workspace 1개');
+    expect(summary()).toHaveTextContent('Workspace 1');
   });
 });
 
@@ -420,7 +420,7 @@ describe('좁은 화면', () => {
     const button = screen.getByRole('button', { name: '메뉴' });
     await userEvent.click(button);
     await userEvent.click(
-      within(sidebar()).getByRole('link', { name: '사용량 보기' }),
+      within(sidebar()).getByRole('link', { name: '사용량' }),
     );
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });

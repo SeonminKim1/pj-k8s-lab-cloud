@@ -63,29 +63,43 @@ function ChartIcon(): ReactElement {
   );
 }
 
-/** 쿼터를 받았을 때의 전체 개수 줄: 큰 숫자 + "/ 한도 Workspace", 그 아래 진행 바. */
-function QuotaLine({
+/**
+ * 개수 줄(043 SPEC "사이드바 요약 카드"): 왼쪽 라벨 "Workspace", 오른쪽 큰 숫자와 "/ 한도".
+ * 한도를 모르면(쿼터 없음) 큰 숫자만 두고 막대도 없다. 화면 읽기에는 "Workspace 3 / 10"으로 읽힌다.
+ * 한도에 닿으면 숫자와 "/ 한도"만 주의색이다(라벨은 그대로).
+ */
+function CountLine({
   used,
   limit,
 }: {
   used: number;
-  limit: number;
+  limit: number | null;
 }): ReactElement {
-  const item = { used, limit };
-  const reached = isQuotaReached(item);
+  const item = limit === null ? null : { used, limit };
+  const reached = item !== null && isQuotaReached(item);
   return (
-    <div className={styles.quota}>
-      <p className={styles.quotaText} data-reached={reached}>
-        <span className={styles.quotaUsed}>{used}</span>{' '}
-        <span className={styles.quotaRest}>/ {limit} Workspace</span>
+    <div className={styles.count}>
+      <p className={styles.countText} data-reached={reached}>
+        <span className={styles.countLabel}>Workspace</span>{' '}
+        <span>
+          <span className={styles.countUsed}>{used}</span>
+          {limit !== null && (
+            <>
+              {' '}
+              <span className={styles.countRest}>/ {limit}</span>
+            </>
+          )}
+        </span>
       </p>
-      <QuotaBar ratio={quotaRatio(item)} reached={reached} size="sm" />
+      {item !== null && (
+        <QuotaBar ratio={quotaRatio(item)} reached={reached} size="sm" />
+      )}
     </div>
   );
 }
 
 /**
- * 사이드바: 메뉴, 실행 현황 요약(025 SPEC "구성", "사이드바 요약 패널"). 계정은 상단바 계정 메뉴(037).
+ * 사이드바: 메뉴, 실행 현황 요약 카드(025 SPEC "구성", "사이드바 요약 패널". 순서·모양은 043: 제목 → 개수 줄 → 실행 줄). 계정은 상단바 계정 메뉴(037).
  * 메뉴의 개수는 요약 패널과 같은 값이라 화면 읽기에서는 숨긴다(링크 이름은 "Workspace").
  * 요약은 `role="status"`가 아니다(폴링마다 읽지 않게).
  */
@@ -148,6 +162,16 @@ export function AppSidebar({
           >
             실행 현황
           </h2>
+          {quota.status === 'ready' ? (
+            <CountLine
+              used={quota.quota.workspaces.used}
+              limit={quota.quota.workspaces.limit}
+            />
+          ) : ready ? (
+            <CountLine used={summary.total} limit={null} />
+          ) : (
+            <div className={styles.count} />
+          )}
           <p className={styles.running}>
             {ready && (
               <>
@@ -170,19 +194,6 @@ export function AppSidebar({
               다시 시도
             </Button>
           )}
-          {quota.status === 'ready' ? (
-            <QuotaLine
-              used={quota.quota.workspaces.used}
-              limit={quota.quota.workspaces.limit}
-            />
-          ) : (
-            <p className={styles.total}>
-              {ready && `Workspace ${summary.total}개`}
-            </p>
-          )}
-          <Link to="/usage" className={styles.usageLink}>
-            사용량 보기
-          </Link>
         </section>
       </div>
     </aside>
