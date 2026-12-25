@@ -42,15 +42,15 @@ PRD: `docs/029-ui-quota/prd.md`. 이 기능은 다음 두 가지를 바꾼다.
 ## UI: 사이드바 요약 패널
 - **진입 경로**: 로그인 필요 화면 모두(레이아웃).
 - **설명**: 전체 개수 줄에 한도와 진행 바를 붙인다(025 넘김 규칙).
-- **배치**: 요약 패널의 "Workspace N개" 줄 자리. 큰 숫자 `used`(`--text-lg` 굵게) + "/ {limit} Workspace"(보조 글자) 한 줄, 그 아래 높이 6px 진행 바. 실행 줄과 "사용량 보기" 링크는 그대로다.
+- **배치**(043에서 바꿈, `docs/043-ui-console-frame-polish/spec.md` "사이드바 요약 카드"): 제목 바로 아래, 실행 줄 위의 개수 줄. 왼쪽에 라벨 "Workspace"(12px 보조 글자), 오른쪽에 큰 숫자 `used`(`--text-lg` 굵게) + "/ {limit}"(보조 글자), 그 아래 높이 6px 진행 바.
 
 | 쿼터 상태 | 전체 개수 줄 |
 |---|---|
-| `ready` | "{used} / {limit} Workspace" + 진행 바. 값은 쿼터의 `workspaces` |
-| `loading`, `notReady`, `failed` | 지금처럼 목록 기준 "Workspace N개"(목록이 `ready`일 때). 목록도 없으면 비움 |
+| `ready` | "Workspace {used} / {limit}" + 진행 바. 값은 쿼터의 `workspaces` |
+| `loading`, `notReady`, `failed` | 목록 기준 라벨 "Workspace" + 큰 숫자 N, 한도·진행 바 없음(목록이 `ready`일 때). 목록도 없으면 비움 |
 
 - 메뉴의 개수 배지는 지금처럼 목록 항목 수다. 쿼터의 `used`와 잠깐 다를 수 있다(쿼터 컨트롤러 지연). 받아들인다.
-- `used ≥ limit`이면 숫자와 진행 바가 `--color-warn-text`다.
+- `used ≥ limit`이면 숫자·"/ 한도"와 진행 바가 `--color-warn-text`다. 라벨은 그대로다.
 
 ## UI: 사용량 화면 "지금 쓰는 한도"
 - **진입 경로**: `/usage`(그대로). 메뉴·브레드크럼·제목 "사용량"은 바꾸지 않는다.
