@@ -44,6 +44,24 @@ describe('메뉴', () => {
     );
   });
 
+  it('요금 화면이면 "요금" 메뉴를 지금 화면으로 표시한다(사용량 아래)', () => {
+    renderSidebar({}, '/pricing');
+    const pricing = screen.getByRole('link', { name: '요금' });
+    expect(pricing).toHaveAttribute('aria-current', 'page');
+    expect(pricing).toHaveAttribute('href', '/pricing');
+    expect(screen.getByRole('link', { name: '사용량' })).not.toHaveAttribute(
+      'aria-current',
+    );
+    const links = screen
+      .getByRole('navigation', { name: '메뉴' })
+      .querySelectorAll('a');
+    expect([...links].map((link) => link.textContent)).toEqual([
+      'Workspace',
+      '사용량',
+      '요금',
+    ]);
+  });
+
   it('상세 화면에서도 Workspace 메뉴를 지금 화면으로 표시한다(aria-current=true)', () => {
     renderSidebar({}, '/workspaces/lab1');
     expect(screen.getByRole('link', { name: 'Workspace' })).toHaveAttribute(
@@ -168,7 +186,7 @@ describe('장식', () => {
     renderSidebar({ summary: { total: 1, running: 1, pricePerHour: 100 } });
     const nav = screen.getByRole('navigation', { name: '메뉴' });
     const svgs = nav.querySelectorAll('svg');
-    expect(svgs).toHaveLength(2);
+    expect(svgs).toHaveLength(3);
     for (const svg of svgs) expect(svg).toHaveAttribute('aria-hidden', 'true');
   });
 });

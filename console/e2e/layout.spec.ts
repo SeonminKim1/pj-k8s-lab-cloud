@@ -28,6 +28,7 @@ const FAILURE_TEXT =
   '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.';
 const FAILURE_SHORT = '실행 한도 초과';
 const TABLE_REGION = 'workspace 목록 표';
+const PRICING_REGION = '크기별 요금 표';
 const VIEWPORTS = [
   { width: 360, height: 800 },
   { width: 1280, height: 800 },
@@ -162,6 +163,23 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
           : findEscapes(header.failureParent, [header.failure])),
       ];
       expect.soft(problems, `${viewport.width}px 상세`).toEqual([]);
+    });
+
+    await test.step(`${viewport.width}px 요금`, async () => {
+      await page.goto('/pricing');
+      const region = page.getByRole('region', { name: PRICING_REGION });
+      // 실제 크기 목록으로 그린다(행이 없으면 잴 것이 없어 거짓으로 통과한다).
+      await expect(region.locator('tbody tr').first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 2, name: '과금 방식' }),
+      ).toBeVisible();
+      const problems = [
+        ...findPageOverflow(await measurePageWidth(page)),
+        ...(await measureTableRows(page, PRICING_REGION)).flatMap(
+          findRowProblems,
+        ),
+      ];
+      expect.soft(problems, `${viewport.width}px 요금`).toEqual([]);
     });
   }
 });

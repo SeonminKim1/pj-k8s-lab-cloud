@@ -63,6 +63,20 @@ function ChartIcon(): ReactElement {
   );
 }
 
+function TagIcon(): ReactElement {
+  return (
+    <svg
+      className={styles.icon}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3 12V4h8l10 10-8 8L3 12Z" />
+      <circle cx="7.5" cy="8.5" r="1.5" />
+    </svg>
+  );
+}
+
 /**
  * 개수 줄(043 SPEC "사이드바 요약 카드"): 왼쪽 라벨 "Workspace", 오른쪽 큰 숫자와 "/ 한도".
  * 한도를 모르면(쿼터 없음) 큰 숫자만 두고 막대도 없다. 화면 읽기에는 "Workspace 3 / 10"으로 읽힌다.
@@ -147,6 +161,12 @@ export function AppSidebar({
             <NavLink to="/usage" className={linkClass}>
               <ChartIcon />
               사용량
+            </NavLink>
+          </li>
+          <li>
+            <NavLink to="/pricing" className={linkClass}>
+              <TagIcon />
+              요금
             </NavLink>
           </li>
         </ul>
