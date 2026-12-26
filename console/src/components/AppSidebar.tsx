@@ -1,7 +1,11 @@
 import type { KeyboardEventHandler, ReactElement, Ref } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { WorkspacePollingState } from '../lib/workspacePollingReducer';
-import { isQuotaReached, quotaRatio } from '../lib/quota';
+import {
+  sidebarCountOnlyLine,
+  sidebarQuotaLines,
+  type SidebarQuotaLine,
+} from '../lib/quota';
 import { summaryRunningParts } from '../lib/workspaceSummary';
 import type { QuotaState } from '../types/quota';
 import type { WorkspaceSummary } from '../types/workspace';
@@ -17,7 +21,7 @@ export type AppSidebarProps = {
   load: WorkspacePollingState['load'];
   /** 목록 요약. `load`가 `ready`일 때만 그린다. */
   summary: WorkspaceSummary;
-  /** 레이아웃의 쿼터. `ready`면 전체 개수 줄을 "사용량 / 한도"와 진행 바로 그린다(029 SPEC). */
+  /** 레이아웃의 쿼터. `ready`면 Workspace·CPU·메모리 세 줄을 "사용량 / 한도"와 진행 바로 그린다(029, 049). */
   quota: QuotaState;
   /** "실행 현황" 제목(요약 "다시 시도" 뒤 초점 대상). */
   summaryTitleRef?: Ref<HTMLHeadingElement>;
@@ -63,36 +67,41 @@ function ChartIcon(): ReactElement {
   );
 }
 
+function TagIcon(): ReactElement {
+  return (
+    <svg
+      className={styles.icon}
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path d="M3 12V4h8l10 10-8 8L3 12Z" />
+      <circle cx="7.5" cy="8.5" r="1.5" />
+    </svg>
+  );
+}
+
 /**
- * 개수 줄(043 SPEC "사이드바 요약 카드"): 왼쪽 라벨 "Workspace", 오른쪽 큰 숫자와 "/ 한도".
- * 한도를 모르면(쿼터 없음) 큰 숫자만 두고 막대도 없다. 화면 읽기에는 "Workspace 3 / 10"으로 읽힌다.
- * 한도에 닿으면 숫자와 "/ 한도"만 주의색이다(라벨은 그대로).
+ * 쿼터 줄(043 SPEC "사이드바 요약 카드", 049에서 셋으로): 왼쪽 라벨, 오른쪽 큰 숫자와 "/ 한도", 아래 작은 막대.
+ * 화면 읽기에는 "CPU 0.5 / 2 vCPU"로 읽힌다. 한도에 닿으면 숫자·"/ 한도"·막대가 주의색이다(라벨은 그대로).
  */
-function CountLine({
-  used,
-  limit,
-}: {
-  used: number;
-  limit: number | null;
-}): ReactElement {
-  const item = limit === null ? null : { used, limit };
-  const reached = item !== null && isQuotaReached(item);
+function QuotaLine({ line }: { line: SidebarQuotaLine }): ReactElement {
   return (
     <div className={styles.count}>
-      <p className={styles.countText} data-reached={reached}>
-        <span className={styles.countLabel}>Workspace</span>{' '}
+      <p className={styles.countText} data-reached={line.reached}>
+        <span className={styles.countLabel}>{line.label}</span>{' '}
         <span>
-          <span className={styles.countUsed}>{used}</span>
-          {limit !== null && (
+          <span className={styles.countUsed}>{line.used}</span>
+          {line.limit !== null && (
             <>
               {' '}
-              <span className={styles.countRest}>/ {limit}</span>
+              <span className={styles.countRest}>/ {line.limit}</span>
             </>
           )}
         </span>
       </p>
-      {item !== null && (
-        <QuotaBar ratio={quotaRatio(item)} reached={reached} size="sm" />
+      {line.ratio !== null && (
+        <QuotaBar ratio={line.ratio} reached={line.reached} size="sm" />
       )}
     </div>
   );
@@ -149,6 +158,12 @@ export function AppSidebar({
               사용량
             </NavLink>
           </li>
+          <li>
+            <NavLink to="/pricing" className={linkClass}>
+              <TagIcon />
+              요금
+            </NavLink>
+          </li>
         </ul>
       </nav>
 
@@ -163,12 +178,12 @@ export function AppSidebar({
             실행 현황
           </h2>
           {quota.status === 'ready' ? (
-            <CountLine
-              used={quota.quota.workspaces.used}
-              limit={quota.quota.workspaces.limit}
-            />
+            sidebarQuotaLines(quota.quota).map((line) => (
+              <QuotaLine key={line.label} line={line} />
+            ))
           ) : ready ? (
-            <CountLine used={summary.total} limit={null} />
+            // 쿼터를 모르면 목록으로 센 개수만(한도·막대 없음, CPU·메모리 줄 없음).
+            <QuotaLine line={sidebarCountOnlyLine(summary.total)} />
           ) : (
             <div className={styles.count} />
           )}

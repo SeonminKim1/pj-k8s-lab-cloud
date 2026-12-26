@@ -22,7 +22,12 @@ export function formatBytes(bytes: number): string {
   return Number(mib) >= 1024 ? `${oneDecimal(bytes / GIB)} GiB` : `${mib} MiB`;
 }
 
+/** 정수 원 금액 "1,200원"(요금 표의 시간당 요금 칸, 049). */
+export function formatWon(price: number): string {
+  return `${priceFormat.format(price)}원`;
+}
+
 /** 시간당 단가(정수 원)를 천 단위 쉼표와 함께 보인다(1200 → "시간당 1,200원"). */
 export function formatPricePerHour(price: number): string {
-  return `시간당 ${priceFormat.format(price)}원`;
+  return `시간당 ${formatWon(price)}`;
 }

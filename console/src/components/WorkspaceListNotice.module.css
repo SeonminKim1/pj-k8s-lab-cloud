@@ -1,0 +1,36 @@
+.notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  /* 페이지 배경이 `--color-bg-soft`라 같은 색이면 띠가 보이지 않는다. 흰 바탕과 선으로 나눈다(049 T5). */
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-md);
+  background: var(--color-bg);
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+  word-break: keep-all;
+}
+
+/* 항목 앞의 "·"는 항목과 함께 줄을 바꾼다(줄 끝에 "·"만 남지 않게). */
+.part {
+  display: inline-flex;
+  gap: var(--space-2);
+}
+
+.link {
+  color: var(--color-brand);
+  font-weight: 600;
+}
+
+.link:hover {
+  color: var(--color-brand-hover);
+}
+
+.link:focus-visible {
+  border-radius: var(--radius-sm);
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}

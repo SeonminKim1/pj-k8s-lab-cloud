@@ -33,6 +33,8 @@ export type WorkspaceFilterBarProps = {
   onClear: () => void;
   /** 검색칸 요소(조건 지우기 뒤 초점 대상). */
   searchInputRef: RefObject<HTMLInputElement | null>;
+  /** 줄 오른쪽 끝에 붙일 것(새로 고침 표시, 049). 좁은 화면에서는 마지막 줄 오른쪽이다. */
+  trailing?: ReactNode;
 };
 
 /** "모든 크기" 선택지의 값. 크기 이름은 빈 문자열일 수 없다. */
@@ -113,6 +115,7 @@ export function WorkspaceFilterBar({
   showCount,
   onClear,
   searchInputRef,
+  trailing,
 }: WorkspaceFilterBarProps): ReactElement {
   const searchId = useId();
   return (
@@ -170,6 +173,9 @@ export function WorkspaceFilterBar({
             조건 지우기
           </Button>
         </>
+      )}
+      {trailing !== undefined && (
+        <div className={styles.trailing}>{trailing}</div>
       )}
     </div>
   );

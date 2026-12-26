@@ -11,6 +11,7 @@ import { ErrorBoundary } from './components/ErrorBoundary';
 import { useSession } from './hooks/useSession';
 import { ConsoleLayoutPage } from './pages/ConsoleLayoutPage';
 import { LoginPage } from './pages/LoginPage';
+import { PricingPage } from './pages/PricingPage';
 import { SignupPage } from './pages/SignupPage';
 import { WorkspaceDetailPage } from './pages/WorkspaceDetailPage';
 import { WorkspaceListPage } from './pages/WorkspaceListPage';
@@ -64,6 +65,7 @@ export function App(): ReactElement {
                   </Suspense>
                 }
               />
+              <Route path="/pricing" element={<PricingPage />} />
             </Route>
           </Route>
           <Route element={<RequireGuest />}>

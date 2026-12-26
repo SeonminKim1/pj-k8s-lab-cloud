@@ -3,9 +3,10 @@ import { Button } from '../components/Button';
 import { FormAlert } from '../components/FormAlert';
 import { NoticeBar } from '../components/NoticeBar';
 import { PageHeader } from '../components/PageHeader';
-import { WorkspaceCapacityGuide } from '../components/WorkspaceCapacityGuide';
+import { RefreshIndicator } from '../components/RefreshIndicator';
 import { WorkspaceDeleteDialog } from '../components/WorkspaceDeleteDialog';
 import { WorkspaceFilterBar } from '../components/WorkspaceFilterBar';
+import { WorkspaceListNotice } from '../components/WorkspaceListNotice';
 import { WorkspaceTable } from '../components/WorkspaceTable';
 import { ErrorCode } from '../errors/AppError';
 import { useWorkspaceTable } from '../hooks/useWorkspaceTable';
@@ -77,6 +78,9 @@ export function WorkspaceListPage(): ReactElement {
         }
       />
 
+      {/* 안내 띠(049): 처음 불러온 뒤에만. 목록이 있으면 조건 줄 위, 빈 목록이면 빈 목록 안내 위. */}
+      {ready && <WorkspaceListNotice />}
+
       {state.load === 'loading' && <p className={styles.text}>불러오는 중…</p>}
 
       {state.load === 'failed' && (
@@ -123,6 +127,12 @@ export function WorkspaceListPage(): ReactElement {
             showCount={view.filtered}
             onClear={view.clearFilter}
             searchInputRef={view.searchInputRef}
+            trailing={
+              <RefreshIndicator
+                seconds={view.refresh.seconds}
+                nextRefresh={view.refresh.nextRefresh}
+              />
+            }
           />
           {view.rows.length === 0 ? (
             <div className={styles.empty}>
@@ -148,9 +158,6 @@ export function WorkspaceListPage(): ReactElement {
           )}
         </>
       )}
-
-      {/* 표 아래 "실행 여유와 요금"(039). 빈 목록·필터 결과 없음에도 둔다. 불러오는 중·실패에는 그 안내가 자리다. */}
-      {ready && <WorkspaceCapacityGuide guide={view.guide} />}
 
       {view.deleteTarget !== null && (
         <WorkspaceDeleteDialog

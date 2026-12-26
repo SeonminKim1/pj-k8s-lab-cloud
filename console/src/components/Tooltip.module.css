@@ -1,0 +1,21 @@
+/* 툴팁(049): 진한 배경에 흰 글자. 흰 설명 풍선(InfoTip)과 구분한다. 위치는 컴포넌트가 정한다(화면 기준). */
+.bubble {
+  position: fixed;
+  z-index: 20;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(280px, calc(100vw - 16px));
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  background: var(--color-text);
+  color: var(--color-bg);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+/* 대상 감싸개: 상자를 만들지 않아 대상의 배치(flex 등)가 그대로다. 이벤트만 받는다. */
+.target {
+  display: contents;
+}

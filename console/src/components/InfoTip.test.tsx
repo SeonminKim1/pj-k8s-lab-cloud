@@ -317,3 +317,45 @@ describe('InfoTip', () => {
     expect(onRemoved).not.toHaveBeenCalled();
   });
 });
+
+describe('InfoTip 글자 버튼(textTrigger, 049)', () => {
+  function renderText(onRemovedWithFocus?: () => void) {
+    const view = render(
+      <InfoTip
+        label="lab1 실패 사유: 실행 한도 초과"
+        text={TEXT}
+        textTrigger={{ text: '실행 한도 초과', className: 'failure' }}
+        onRemovedWithFocus={onRemovedWithFocus}
+      />,
+    );
+    const button = screen.getByRole('button', {
+      name: 'lab1 실패 사유: 실행 한도 초과',
+    });
+    return { ...view, button };
+  }
+
+  it('보이는 글자가 버튼이고 ⓘ 아이콘이 없다. 색 클래스를 붙인다', () => {
+    const { button } = renderText();
+    expect(button).toHaveTextContent('실행 한도 초과');
+    expect(button.querySelector('svg')).toBeNull();
+    expect(button).toHaveClass('failure');
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('누르면 같은 규칙으로 열고 Esc로 닫는다', async () => {
+    const { button } = renderText();
+    await openTip(button);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent(TEXT);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('초점을 가진 채 사라지면 onRemovedWithFocus를 부른다', () => {
+    const onRemoved = vi.fn();
+    const { button, rerender } = renderText(onRemoved);
+    button.focus();
+    rerender(<button type="button">다음 버튼</button>);
+    expect(onRemoved).toHaveBeenCalledTimes(1);
+  });
+});

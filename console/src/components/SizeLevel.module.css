@@ -1,0 +1,22 @@
+/* 단계 막대(장식): 폭 4px, 높이는 차례로 커지고 아래를 맞춘다. 높이는 컴포넌트가 막대 수로 정한다. */
+.bars {
+  display: inline-flex;
+  flex: none;
+  align-items: flex-end;
+  gap: 2px;
+  height: 14px;
+}
+
+.bar,
+.filled {
+  width: 4px;
+  border-radius: 1px;
+}
+
+.bar {
+  background: var(--color-bg-muted);
+}
+
+.filled {
+  background: var(--color-level);
+}
