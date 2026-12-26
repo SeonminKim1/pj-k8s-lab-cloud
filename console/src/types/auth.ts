@@ -10,6 +10,9 @@ export type LoginResult = {
   expiresIn: number;
 };
 
+/** 공용 체험 계정의 유저 ID(`docs/045-api-auth-trial-and-rate-limit/spec.md`). 콘솔에서 유일한 정의다. */
+export const TRIAL_USER_ID = 'trial';
+
 /** 내 정보 조회 API 응답에서 콘솔이 쓰는 값. */
 export type CurrentUser = {
   id: string;

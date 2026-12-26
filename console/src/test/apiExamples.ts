@@ -222,6 +222,12 @@ export const API_EXAMPLES: readonly ApiExample[] = [
     body: tokenResponseExample(),
   },
   {
+    operation: 'POST /api/v1/auth/trial',
+    direction: 'response',
+    status: 200,
+    body: tokenResponseExample(),
+  },
+  {
     operation: 'GET /api/v1/users/me',
     direction: 'response',
     status: 200,

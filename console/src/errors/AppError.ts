@@ -48,6 +48,11 @@ export const ErrorCode = {
     code: 'user_email_duplicated',
     message: '이미 가입된 이메일이에요. 방금 가입했다면 로그인해 주세요.',
   },
+  // 가입·로그인·체험하기의 시도 제한(429). 남은 초(`Retry-After`)는 보이지 않는다(046 SPEC).
+  AUTH_RATE_LIMITED: {
+    code: 'auth_rate_limited',
+    message: '시도가 너무 많아요. 잠시 후 다시 시도해 주세요.',
+  },
 
   // 서버 code (docs/010-api-workspace/spec.md)
   WORKSPACE_NOT_FOUND: {
@@ -137,6 +142,7 @@ const SERVER_ERRORS: readonly ErrorDetail[] = [
   ErrorCode.USER_INVALID_EMAIL,
   ErrorCode.USER_INVALID_PASSWORD,
   ErrorCode.USER_EMAIL_DUPLICATED,
+  ErrorCode.AUTH_RATE_LIMITED,
   ErrorCode.WORKSPACE_NOT_FOUND,
   ErrorCode.WORKSPACE_INVALID_NAME,
   ErrorCode.WORKSPACE_NAME_DUPLICATED,

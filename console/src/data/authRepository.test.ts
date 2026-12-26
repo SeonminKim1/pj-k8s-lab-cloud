@@ -7,7 +7,7 @@ import {
   tokenResponseExample,
   userResponseExample,
 } from '../test/apiExamples';
-import { getMe, login, signup } from './authRepository';
+import { getMe, login, signup, trialLogin } from './authRepository';
 
 vi.mock('./apiClient', () => ({ requestJson: vi.fn() }));
 
@@ -63,6 +63,30 @@ describe('login', () => {
   ])('%s이면 UNKNOWN_ERROR', async (_, body) => {
     requestMock.mockResolvedValue(body);
     await expectUnknown(login(loginRequestExample()));
+  });
+});
+
+describe('trialLogin', () => {
+  it('본문 없이 체험 로그인 API를 부르고 토큰과 만료 초를 돌려준다', async () => {
+    requestMock.mockResolvedValue(tokenResponseExample());
+    await expect(trialLogin()).resolves.toEqual({
+      accessToken: 'tok',
+      expiresIn: 3600,
+    });
+    expect(requestMock).toHaveBeenCalledWith({
+      method: 'POST',
+      path: '/auth/trial',
+      signal: undefined,
+    });
+  });
+
+  it.each([
+    ['본문 없음', undefined],
+    ['빈 토큰', { access_token: '', expires_in: 3600 }],
+    ['expires_in 0', { access_token: 'tok', expires_in: 0 }],
+  ])('%s이면 UNKNOWN_ERROR', async (_, body) => {
+    requestMock.mockResolvedValue(body);
+    await expectUnknown(trialLogin());
   });
 });
 

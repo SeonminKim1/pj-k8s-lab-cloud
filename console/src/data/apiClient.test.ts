@@ -82,6 +82,7 @@ describe('requestJson', () => {
 
   it.each([
     [400, 'user_email_duplicated', ErrorCode.USER_EMAIL_DUPLICATED.code],
+    [429, 'auth_rate_limited', ErrorCode.AUTH_RATE_LIMITED.code],
     [401, 'user_invalid_credentials', ErrorCode.USER_INVALID_CREDENTIALS.code],
     [401, 'auth_invalid_token', ErrorCode.AUTH_INVALID_TOKEN.code],
     [400, 'invalid_parameter', ErrorCode.INVALID_PARAMETER.code],

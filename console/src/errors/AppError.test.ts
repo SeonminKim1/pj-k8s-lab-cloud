@@ -14,6 +14,7 @@ describe('errorDetailFromCode', () => {
     ['user_invalid_email', ErrorCode.USER_INVALID_EMAIL],
     ['user_invalid_password', ErrorCode.USER_INVALID_PASSWORD],
     ['user_email_duplicated', ErrorCode.USER_EMAIL_DUPLICATED],
+    ['auth_rate_limited', ErrorCode.AUTH_RATE_LIMITED],
     ['workspace_not_found', ErrorCode.WORKSPACE_NOT_FOUND],
     ['workspace_invalid_name', ErrorCode.WORKSPACE_INVALID_NAME],
     ['workspace_name_duplicated', ErrorCode.WORKSPACE_NAME_DUPLICATED],
