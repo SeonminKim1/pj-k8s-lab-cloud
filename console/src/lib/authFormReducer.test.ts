@@ -156,3 +156,38 @@ describe('authFormReducer', () => {
     expect(s.focus?.field).toBe('password');
   });
 });
+
+describe('authFormReducer 시작한 쪽(046)', () => {
+  it.each([
+    [{ type: 'submit' as const }, 'form'],
+    [{ type: 'submit' as const, via: 'form' as const }, 'form'],
+    [{ type: 'submit' as const, via: 'alternate' as const }, 'alternate'],
+  ])('%o이면 pendingVia가 %s다', (action, via) => {
+    const s = authFormReducer(state(), action);
+    expect(s).toMatchObject({ submitting: true, pendingVia: via });
+  });
+
+  it('처리 중이면 다른 쪽의 시작도 무시한다', () => {
+    const pending = authFormReducer(state(), {
+      type: 'submit',
+      via: 'alternate',
+    });
+    expect(authFormReducer(pending, { type: 'submit' })).toBe(pending);
+  });
+
+  it.each([false, true])(
+    '실패하면(clearPassword %s) pendingVia가 null이다',
+    (clearPassword) => {
+      const pending = authFormReducer(state(), {
+        type: 'submit',
+        via: 'alternate',
+      });
+      const s = authFormReducer(pending, {
+        type: 'failed',
+        error: ErrorCode.NETWORK_ERROR,
+        clearPassword,
+      });
+      expect(s).toMatchObject({ submitting: false, pendingVia: null });
+    },
+  );
+});

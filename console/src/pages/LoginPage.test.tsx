@@ -25,6 +25,7 @@ function handle(state: Partial<AuthFormState> = {}): AuthFormHandle {
     },
     edit: vi.fn(),
     submit: vi.fn(),
+    submitAlternate: vi.fn(),
   };
 }
 
