@@ -153,4 +153,21 @@ describe('AppTopBar', () => {
       expect(accountButton()).toHaveFocus();
     });
   });
+
+  it('체험 계정이면 머리와 계정 버튼 설명이 "체험 계정"이다(046)', async () => {
+    renderBar({
+      user: {
+        status: 'ready',
+        user: { id: 'trial', email: 'trial@k8slab.invalid' },
+      },
+    });
+    const button = screen.getByRole('button', { name: '계정 메뉴' });
+    expect(button).toHaveAccessibleDescription('체험 계정');
+    await userEvent.click(button);
+    const menu = screen.getByRole('menu', { name: '계정 메뉴' });
+    expect(
+      menu.parentElement?.querySelector(':scope > :not([role="menu"])'),
+    ).toHaveTextContent('체험 계정');
+    expect(document.body).not.toHaveTextContent('trial@k8slab.invalid');
+  });
 });
