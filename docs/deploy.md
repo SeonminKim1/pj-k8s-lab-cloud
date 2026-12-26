@@ -114,7 +114,7 @@ CLOUDFLARE_API_TOKEN=<토큰> deploy/prod.sh release   # 태그를 빼면 현재
 - 확인: operator 로그에 "일 집계를 Asia/Seoul 날짜로 다시 만들었다"가 한 번 남는다. 사용량 화면의 날짜가 한국 날짜다. workspace마다 전체 기간의 사용 시간·금액 합은 같고, 1일 한국 0~9시의 사용만 지난달에서 그달로 옮겨 간다.
 - 다시 만드는 동안(operator 시작 직후 잠깐) 사용량 화면이 일부만 보일 수 있다.
 - 마이그레이션(API initContainer)보다 새 operator가 먼저 뜨면 기준 테이블이 없어 집계가 에러로 끝난다. 마이그레이션이 끝나면 다음 주기(`OPERATOR_BILLING_INTERVAL_S`)에 저절로 회복한다.
-- 구간이 아주 많아 다시 집계가 문장 시간 제한에 걸려 되풀이되면(operator 로그의 집계 실패) operator의 `DATABASE_STATEMENT_TIMEOUT_MS`를 잠시 올린다.
+- 다시 집계하는 트랜잭션은 문장 시간 제한을 스스로 5분으로 올린다(`REBUILD_STATEMENT_TIMEOUT`). 그래도 operator 로그에 집계 실패가 되풀이되면 구간이 너무 많은 것이니 상수를 올린 이미지로 다시 배포한다.
 - **되돌릴 때**: 옛 이미지로 바로 되돌리지 않는다. 옛 API는 모르는 DB 리비전에서 시작하지 못하고, 기준 행이 남아 나중에 다시 올려도 다시 집계가 일어나지 않는다.
   1. `kubectl --context k8slab-prod -n k8slab-system scale deploy/operator --replicas 0`
   2. 새 이미지로 `alembic downgrade 0003`을 돌린다(API Pod에서 `kubectl exec deploy/api -c api -- alembic downgrade 0003`).

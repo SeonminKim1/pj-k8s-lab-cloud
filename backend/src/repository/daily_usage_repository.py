@@ -29,6 +29,10 @@ from src.repository.usage_segment_repository import lock_workspace
 # 다른 잠금을 더할 때 같은 첫 번째 키를 쓰지 않는다.
 _LOCK_CLASS = 17  # 기능 번호(017)
 _LOCK_OBJECT = 1  # daily_usage 집계
+# 다시 집계하는 트랜잭션에서만 쓰는 문장 시간 제한. 전체 지우기·표시 해제는 배치로 나뉘지 않아
+# 운영 기본값(`DATABASE_STATEMENT_TIMEOUT_MS`, 5초)에 걸리면 매 주기 같은 실패를 되풀이한다.
+# 끝없이 두지는 않는다(멈춘 문장이 집계 잠금을 계속 쥐지 않게). `SET LOCAL`이라 트랜잭션이 끝나면 돌아간다.
+REBUILD_STATEMENT_TIMEOUT = "5min"
 
 # 집계에 넣는 끝: 닫힌 구간은 끝 시각, 열린 구간은 마지막 확인 시각(잠정).
 _END_AT = func.coalesce(usage_segments.c.ended_at, usage_segments.c.last_seen_at)
@@ -69,7 +73,7 @@ async def _ensure_basis(connection: AsyncConnection) -> bool:
     """일 집계를 만든 시간대가 코드와 같은지 본다. 다르면(행 없음 포함) 다시 집계를 시작하고 True.
 
     집계 잠금 안, 대상을 고르기 전에 부른다. 같은 트랜잭션에서 `daily_usage`를 모두 지우고, 닫힌 구간의 반영 표시를
-    풀고, 기준을 기록한다. 그 뒤 이 배치와 다음 배치들이 017의 순서대로 모든 구간을 다시 반영한다.
+    풀고, 기준을 기록한다. 이 트랜잭션만 문장 시간 제한을 `REBUILD_STATEMENT_TIMEOUT`으로 올린다. 그 뒤 이 배치와 다음 배치들이 017의 순서대로 모든 구간을 다시 반영한다.
     실패하면 셋 다 함께 되돌려져 다음 배치에서 처음부터 한다(`docs/047-domain-usage-kst-day/spec.md` "다시 집계").
     """
     current = (
@@ -79,6 +83,9 @@ async def _ensure_basis(connection: AsyncConnection) -> bool:
     ).scalar_one_or_none()
     if current == USAGE_TIME_ZONE:
         return False
+    await connection.execute(
+        text(f"SET LOCAL statement_timeout = '{REBUILD_STATEMENT_TIMEOUT}'")
+    )
     await connection.execute(delete(daily_usage))
     await connection.execute(
         update(usage_segments)

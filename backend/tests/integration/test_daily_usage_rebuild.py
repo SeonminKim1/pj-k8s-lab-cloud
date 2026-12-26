@@ -6,8 +6,8 @@
 from datetime import UTC, date, datetime, timedelta
 
 import pytest
-from sqlalchemy import delete, func, insert, select, update
-from sqlalchemy.ext.asyncio import AsyncEngine
+from sqlalchemy import delete, func, insert, select, text, update
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from src.models.db_tables import daily_usage, daily_usage_basis, usage_segments
 from src.repository import daily_usage_repository
@@ -214,3 +214,35 @@ async def test_other_basis_also_rebuilds(
     assert await read_rows(engine) == [
         (_UID_A, date(2026, 12, 1), _HOUR_MS, 100 * _HOUR_MS)
     ]
+
+
+# 다시 집계하는 트랜잭션만 문장 시간 제한을 올린다(전체 지우기·표시 해제가 기본 5초에 걸려 되풀이되지 않게).
+# 다시 하지 않는 배치는 연결의 기본값 그대로다.
+async def test_rebuild_raises_statement_timeout_only_for_its_transaction(
+    engine: AsyncEngine, repo: DailyUsageRepository, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    await insert_segment(
+        engine, uid=_UID_A, started_at=_utc(12, 1, 1), end_at=_utc(12, 1, 2)
+    )
+    await _pretend_utc_aggregation(engine)
+    async with engine.connect() as connection:
+        default = (
+            await connection.execute(text("SHOW statement_timeout"))
+        ).scalar_one()
+    seen: list[str] = []
+    original = daily_usage_repository._select_targets
+
+    async def spy(connection: AsyncConnection, batch_size: int) -> object:
+        seen.append(
+            (await connection.execute(text("SHOW statement_timeout"))).scalar_one()
+        )
+        return await original(connection, batch_size)
+
+    monkeypatch.setattr(daily_usage_repository, "_select_targets", spy)
+    first = await repo.aggregate_batch(batch_size=500)
+    second = await repo.aggregate_batch(batch_size=500)
+
+    assert first is not None and first.rebuilt
+    assert second is not None and not second.rebuilt
+    assert seen == [daily_usage_repository.REBUILD_STATEMENT_TIMEOUT, default]
+    assert default != daily_usage_repository.REBUILD_STATEMENT_TIMEOUT
