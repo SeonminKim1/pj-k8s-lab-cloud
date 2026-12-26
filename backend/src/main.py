@@ -9,7 +9,7 @@ from fastapi.responses import JSONResponse
 from src.core.auth_settings import load_auth_settings
 from src.core.db.postgres import check_connection, create_db_engine
 from src.core.dependencies import build_hash_executor
-from src.core.exception.my_exception import ErrorEnum, MyApiError
+from src.core.exception.my_exception import ErrorEnum, MyApiError, RateLimitedError
 from src.core.exception.validation import error_for_validation
 from src.core.k8s import build_k8s_api_client, load_k8s_request_timeout
 from src.core.openapi import build_openapi
@@ -74,17 +74,16 @@ app.include_router(workspace_size_router.router, prefix="/api/v1")
 app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
 
 
-def _error_response(error: ErrorEnum) -> JSONResponse:
+def _error_response(
+    error: ErrorEnum, headers: dict[str, str] | None = None
+) -> JSONResponse:
     """`ErrorEnum` 항목을 `{code, message}` 응답으로 만든다.
 
     토큰 401(`AUTH_INVALID_TOKEN`)에만 `WWW-Authenticate: Bearer`를 붙인다(RFC 6750).
     로그인 실패 401에는 붙이지 않는다. Bearer 토큰으로 다시 시도하라는 뜻이라 클라이언트가 토큰 만료로 오해한다.
     """
-    headers = (
-        {"WWW-Authenticate": "Bearer"}
-        if error is ErrorEnum.AUTH_INVALID_TOKEN
-        else None
-    )
+    if error is ErrorEnum.AUTH_INVALID_TOKEN:
+        headers = {"WWW-Authenticate": "Bearer"}
     return JSONResponse(
         status_code=error.status_code,
         content={"code": error.code, "message": error.message},
@@ -95,6 +94,10 @@ def _error_response(error: ErrorEnum) -> JSONResponse:
 # MyApiError는 error_enum에 담긴 상태 코드로 구조화된 JSON 응답을 돌려준다.
 @app.exception_handler(MyApiError)
 async def my_api_error_handler(request: Request, exc: MyApiError) -> JSONResponse:
+    if isinstance(exc, RateLimitedError):
+        return _error_response(
+            exc.error_enum, headers={"Retry-After": str(exc.retry_after_s)}
+        )
     return _error_response(exc.error_enum)
 
 

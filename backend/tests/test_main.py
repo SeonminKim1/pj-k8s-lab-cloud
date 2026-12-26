@@ -1,3 +1,4 @@
+import asyncio
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from typing import cast
@@ -5,10 +6,12 @@ from typing import cast
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
 from src import main
 from src.core.auth_settings import AuthSettings
 from src.core.dependencies import get_token_service, get_user_service
+from src.core.exception.my_exception import ErrorEnum, MyApiError, RateLimitedError
 from src.main import app
 from src.models.user_models import User
 from src.repository.user_repository import UserRepository
@@ -168,3 +171,24 @@ def test_unknown_error_returns_500() -> None:
     assert response.status_code == 500
     assert response.json() == UNKNOWN_ERROR_BODY
     assert "secret detail" not in response.text
+
+
+# 시도 제한 초과는 429 `{code, message}`와 `Retry-After`(초)다. 다른 비즈니스 에러에는 이 헤더가 없다.
+def test_rate_limited_error_response() -> None:
+    request = Request({"type": "http", "method": "POST", "path": "/", "headers": []})
+    limited = asyncio.run(main.my_api_error_handler(request, RateLimitedError(42)))
+    assert limited.status_code == 429
+    assert limited.headers["Retry-After"] == "42"
+    assert limited.body == (
+        b'{"code":"auth_rate_limited","message":"'
+        + ErrorEnum.AUTH_RATE_LIMITED.message.encode()
+        + b'"}'
+    )
+    other = asyncio.run(
+        main.my_api_error_handler(
+            request, MyApiError(ErrorEnum.USER_INVALID_CREDENTIALS)
+        )
+    )
+    assert other.status_code == 401
+    assert "Retry-After" not in other.headers
+    assert "WWW-Authenticate" not in other.headers
