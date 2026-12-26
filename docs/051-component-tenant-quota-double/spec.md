@@ -20,3 +20,9 @@ PRD: `docs/051-component-tenant-quota-double/prd.md`.
 ## 확인
 - 단위: 기본 설정의 quota 값이 `"4"`·`"8Gi"`(`tests/test_operator_settings.py`).
 - 로컬 k3d: 새 operator 배포 뒤 이미 있는 유저 네임스페이스의 `kubectl get resourcequota`가 4·8Gi로 바뀐 것, 콘솔 사이드바 한도가 4 vCPU·8 GiB로 보이는 것.
+
+# Component: 체험 계정 개수 한도 (추가)
+- **역할**: 체험 계정만 1개이던 개수 Quota(`count/workspaces.k8slab.io`)를 일반 유저와 같은 10으로 만든다. 체험 계정 예외(`MAX_WORKSPACES_TRIAL`, `max_workspaces_for`)를 지운다.
+- **처리 흐름**: 지금처럼 `Tenant` 반영이 개수 Quota를 server-side apply하므로, 배포 뒤 다음 반영에서 체험 네임스페이스의 `user-workspace-count`가 10이 된다.
+- **상태 변경**: 체험 계정도 workspace 10개, 실행 한도 CPU 4·메모리 8Gi. 방문자 모두가 같은 목록을 보고, 남이 만든 것을 지울 수 있다(자동 초기화 없음, 045 규칙 그대로).
+- **화면**: 로그인 화면 안내 "방문자 모두가 workspace 1개를 함께 써요" → "방문자 모두가 한 계정을 함께 써요".
