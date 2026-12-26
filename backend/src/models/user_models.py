@@ -19,6 +19,12 @@ EMAIL_MAX_LENGTH = 254
 PASSWORD_MIN_LENGTH = 8
 PASSWORD_MAX_LENGTH = 128
 
+# 공용 체험 계정(`docs/045-api-auth-trial-and-rate-limit/spec.md` "체험 계정").
+# 유저 ID는 랜덤 ID(`u` + 16진수 12자)와 겹치지 않는 고정값이고, operator가 이 이름으로 개수 한도를 정한다.
+TRIAL_USER_ID = "trial"
+# `.invalid`는 가입 형식 검증이 거절하는 예약 도메인이라 누구도 이 이메일로 가입할 수 없다.
+TRIAL_EMAIL = "trial@k8slab.invalid"
+
 
 def normalize_email(value: str) -> str:
     """이메일 정규화(앞뒤 공백 제거 + 전체 소문자). 가입·로그인이 함께 쓰는 유일한 정규화 함수다."""

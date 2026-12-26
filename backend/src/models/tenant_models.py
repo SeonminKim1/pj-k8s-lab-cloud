@@ -5,6 +5,7 @@ from typing import Any
 
 from pydantic import AwareDatetime, BaseModel, ConfigDict, Field
 
+from src.models.user_models import TRIAL_USER_ID
 from src.models.workspace_models import CRD_API_VERSION
 
 TENANT_KIND = "Tenant"
@@ -12,6 +13,13 @@ TENANT_PLURAL = "tenants"
 
 # 유저당 workspace 개수 한도. Quota `count/workspaces.k8slab.io` 값이다(`CLAUDE.md` 고정 규칙, 환경 변수로 두지 않는다).
 MAX_WORKSPACES_PER_USER = 10
+# 체험 계정의 개수 한도. 방문자 모두가 workspace 하나를 나눠 쓴다.
+MAX_WORKSPACES_TRIAL = 1
+
+
+def max_workspaces_for(user_id: str) -> int:
+    """유저의 workspace 개수 한도. 체험 계정만 1개다."""
+    return MAX_WORKSPACES_TRIAL if user_id == TRIAL_USER_ID else MAX_WORKSPACES_PER_USER
 
 
 class TenantPhase(StrEnum):

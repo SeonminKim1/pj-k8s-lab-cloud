@@ -1,6 +1,7 @@
 """user 가입·자격 증명 확인·조회 규칙."""
 
 import asyncio
+import secrets
 from collections.abc import Callable
 from concurrent.futures import Executor
 from typing import TypeVar, TypeVarTuple
@@ -8,6 +9,8 @@ from typing import TypeVar, TypeVarTuple
 from src.core.clock import Clock
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.models.user_models import (
+    TRIAL_EMAIL,
+    TRIAL_USER_ID,
     Email,
     LoginEmail,
     LoginPassword,
@@ -72,6 +75,32 @@ class UserService:
 
         # 전역 핸들러가 500으로 응답한다.
         raise RuntimeError(f"유저 ID가 {MAX_ID_ATTEMPTS}번 연달아 충돌했습니다.")
+
+    async def ensure_trial_user(self) -> tuple[User, bool]:
+        """체험 계정을 찾고, 없으면 만든다. (유저, 이 호출이 만들었는지)를 돌려준다.
+
+        `register`는 ID 충돌 때 새 ID로 다시 시도하고 이메일 충돌을 400으로 바꾸므로 쓰지 않는다.
+        동시에 처음 불러 충돌하면 다시 찾는다(먼저 넣은 쪽의 행). 그래도 없으면 예상 밖이라 올린다(500).
+        """
+        user = await self._repository.find_by_id(TRIAL_USER_ID)
+        if user is not None:
+            return user, False
+        # 아무도 모르는 비밀번호의 해시. 이메일·비밀번호 로그인은 항상 실패한다.
+        password_hash = await self._run_hash(hash_password, secrets.token_urlsafe(32))
+        user = User(
+            id=TRIAL_USER_ID,
+            email=TRIAL_EMAIL,
+            password_hash=password_hash,
+            created_at=self._clock.now(),
+        )
+        try:
+            await self._repository.insert(user)
+        except (UserIdConflictError, UserEmailConflictError):
+            existing = await self._repository.find_by_id(TRIAL_USER_ID)
+            if existing is None:
+                raise RuntimeError("체험 계정이 충돌 뒤에 없습니다.") from None
+            return existing, False
+        return user, True
 
     async def authenticate(self, *, email: LoginEmail, password: LoginPassword) -> User:
         """이메일·비밀번호가 맞으면 유저를 돌려준다.

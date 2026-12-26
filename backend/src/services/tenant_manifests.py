@@ -15,7 +15,7 @@ from src.models.k8s_names import (
     POD_SECURITY_LEVEL,
     namespace_for,
 )
-from src.models.tenant_models import MAX_WORKSPACES_PER_USER, TENANT_KIND, Tenant
+from src.models.tenant_models import TENANT_KIND, Tenant, max_workspaces_for
 from src.models.workspace_models import (
     CRD_API_VERSION,
     CRD_GROUP,
@@ -105,7 +105,7 @@ def _namespace(tenant: Tenant) -> dict[str, Any]:
 
 
 def _workspace_count_quota(tenant: Tenant) -> dict[str, Any]:
-    """유저당 workspace 개수 한도. 이 Quota에는 다른 키를 넣지 않는다(`WORKSPACE_COUNT_QUOTA_NAME`)."""
+    """유저당 workspace 개수 한도(체험 계정은 1). 이 Quota에는 다른 키를 넣지 않는다(`WORKSPACE_COUNT_QUOTA_NAME`)."""
     return {
         "apiVersion": "v1",
         "kind": "ResourceQuota",
@@ -114,7 +114,7 @@ def _workspace_count_quota(tenant: Tenant) -> dict[str, Any]:
             name=WORKSPACE_COUNT_QUOTA_NAME,
             namespace=namespace_for(tenant.name),
         ),
-        "spec": {"hard": {WORKSPACE_COUNT_KEY: str(MAX_WORKSPACES_PER_USER)}},
+        "spec": {"hard": {WORKSPACE_COUNT_KEY: str(max_workspaces_for(tenant.name))}},
     }
 
 
