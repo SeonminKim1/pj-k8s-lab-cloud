@@ -3,7 +3,7 @@ import type { NextRefresh } from '../types/workspace';
 import styles from './RefreshIndicator.module.css';
 
 export type RefreshIndicatorProps = {
-  /** 지금(또는 직전) 예약 간격의 초. 아직 모르면 null(글자 없음). */
+  /** 지금(또는 직전) 예약 간격의 초. 아직 모르면 null(글자 없음). 간격은 글자에 적지 않고 막대 시간으로만 보인다. */
   seconds: number | null;
   /** 예약된 다음 요청. 요청 중이면 null(빈 막대). */
   nextRefresh: NextRefresh | null;
@@ -35,7 +35,7 @@ function CountdownFill({ at, delayMs }: NextRefresh): ReactElement {
 
 /**
  * 다음 목록 새로 고침까지 남은 시간(049 SPEC "다음 새로 고침 막대"). 콘솔의 폴링 주기이고 operator 주기가 아니다.
- * 막대는 장식이다(같은 내용을 글자가 말한다). 글자는 바뀌어도 알리지 않는다(`role="status"` 아님).
+ * 글자는 간격(5초·30초)을 적지 않는다. 간격이 바뀔 때 글자가 흔들리지 않게 했다(2026-12-27). 막대는 장식이다. 글자는 바뀌어도 알리지 않는다(`role="status"` 아님).
  * 움직임 줄이기 설정이면 CSS가 막대를 숨긴다.
  */
 export function RefreshIndicator({
@@ -44,9 +44,7 @@ export function RefreshIndicator({
 }: RefreshIndicatorProps): ReactElement {
   return (
     <span className={styles.root}>
-      {seconds !== null && (
-        <span className={styles.text}>{seconds}초마다 새로 고침</span>
-      )}
+      {seconds !== null && <span className={styles.text}>자동 새로 고침</span>}
       <span className={styles.track} aria-hidden="true">
         {nextRefresh !== null && (
           <CountdownFill
