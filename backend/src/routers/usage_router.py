@@ -22,7 +22,7 @@ router = APIRouter(
     "",
     summary="사용량 조회",
     description=(
-        "한 달(UTC)의 일별 합계, workspace별 합계, 월 합계. `month`를 생략하면 이번 달이다. "
+        "한 달(한국 시간)의 일별 합계, workspace별 합계, 월 합계. `month`를 생략하면 이번 달이다. "
         "금액은 합계마다 정수 원본을 더한 뒤 한 번만 반올림해, 일별·workspace별 금액의 합이 "
         "`total.amount`와 1원 미만으로 다를 수 있다. 실행 중인 workspace가 걸친 날짜와 그것이 든 합계는 "
         f"잠정이며 몇 분 늦고 다음 집계에서 바뀐다. {_SPEC_DOC}"

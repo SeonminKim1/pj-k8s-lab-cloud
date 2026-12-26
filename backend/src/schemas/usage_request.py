@@ -15,11 +15,11 @@ USAGE_MONTH_EXAMPLES: dict[str, Any] = {
     "month": {"summary": "2026년 12월", "value": "2026-12"},
 }
 
-# 조회할 달. 생략하면 이번 달(UTC). 형식이 틀리면 검증 에러(→ `invalid_parameter` 400).
+# 조회할 달. 생략하면 이번 달(한국 시간). 형식이 틀리면 검증 에러(→ `invalid_parameter` 400).
 UsageMonthQuery = Annotated[
     str | None,
     Query(
-        description="조회할 달(UTC) `YYYY-MM`. 생략하면 이번 달",
+        description="조회할 달(한국 시간) `YYYY-MM`. 생략하면 이번 달",
         pattern=USAGE_MONTH_PATTERN,
         openapi_examples=USAGE_MONTH_EXAMPLES,
     ),

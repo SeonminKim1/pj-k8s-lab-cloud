@@ -1,10 +1,10 @@
-"""사용량 조회: 로그인한 유저의 한 달(UTC) 사용량(`docs/018-api-usage/spec.md`)."""
+"""사용량 조회: 로그인한 유저의 한 달(한국 달) 사용량(`docs/018-api-usage/spec.md`)."""
 
-from datetime import UTC, date
+from datetime import date
 from typing import Protocol
 
 from src.core.clock import Clock
-from src.models.daily_usage_models import DailyUsage
+from src.models.daily_usage_models import USAGE_ZONE, DailyUsage
 from src.models.user_models import User
 from src.schemas.usage_response import UsageResponse
 from src.services.usage_summary import month_bounds, summarize_month
@@ -26,10 +26,10 @@ class UsageService:
         self._clock = clock
 
     async def get_month(self, user: User, month: str | None) -> UsageResponse:
-        """`month`(`YYYY-MM`, 형식은 요청 스키마가 검증)의 사용량. None이면 현재 UTC 달."""
+        """`month`(`YYYY-MM`, 형식은 요청 스키마가 검증)의 사용량. None이면 지금의 한국 달."""
         if month is None:
-            # Clock은 UTC를 약속하지만, 달 경계가 시간대에 따라 바뀌므로 한 번 더 맞춘다.
-            now = self._clock.now().astimezone(UTC)
+            # 달 경계는 일 집계와 같은 한국 시간이다(UTC 말일 15시부터 한국은 다음 달 1일).
+            now = self._clock.now().astimezone(USAGE_ZONE)
             year, month_number = now.year, now.month
         else:
             year_text, month_text = month.split("-")

@@ -92,3 +92,16 @@ async def test_cancel_while_sleeping_propagates() -> None:
     with pytest.raises(asyncio.CancelledError):
         await task
     assert fake.calls == 1
+
+
+# 다시 집계는 반영한 구간이 없어도 정보 로그 한 줄을 남긴다(배포 뒤 운영자가 확인한다).
+async def test_rebuild_is_logged_even_without_segments(
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    fake = FakeService([DailyUsageBatch(rebuilt=True)])
+    with caplog.at_level(logging.DEBUG, logger=billing_handlers.logger.name):
+        await _run(fake)
+
+    records = _records(caplog)
+    assert [r.levelno for r in records] == [logging.INFO]
+    assert "Asia/Seoul 날짜로 다시 만들었다" in records[0].getMessage()
