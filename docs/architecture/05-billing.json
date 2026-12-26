@@ -6,7 +6,7 @@
   {"id": "nb", "type": "frontend", "label": "JupyterLab Pod", "sublabel": "실습 환경", "pos": [20, 50], "size": [174, 76]},
   {"id": "operator", "type": "messagebus", "label": "operator", "sublabel": "열기: Ready가 된 시각", "pos": [310, 50], "size": [262, 76], "tag": "닫기: 중지 · 삭제 · 실패 · Ready 잃음"},
   {"id": "seg", "type": "database", "label": "usage_segments", "sublabel": "시작~끝 · 단가 스냅샷", "pos": [745, 50], "size": [204, 76], "tag": "열린 구간 workspace당 1개"},
-  {"id": "job", "type": "messagebus", "label": "일 집계", "sublabel": "operator 주기 태스크", "pos": [1025, 132], "size": [190, 76], "tag": "UTC 날짜 · 멱등 upsert"},
+  {"id": "job", "type": "messagebus", "label": "일 집계", "sublabel": "operator 주기 태스크", "pos": [1025, 132], "size": [190, 76], "tag": "한국 날짜 · 멱등 upsert"},
   {"id": "daily", "type": "database", "label": "daily_usage", "sublabel": "유저 · workspace · 날짜", "pos": [745, 214], "size": [204, 76], "tag": "단가 × 밀리초 정수 원본"},
   {"id": "api", "type": "backend", "label": "사용량 API", "sublabel": "FastAPI", "pos": [371, 214], "size": [140, 76]},
   {"id": "user", "type": "external", "label": "유저", "sublabel": "브라우저", "pos": [47, 214], "size": [120, 76]}
