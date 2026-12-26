@@ -148,3 +148,15 @@ def test_daily_usage_indexes(pg_schema: None) -> None:
         )
         + "btree (owner_id, usage_date)",
     }
+
+
+# 기준 테이블은 행 하나만 둔다(PK와 CHECK).
+def test_daily_usage_basis_constraints(pg_schema: None) -> None:
+    constraints = _definitions(
+        "SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint "
+        "WHERE conrelid = 'daily_usage_basis'::regclass"
+    )
+    assert constraints == {
+        "pk_daily_usage_basis": "PRIMARY KEY (id)",
+        "ck_daily_usage_basis_single_row": "CHECK ((id = 1))",
+    }

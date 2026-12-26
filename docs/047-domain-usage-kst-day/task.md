@@ -13,4 +13,5 @@
 - [ ] T4 [domain-usage-kst-day] 문서와 로컬 확인: `docs/deploy.md`(다시 집계·되돌리기), `docs/getting-started.md`(API 표·환경 변수 설명의 UTC), `backend/CLAUDE.md` 고유 모듈, 017·018 spec 머리 한 줄, `docs/overview.md`·README의 "UTC 일 단위", 로컬 k3d에서 다시 집계 확인 — 선행: T2, T3
 
 - T2는 돈·데이터를 바꾸는 작업이라 끝나면 독립 리뷰를 받는다.
+- T2 리뷰에서 T4로 넘긴 것: deploy.md에 "다시 집계가 문장 시간 제한(`DATABASE_STATEMENT_TIMEOUT_MS`)에 걸려 되풀이되면 값을 올린다"와 "마이그레이션(API) 전에 새 operator가 뜨면 기준 테이블이 없어 집계가 에러로 끝나다가 마이그레이션 뒤 회복한다"를 적는다.
 - design-notes와 로드맵은 같은 PR의 `ui-kst-display`를 마친 뒤 함께 쓴다.

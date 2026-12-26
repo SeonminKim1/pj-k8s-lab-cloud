@@ -14,6 +14,7 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from src.models.daily_usage_models import (
+    USAGE_TIME_ZONE,
     DailyUsage,
     DailyUsageBatch,
     UsageSpan,
@@ -21,7 +22,7 @@ from src.models.daily_usage_models import (
     recompute_range,
     sum_days,
 )
-from src.models.db_tables import daily_usage, usage_segments
+from src.models.db_tables import daily_usage, daily_usage_basis, usage_segments
 from src.repository.usage_segment_repository import lock_workspace
 
 # 집계 잠금 키. 정수 두 개 형식은 workspace 잠금(`hashtextextended(uid, 0)`, bigint 하나)과 키 공간이 겹치지 않는다.
@@ -62,6 +63,39 @@ async def _try_lock(connection: AsyncConnection) -> bool:
         {"class_id": _LOCK_CLASS, "object_id": _LOCK_OBJECT},
     )
     return bool(result.scalar_one())
+
+
+async def _ensure_basis(connection: AsyncConnection) -> bool:
+    """일 집계를 만든 시간대가 코드와 같은지 본다. 다르면(행 없음 포함) 다시 집계를 시작하고 True.
+
+    집계 잠금 안, 대상을 고르기 전에 부른다. 같은 트랜잭션에서 `daily_usage`를 모두 지우고, 닫힌 구간의 반영 표시를
+    풀고, 기준을 기록한다. 그 뒤 이 배치와 다음 배치들이 017의 순서대로 모든 구간을 다시 반영한다.
+    실패하면 셋 다 함께 되돌려져 다음 배치에서 처음부터 한다(`docs/047-domain-usage-kst-day/spec.md` "다시 집계").
+    """
+    current = (
+        await connection.execute(
+            select(daily_usage_basis.c.time_zone).where(daily_usage_basis.c.id == 1)
+        )
+    ).scalar_one_or_none()
+    if current == USAGE_TIME_ZONE:
+        return False
+    await connection.execute(delete(daily_usage))
+    await connection.execute(
+        update(usage_segments)
+        .where(usage_segments.c.aggregated_at.is_not(None))
+        .values(aggregated_at=None)
+    )
+    now = func.date_trunc("milliseconds", func.clock_timestamp())
+    statement = insert(daily_usage_basis).values(
+        id=1, time_zone=USAGE_TIME_ZONE, updated_at=now
+    )
+    await connection.execute(
+        statement.on_conflict_do_update(
+            index_elements=[daily_usage_basis.c.id],
+            set_={"time_zone": statement.excluded.time_zone, "updated_at": now},
+        )
+    )
+    return True
 
 
 async def _select_targets(
@@ -190,6 +224,7 @@ class DailyUsageRepository:
         async with self._engine.begin() as connection:
             if not await _try_lock(connection):
                 return None
+            rebuilt = await _ensure_basis(connection)
             picked_closed, picked_open = await _select_targets(connection, batch_size)
             uids = sorted(
                 {span.workspace_uid for span in [*picked_closed, *picked_open]}
@@ -253,6 +288,7 @@ class DailyUsageRepository:
                 workspaces=workspaces,
                 rows_written=rows_written,
                 rows_deleted=rows_deleted,
+                rebuilt=rebuilt,
             )
 
     async def list_for_owner(
