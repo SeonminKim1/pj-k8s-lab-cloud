@@ -19,6 +19,7 @@ import type {
 import { InfoTip } from './InfoTip';
 import { SizeLevel } from './SizeLevel';
 import { StatusBadge } from './StatusBadge';
+import { Tooltip } from './Tooltip';
 import { WorkspaceActions } from './WorkspaceActions';
 import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
 import table from './Table.module.css';
@@ -54,7 +55,7 @@ function SizeCell({ cell }: { cell: SizeCellView }): ReactElement {
 /** 이번 달 사용 칸: 금액, 아래 줄에 사용 시간 또는 안내(042 SPEC "이번 달 사용 칸"). */
 function MonthUsageCell({ cell }: { cell: MonthUsageCellView }): ReactElement {
   return (
-    <span className={styles.twoLine}>
+    <span className={styles.twoLineEnd}>
       <span>{cell.amount}</span>
       {cell.detail !== null && (
         <>
@@ -66,18 +67,27 @@ function MonthUsageCell({ cell }: { cell: MonthUsageCellView }): ReactElement {
   );
 }
 
-/** 상태 칸 안내의 짧은 사유·풍선 문장·ⓘ 이름(038 SPEC "상태 칸"). */
+/**
+ * 상태 칸 안내의 짧은 사유·풍선 문장·버튼 이름(038 SPEC "상태 칸", 049 "상태 칸의 사유").
+ * 버튼은 짧은 사유 글자다. 이름에 그 글자가 없으면 뒤에 붙인다(보이는 글자가 이름에 들어 있게).
+ */
 function hintView(
   name: string,
   hint: TableStatusHint,
 ): { short: string; text: string; label: string } {
-  return hint.kind === 'failure'
-    ? { short: hint.short, text: hint.text, label: `${name} 실패 사유` }
-    : {
-        short: IDLE_STOP_SHORT,
-        text: IDLE_STOP_TEXT,
-        label: `${name} 자동 중지 안내`,
-      };
+  const { short, text, base } =
+    hint.kind === 'failure'
+      ? { short: hint.short, text: hint.text, base: `${name} 실패 사유` }
+      : {
+          short: IDLE_STOP_SHORT,
+          text: IDLE_STOP_TEXT,
+          base: `${name} 자동 중지 안내`,
+        };
+  return {
+    short,
+    text,
+    label: base.includes(short) ? base : `${base}: ${short}`,
+  };
 }
 
 export type WorkspaceTableProps = {
@@ -148,18 +158,19 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
     // 초점 규칙(화면 hook)이 초점이 든 행을 이 값으로 찾는다.
     <tr data-row-name={name}>
       <th scope="row" className={table.sticky}>
-        <span className={table.stickyContent}>
-          <span className={styles.nameLine}>
-            {/* 종류 표시(041 SPEC "이름 칸"). Project Jupyter 공식 로고 마크를 바꾸지 않고 쓴다. 장식이라 읽지 않는다. */}
-            {row.logo === 'jupyter' && (
-              <img
-                src={jupyterLogoUrl}
-                alt=""
-                width={14}
-                height={18}
-                className={styles.logo}
-              />
-            )}
+        <span className={styles.nameLine}>
+          {/* 종류 표시(041 SPEC "이름 칸"). Project Jupyter 공식 로고 마크를 바꾸지 않고 쓴다. 장식이라 읽지 않는다. */}
+          {row.logo === 'jupyter' && (
+            <img
+              src={jupyterLogoUrl}
+              alt=""
+              width={14}
+              height={18}
+              className={styles.logo}
+            />
+          )}
+          {/* 한 줄 말줄임, 잘렸을 때만 전체 이름 툴팁(049 SPEC "이름 칸"). 화면 읽기는 링크 이름으로 읽는다. */}
+          <Tooltip text={name} onlyWhenTruncated>
             <Link
               ref={nameRef}
               to={workspaceDetailPath(name)}
@@ -167,32 +178,29 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
             >
               {name}
             </Link>
-          </span>
+          </Tooltip>
         </span>
       </th>
-      <td>
+      <td className={styles.center}>
         {/* 배지 한 줄, 그 아래 안내 한 줄(041 SPEC "상태 칸"). 사이의 공백은 글자로 이어 읽을 때 두 말을 띄운다. */}
         <span className={styles.status}>
           <StatusBadge status={row.status} />
           {view !== null && (
             <>
               {' '}
-              <span className={styles.hintLine}>
-                <span
-                  className={
+              {/* 짧은 사유 글자 자체가 설명을 여는 버튼이다(049 SPEC "상태 칸의 사유"). */}
+              <InfoTip
+                label={view.label}
+                text={view.text}
+                textTrigger={{
+                  text: view.short,
+                  className:
                     hint?.kind === 'failure'
                       ? styles.reasonFailure
-                      : styles.reason
-                  }
-                >
-                  {view.short}
-                </span>
-                <InfoTip
-                  label={view.label}
-                  text={view.text}
-                  onRemovedWithFocus={onHintRemovedWithFocus}
-                />
-              </span>
+                      : styles.reason,
+                }}
+                onRemovedWithFocus={onHintRemovedWithFocus}
+              />
             </>
           )}
         </span>
@@ -200,17 +208,28 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       <td>
         <SizeCell cell={row.size} />
       </td>
-      <td className={table.number}>
+      <td className={`${table.number} ${styles.right}`}>
         <MonthUsageCell cell={row.monthUsage} />
       </td>
       <td className={table.number}>
-        {/* 상대 시각, 마우스를 올리면 정확한 로컬 시각(041 SPEC "만든 시각 칸"). */}
-        <time dateTime={row.createdAt.iso} title={row.createdAt.exact}>
-          {row.createdAt.relative}
-        </time>
+        {/*
+         * 상대 시각, 마우스·키보드 초점에 바로 뜨는 정확한 한국 시각 툴팁(049 SPEC "만든 시각 칸").
+         * 툴팁은 보이기만 하고, 화면 읽기에는 늘 두는 숨긴 글자로 정확한 시각을 준다.
+         */}
+        <Tooltip text={row.createdAt.exact}>
+          <time
+            dateTime={row.createdAt.iso}
+            tabIndex={0}
+            className={styles.time}
+          >
+            {row.createdAt.relative}
+            <span className={styles.srOnly}>, {row.createdAt.exact}</span>
+          </time>
+        </Tooltip>
       </td>
-      <td>
+      <td className={styles.center}>
         <WorkspaceActions
+          align="center"
           name={name}
           actions={actions}
           onOpen={onOpen}
@@ -310,8 +329,17 @@ export function WorkspaceTable({
       aria-label="workspace 목록 표"
       tabIndex={0}
     >
-      <table className={table.table}>
+      <table className={`${table.table} ${styles.fixed}`}>
         <caption className={table.caption}>workspace 목록</caption>
+        {/* 열 폭 고정(049 SPEC "열 정렬과 폭"). 이름 열이 남는 폭을 갖는다. */}
+        <colgroup>
+          <col />
+          <col className={styles.colStatus} />
+          <col className={styles.colSize} />
+          <col className={styles.colUsage} />
+          <col className={styles.colCreated} />
+          <col className={styles.colActions} />
+        </colgroup>
         <thead>
           <tr>
             <SortHeader
@@ -326,6 +354,7 @@ export function WorkspaceTable({
               label="상태"
               sort={sort}
               onSortChange={onSortChange}
+              className={styles.center}
             />
             <th scope="col">크기</th>
             <SortHeader
@@ -333,6 +362,7 @@ export function WorkspaceTable({
               label={usageColumnLabel}
               sort={sort}
               onSortChange={onSortChange}
+              className={styles.right}
               extra={<InfoTip label={USAGE_TIP_LABEL} text={USAGE_TIP_TEXT} />}
             />
             <SortHeader
@@ -341,7 +371,7 @@ export function WorkspaceTable({
               sort={sort}
               onSortChange={onSortChange}
             />
-            <th scope="col" className={table.end}>
+            <th scope="col" className={styles.center}>
               동작
             </th>
           </tr>

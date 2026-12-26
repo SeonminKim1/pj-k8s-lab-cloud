@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
@@ -94,17 +94,56 @@ describe('WorkspaceTable', () => {
       '실행 중',
       'small 0.5 vCPU · 1 GiB',
       '1,820.35원 18시간 12분',
-      '3일 전',
+      // 정확한 시각은 화면 읽기용 숨긴 글자다(049).
+      '3일 전, 2026-12-01 09:30',
       '열기⋯',
     ]);
   });
 
-  it('만든 시각은 상대 시각이고 정확한 시각을 제목으로 둔다', () => {
+  it('만든 시각은 상대 시각이고, 정확한 시각은 숨긴 글자와 툴팁으로 준다(title 없음, 049)', () => {
     renderTable([row()]);
     const time = screen.getByText('3일 전');
     expect(time.tagName).toBe('TIME');
-    expect(time).toHaveAttribute('title', '2026-12-01 09:30');
+    expect(time).not.toHaveAttribute('title');
     expect(time).toHaveAttribute('dateTime', '2026-12-01T00:30:00.000Z');
+    // 키보드로 닿아 툴팁을 연다.
+    expect(time).toHaveAttribute('tabIndex', '0');
+    expect(time).toHaveTextContent('3일 전, 2026-12-01 09:30');
+  });
+
+  it('만든 시각에 마우스를 올리면 정확한 시각 툴팁이 바로 뜬다', () => {
+    renderTable([row()]);
+    fireEvent.pointerEnter(screen.getByText('3일 전'));
+    const tooltip = document.querySelector('[data-tooltip]');
+    expect(tooltip).toHaveTextContent('2026-12-01 09:30');
+    expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('이름은 잘렸을 때만 전체 이름 툴팁', () => {
+    renderTable([row({ name: 'a-very-long-workspace-name-123' })]);
+    const link = screen.getByRole('link', {
+      name: 'a-very-long-workspace-name-123',
+    });
+    fireEvent.pointerEnter(link);
+    expect(document.querySelector('[data-tooltip]')).toBeNull();
+
+    fireEvent.pointerLeave(link);
+    Object.defineProperty(link, 'scrollWidth', { value: 300 });
+    Object.defineProperty(link, 'clientWidth', { value: 140 });
+    fireEvent.pointerEnter(link);
+    expect(document.querySelector('[data-tooltip]')).toHaveTextContent(
+      'a-very-long-workspace-name-123',
+    );
+  });
+
+  it('열 맞춤: 상태·동작은 가운데, 금액은 오른쪽(머리와 칸이 같다)', () => {
+    renderTable([row()]);
+    const heads = screen.getAllByRole('columnheader');
+    const cells = screen.getAllByRole('cell');
+    expect(heads[1].className).toBe(cells[0].className);
+    expect(heads[5].className).toBe(cells[4].className);
+    expect(heads[1].className).not.toBe(heads[2].className);
+    expect(cells[2].className).toMatch(heads[3].className);
   });
 
   it('Jupyter 로고는 이름 앞의 장식이고 이름 링크에 들지 않는다', () => {
@@ -136,7 +175,7 @@ describe('WorkspaceTable', () => {
     });
   });
 
-  it('실패는 상태 칸에 배지·짧은 사유·ⓘ, 이름 칸은 이름만', async () => {
+  it('실패는 상태 칸에 배지와 짧은 사유 버튼(ⓘ 없음), 이름 칸은 이름만', async () => {
     renderTable([
       row({
         status: 'failed',
@@ -155,21 +194,27 @@ describe('WorkspaceTable', () => {
       '실행 한도 초과',
     );
     expect(within(status).queryByText('·')).not.toBeInTheDocument();
-    await userEvent.click(
-      within(status).getByRole('button', { name: 'lab1 실패 사유' }),
-    );
+    // 짧은 사유 글자 자체가 버튼이고, 이름에 그 글자가 붙는다(049).
+    const button = within(status).getByRole('button', {
+      name: 'lab1 실패 사유: 실행 한도 초과',
+    });
+    expect(button).toHaveTextContent(/^실행 한도 초과$/);
+    expect(button.querySelector('svg')).toBeNull();
+    await userEvent.click(button);
     expect(within(status).getByRole('status')).toHaveTextContent(
       '한도를 넘었어요.',
     );
   });
 
-  it('유휴 자동 중지는 "자동 중지"와 ⓘ, 풍선은 036 문구', async () => {
+  it('유휴 자동 중지는 "자동 중지" 버튼(이름에 이미 들어 있어 그대로), 풍선은 036 문구', async () => {
     renderTable([row({ status: 'stopped', hint: { kind: 'idle' } })]);
     const status = screen.getAllByRole('cell')[0];
     expect(status).toHaveTextContent(/^중지됨 자동 중지$/);
-    await userEvent.click(
-      within(status).getByRole('button', { name: 'lab1 자동 중지 안내' }),
-    );
+    const button = within(status).getByRole('button', {
+      name: 'lab1 자동 중지 안내',
+    });
+    expect(button).toHaveTextContent(/^자동 중지$/);
+    await userEvent.click(button);
     expect(within(status).getByRole('status')).toHaveTextContent(
       '오래 쓰지 않아 자동으로 중지했어요.',
     );
@@ -183,7 +228,7 @@ describe('WorkspaceTable', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('ⓘ는 배지 다음, 동작 열의 주 버튼 앞 탭 순서', async () => {
+  it('탭 순서: 이름 → 사유 버튼 → 만든 시각 → 주 버튼', async () => {
     const user = userEvent.setup();
     renderTable([
       row({
@@ -198,8 +243,10 @@ describe('WorkspaceTable', () => {
     screen.getByRole('link', { name: 'lab1' }).focus();
     await user.tab();
     expect(
-      screen.getByRole('button', { name: 'lab1 실패 사유' }),
+      screen.getByRole('button', { name: 'lab1 실패 사유: 기타 오류' }),
     ).toHaveFocus();
+    await user.tab();
+    expect(screen.getByText('3일 전')).toHaveFocus();
     await user.tab();
     expect(
       screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),

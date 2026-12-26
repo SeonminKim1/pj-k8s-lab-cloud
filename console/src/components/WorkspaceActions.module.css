@@ -5,6 +5,10 @@
   gap: var(--space-1);
 }
 
+.actions[data-align='center'] {
+  justify-content: center;
+}
+
 /* 주 버튼은 같은 최소 폭이라 행마다 `⋯`가 같은 자리에 온다(041 SPEC "동작 칸"). */
 .primary {
   min-width: 76px;

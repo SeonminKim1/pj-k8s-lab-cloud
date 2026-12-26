@@ -330,12 +330,15 @@ describe('행', () => {
       items: [ws({ name: 'lab1', size: 'medium' })],
     });
     const cells = within(row('lab1')).getAllByRole('cell');
-    expect(cells.slice(0, 4).map((cell) => cell.textContent)).toEqual([
+    expect(cells.slice(0, 3).map((cell) => cell.textContent)).toEqual([
       '실행 중',
       'medium 1 vCPU · 2 GiB',
       '1,820.35원 18시간 12분',
-      '2시간 전',
     ]);
+    // 만든 시각 뒤에는 화면 읽기용 정확한 시각이 붙는다(049).
+    expect(cells[3].textContent).toMatch(
+      /^2시간 전, \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
+    );
   });
 
   it('만든 시각 칸은 화면을 다시 그리지 않아도 1분마다 바뀐다', () => {
@@ -351,7 +354,7 @@ describe('행', () => {
     expect(createdCell()).toHaveTextContent('1분 전');
   });
 
-  it('실패면 상태 칸에 배지·짧은 사유·ⓘ, 이름 칸은 이름만', async () => {
+  it('실패면 상태 칸에 배지와 짧은 사유 버튼, 이름 칸은 이름만', async () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
@@ -362,7 +365,7 @@ describe('행', () => {
     );
     expect(within(el).getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     await userEvent.click(
-      within(el).getByRole('button', { name: 'lab1 실패 사유' }),
+      within(el).getByRole('button', { name: 'lab1 실패 사유: 계속 종료됨' }),
     );
     expect(within(el).getByRole('status')).toHaveTextContent(
       '노트북이 계속 종료되고 있어요. 중지했다가 다시 시작해 보세요.',
@@ -407,12 +410,14 @@ describe('행', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('ⓘ에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
+  it('사유 버튼에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
     });
-    within(row('lab1')).getByRole('button', { name: 'lab1 실패 사유' }).focus();
+    within(row('lab1'))
+      .getByRole('button', { name: 'lab1 실패 사유: 계속 종료됨' })
+      .focus();
     updateState({ items: [ws({ name: 'lab1' })] });
     expect(
       within(row('lab1')).getByRole('link', { name: 'lab1' }),
@@ -428,7 +433,7 @@ describe('행', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('ⓘ에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
+  it('사유 버튼에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
     renderPage({
       load: 'ready',
       items: [
@@ -436,7 +441,9 @@ describe('행', () => {
         ws({ name: 'lab2' }),
       ],
     });
-    within(row('lab1')).getByRole('button', { name: 'lab1 실패 사유' }).focus();
+    within(row('lab1'))
+      .getByRole('button', { name: 'lab1 실패 사유: 계속 종료됨' })
+      .focus();
     updateState({ items: [ws({ name: 'lab2' })] });
     expect(title()).toHaveFocus();
   });

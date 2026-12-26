@@ -125,7 +125,9 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
     await test.step(`${viewport.width}px 목록 실패 사유 풍선`, async () => {
       // 연 뒤에는 표를 다시 재지 않고 풍선 상자만 화면 안인지 본다.
       await page
-        .getByRole('button', { name: `${FAILED_NAME} 실패 사유` })
+        .getByRole('button', {
+          name: `${FAILED_NAME} 실패 사유: ${FAILURE_SHORT}`,
+        })
         .click();
       const bubble = page.getByText(FAILURE_TEXT);
       await expect(bubble).toBeVisible();

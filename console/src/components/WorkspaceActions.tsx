@@ -30,6 +30,8 @@ export type WorkspaceActionsProps = {
   actions: RowActions;
   /** 주 버튼 크기. 표는 `sm`, 상세 머리는 `md`. */
   size?: Extract<ButtonSize, 'md' | 'sm'>;
+  /** 버튼 묶음 맞춤. 상세 머리는 오른쪽(`end`, 기본), 목록 표 칸은 가운데(`center`, 049). */
+  align?: 'end' | 'center';
   onOpen: (name: string) => void;
   onStart: (name: string) => void;
   onStop: (name: string) => void;
@@ -47,6 +49,7 @@ export function WorkspaceActions({
   name,
   actions,
   size = 'sm',
+  align = 'end',
   onOpen,
   onStart,
   onStop,
@@ -73,7 +76,7 @@ export function WorkspaceActions({
         },
   );
   return (
-    <div className={styles.actions}>
+    <div className={styles.actions} data-align={align}>
       {primary.action === 'open' ? (
         <Button
           variant="primary"
