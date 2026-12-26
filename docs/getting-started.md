@@ -71,6 +71,11 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 | `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
 | `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
+| `AUTH_IP_LIMIT` | `20` | 가입·로그인·체험 로그인을 합친 IP별 시도 한도(창 안). 1 이상. 넘으면 비밀번호 검증 전에 429 |
+| `AUTH_IP_WINDOW_S` | `60` | IP별 시도 창(초). 1~86400 |
+| `AUTH_EMAIL_LIMIT` | `10` | 로그인의 이메일별 시도 한도(창 안). 1 이상 |
+| `AUTH_EMAIL_WINDOW_S` | `900` | 이메일별 시도 창(초). 1~86400 |
+| `FORWARDED_ALLOW_IPS` | `127.0.0.1,::1` | uvicorn이 읽는다. `X-Forwarded-For`·`X-Forwarded-Proto`를 믿을 프록시 주소. 배포는 Pod 대역 `10.42.0.0/16`. `*`로 두면 클라이언트 IP를 위조할 수 있다 |
 | `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API·operator는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |
 | `TENANT_QUOTA_CPU` | `2` | operator. 유저당 동시 실행 CPU 한도(Quota `requests.cpu`·`limits.cpu`, 쿠버네티스 수량) |
 | `TENANT_QUOTA_MEMORY` | `4Gi` | operator. 유저당 메모리 한도(Quota `requests.memory`·`limits.memory`) |
@@ -93,8 +98,9 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 
 | Method | Path | 설명 |
 |---|---|---|
-| POST | `/api/v1/auth/signup` | 가입. 그 유저의 `Tenant`도 만든다(실패해도 가입은 성공). 유저 정보만 돌려주고 토큰은 주지 않는다 |
-| POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급 |
+| POST | `/api/v1/auth/signup` | 가입. 그 유저의 `Tenant`도 만든다(실패해도 가입은 성공). 유저 정보만 돌려주고 토큰은 주지 않는다. IP별 시도 제한(넘으면 429, `Retry-After`) |
+| POST | `/api/v1/auth/login` | 로그인. access token(JWT) 발급. IP별·이메일별 시도 제한 |
+| POST | `/api/v1/auth/trial` | 체험 계정 로그인. 공용 체험 계정(`trial`, workspace 1개 한도)의 access token 발급. 없으면 만든다. 요청 본문 없음, IP별 시도 제한 |
 | GET | `/api/v1/users/me` | 내 정보 조회(Bearer 토큰 필요) |
 | POST | `/api/v1/workspaces` | workspace 생성(Bearer 토큰 필요). `Workspace` CR을 만들고 `pending`으로 바로 응답. 계정(`Tenant`)이 준비 전이면 400 |
 | GET | `/api/v1/workspaces` | 내 workspace 목록(Bearer 토큰 필요). 정리 중(`deleting`)까지 최신순으로, `status`로 거르기. 접속 URL(`url`)을 싣고 노트북 토큰은 싣지 않는다. 멈춘 workspace는 이유(`stop_reason`: 유휴 자동 중지 `idle`, 그 밖 `user`)를 싣는다(모든 workspace 응답 공통) |

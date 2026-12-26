@@ -21,7 +21,9 @@
   - 서비스가 유저를 쓰지 않는 보호된 라우터는 `dependencies=[Depends(get_current_user)]`로 인증만 건다(받기만 하고 넘길 곳 없는 인자를 두지 않는다. `workspace_size_router.py`)
   - 현재 유저 의존성(`get_current_user` → `get_auth_service`)에는 쿠버네티스 의존을 붙이지 않는다. 붙이면 보호된 API 전체가 클러스터 클라이언트를 끌어온다(가입이 `SignupService`로 나뉜 이유)
   - **레이어 규칙의 예외**: 라우터는 `CurrentUser`(`models.User`)를 받되 읽거나 반환하지 않고 서비스에 그대로 넘긴다
-- `src/core/auth_settings.py`: JWT 설정(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`). lifespan 맨 앞에서 읽어 `app.state.auth_settings`에 둔다. 잘못되면 기동 실패
+- `src/core/auth_settings.py`: JWT 설정(`JWT_SECRET_KEY`, `JWT_EXPIRE_MINUTES`)과 시도 제한 설정(`AUTH_IP_*`, `AUTH_EMAIL_*`). lifespan 맨 앞에서 읽어 `app.state`에 둔다(제한기 둘은 `build_rate_limiters`). 잘못되면 기동 실패
+- `src/services/rate_limiter.py`: 가입·로그인·체험 로그인 시도 제한기(sliding window, 묶음마다 키 1만 개 상한, IPv6 /64). 프로세스 메모리라 API가 하나일 때만 맞다. IP 묶음은 async 의존성 `check_ip_rate_limit`이, 이메일 묶음은 로그인 전용 `get_login_service`의 `AuthService`가 센다. 현재 유저 의존성(`get_auth_service`)에는 넣지 않는다(보호된 API가 세게 된다). 라우터 테스트는 lifespan이 없어 `tests/conftest.py`가 넉넉한 제한기를 `app.state`에 넣는다
+- `src/services/trial_service.py`: 체험 계정 로그인. `UserService.ensure_trial_user`(고정 ID `trial`, 충돌하면 다시 조회)가 만들었을 때만 `Tenant`를 `ensure`한다. 체험 계정의 개수 한도 1은 `tenant_models.max_workspaces_for`가 정한다
 - `src/core/exception/validation.py`: 요청 검증 에러(422) → 필드별 `ErrorEnum`(400) 표. 새 필드에 전용 코드가 필요하면 `VALIDATION_FIELD_ERRORS`에 추가한다. 엔드포인트와 상관없이 필드 이름으로만 찾으므로 다른 의미의 필드에 `email`·`password`를 쓰지 않는다. `name`은 `workspace_invalid_name`이다(다른 리소스에 이름 필드가 생기면 표를 다시 본다)
 - `src/core/openapi.py`: OpenAPI에서 422를 지운다(`main.py`가 `app.openapi`에 연결). `render_openapi`가 스냅샷 형식(들여쓰기 2, 한글 그대로, 끝 줄바꿈)을 정하고, `scripts/export_openapi.py`가 `openapi.json`에 쓴다. `tests/test_openapi_snapshot.py`가 글자 단위로 비교한다. 스냅샷은 손으로 고치지 않는다. 갱신 규칙은 루트 `CLAUDE.md`
 - `src/schemas/error_response.py`: 에러 응답 문서(`ERROR_400`·`ERROR_401`·`ERROR_404`·`ERROR_500`)와 500 본문 상수. 한 가지 에러만 내는 엔드포인트는 그 example을 가진 전용 문서를 쓴다(`LOGIN_ERROR_401`, 쿼터 조회의 `TENANT_NOT_READY_400`). 공용 example이 다른 에러를 안내하지 않게 한다. workspace 라우터는 401·500만 라우터 수준에 두고, 400은 입력을 검증하는 엔드포인트에, 404는 이름으로 찾는 상세·삭제·중지·시작에만 붙인다. `ERROR_404`의 example은 workspace다(다른 리소스가 404를 내면 나눈다)
