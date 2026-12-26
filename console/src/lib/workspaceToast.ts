@@ -143,14 +143,17 @@ export function failureToast({
   };
 }
 
-/** 다시 시도 시점에 그 동작이 꺼져 있거나 항목이 없을 때의 안내(SPEC "다시 시도"). */
+/**
+ * 다시 시도 시점에 그 동작이 꺼져 있거나 항목이 없을 때의 안내(SPEC "다시 시도"). 요청을 보내지 않았으므로 성공처럼
+ * 보이지 않게 `error`(실패 아이콘, 닫을 때까지 남음)로 둔다(050 코드 리뷰).
+ */
 export function retrySkippedToast(
   name: string,
   action: RetryableAction,
 ): WorkspaceToastContent {
   return {
     key: toastKey(name, action),
-    tone: 'info',
+    tone: 'error',
     title: `${name}의 상태가 바뀌어 다시 시도하지 않았어요`,
     detail: '지금 상태를 확인해 주세요.',
     next: null,

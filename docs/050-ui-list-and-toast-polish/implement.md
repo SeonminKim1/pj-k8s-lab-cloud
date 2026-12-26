@@ -21,3 +21,8 @@
 
 ## spec과 달라진 점
 - × 버튼은 시안의 32px 칸이 아니라 모달 닫기와 같은 30px(`iconSm`)이다(PLAN에서 정함).
+
+## 코드 리뷰 반영
+- 반영: 다시 시도 건너뜀 토스트를 `info`에서 `error`로(성공과 같은 "i"로 5초 뒤 사라지면 요청이 간 것으로 읽힌다). 026·050 SPEC도 고쳤다.
+- 반영: `tests/k8s/test_workspace_api.py`에 `TENANT_QUOTA_CPU=500m`(새 기본 한도로 개수 한도 테스트가 small 8개를 실제로 띄워 로컬 노드를 채우지 않게). 그 파일 5개 통과.
+- 반영하지 않음: "기본 한도가 노트북 몫(약 3코어·5GiB)보다 커서 계정 하나가 노드를 다 쓸 수 있다". 051 PRD에서 유저가 이 대가를 알고 정했다(`docs/design-notes.md` 51.1). 낮출 때는 prod overlay에 `TENANT_QUOTA_CPU`·`TENANT_QUOTA_MEMORY`를 넣는다.

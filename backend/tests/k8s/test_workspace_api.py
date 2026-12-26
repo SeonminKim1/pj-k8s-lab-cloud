@@ -37,6 +37,10 @@ from tests.k8s.conftest import delete_tenant, new_test_name, wait_until
 
 pytestmark = pytest.mark.usefixtures("operator_process")
 
+# small 하나만 들어가는 CPU 한도. 개수 한도 테스트가 기본 한도(4코어)로 small 8개를 실제로 띄워 로컬 노드를 채우지
+# 않게 한다. 실행까지 보는 테스트는 한 번에 하나만 띄운다.
+OPERATOR_ENV_OVERRIDES = {"TENANT_QUOTA_CPU": "500m"}
+
 # operator가 돌고 있으면 Tenant를 만든 뒤 10초 안에 Ready다(component-operator-tenant SPEC).
 READY_TIMEOUT_S = 10
 # 정리 중 상태를 재현하려고 붙이는 더미 finalizer. 테스트가 끝나면 뗀다.
@@ -213,7 +217,7 @@ async def test_deleting_name(
 
 # 정리 중인 하나를 포함해 10개까지만 받고, 11번째는 한도 초과다.
 # 9개일 때 보낸 중복 이름은 Quota를 쓰지 않아 10번째가 바로 된다(409는 Quota를 약 5분 쓴다).
-# operator가 반영하므로 기본 CPU 한도(4)에 맞는 small 몇 개는 Pod가 뜨고 나머지는 quota_exceeded가 된다.
+# operator가 반영하므로 CPU 한도(500m)에 맞는 small 하나는 Pod가 뜨고 나머지는 quota_exceeded가 된다.
 # 이 테스트는 개수 한도만 보므로 결과와 상관없다. Tenant를 지울 때 모두 함께 지워진다.
 async def test_limit_counts_deleting(
     service: WorkspaceService, custom_api: client.CustomObjectsApi, tenant_name: str

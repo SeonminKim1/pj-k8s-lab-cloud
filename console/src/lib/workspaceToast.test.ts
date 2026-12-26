@@ -147,10 +147,10 @@ describe('failureToast 복사', () => {
 });
 
 describe('retrySkippedToast', () => {
-  it('같은 key의 info 안내', () => {
+  it('같은 key의 error 안내(요청을 보내지 않아 성공처럼 보이지 않게)', () => {
     expect(retrySkippedToast('lab1', 'delete')).toEqual({
       key: 'lab1:delete',
-      tone: 'info',
+      tone: 'error',
       title: 'lab1의 상태가 바뀌어 다시 시도하지 않았어요',
       detail: '지금 상태를 확인해 주세요.',
       next: null,
