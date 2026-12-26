@@ -9,17 +9,20 @@ import {
   type WorkspaceListOptions,
 } from '../hooks/useWorkspaceList';
 import { LayoutMonthUsageContext } from '../hooks/useLayoutMonthUsageContext';
-import { QuotaContext } from '../hooks/useQuotaContext';
-import { WorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
+import { WorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import { WorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
 import {
   initialWorkspaceListState,
   type WorkspaceListState,
 } from '../lib/workspaceListReducer';
 import { createNavigationHarness } from '../test/navigationHarness';
-import type { QuotaState } from '../types/quota';
+import { initialWorkspacePollingState } from '../lib/workspacePollingReducer';
 import type { UsageReport } from '../types/usage';
-import type { Workspace, WorkspaceSizeOption } from '../types/workspace';
+import type {
+  NextRefresh,
+  Workspace,
+  WorkspaceSizeOption,
+} from '../types/workspace';
 import {
   WorkspaceCreatePage,
   type WorkspaceCreatePageProps,
@@ -62,21 +65,7 @@ function ws(patch: Partial<Workspace> & { name: string }): Workspace {
   };
 }
 
-const PRICES: ReadonlyMap<string, number> = new Map([
-  ['small', 1200],
-  ['medium', 2400],
-]);
-
 const GIB = 1024 ** 3;
-// 기본 한도(2 vCPU, 4 GiB)에 small 하나가 실행 중인 쿼터.
-const QUOTA: QuotaState = {
-  status: 'ready',
-  quota: {
-    workspaces: { used: 1, limit: 10 },
-    cpuMillicores: { used: 500, limit: 2000 },
-    memoryBytes: { used: GIB, limit: 4 * GIB },
-  },
-};
 function sizeOption(
   size: string,
   cpuMillicores: number,
@@ -120,8 +109,7 @@ let handle: WorkspaceListHandle;
 let listOptions: WorkspaceListOptions | undefined;
 let renderResult: ReturnType<typeof render>;
 let harness: ReturnType<typeof createNavigationHarness>;
-let prices: ReadonlyMap<string, number> | null = PRICES;
-let quotaState: QuotaState = QUOTA;
+let nextRefresh: NextRefresh | null = null;
 let sizes: ReadonlyMap<string, WorkspaceSizeOption> | null = SIZES;
 let monthUsage: UsageReport | null = MONTH_USAGE;
 let strict = false;
@@ -130,15 +118,22 @@ function tree(): ReactElement {
   const Wrapper = harness.wrapper;
   const page = (
     <Wrapper>
-      <QuotaContext value={{ state: quotaState, retry: vi.fn() }}>
+      <WorkspacePollingContext
+        value={{
+          // 목록·동작은 가짜 `useWorkspaceList`가 준다. 이 화면이 폴링에서 직접 읽는 것은 다음 새로 고침뿐이다.
+          state: initialWorkspacePollingState,
+          nextRefresh,
+          retry: vi.fn(),
+          reload: vi.fn(),
+          refreshNow: vi.fn(async () => {}),
+        }}
+      >
         <WorkspaceSizesContext value={sizes}>
-          <WorkspacePricesContext value={prices}>
-            <LayoutMonthUsageContext value={monthUsage}>
-              <WorkspaceListPage />
-            </LayoutMonthUsageContext>
-          </WorkspacePricesContext>
+          <LayoutMonthUsageContext value={monthUsage}>
+            <WorkspaceListPage />
+          </LayoutMonthUsageContext>
         </WorkspaceSizesContext>
-      </QuotaContext>
+      </WorkspacePollingContext>
     </Wrapper>
   );
   return strict ? <StrictMode>{page}</StrictMode> : page;
@@ -213,8 +208,7 @@ afterEach(() => {
   vi.clearAllMocks();
   createMounts = 0;
   listOptions = undefined;
-  prices = PRICES;
-  quotaState = QUOTA;
+  nextRefresh = null;
   sizes = SIZES;
   monthUsage = MONTH_USAGE;
   strict = false;
@@ -1007,56 +1001,37 @@ describe('만들기', () => {
   });
 });
 
-describe('실행 여유와 요금 카드(039, 044)', () => {
-  function guide(): HTMLElement {
-    return screen.getByRole('region', { name: '실행 여유와 요금' });
+describe('안내 띠(049)', () => {
+  const NOTICE =
+    '오래 쓰지 않으면 자동으로 중지돼요·실행 한도를 넘으면 자리가 날 때 자동으로 시작돼요·중지해도 파일은 남아요요금 보기';
+
+  function notice(): HTMLElement {
+    const link = screen.getByRole('link', { name: '요금 보기' });
+    const band = link.closest('p');
+    if (band === null) throw new Error('안내 띠가 없다');
+    return band;
   }
 
-  it('표 아래에 사이드바와 같은 요약, 크기별 실행 여유, 규칙을 보인다', () => {
+  it('목록이 있으면 조건 줄 위에 있고, "요금 보기"는 요금 화면으로 간다', async () => {
     renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
-    const card = guide();
-    expect(card).toHaveTextContent(
-      'Workspace 1 / 10개 · 실행 중 1개 · 시간당 1,200원',
-    );
-    expect(card).toHaveTextContent(
-      '지금 더 실행할 수 있어요 small 3개 · medium 1개 · large 0개',
-    );
-    expect(card).toHaveTextContent(
-      '남은 동시 실행 한도 1.5 vCPU · 3 GiB 기준이에요.',
-    );
-    expect(within(card).getAllByRole('listitem')).toHaveLength(3);
-    // 표 뒤에 온다.
-    const table = screen.getByRole('table');
+    expect(notice()).toHaveTextContent(NOTICE);
+    expect(notice()).not.toHaveAttribute('role');
+    const search = screen.getByRole('searchbox', { name: '이름으로 검색' });
     expect(
-      table.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING,
+      notice().compareDocumentPosition(search) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+    await userEvent.click(screen.getByRole('link', { name: '요금 보기' }));
+    expect(harness.location().path).toBe('/pricing');
   });
 
-  it('빈 목록에도 보인다', () => {
-    quotaState = {
-      status: 'ready',
-      quota: {
-        workspaces: { used: 0, limit: 10 },
-        cpuMillicores: { used: 0, limit: 2000 },
-        memoryBytes: { used: 0, limit: 4 * GIB },
-      },
-    };
+  it('빈 목록이면 빈 목록 안내 위에 있다', () => {
     renderPage({ load: 'ready', items: [] });
-    expect(guide()).toHaveTextContent(
-      'Workspace 0 / 10개 · 과금 중인 workspace 없음',
-    );
-    expect(guide()).toHaveTextContent('small 4개 · medium 2개 · large 1개');
-  });
-
-  it('필터 결과가 없어도 보인다', () => {
-    renderPage(
-      { load: 'ready', items: [ws({ name: 'w1' })] },
-      { url: '/?q=zzz' },
-    );
+    const empty = screen.getByText(/아직 workspace가 없어요/);
     expect(
-      screen.getByText('조건에 맞는 workspace가 없어요.'),
-    ).toBeInTheDocument();
-    expect(guide()).toBeInTheDocument();
+      notice().compareDocumentPosition(empty) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
   });
 
   it.each<[string, Partial<WorkspaceListState>]>([
@@ -1067,37 +1042,42 @@ describe('실행 여유와 요금 카드(039, 044)', () => {
     ],
   ])('%s에는 없다', (_, patch) => {
     renderPage(patch);
+    expect(screen.queryByRole('link', { name: '요금 보기' })).toBeNull();
+  });
+
+  it('표 아래 "실행 여유와 요금" 카드는 없다', () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
     expect(
       screen.queryByRole('region', { name: '실행 여유와 요금' }),
     ).toBeNull();
+    expect(screen.queryByText(/지금 더 실행할 수 있어요/)).toBeNull();
+  });
+});
+
+describe('새로 고침 표시(049)', () => {
+  it('조건 줄 끝에 예약 간격을 보이고, 요청 중에는 직전 간격을 그대로 둔다', () => {
+    nextRefresh = { at: Date.now(), delayMs: 30_000 };
+    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
+    expect(screen.getByText('30초마다 새로 고침')).toBeInTheDocument();
+
+    nextRefresh = null;
+    updateState({});
+    expect(screen.getByText('30초마다 새로 고침')).toBeInTheDocument();
+
+    nextRefresh = { at: Date.now(), delayMs: 5_000 };
+    updateState({});
+    expect(screen.getByText('5초마다 새로 고침')).toBeInTheDocument();
   });
 
-  it('쿼터·크기 목록을 모르면 그 부분만 확인하지 못했다고 하고 나머지는 보인다', () => {
-    quotaState = { status: 'failed' };
-    sizes = null;
+  it('아직 예약된 적이 없으면 글자가 없다', () => {
     renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
-    const card = guide();
-    expect(card).toHaveTextContent(
-      'Workspace 1개 · 실행 중 1개 · 시간당 1,200원',
-    );
-    expect(card).toHaveTextContent('아직 확인하지 못했어요.');
-    expect(card).not.toHaveTextContent('남은 동시 실행 한도');
-    expect(within(card).getAllByRole('listitem')).toHaveLength(3);
+    expect(screen.queryByText(/초마다 새로 고침/)).toBeNull();
   });
 
-  it('모두 0개면 중지하라는 안내다', () => {
-    quotaState = {
-      status: 'ready',
-      quota: {
-        workspaces: { used: 2, limit: 10 },
-        cpuMillicores: { used: 2000, limit: 2000 },
-        memoryBytes: { used: 4 * GIB, limit: 4 * GIB },
-      },
-    };
-    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
-    expect(guide()).toHaveTextContent(
-      '지금은 더 실행할 수 없어요. 실행 중인 workspace를 중지하면 자리가 생겨요.',
-    );
+  it('빈 목록에는 조건 줄이 없어 보이지 않는다', () => {
+    nextRefresh = { at: Date.now(), delayMs: 30_000 };
+    renderPage({ load: 'ready', items: [] });
+    expect(screen.queryByText(/초마다 새로 고침/)).toBeNull();
   });
 });
 
