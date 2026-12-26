@@ -8,6 +8,7 @@ import asyncio
 import logging
 
 from src.core.db.postgres import is_transient_db_error
+from src.models.daily_usage_models import USAGE_TIME_ZONE
 from src.services.daily_usage_service import DailyUsageService
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,15 @@ async def run_daily_usage_aggregation(
             result = await service.aggregate()
             if result is None:
                 logger.debug("다른 집계가 잠금을 쥐고 있어 이번 일 집계를 건너뛴다")
+            elif result.rebuilt:
+                # 반영한 구간이 없어도 남긴다(배포 뒤 한 번 일어나는 일이라 운영자가 확인할 수 있게).
+                logger.info(
+                    "일 집계를 %s 날짜로 다시 만들었다: 구간 %s개 반영, workspace %s개, 행 %s개 씀",
+                    USAGE_TIME_ZONE,
+                    result.segments_aggregated,
+                    result.workspaces,
+                    result.rows_written,
+                )
             elif result.workspaces or result.segments_aggregated:
                 logger.info(
                     "일 집계: 구간 %s개 반영, workspace %s개, 행 %s개 씀, %s개 지움",

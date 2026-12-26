@@ -1,4 +1,4 @@
-"""UsageService: 달 결정(기본은 `Clock`의 UTC 달), 저장소 인자, 요약 연결."""
+"""UsageService: 달 결정(기본은 `Clock`의 한국 달), 저장소 인자, 요약 연결."""
 
 from datetime import UTC, date, datetime, timedelta, timezone
 
@@ -41,29 +41,29 @@ def _service(
 @pytest.mark.parametrize(
     ("now", "month", "first", "last"),
     [
-        # 달 마지막 순간과 다음 달 첫 순간(UTC)
+        # 한국 달 마지막 순간과 다음 달 첫 순간(한국 자정 = UTC 전날 15시)
         (
-            datetime(2026, 11, 30, 23, 59, 59, 999_000, tzinfo=UTC),
+            datetime(2026, 11, 30, 14, 59, 59, 999_000, tzinfo=UTC),
             "2026-11",
             date(2026, 11, 1),
             date(2026, 11, 30),
         ),
         (
-            datetime(2026, 12, 1, 0, 0, tzinfo=UTC),
+            datetime(2026, 11, 30, 15, 0, tzinfo=UTC),
             "2026-12",
             date(2026, 12, 1),
             date(2026, 12, 31),
         ),
-        # 해 넘김
+        # 해 넘김(UTC로는 아직 12/31)
         (
-            datetime(2027, 1, 1, 0, 0, tzinfo=UTC),
+            datetime(2026, 12, 31, 15, 0, tzinfo=UTC),
             "2027-01",
             date(2027, 1, 1),
             date(2027, 1, 31),
         ),
     ],
 )
-async def test_default_month_is_clock_utc_month(
+async def test_default_month_is_clock_korean_month(
     now: datetime, month: str, first: date, last: date
 ) -> None:
     service, reader = _service(now)
@@ -74,15 +74,15 @@ async def test_default_month_is_clock_utc_month(
     assert reader.calls == [(_USER.id, first, last)]
 
 
-async def test_default_month_uses_utc_even_if_clock_has_offset() -> None:
-    # KST 12/1 08:59는 UTC 11/30 23:59다. 달은 UTC로 정한다.
-    kst = timezone(timedelta(hours=9))
-    service, reader = _service(datetime(2026, 12, 1, 8, 59, tzinfo=kst))
+async def test_default_month_is_korean_whatever_clock_offset() -> None:
+    # 뉴욕 11/30 10:30은 한국 12/1 00:30이다. 시계의 시간대와 상관없이 한국 달로 정한다.
+    new_york = timezone(timedelta(hours=-5))
+    service, reader = _service(datetime(2026, 11, 30, 10, 30, tzinfo=new_york))
 
     response = await service.get_month(_USER, None)
 
-    assert response.month == "2026-11"
-    assert reader.calls == [(_USER.id, date(2026, 11, 1), date(2026, 11, 30))]
+    assert response.month == "2026-12"
+    assert reader.calls == [(_USER.id, date(2026, 12, 1), date(2026, 12, 31))]
 
 
 @pytest.mark.parametrize(

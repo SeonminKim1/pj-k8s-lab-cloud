@@ -25,7 +25,7 @@ class UsageDay(BaseModel):
     """날짜 하나의 합계. 자기 모든 workspace의 합이다."""
 
     # 필드 이름 `date`가 타입 이름을 가리므로 타입은 모듈로 적는다.
-    date: dt.date = Field(description="UTC 날짜")
+    date: dt.date = Field(description="한국 날짜")
     usage_ms: int = Field(description=f"{_USAGE_MS}. 안 쓴 날은 0")
     amount: Decimal = Field(description=_AMOUNT)
 
@@ -34,14 +34,16 @@ class UsageWorkspace(BaseModel):
     """그 달에 쓴 workspace 하나의 합계. 지우고 같은 이름으로 다시 만든 workspace는 다른 항목이다."""
 
     name: str = Field(description="workspace 이름. 지운 workspace도 남는다")
-    first_date: dt.date = Field(description="그 달에 사용량이 있는 첫 날짜(UTC)")
-    last_date: dt.date = Field(description="그 달에 사용량이 있는 마지막 날짜(UTC)")
+    first_date: dt.date = Field(description="그 달에 사용량이 있는 첫 날짜(한국 날짜)")
+    last_date: dt.date = Field(
+        description="그 달에 사용량이 있는 마지막 날짜(한국 날짜)"
+    )
     usage_ms: int = Field(description=_USAGE_MS)
     amount: Decimal = Field(description=_AMOUNT)
 
 
 class UsageResponse(BaseModel):
-    """한 달(UTC)의 사용량. 금액은 합계마다 정수 원본을 더한 뒤 한 번만 반올림해, 일별·workspace별 금액의
+    """한 달(한국 달)의 사용량. 금액은 합계마다 정수 원본을 더한 뒤 한 번만 반올림해, 일별·workspace별 금액의
     합이 `total.amount`와 1원 미만으로 다를 수 있다."""
 
     month: str = Field(description="조회한 달 `YYYY-MM`")

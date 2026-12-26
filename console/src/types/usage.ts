@@ -1,6 +1,6 @@
 import type { ErrorDetail } from '../errors/AppError';
 
-/** 사용량을 보는 달(UTC). 문자열(`YYYY-MM`)은 URL·API 경계에서만 쓴다. */
+/** 사용량을 보는 달(한국 달). 문자열(`YYYY-MM`)은 URL·API 경계에서만 쓴다. */
 export type UsageMonth = {
   /** 1~9999. */
   year: number;
@@ -18,7 +18,7 @@ export type UsageAmount = {
 
 /** 날짜 하나의 합(자기 모든 workspace). */
 export type UsageDay = UsageAmount & {
-  /** UTC 날짜 `YYYY-MM-DD`. */
+  /** 한국 날짜 `YYYY-MM-DD`. */
   date: string;
 };
 

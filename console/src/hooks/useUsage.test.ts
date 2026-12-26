@@ -124,7 +124,7 @@ function requestedMonths(): (UsageMonth | null)[] {
 }
 
 beforeEach(() => {
-  // waitFor가 쓰는 타이머는 그대로 두고 Date만 바꾼다. 이번 달(UTC)은 2026-12.
+  // waitFor가 쓰는 타이머는 그대로 두고 Date만 바꾼다. 이번 달(한국 달)은 2026-12.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date('2026-12-15T00:00:00.000Z'));
   readMock.mockReturnValue({

@@ -1,6 +1,10 @@
-"""집계 순수 함수: 날짜 자르기, 다시 계산할 날짜 범위, 날짜별 합산(`docs/017-component-billing-daily/spec.md`)."""
+"""집계 순수 함수: 날짜 자르기, 다시 계산할 날짜 범위, 날짜별 합산.
 
-from datetime import UTC, date, datetime, timedelta, timezone
+`docs/017-component-billing-daily/spec.md`, 날짜 경계는 `docs/047-domain-usage-kst-day/spec.md`(한국 날짜).
+"""
+
+from datetime import UTC, date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 
@@ -8,12 +12,16 @@ from src.models.daily_usage_models import (
     DailyUsage,
     DailyUsageBatch,
     UsageSpan,
+    day_start,
+    local_date,
     recompute_range,
     span_dates,
-    split_by_utc_day,
+    split_by_day,
     sum_days,
 )
 
+# 테스트 입력은 한국 시각으로 직접 적는다(코드의 시간대 상수를 쓰면 상수가 틀려도 통과한다).
+_KST = ZoneInfo("Asia/Seoul")
 _HOUR_MS = 3_600_000
 _DAY_MS = 24 * _HOUR_MS
 _D1 = date(2026, 12, 1)
@@ -23,10 +31,14 @@ _D5 = date(2026, 12, 5)
 
 
 def _at(day: date, hour: int = 0, minute: int = 0, ms: int = 0) -> datetime:
-    """UTC 시각."""
-    return datetime(day.year, day.month, day.day, hour, minute, tzinfo=UTC) + timedelta(
-        milliseconds=ms
-    )
+    """한국 시각(날짜 경계가 한국 자정이므로 테스트의 시·분은 한국 벽시계로 읽는다)."""
+    return datetime(
+        day.year, day.month, day.day, hour, minute, tzinfo=_KST
+    ) + timedelta(milliseconds=ms)
+
+
+def _utc(year: int, month: int, day: int, hour: int, minute: int = 0) -> datetime:
+    return datetime(year, month, day, hour, minute, tzinfo=UTC)
 
 
 def _span(
@@ -53,14 +65,14 @@ def _span(
 
 
 def test_split_within_one_day() -> None:
-    pieces = split_by_utc_day(
+    pieces = split_by_day(
         started_at=_at(_D1, 10), end_at=_at(_D1, 11, ms=1), unit_price=100
     )
     assert pieces == {_D1: (_HOUR_MS + 1, 100 * (_HOUR_MS + 1))}
 
 
 def test_split_across_midnight() -> None:
-    pieces = split_by_utc_day(
+    pieces = split_by_day(
         started_at=_at(_D1, 23), end_at=_at(_D2, 1, 30), unit_price=200
     )
     assert pieces == {
@@ -71,9 +83,7 @@ def test_split_across_midnight() -> None:
 
 # 가운데 날짜는 하루 전체다.
 def test_split_over_several_days() -> None:
-    pieces = split_by_utc_day(
-        started_at=_at(_D1, 12), end_at=_at(_D3, 6), unit_price=100
-    )
+    pieces = split_by_day(started_at=_at(_D1, 12), end_at=_at(_D3, 6), unit_price=100)
     assert pieces == {
         _D1: (12 * _HOUR_MS, 100 * 12 * _HOUR_MS),
         _D2: (_DAY_MS, 100 * _DAY_MS),
@@ -83,7 +93,7 @@ def test_split_over_several_days() -> None:
 
 # 자정에 정확히 끝나면 다음 날짜를 만들지 않는다.
 def test_split_ending_exactly_at_midnight() -> None:
-    pieces = split_by_utc_day(started_at=_at(_D1, 22), end_at=_at(_D2), unit_price=100)
+    pieces = split_by_day(started_at=_at(_D1, 22), end_at=_at(_D2), unit_price=100)
     assert pieces == {_D1: (2 * _HOUR_MS, 100 * 2 * _HOUR_MS)}
 
 
@@ -91,23 +101,38 @@ def test_split_ending_exactly_at_midnight() -> None:
 def test_split_empty_span(end_offset_ms: int) -> None:
     start = _at(_D1, 10)
     end = start + timedelta(milliseconds=end_offset_ms)
-    assert split_by_utc_day(started_at=start, end_at=end, unit_price=100) == {}
+    assert split_by_day(started_at=start, end_at=end, unit_price=100) == {}
 
 
-# 다른 시간대로 들어와도 UTC 날짜로 자른다(KST 09:00 = UTC 자정).
-def test_split_uses_utc_dates() -> None:
-    kst = timezone(timedelta(hours=9))
-    pieces = split_by_utc_day(
-        started_at=datetime(2026, 12, 2, 8, tzinfo=kst),
-        end_at=datetime(2026, 12, 2, 10, tzinfo=kst),
-        unit_price=100,
+# UTC로 들어와도 한국 자정(UTC 15:00)에서 자른다. 전에는 UTC 자정(한국 09:00)이었다.
+def test_split_at_korean_midnight_from_utc_input() -> None:
+    pieces = split_by_day(
+        started_at=_utc(2026, 12, 1, 14), end_at=_utc(2026, 12, 1, 16), unit_price=100
     )
     assert pieces == {_D1: (_HOUR_MS, 100 * _HOUR_MS), _D2: (_HOUR_MS, 100 * _HOUR_MS)}
 
 
+# 한국 1일 0~9시(UTC로는 전달 마지막 날)의 사용은 그달 1일이다.
+def test_month_start_morning_belongs_to_first_day() -> None:
+    pieces = split_by_day(
+        started_at=_utc(2026, 11, 30, 15, 30),
+        end_at=_utc(2026, 11, 30, 23),
+        unit_price=100,
+    )
+    assert pieces == {_D1: (450 * 60_000, 100 * 450 * 60_000)}
+
+
+# 한국 자정은 UTC 전날 15:00이다. 연말에도 날짜가 넘어간다.
+def test_local_date_and_day_start() -> None:
+    assert local_date(_utc(2026, 12, 31, 14, 59)) == date(2026, 12, 31)
+    assert local_date(_utc(2026, 12, 31, 15)) == date(2027, 1, 1)
+    assert day_start(date(2027, 1, 1)) == _utc(2026, 12, 31, 15)
+    assert day_start(date(2027, 1, 1)).tzinfo == UTC
+
+
 def test_naive_time_is_rejected() -> None:
     with pytest.raises(ValueError):
-        split_by_utc_day(
+        split_by_day(
             started_at=datetime(2026, 12, 1, 10),
             end_at=_at(_D1, 11),
             unit_price=100,
@@ -232,3 +257,10 @@ def test_batch_plus() -> None:
     assert total == DailyUsageBatch(
         segments_aggregated=5, workspaces=2, rows_written=3, rows_deleted=5
     )
+
+
+# 다시 집계는 배치 하나에서만 일어나도 모은 결과에 남는다.
+def test_batch_plus_rebuilt_is_or() -> None:
+    assert DailyUsageBatch(rebuilt=True).plus(DailyUsageBatch()).rebuilt
+    assert DailyUsageBatch().plus(DailyUsageBatch(rebuilt=True)).rebuilt
+    assert not DailyUsageBatch().plus(DailyUsageBatch()).rebuilt

@@ -359,8 +359,9 @@ describe('WorkspaceTable', () => {
     expect(tip).toHaveAccessibleName('이번 달 사용 안내');
     await userEvent.click(tip);
     expect(within(header).getByRole('status')).toHaveTextContent(
-      '이번 달(UTC 기준) 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.',
+      '이번 달 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.',
     );
+    expect(header).not.toHaveTextContent('UTC');
   });
 
   describe('정렬 머리(040)', () => {

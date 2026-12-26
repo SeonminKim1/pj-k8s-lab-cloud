@@ -13,6 +13,7 @@ from sqlalchemy import (
     Index,
     Integer,
     MetaData,
+    SmallInteger,
     String,
     Table,
     Text,
@@ -143,7 +144,7 @@ daily_usage = Table(
     "daily_usage",
     metadata,
     Column("workspace_uid", String(36), primary_key=True),
-    Column("usage_date", Date, primary_key=True),  # UTC 날짜
+    Column("usage_date", Date, primary_key=True),  # 한국 날짜(Asia/Seoul)
     Column("owner_id", String(58), nullable=False),
     Column("workspace_name", String(30), nullable=False),
     Column("usage_ms", BigInteger, nullable=False),
@@ -156,4 +157,15 @@ Index(
     "ix_daily_usage_owner_id_usage_date",
     daily_usage.c.owner_id,
     daily_usage.c.usage_date,
+)
+
+# `daily_usage`를 만든 시간대(행 하나, `docs/047-domain-usage-kst-day/spec.md`). 코드의 시간대와 다르거나 행이 없으면
+# 일 집계가 `daily_usage`를 지우고 다시 만든다. CHECK의 기준은 마이그레이션 `0004`다.
+daily_usage_basis = Table(
+    "daily_usage_basis",
+    metadata,
+    Column("id", SmallInteger, primary_key=True),
+    Column("time_zone", String(64), nullable=False),
+    Column("updated_at", TIMESTAMP(timezone=True, precision=3), nullable=False),
+    CheckConstraint("id = 1", name="single_row"),
 )

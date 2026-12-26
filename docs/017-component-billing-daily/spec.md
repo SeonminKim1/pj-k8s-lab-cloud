@@ -1,5 +1,7 @@
 # Component: daily usage aggregation
 
+> 날짜 경계는 `docs/047-domain-usage-kst-day/spec.md`에서 UTC에서 한국 시간(Asia/Seoul)으로 바뀌었다. 이 문서의 "UTC 날짜"는 그때의 기록이다.
+
 - **역할**: 사용 구간(`usage_segments`)을 UTC 날짜 경계로 잘라 `daily_usage`에 (workspace, 날짜) 단위로 사용 시간과 금액 원본을 저장한다. 닫힌 구간은 끝 시각까지, 열린 구간은 마지막 확인 시각까지 잠정으로 넣는다.
 - **실행 방식**: operator 프로세스 안의 백그라운드 태스크 하나다(API에는 없다). operator startup에서 바로 한 번 돌고, 그 뒤 `OPERATOR_BILLING_INTERVAL_S`(기본 300초)마다 돈다. 고아 구간 훑기(`docs/016-component-metering/spec.md`)와 같은 방식이다.
 - **트리거 조건**: 주기만 본다. 쿠버네티스는 보지 않는다.

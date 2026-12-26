@@ -1,34 +1,41 @@
 import { describe, expect, it } from 'vitest';
 import {
   createdAtViewOf,
-  formatLocalDate,
-  formatLocalDateTime,
+  formatKoreaDate,
+  formatKoreaDateTime,
   formatRelativeTime,
 } from './dateFormat';
 
-describe('formatLocalDateTime', () => {
+// 테스트는 TZ=UTC로 돈다(vite.config.ts). 입력은 UTC ISO로 적고 한국 시간 결과를 단언한다.
+describe('formatKoreaDateTime', () => {
   it('한 자리 월·일·시·분을 0으로 채운다', () => {
-    // 로컬 시간으로 만들어 실행 환경 시간대와 상관없이 같은 결과를 본다.
-    expect(formatLocalDateTime(new Date(2026, 0, 2, 3, 4, 59))).toBe(
+    // UTC 1/1 18:04 = 한국 1/2 03:04
+    expect(formatKoreaDateTime(new Date('2026-01-01T18:04:59Z'))).toBe(
       '2026-01-02 03:04',
     );
   });
 
-  it('두 자리 값과 자정 직전', () => {
-    expect(formatLocalDateTime(new Date(2026, 11, 31, 23, 59))).toBe(
+  it('한국 자정 직전과 자정(UTC 14:59 / 15:00)', () => {
+    expect(formatKoreaDateTime(new Date('2026-12-31T14:59:00Z'))).toBe(
       '2026-12-31 23:59',
+    );
+    expect(formatKoreaDateTime(new Date('2026-12-31T15:00:00Z'))).toBe(
+      '2027-01-01 00:00',
     );
   });
 });
 
-describe('formatLocalDate', () => {
-  it('한 자리 월·일을 0으로 채운다', () => {
-    expect(formatLocalDate(new Date(2025, 10, 3, 23, 59))).toBe('2025-11-03');
+describe('formatKoreaDate', () => {
+  it('UTC로는 전날이어도 한국 날짜', () => {
+    expect(formatKoreaDate(new Date('2025-11-02T15:00:00Z'))).toBe(
+      '2025-11-03',
+    );
   });
 });
 
 describe('formatRelativeTime', () => {
-  const created = new Date(2026, 11, 1, 9, 0, 0);
+  // 한국 2026-12-01 09:00
+  const created = new Date('2026-12-01T00:00:00Z');
   const at = (ms: number): string =>
     formatRelativeTime({ date: created, now: created.getTime() + ms });
   const SECOND = 1_000;
@@ -60,15 +67,16 @@ describe('formatRelativeTime', () => {
     expect(at(29 * DAY + 23 * HOUR)).toBe('29일 전');
   });
 
-  it('30일 이상이면 만든 날의 로컬 날짜', () => {
+  it('30일 이상이면 만든 날의 한국 날짜', () => {
     expect(at(30 * DAY)).toBe('2026-12-01');
     expect(at(400 * DAY)).toBe('2026-12-01');
   });
 });
 
 describe('createdAtViewOf', () => {
-  it('상대 시각, 정확한 로컬 시각, ISO를 묶는다', () => {
-    const date = new Date(2026, 11, 24, 10, 31, 5);
+  it('상대 시각, 정확한 한국 시각, ISO를 묶는다', () => {
+    // 한국 12/24 10:31
+    const date = new Date('2026-12-24T01:31:05Z');
     expect(
       createdAtViewOf({ date, now: date.getTime() + 3 * 60 * 60_000 }),
     ).toEqual({

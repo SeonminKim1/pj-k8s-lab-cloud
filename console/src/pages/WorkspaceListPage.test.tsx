@@ -454,15 +454,16 @@ describe('행', () => {
     ).toBeInTheDocument();
   });
 
-  it('사용량을 모르면 사용 칸은 "—", 열 머리는 브라우저 시계의 UTC 달', () => {
+  it('사용량을 모르면 사용 칸은 "—", 열 머리는 브라우저 시계의 한국 달', () => {
     monthUsage = null;
+    // UTC 1/31 15:30 = 한국 2/1 00:30
     vi.setSystemTime(new Date('2027-01-31T15:30:00.000Z'));
     renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
     expect(within(row('lab1')).getAllByRole('cell')[2]).toHaveTextContent(
       /^—$/,
     );
     expect(
-      screen.getByRole('button', { name: '1월 사용' }),
+      screen.getByRole('button', { name: '2월 사용' }),
     ).toBeInTheDocument();
   });
 

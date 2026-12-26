@@ -5,7 +5,8 @@
 
 import asyncio
 from collections.abc import AsyncIterator
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, insert, select, text, update
@@ -26,12 +27,15 @@ from tests.integration.daily_usage_support import (
 )
 from tests.pg_test_db import DATABASE_TEST_URL
 
+# 테스트 입력은 한국 시각으로 직접 적는다(코드의 시간대 상수를 쓰면 상수가 틀려도 통과한다).
+_KST = ZoneInfo("Asia/Seoul")
 pytestmark = pytest.mark.integration
 
 _UID = "0b8e3f1a-0000-4000-8000-000000000001"
 _UID2 = "0b8e3f1a-0000-4000-8000-000000000002"
 _HOUR_MS = 3_600_000
-_D1 = datetime(2026, 12, 1, tzinfo=UTC)
+# 한국 자정(날짜 경계). `_at`의 시·분은 한국 벽시계다.
+_D1 = datetime(2026, 12, 1, tzinfo=_KST)
 _D2 = _D1 + timedelta(days=1)
 _D3 = _D1 + timedelta(days=2)
 
@@ -285,24 +289,24 @@ async def test_workspace_lock_does_not_block(
 
 
 @pytest.fixture
-async def kst_engine(engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
-    """연결 시간대가 KST인 엔진(같은 테스트 DB). `engine`이 테이블을 비운 뒤에 만든다."""
+async def ny_engine(engine: AsyncEngine) -> AsyncIterator[AsyncEngine]:
+    """연결 시간대가 뉴욕인 엔진(같은 테스트 DB). `engine`이 테이블을 비운 뒤에 만든다."""
     args = connect_args(statement_timeout=True)
-    args["options"] = args.get("options", "") + " -c timezone=Asia/Seoul"
-    kst = create_async_engine(DATABASE_TEST_URL, connect_args=args)
-    yield kst
-    await kst.dispose()
+    args["options"] = args.get("options", "") + " -c timezone=America/New_York"
+    ny = create_async_engine(DATABASE_TEST_URL, connect_args=args)
+    yield ny
+    await ny.dispose()
 
 
-# 연결 시간대가 UTC가 아니어도 UTC 날짜로 자른다(KST로 같은 날, UTC로 두 날짜).
-async def test_uses_utc_dates_regardless_of_session_timezone(
-    kst_engine: AsyncEngine,
+# 연결 시간대가 한국이 아니어도 한국 날짜로 자른다(뉴욕으로는 같은 날, 한국으로는 두 날짜).
+async def test_uses_korean_dates_regardless_of_session_timezone(
+    ny_engine: AsyncEngine,
 ) -> None:
     await insert_segment(
-        kst_engine, uid=_UID, started_at=_at(_D1, 23), end_at=_at(_D2, 1)
+        ny_engine, uid=_UID, started_at=_at(_D1, 23), end_at=_at(_D2, 1)
     )
-    await DailyUsageRepository(kst_engine).aggregate_batch(batch_size=500)
-    assert await read_rows(kst_engine) == [
+    await DailyUsageRepository(ny_engine).aggregate_batch(batch_size=500)
+    assert await read_rows(ny_engine) == [
         (_UID, _D1.date(), _HOUR_MS, 100 * _HOUR_MS),
         (_UID, _D2.date(), _HOUR_MS, 100 * _HOUR_MS),
     ]

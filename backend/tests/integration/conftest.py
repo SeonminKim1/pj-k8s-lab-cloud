@@ -1,12 +1,14 @@
 from collections.abc import AsyncIterator, Iterator
 
 import pytest
-from sqlalchemy import text
+from sqlalchemy import func, insert, text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from src import main
 from src.core.db import postgres
 from src.core.dependencies import get_tenant_repository
+from src.models.daily_usage_models import USAGE_TIME_ZONE
+from src.models.db_tables import daily_usage_basis
 from tests.fakes import FakeTenantRepository
 
 # 테스트 DB 준비는 클러스터 테스트와 함께 쓰는 `tests/pg_test_db.py`에 있다. 기존 테스트가 여기서 가져간다.
@@ -20,7 +22,15 @@ __all__ = ["DATABASE_TEST_URL", "alembic_config"]
 async def engine(pg_schema: None) -> AsyncIterator[AsyncEngine]:
     test_engine = postgres.create_db_engine(DATABASE_TEST_URL)
     async with test_engine.begin() as connection:
-        await connection.execute(text("TRUNCATE users, usage_segments, daily_usage"))
+        await connection.execute(
+            text("TRUNCATE users, usage_segments, daily_usage, daily_usage_basis")
+        )
+        # 일 집계를 한국 날짜로 만든 상태에서 시작한다. 다시 집계를 보는 테스트만 이 행을 지운다.
+        await connection.execute(
+            insert(daily_usage_basis).values(
+                id=1, time_zone=USAGE_TIME_ZONE, updated_at=func.now()
+            )
+        )
     yield test_engine
     await test_engine.dispose()
 

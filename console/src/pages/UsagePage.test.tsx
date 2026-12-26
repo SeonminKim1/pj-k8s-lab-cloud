@@ -92,7 +92,7 @@ describe('UsagePage', () => {
       screen.queryByRole('navigation', { name: '위치' }),
     ).not.toBeInTheDocument();
     expect(screen.getByRole('region', { name: '월 사용량' })).toHaveTextContent(
-      '2026년 12월 (UTC)',
+      '2026년 12월',
     );
     expect(screen.getByText('불러오는 중…')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '새로 고침' })).toBeEnabled();
@@ -142,7 +142,8 @@ describe('UsagePage', () => {
     const summary = screen.getByRole('region', { name: '월 합계' });
     expect(summary).toHaveTextContent('1시간 30분');
     expect(summary).toHaveTextContent('1,234.91원');
-    expect(summary).toHaveTextContent('날짜는 UTC 기준이에요');
+    expect(summary).toHaveTextContent('최근 사용량은 몇 분 늦게 반영돼요.');
+    expect(summary).not.toHaveTextContent('UTC');
 
     const [dailyTable, workspaceTable] = screen.getAllByRole('table');
     const dailyRows = within(dailyTable).getAllByRole('row').slice(1);
@@ -207,7 +208,7 @@ describe('UsagePage', () => {
     (_label, view) => {
       renderPage({ view });
       const month = screen.getByRole('region', { name: '월 사용량' });
-      expect(month).toHaveTextContent('2026년 12월 (UTC)');
+      expect(month).toHaveTextContent('2026년 12월');
       for (const name of ['이전 달', '다음 달', '새로 고침']) {
         expect(within(month).getByRole('button', { name })).toBeInTheDocument();
       }

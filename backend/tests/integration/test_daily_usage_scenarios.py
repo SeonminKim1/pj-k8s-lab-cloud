@@ -6,7 +6,8 @@
 
 import random
 from collections import defaultdict
-from datetime import UTC, datetime, timedelta
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 import pytest
 from sqlalchemy import func, select, update
@@ -25,15 +26,17 @@ from tests.integration.daily_usage_support import (
     touch_segment,
 )
 
+# 테스트 입력은 한국 시각으로 직접 적는다(코드의 시간대 상수를 쓰면 상수가 틀려도 통과한다).
+_KST = ZoneInfo("Asia/Seoul")
 pytestmark = pytest.mark.integration
 
 _UID = "0b8e3f1a-0000-4000-8000-000000000001"
 _FILLER = "0b8e3f1a-0000-4000-8000-0000000000ff"
-_D1 = datetime(2026, 12, 1, tzinfo=UTC)
+_D1 = datetime(2026, 12, 1, tzinfo=_KST)
 
 
 def _day(n: int, hour: int = 0) -> datetime:
-    """D1에서 n일 뒤 hour시(UTC)."""
+    """D1에서 n일 뒤 hour시(한국 시각)."""
     return _D1 + timedelta(days=n, hours=hour)
 
 

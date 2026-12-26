@@ -25,8 +25,9 @@ describe('UsageMonthNav', () => {
   it('달 제목을 글자로 보이고(제목 요소가 아니다) status 영역에도 둔다', () => {
     const { container } = render(<UsageMonthNav {...props({})} />);
     expect(screen.queryByRole('heading')).toBeNull();
-    expect(container).toHaveTextContent(/^2026년 11월 \(UTC\)/);
-    expect(screen.getByRole('status')).toHaveTextContent('2026년 11월 (UTC)');
+    expect(container).toHaveTextContent(/^2026년 11월/);
+    expect(container).not.toHaveTextContent('UTC');
+    expect(screen.getByRole('status')).toHaveTextContent('2026년 11월');
   });
 
   it('달을 모르면 달 글자를 비우고 status 영역도 빈다', () => {
@@ -55,7 +56,7 @@ describe('UsageMonthNav', () => {
       // 보이는 툴팁을 두지 않는다.
       expect(button).not.toHaveAttribute('title');
     }
-    const title = screen.getByText('2026년 11월 (UTC)', {
+    const title = screen.getByText('2026년 11월', {
       selector: 'p:not([role])',
     });
     expect(

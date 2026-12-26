@@ -1,5 +1,7 @@
 # SPEC: api-usage
 
+> 달·날짜 경계는 `docs/047-domain-usage-kst-day/spec.md`에서 한국 시간(Asia/Seoul)으로 바뀌었다. 이 문서의 "UTC 달·날짜"는 그때의 기록이다.
+
 로그인한 유저가 한 달(UTC)의 자기 사용량을 조회하는 API 하나다. `daily_usage`만 읽고, 원 단위 변환과 반올림은 응답을 만들 때 한 번만 한다(`docs/017-component-billing-daily/spec.md` "다른 기능에 넘기는 규칙").
 
 ## API: 사용량 조회

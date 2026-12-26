@@ -13,7 +13,7 @@ import { AppError, ErrorCode, toErrorDetail } from '../errors/AppError';
 import {
   addMonths,
   compareMonth,
-  currentUtcMonth,
+  currentKoreaMonth,
   formatMonthParam,
   parseMonth,
 } from '../lib/usageMonth';
@@ -54,7 +54,7 @@ export type UsageHandle = {
 /**
  * 사용량 화면의 상태와 흐름(SPEC "고른 달", "화면 상태").
  * - 다음 달은 이번 달(브라우저)과 서버가 마지막으로 알려 준 지금 달 중 이른 쪽까지만 간다.
- * - 고른 달은 URL `month`(반복되면 마지막 값)에만 둔다. 틀렸거나 이번 달(브라우저 시계의 UTC) 뒤면
+ * - 고른 달은 URL `month`(반복되면 마지막 값)에만 둔다. 틀렸거나 이번 달(브라우저 시계의 한국 달) 뒤면
  *   `month` 없이 요청하고 URL에서 `month`를 지운다(`replace`).
  * - 요청은 (달, 다시 부르기 횟수) 키마다 effect 하나가 보낸다. 키가 바뀌거나 화면을 떠나면 옛 요청을
  *   취소하고 그 결과는 버린다.
@@ -68,7 +68,7 @@ export function useUsage(): UsageHandle {
 
   // 이번 달은 렌더 중에 시계를 읽지 않도록 마운트할 때 정하고, 새로 고침마다 다시 정한다.
   // 화면을 연 채 달이 바뀌면 새로 고침 전까지 다음 달 버튼이 꺼진 채다(서버가 아니라 표시만 늦다).
-  const [current, setCurrent] = useState(() => currentUtcMonth(new Date()));
+  const [current, setCurrent] = useState(() => currentKoreaMonth(new Date()));
   // 서버가 정한 지금 달(`month` 없는 요청의 응답). 브라우저 시계가 앞서도 다음 달은 여기까지만 간다.
   // 새로 고침 때 이번 달과 함께 지운다(화면을 연 채 달이 바뀌면 새로 고침으로 풀리게).
   const [serverMonth, setServerMonth] = useState<UsageMonth | null>(null);
@@ -172,7 +172,7 @@ export function useUsage(): UsageHandle {
   const goPrev = useCallback(() => moveTo(prevMonth), [moveTo, prevMonth]);
   const goNext = useCallback(() => moveTo(nextMonth), [moveTo, nextMonth]);
   const reload = useCallback(() => {
-    setCurrent(currentUtcMonth(new Date()));
+    setCurrent(currentKoreaMonth(new Date()));
     setServerMonth(null);
     setAttempt((value) => value + 1);
   }, []);

@@ -12,7 +12,7 @@ import type { WorkspaceTableRow } from '../types/workspace';
 import { createdAtViewOf } from '../lib/dateFormat';
 import { selectMonthUsage } from '../lib/monthUsageSelection';
 import { formatMonthUsageLabel } from '../lib/usageFormat';
-import { currentUtcMonth } from '../lib/usageMonth';
+import { currentKoreaMonth } from '../lib/usageMonth';
 import {
   capacityGuideView,
   type CapacityGuideView,
@@ -79,7 +79,7 @@ export type WorkspaceTableHandle = {
   requestDelete: (name: string) => void;
   confirmDelete: () => void;
   cancelDelete: () => void;
-  /** "{M}월 사용" 열 머리 글자(042). 사용량 응답의 달, 없으면 브라우저 시계의 UTC 달. */
+  /** "{M}월 사용" 열 머리 글자(042). 사용량 응답의 달, 없으면 브라우저 시계의 한국 달. */
   usageColumnLabel: string;
   /** 표 아래 "실행 여유와 요금" 카드의 글자(039). 사이드바와 같은 요약, 쿼터·크기 목록으로 센 실행 여유. */
   guide: CapacityGuideView;
@@ -192,7 +192,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     [items, busy, filter.filter, filter.sort, sizes, usages, now],
   );
   const usageColumnLabel = formatMonthUsageLabel(
-    monthUsage?.month ?? currentUtcMonth(new Date(now)),
+    monthUsage?.month ?? currentKoreaMonth(new Date(now)),
   );
 
   const registerName = useCallback(
