@@ -12,7 +12,7 @@ import type { WorkspaceTableRow } from '../types/workspace';
 import { createdAtViewOf } from '../lib/dateFormat';
 import { selectMonthUsage } from '../lib/monthUsageSelection';
 import { formatMonthUsageLabel } from '../lib/usageFormat';
-import { currentUtcMonth } from '../lib/usageMonth';
+import { currentKoreaMonth } from '../lib/usageMonth';
 import {
   capacityGuideView,
   type CapacityGuideView,
@@ -192,7 +192,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     [items, busy, filter.filter, filter.sort, sizes, usages, now],
   );
   const usageColumnLabel = formatMonthUsageLabel(
-    monthUsage?.month ?? currentUtcMonth(new Date(now)),
+    monthUsage?.month ?? currentKoreaMonth(new Date(now)),
   );
 
   const registerName = useCallback(

@@ -13,7 +13,7 @@ import { AppError, ErrorCode, toErrorDetail } from '../errors/AppError';
 import {
   addMonths,
   compareMonth,
-  currentUtcMonth,
+  currentKoreaMonth,
   formatMonthParam,
   parseMonth,
 } from '../lib/usageMonth';
@@ -68,7 +68,7 @@ export function useUsage(): UsageHandle {
 
   // 이번 달은 렌더 중에 시계를 읽지 않도록 마운트할 때 정하고, 새로 고침마다 다시 정한다.
   // 화면을 연 채 달이 바뀌면 새로 고침 전까지 다음 달 버튼이 꺼진 채다(서버가 아니라 표시만 늦다).
-  const [current, setCurrent] = useState(() => currentUtcMonth(new Date()));
+  const [current, setCurrent] = useState(() => currentKoreaMonth(new Date()));
   // 서버가 정한 지금 달(`month` 없는 요청의 응답). 브라우저 시계가 앞서도 다음 달은 여기까지만 간다.
   // 새로 고침 때 이번 달과 함께 지운다(화면을 연 채 달이 바뀌면 새로 고침으로 풀리게).
   const [serverMonth, setServerMonth] = useState<UsageMonth | null>(null);
@@ -172,7 +172,7 @@ export function useUsage(): UsageHandle {
   const goPrev = useCallback(() => moveTo(prevMonth), [moveTo, prevMonth]);
   const goNext = useCallback(() => moveTo(nextMonth), [moveTo, nextMonth]);
   const reload = useCallback(() => {
-    setCurrent(currentUtcMonth(new Date()));
+    setCurrent(currentKoreaMonth(new Date()));
     setServerMonth(null);
     setAttempt((value) => value + 1);
   }, []);

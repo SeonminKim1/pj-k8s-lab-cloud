@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   addMonths,
   compareMonth,
-  currentUtcMonth,
+  currentKoreaMonth,
   dayInMonth,
   daysInMonth,
   formatDateInMonth,
@@ -50,10 +50,8 @@ describe('formatMonthParam·formatMonthTitle', () => {
     expect(formatMonthParam({ year: 1, month: 1 })).toBe('0001-01');
   });
 
-  it('제목에 UTC를 밝힌다', () => {
-    expect(formatMonthTitle({ year: 2026, month: 12 })).toBe(
-      '2026년 12월 (UTC)',
-    );
+  it('제목은 연·월만이고 시간대를 적지 않는다', () => {
+    expect(formatMonthTitle({ year: 2026, month: 12 })).toBe('2026년 12월');
   });
 });
 
@@ -129,23 +127,23 @@ describe('compareMonth', () => {
   });
 });
 
-describe('currentUtcMonth', () => {
-  it('UTC 달 마지막 날 23:59는 그 달이다', () => {
-    expect(currentUtcMonth(new Date('2026-12-31T23:59:59.999Z'))).toEqual({
+describe('currentKoreaMonth', () => {
+  it('한국 달 마지막 순간(UTC 14:59:59.999)은 그 달이다', () => {
+    expect(currentKoreaMonth(new Date('2026-12-31T14:59:59.999Z'))).toEqual({
       year: 2026,
       month: 12,
     });
   });
 
-  it('다음 날 00:00은 다음 달이다', () => {
-    expect(currentUtcMonth(new Date('2027-01-01T00:00:00.000Z'))).toEqual({
+  it('한국 자정(UTC 15:00)부터 다음 달이다(해 넘김)', () => {
+    expect(currentKoreaMonth(new Date('2026-12-31T15:00:00.000Z'))).toEqual({
       year: 2027,
       month: 1,
     });
   });
 
-  it('한국 시간으로 1월이어도 UTC로는 12월이다', () => {
-    expect(currentUtcMonth(new Date('2027-01-01T08:59:00+09:00'))).toEqual({
+  it('UTC로는 아직 11월 말이어도 한국이 12월 1일이면 12월이다', () => {
+    expect(currentKoreaMonth(new Date('2026-11-30T20:00:00Z'))).toEqual({
       year: 2026,
       month: 12,
     });

@@ -3,7 +3,7 @@ import type {
   WorkspaceDetailView,
   WorkspaceSizeOption,
 } from '../types/workspace';
-import { formatLocalDateTime } from './dateFormat';
+import { formatKoreaDateTime } from './dateFormat';
 import { priceCellOf, rowActions } from './workspaceTable';
 import {
   failureTextOf,
@@ -54,7 +54,7 @@ export function toDetailView({
             memory: formatBytes(option.memoryBytes),
             storage: formatBytes(option.storageBytes),
           },
-    createdAtText: formatLocalDateTime(ws.createdAt),
+    createdAtText: formatKoreaDateTime(ws.createdAt),
     url: ws.url,
     actions: rowActions(ws, busy),
     canCopyUrl: ws.url !== null,

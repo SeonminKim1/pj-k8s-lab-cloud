@@ -1,4 +1,5 @@
 import type { UsageMonth } from '../types/usage';
+import { koreaParts } from './koreaTime';
 
 // `\d`는 유니코드 숫자도 받으므로 ASCII 숫자만 쓴다(018과 같은 형식).
 const MONTH_PATTERN = /^([0-9]{4})-([0-9]{2})$/;
@@ -31,9 +32,9 @@ export function formatMonthParam({ year, month }: UsageMonth): string {
   return `${pad(year, 4)}-${pad(month, 2)}`;
 }
 
-/** 달 제목("2026년 12월 (UTC)"). */
+/** 달 제목("2026년 12월"). 달은 한국 달이다. */
 export function formatMonthTitle({ year, month }: UsageMonth): string {
-  return `${year}년 ${month}월 (UTC)`;
+  return `${year}년 ${month}월`;
 }
 
 /** 그 달의 날짜 수(그레고리력 윤년 규칙). */
@@ -72,7 +73,8 @@ export function compareMonth(a: UsageMonth, b: UsageMonth): number {
   return a.year * 12 + a.month - (b.year * 12 + b.month);
 }
 
-/** 주어진 시각의 UTC 달. 시각은 부르는 쪽이 넘긴다(lib은 시계를 읽지 않는다). */
-export function currentUtcMonth(now: Date): UsageMonth {
-  return { year: now.getUTCFullYear(), month: now.getUTCMonth() + 1 };
+/** 주어진 시각의 한국 달. 시각은 부르는 쪽이 넘긴다(lib은 시계를 읽지 않는다). */
+export function currentKoreaMonth(now: Date): UsageMonth {
+  const { year, month } = koreaParts(now);
+  return { year, month };
 }

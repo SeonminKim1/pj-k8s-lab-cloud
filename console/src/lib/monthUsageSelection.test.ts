@@ -79,22 +79,22 @@ describe('selectMonthUsage', () => {
     ).toMatchObject({ kind: 'one', amount: '5.00' });
   });
 
-  it('만든 날은 UTC로 센다(로컬 자정 전후와 무관)', () => {
-    // UTC 12-09 23:30 = KST 12-10 08:30. UTC 날짜 12-09이므로 12-09 항목도 고른다.
+  it('만든 날은 한국 날짜로 센다(UTC 날짜와 무관)', () => {
+    // UTC 12-09 23:30 = 한국 12-10 08:30. 12-09에 시작한 항목은 지운 같은 이름이다.
     expect(
       selectMonthUsage({
         workspaces: [usage('lab1', '2026-12-09', '2026-12-10')],
         name: 'lab1',
         createdAt: new Date('2026-12-09T23:30:00.000Z'),
       }),
-    ).toMatchObject({ kind: 'one' });
-    // UTC 12-10 00:10 생성이면 12-09에 시작한 항목은 지운 것이다.
+    ).toEqual({ kind: 'none' });
+    // UTC 12-09 14:30 = 한국 12-09 23:30. 12-09 항목을 고른다.
     expect(
       selectMonthUsage({
         workspaces: [usage('lab1', '2026-12-09', '2026-12-10')],
         name: 'lab1',
-        createdAt: new Date('2026-12-10T00:10:00.000Z'),
+        createdAt: new Date('2026-12-09T14:30:00.000Z'),
       }),
-    ).toEqual({ kind: 'none' });
+    ).toMatchObject({ kind: 'one' });
   });
 });
