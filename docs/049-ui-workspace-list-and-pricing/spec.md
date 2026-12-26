@@ -88,7 +88,7 @@ PRD: `docs/049-ui-workspace-list-and-pricing/prd.md`. 합의 시안은 없다. �
   - "실행 한도를 넘으면 자리가 날 때 자동으로 시작돼요"
   - "중지해도 파일은 남아요"
   - 링크 "요금 보기" → `/pricing`
-- 모양: 배경 `--color-bg-soft`, 13px 보조색 글자, `--radius-md`, 안쪽 여백 `--space-2` `--space-3`. 좁은 화면에서는 항목 사이에서 줄을 바꾼다(039의 "·" 처리와 같다).
+- 모양: 흰 배경(`--color-bg`)과 선 `--color-line`, 13px 보조색 글자, `--radius-md`, 안쪽 여백 `--space-2` `--space-3`. 페이지 배경이 `--color-bg-soft`라 그 색을 쓰면 띠가 보이지 않는다(구현 중 바꿈). 좁은 화면에서는 항목 사이에서 줄을 바꾼다(039의 "·" 처리와 같다).
 - 읽기 전용이고 `role="status"`가 아니다.
 
 ## UI: 요금 화면 (`/pricing`)

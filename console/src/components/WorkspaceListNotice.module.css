@@ -25,6 +25,10 @@
   font-weight: 600;
 }
 
+.link:hover {
+  color: var(--color-brand-hover);
+}
+
 .link:focus-visible {
   border-radius: var(--radius-sm);
   outline: var(--focus-ring);
