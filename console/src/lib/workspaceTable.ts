@@ -5,6 +5,7 @@ import type {
   PriceCell,
   RowActions,
   SizeCellView,
+  SizeLevelView,
   Workspace,
   WorkspaceSizeOption,
   WorkspaceSort,
@@ -56,16 +57,31 @@ export type SizeCellInput = {
   sizes: ReadonlyMap<string, WorkspaceSizeOption> | null;
 };
 
+/** `sizeLevel`의 입력. */
+export type SizeLevelInput = {
+  size: string;
+  /** 크기 이름(API 순서, 작은 것부터). */
+  order: readonly string[];
+};
+
+/** 크기 단계(042 SPEC "크기 칸"): 목록 안 순서까지 채운다. 목록에 없는 크기면 null. 목록 표·요금 표가 함께 쓴다(049). */
+export function sizeLevel({
+  size,
+  order,
+}: SizeLevelInput): SizeLevelView | null {
+  const index = order.indexOf(size);
+  return index === -1 ? null : { filled: index + 1, total: order.length };
+}
+
 /** 크기 칸(042 SPEC "크기 칸"): 목록 안 순서까지 채운 막대와 사양. 목록을 모르거나 없는 크기면 이름만. */
 export function sizeCellOf({ size, sizes }: SizeCellInput): SizeCellView {
   const option = sizes?.get(size);
   if (sizes === null || option === undefined) {
     return { name: size, level: null, spec: null };
   }
-  const filled = [...sizes.keys()].indexOf(size) + 1;
   return {
     name: size,
-    level: { filled, total: sizes.size },
+    level: sizeLevel({ size, order: [...sizes.keys()] }),
     spec: `${formatCpu(option.cpuMillicores)} · ${formatBytes(option.memoryBytes)}`,
   };
 }

@@ -9,6 +9,7 @@ import {
   type ReactElement,
 } from 'react';
 import { Button } from './Button';
+import { placeBubble } from '../lib/bubblePlacement';
 import styles from './InfoTip.module.css';
 
 export type InfoTipProps = {
@@ -22,34 +23,6 @@ export type InfoTipProps = {
    */
   onRemovedWithFocus?: () => void;
 };
-
-/** 풍선과 버튼 사이 간격(px). `--space-1`과 같다. */
-const GAP = 4;
-/** 풍선과 화면 끝 사이 최소 여백(px). `--space-2`와 같다. */
-const EDGE = 8;
-
-/**
- * 풍선 위치. 왼쪽 끝을 버튼에 맞추고 오른쪽이 모자라면 화면 오른쪽 끝에서 EDGE 안쪽에 맞춘다.
- * 아래에 들어가면 아래, 아니면 위. 어느 쪽에도 안 들어가면(낮은 화면) 자리가 넓은 쪽에 높이를 묶어 둔다(안에서 스크롤).
- */
-function placeBubble(
-  button: DOMRect,
-  bubble: { width: number; height: number },
-): CSSProperties {
-  const left = Math.max(
-    Math.min(button.left, window.innerWidth - EDGE - bubble.width),
-    EDGE,
-  );
-  const below = window.innerHeight - button.bottom - GAP;
-  const above = button.top - GAP;
-  const top = button.bottom + GAP;
-  const bottom = window.innerHeight - button.top + GAP;
-  if (bubble.height <= below) return { top, left };
-  if (bubble.height <= above) return { bottom, left };
-  return below >= above
-    ? { top, left, maxHeight: Math.max(below - EDGE, 0) }
-    : { bottom, left, maxHeight: Math.max(above - EDGE, 0) };
-}
 
 /**
  * 누르면 여는 설명 풍선(toggletip, 038 SPEC "ⓘ 버튼과 풍선"). 마우스 올리기에는 반응하지 않는다.
@@ -101,9 +74,10 @@ export function InfoTip({
         box.height,
         bubble.scrollHeight + box.height - bubble.clientHeight,
       );
-      const next = placeBubble(button.getBoundingClientRect(), {
-        width: box.width,
-        height,
+      const next = placeBubble({
+        anchor: button.getBoundingClientRect(),
+        bubble: { width: box.width, height },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
       });
       const key = JSON.stringify(next);
       if (key === lastPlacementRef.current) return;

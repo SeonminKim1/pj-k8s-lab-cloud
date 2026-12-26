@@ -25,7 +25,7 @@ const RUNNING_NAME = 'wrun'.padEnd(NAME_MAX_LENGTH, 'w');
 // 이 코드가 가장 길다(038 SPEC "의존 리소스").
 const FAILURE_REASON = 'quota_exceeded';
 const FAILURE_TEXT =
-  '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.';
+  '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.';
 const FAILURE_SHORT = '실행 한도 초과';
 const TABLE_REGION = 'workspace 목록 표';
 const VIEWPORTS = [

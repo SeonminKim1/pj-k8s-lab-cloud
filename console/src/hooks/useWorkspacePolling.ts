@@ -1,4 +1,11 @@
-import { useCallback, useEffect, useMemo, useReducer, useRef } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useReducer,
+  useRef,
+  useState,
+} from 'react';
 import { isAbortError } from '../data/apiClient';
 import { sessionRepository } from '../data/sessionRepository';
 import { listWorkspaces } from '../data/workspaceRepository';
@@ -13,9 +20,17 @@ import type { Workspace } from '../types/workspace';
 import { useAuthFailure } from './useAuthFailure';
 import { usePageVisible } from './usePageVisible';
 
+/** 예약된 다음 목록 요청(049 SPEC "다음 새로 고침 막대"). `at`은 예약한 시각(ms), `delayMs`는 간격. */
+export type NextRefresh = {
+  at: number;
+  delayMs: number;
+};
+
 /** 레이아웃이 폴링하는 workspace 목록. 사이드바와 화면이 Context로 함께 쓴다. */
 export type WorkspacePollingHandle = {
   state: WorkspacePollingState;
+  /** 예약된 다음 요청. 요청 중이거나 예약이 없으면(탭 숨김, 처음 불러오기 전·실패) null. */
+  nextRefresh: NextRefresh | null;
   /** 처음 불러오기 실패에서 다시 부른다. 진행 중이거나 이미 불러왔으면 무시한다. */
   retry: () => void;
   /**
@@ -45,6 +60,7 @@ export function useWorkspacePolling(): WorkspacePollingHandle {
     initialWorkspacePollingState,
   );
   const visible = usePageVisible();
+  const [nextRefresh, setNextRefresh] = useState<NextRefresh | null>(null);
 
   // 경로가 바뀌면 handleAuthFailure가 새로 만들어진다. 안정된 refresh가 최신 값을 쓰게 ref에 둔다.
   const authFailureRef = useRef(handleAuthFailure);
@@ -77,6 +93,8 @@ export function useWorkspacePolling(): WorkspacePollingHandle {
     listControllerRef.current?.abort();
     listControllerRef.current = null;
     clearTimer();
+    // 요청 중에는 예약이 없다(049 SPEC "다음 새로 고침 막대"). 이미 null이면 다시 그리지 않는다.
+    setNextRefresh(null);
 
     const session = sessionRepository.read(Date.now());
     if (session === null) {
@@ -91,10 +109,12 @@ export function useWorkspacePolling(): WorkspacePollingHandle {
         listControllerRef.current = null;
       }
       if (!hasLoadedRef.current || !visibleRef.current) return;
+      const delayMs = nextPollDelayMs(items);
       timerRef.current = setTimeout(() => {
         timerRef.current = null;
         void refreshRef.current();
-      }, nextPollDelayMs(items));
+      }, delayMs);
+      setNextRefresh({ at: Date.now(), delayMs });
     };
 
     return listWorkspaces(session.accessToken, controller.signal).then(
@@ -166,8 +186,16 @@ export function useWorkspacePolling(): WorkspacePollingHandle {
   }, [refreshNow]);
 
   // Context 값으로 쓰이므로, 레이아웃이 다른 이유로 다시 그려도 화면이 따라 그리지 않게 묶어 둔다.
+  // 숨은 동안은 예약이 지워져 있다. effect에서 상태를 비우지 않고 렌더에서 가린다.
+  const shownNextRefresh = visible ? nextRefresh : null;
   return useMemo(
-    () => ({ state, retry, reload, refreshNow }),
-    [state, retry, reload, refreshNow],
+    () => ({
+      state,
+      nextRefresh: shownNextRefresh,
+      retry,
+      reload,
+      refreshNow,
+    }),
+    [state, shownNextRefresh, retry, reload, refreshNow],
   );
 }

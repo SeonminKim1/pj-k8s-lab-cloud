@@ -157,12 +157,15 @@ export type CreatedAtView = {
   iso: string;
 };
 
+/** 크기 단계 막대: 목록 순서의 몇 번째까지 채울지(`filled`, 1부터)와 막대 수(`total`). 목록 표·요금 표가 쓴다(049). */
+export type SizeLevelView = { filled: number; total: number };
+
 /** 목록 표 크기 칸(042 SPEC "크기 칸"). 크기 목록을 모르거나 `size`가 목록에 없으면 `level`·`spec`이 null(이름만). */
 export type SizeCellView = {
   /** 크기 이름(`size` 값 그대로). */
   name: string;
-  /** 단계 막대: 목록 순서의 몇 번째까지 채울지(`filled`, 1부터)와 막대 수(`total`). */
-  level: { filled: number; total: number } | null;
+  /** 단계 막대. */
+  level: SizeLevelView | null;
   /** 사양 "1 vCPU · 2 GiB". */
   spec: string | null;
 };

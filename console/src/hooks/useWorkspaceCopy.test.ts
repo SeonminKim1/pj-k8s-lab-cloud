@@ -36,6 +36,7 @@ const toastShow = vi.fn<(input: ToastInput) => void>();
 const refreshNow = vi.fn<() => Promise<void>>();
 const polling: WorkspacePollingHandle = {
   state: initialWorkspacePollingState,
+  nextRefresh: null,
   retry: vi.fn(),
   reload: vi.fn(),
   refreshNow,
