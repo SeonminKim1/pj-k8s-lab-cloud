@@ -16,15 +16,9 @@ import {
   type WorkspacePollingState,
 } from '../lib/workspacePollingReducer';
 import { nextPollDelayMs } from '../lib/workspaceStatus';
-import type { Workspace } from '../types/workspace';
+import type { NextRefresh, Workspace } from '../types/workspace';
 import { useAuthFailure } from './useAuthFailure';
 import { usePageVisible } from './usePageVisible';
-
-/** 예약된 다음 목록 요청(049 SPEC "다음 새로 고침 막대"). `at`은 예약한 시각(ms), `delayMs`는 간격. */
-export type NextRefresh = {
-  at: number;
-  delayMs: number;
-};
 
 /** 레이아웃이 폴링하는 workspace 목록. 사이드바와 화면이 Context로 함께 쓴다. */
 export type WorkspacePollingHandle = {

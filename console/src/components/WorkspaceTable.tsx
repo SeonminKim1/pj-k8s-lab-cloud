@@ -17,6 +17,7 @@ import type {
   WorkspaceTableRow,
 } from '../types/workspace';
 import { InfoTip } from './InfoTip';
+import { SizeLevel } from './SizeLevel';
 import { StatusBadge } from './StatusBadge';
 import { WorkspaceActions } from './WorkspaceActions';
 import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
@@ -31,37 +32,13 @@ const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
 const USAGE_TIP_LABEL = '이번 달 사용 안내';
 const USAGE_TIP_TEXT = '이번 달 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.';
 
-/** 단계 막대 높이(px): 마지막 막대가 가장 높고 앞으로 갈수록 4px씩 낮다(최소 4px, 042 SPEC "크기 칸"). */
-const LEVEL_BAR_MAX = 14;
-const LEVEL_BAR_STEP = 4;
-const LEVEL_BAR_MIN = 4;
-
-function levelBarHeight(index: number, total: number): number {
-  return Math.max(
-    LEVEL_BAR_MIN,
-    LEVEL_BAR_MAX - (total - 1 - index) * LEVEL_BAR_STEP,
-  );
-}
-
 /** 크기 칸: 단계 막대(장식) + 이름, 아래 줄에 사양(042 SPEC "크기 칸"). */
 function SizeCell({ cell }: { cell: SizeCellView }): ReactElement {
   const { level } = cell;
   return (
     <span className={styles.twoLine}>
       <span className={styles.sizeLine}>
-        {level !== null && (
-          <span className={styles.levelBars} aria-hidden="true">
-            {Array.from({ length: level.total }, (_, index) => (
-              <span
-                key={index}
-                className={
-                  index < level.filled ? styles.levelBarFilled : styles.levelBar
-                }
-                style={{ height: levelBarHeight(index, level.total) }}
-              />
-            ))}
-          </span>
-        )}
+        {level !== null && <SizeLevel level={level} />}
         <span className={styles.sizeName}>{cell.name}</span>
       </span>
       {cell.spec !== null && (

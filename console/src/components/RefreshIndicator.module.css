@@ -1,0 +1,49 @@
+.root {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+/* 폭 64px·높이 4px 막대. 예약되면 가득 찬 채로 시작해 비어 간다(요청 중에는 빈 막대). */
+.track {
+  position: relative;
+  overflow: hidden;
+  width: 64px;
+  height: 4px;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-muted);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-brand);
+  transform-origin: left center;
+  animation-name: drain;
+  animation-duration: var(--drain-duration);
+  animation-delay: var(--drain-delay);
+  animation-timing-function: linear;
+  animation-fill-mode: forwards;
+}
+
+@keyframes drain {
+  from {
+    transform: scaleX(1);
+  }
+
+  to {
+    transform: scaleX(0);
+  }
+}
+
+/* 움직임 줄이기: 막대를 그리지 않고 글자만 둔다(049 SPEC). */
+@media (prefers-reduced-motion: reduce) {
+  .track {
+    display: none;
+  }
+}

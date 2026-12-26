@@ -197,3 +197,9 @@ export type WorkspaceTableRow = {
   monthUsage: MonthUsageCellView;
   actions: RowActions;
 };
+
+/** 예약된 다음 목록 요청(049 SPEC "다음 새로 고침 막대"). `at`은 예약한 시각(ms), `delayMs`는 간격. */
+export type NextRefresh = {
+  at: number;
+  delayMs: number;
+};
