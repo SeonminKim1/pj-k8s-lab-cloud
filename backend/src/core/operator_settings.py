@@ -21,8 +21,8 @@ from src.models.k8s_names import (
     is_namespace_name,
 )
 
-DEFAULT_QUOTA_CPU = "2"
-DEFAULT_QUOTA_MEMORY = "4Gi"
+DEFAULT_QUOTA_CPU = "4"
+DEFAULT_QUOTA_MEMORY = "8Gi"
 DEFAULT_QUOTA_STORAGE = "100Gi"
 DEFAULT_QUOTA_PVC = "10"
 DEFAULT_INGRESS_NAMESPACE = "kube-system"

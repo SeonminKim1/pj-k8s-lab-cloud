@@ -1,6 +1,8 @@
 import { useState, type FocusEvent, type ReactElement } from 'react';
+import { toastSpeech } from '../lib/toastText';
 import type { Toast, ToastHold } from '../types/toast';
 import { Button } from './Button';
+import { ToastIcon } from './ToastIcon';
 import styles from './ToastRegion.module.css';
 
 export type ToastRegionProps = {
@@ -12,15 +14,14 @@ export type ToastRegionProps = {
   onHold: (hold: ToastHold) => void;
 };
 
-const TONE_LABELS = { info: '알림', error: '실패' } as const;
-
 /**
  * 토스트 영역(SPEC "토스트", "반응형·접근성 > 토스트"). 표시 전용이다.
  * - 화면 읽기용 `role="status"`는 늘 그려 두고, 새로 나타난 토스트의 문구만 넣는다(새로 붙인 live region은 잘
  *   읽히지 않고, 버튼 글자까지 함께 읽히지 않게 한다). 보이는 토스트 목록은 live region이 아니다.
  * - 모달이 열린 동안에는 바깥이 inert라 토스트를 누를 수 없다. 삭제는 모달을 닫은 뒤 요청하므로 받아들인다(PLAN).
  * - 토스트는 초점을 가져가지 않는다. 마우스가 올라가거나 초점이 안에 있으면 `onHold`로 알린다.
- * - 종류는 색과 함께 글자("알림"·"실패")로 구분한다.
+ * - 모양(050): 종류 아이콘 · 굵은 제목과 설명 · 아래 다음 동작, ✕ 닫기는 오른쪽 위. 종류는 아이콘 모양·색과 제목 문장
+ *   ("…실패했어요")으로 구분한다. ✕는 DOM 마지막이라 키보드 순서는 다음 동작 → 닫기이고, 자리만 grid로 옮긴다.
  */
 export function ToastRegion({
   toasts,
@@ -36,7 +37,7 @@ export function ToastRegion({
   }>({ id: 0, message: null });
   const latest = toasts[0];
   if (latest !== undefined && latest.id > announced.id) {
-    setAnnounced({ id: latest.id, message: latest.message });
+    setAnnounced({ id: latest.id, message: toastSpeech(latest) });
   } else if (latest === undefined && announced.message !== null) {
     setAnnounced({ id: announced.id, message: null });
   }
@@ -55,7 +56,7 @@ export function ToastRegion({
           {toasts.map((toast) => (
             <div
               key={toast.id}
-              className={`${styles.toast} ${styles[toast.tone]}`}
+              className={styles.toast}
               onMouseEnter={() =>
                 onHold({ id: toast.id, reason: 'hover', held: true })
               }
@@ -77,12 +78,17 @@ export function ToastRegion({
                 onHold({ id: toast.id, reason: 'focus', held: false });
               }}
             >
-              <p className={styles.message}>
-                <span className={styles.tone}>{TONE_LABELS[toast.tone]}</span>
-                {toast.message}
-              </p>
-              <div className={styles.actions}>
-                {toast.action !== null && (
+              <span className={styles.icon}>
+                <ToastIcon tone={toast.tone} />
+              </span>
+              <div className={styles.text}>
+                <p className={styles.title}>{toast.title}</p>
+                {toast.detail !== null && (
+                  <p className={styles.detail}>{toast.detail}</p>
+                )}
+              </div>
+              {toast.action !== null && (
+                <div className={styles.actions}>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -91,16 +97,17 @@ export function ToastRegion({
                   >
                     {toast.action.label}
                   </Button>
-                )}
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  aria-label="알림 닫기"
-                  onClick={() => onDismiss(toast)}
-                >
-                  닫기
-                </Button>
-              </div>
+                </div>
+              )}
+              <Button
+                variant="ghost"
+                size="iconSm"
+                className={styles.close}
+                aria-label="알림 닫기"
+                onClick={() => onDismiss(toast)}
+              >
+                ×
+              </Button>
             </div>
           ))}
         </section>

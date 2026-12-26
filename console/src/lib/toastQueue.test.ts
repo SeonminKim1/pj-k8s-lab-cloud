@@ -3,7 +3,7 @@ import type { Toast, ToastTone } from '../types/toast';
 import { MAX_TOASTS, toastQueueReducer, type ToastQueue } from './toastQueue';
 
 function toast(id: number, tone: ToastTone = 'info', key = `k${id}`): Toast {
-  return { id, key, tone, message: `m${id}`, action: null };
+  return { id, key, tone, title: `m${id}`, detail: null, action: null };
 }
 
 function add(queue: ToastQueue, item: Toast): ToastQueue {

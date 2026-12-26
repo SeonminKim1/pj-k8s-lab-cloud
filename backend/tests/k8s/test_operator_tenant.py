@@ -109,10 +109,10 @@ def test_ready_with_resources(
         [owner] = obj.metadata.owner_references
         assert (owner.kind, owner.uid, owner.controller) == ("Tenant", uid, True)
     assert quota.spec.hard == {
-        "requests.cpu": "2",
-        "limits.cpu": "2",
-        "requests.memory": "4Gi",
-        "limits.memory": "4Gi",
+        "requests.cpu": "4",
+        "limits.cpu": "4",
+        "requests.memory": "8Gi",
+        "limits.memory": "8Gi",
         "requests.storage": "100Gi",
         "persistentvolumeclaims": "10",
     }
@@ -153,7 +153,7 @@ def test_restores_changed_resources(
     def restored() -> bool:
         quota = core_api.read_namespaced_resource_quota("user-quota", namespace)
         limits = core_api.list_namespaced_limit_range(namespace).items
-        return quota.spec.hard["requests.cpu"] == "2" and len(limits) == 1
+        return quota.spec.hard["requests.cpu"] == "4" and len(limits) == 1
 
     assert wait_until(restored, timeout_s=15)
 

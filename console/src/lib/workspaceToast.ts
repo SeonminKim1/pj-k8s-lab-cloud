@@ -15,7 +15,10 @@ export type WorkspaceToastNext = 'retry' | 'usage' | null;
 export type WorkspaceToastContent = {
   key: string;
   tone: ToastTone;
-  message: string;
+  /** 제목 줄(마침표 없음, 050 SPEC 표). */
+  title: string;
+  /** 설명 줄. 없으면 null. */
+  detail: string | null;
   next: WorkspaceToastNext;
 };
 
@@ -60,28 +63,32 @@ export function successToast(
       return {
         key,
         tone: 'info',
-        message: `${name}을(를) 만들고 있어요. 준비되면 열 수 있어요.`,
+        title: `${name}을(를) 만들고 있어요`,
+        detail: '준비되면 열 수 있어요.',
         next: null,
       };
     case 'stop':
       return {
         key,
         tone: 'info',
-        message: `${name} 중지를 요청했어요. 파일은 그대로 남고, 중지되면 과금도 멈춰요.`,
+        title: `${name} 중지를 요청했어요`,
+        detail: '파일은 그대로 남고, 중지되면 과금도 멈춰요.',
         next: 'usage',
       };
     case 'start':
       return {
         key,
         tone: 'info',
-        message: `${name} 시작을 요청했어요. 준비되면 과금이 시작돼요.`,
+        title: `${name} 시작을 요청했어요`,
+        detail: '준비되면 과금이 시작돼요.',
         next: null,
       };
     case 'delete':
       return {
         key,
         tone: 'info',
-        message: `${name} 삭제를 요청했어요. 정리가 끝나면 목록에서 사라져요.`,
+        title: `${name} 삭제를 요청했어요`,
+        detail: '정리가 끝나면 목록에서 사라져요.',
         next: null,
       };
     case 'open':
@@ -90,7 +97,8 @@ export function successToast(
       return {
         key,
         tone: 'info',
-        message: `${name} 접속 URL을 복사했어요.`,
+        title: `${name} 접속 URL을 복사했어요`,
+        detail: null,
         next: null,
       };
     case 'copyToken':
@@ -98,7 +106,8 @@ export function successToast(
       return {
         key,
         tone: 'info',
-        message: `${name} 토큰을 복사했어요. 다른 사람과 공유하지 마세요.`,
+        title: `${name} 토큰을 복사했어요`,
+        detail: '다른 사람과 공유하지 마세요.',
         next: null,
       };
   }
@@ -128,20 +137,25 @@ export function failureToast({
   return {
     key: toastKey(name, action),
     tone: 'error',
-    message: `${name} ${actionLabel(action)}에 실패했어요. ${error.message}`,
+    title: `${name} ${actionLabel(action)}에 실패했어요`,
+    detail: error.message,
     next: isRetryable(action) && isTransient(error) ? 'retry' : null,
   };
 }
 
-/** 다시 시도 시점에 그 동작이 꺼져 있거나 항목이 없을 때의 안내(SPEC "다시 시도"). */
+/**
+ * 다시 시도 시점에 그 동작이 꺼져 있거나 항목이 없을 때의 안내(SPEC "다시 시도"). 요청을 보내지 않았으므로 성공처럼
+ * 보이지 않게 `error`(실패 아이콘, 닫을 때까지 남음)로 둔다(050 코드 리뷰).
+ */
 export function retrySkippedToast(
   name: string,
   action: RetryableAction,
 ): WorkspaceToastContent {
   return {
     key: toastKey(name, action),
-    tone: 'info',
-    message: `${name}의 상태가 바뀌어 다시 시도하지 않았어요. 지금 상태를 확인해 주세요.`,
+    tone: 'error',
+    title: `${name}의 상태가 바뀌어 다시 시도하지 않았어요`,
+    detail: '지금 상태를 확인해 주세요.',
     next: null,
   };
 }

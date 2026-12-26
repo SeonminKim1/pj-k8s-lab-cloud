@@ -294,7 +294,7 @@ describe('동작', () => {
     expect(stopMock).toHaveBeenCalledWith(
       expect.objectContaining({ name: 'lab1' }),
     );
-    expect(toastRegion()).toHaveTextContent('lab1 중지를 요청했어요.');
+    expect(toastRegion()).toHaveTextContent('lab1 중지를 요청했어요');
   });
 
   it('URL 복사·토큰 복사는 클립보드에 쓰고 토스트로 알린다', async () => {
@@ -316,8 +316,8 @@ describe('동작', () => {
     );
     await flush();
     expect(written).toEqual(['http://lab1.example/', 'secret']);
-    expect(toastRegion()).toHaveTextContent('lab1 접속 URL을 복사했어요.');
-    expect(toastRegion()).toHaveTextContent('lab1 토큰을 복사했어요.');
+    expect(toastRegion()).toHaveTextContent('lab1 접속 URL을 복사했어요');
+    expect(toastRegion()).toHaveTextContent('lab1 토큰을 복사했어요');
     expect(document.body).not.toHaveTextContent('secret');
   });
 
@@ -362,11 +362,11 @@ describe('동작', () => {
     const title = screen.getByRole('heading', { level: 1, name: 'Workspace' });
     expect(title).toHaveFocus();
     expect(toastRegion()).toHaveTextContent(
-      'lab1 삭제를 요청했어요. 정리가 끝나면 목록에서 사라져요.',
+      'lab1 삭제를 요청했어요정리가 끝나면 목록에서 사라져요.',
     );
     await flush();
     expect(toastRegion()).toHaveTextContent(
-      'lab1 삭제를 요청했어요. 정리가 끝나면 목록에서 사라져요.',
+      'lab1 삭제를 요청했어요정리가 끝나면 목록에서 사라져요.',
     );
   });
 

@@ -74,8 +74,8 @@ export function LoginPage(): ReactElement {
           {pendingVia === 'alternate' ? '들어가는 중…' : '체험하기'}
         </Button>
         <p id={trialHintId} className={styles.trialHint}>
-          가입 없이 공용 체험 계정으로 들어가요. 방문자 모두가 workspace 1개를
-          함께 써요.
+          가입 없이 공용 체험 계정으로 들어가요. 방문자 모두가 한 계정을 함께
+          써요.
         </p>
       </div>
       <p className={styles.footer}>

@@ -24,7 +24,10 @@ export type ToastInput = {
   /** 같은 `key`의 토스트가 있으면 새 것으로 바꾼다(예: "lab1:stop"). */
   key: string;
   tone: ToastTone;
-  message: string;
+  /** 굵은 제목 줄: 무엇이 일어났는지(마침표 없음, 050). */
+  title: string;
+  /** 제목 아래 보조 설명 줄(마침표로 끝남). 없으면 null. */
+  detail: string | null;
   action: ToastAction | null;
 };
 

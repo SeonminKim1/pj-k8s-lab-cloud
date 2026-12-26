@@ -106,7 +106,8 @@ describe('copyUrl', () => {
     expect(toastShow).toHaveBeenLastCalledWith({
       key: 'lab1:copyUrl',
       tone: 'info',
-      message: 'lab1 접속 URL을 복사했어요.',
+      title: 'lab1 접속 URL을 복사했어요',
+      detail: null,
       action: null,
     });
   });
@@ -121,8 +122,8 @@ describe('copyUrl', () => {
     expect(toastShow).toHaveBeenLastCalledWith(
       expect.objectContaining({
         tone: 'error',
-        message:
-          'lab1 접속 URL 복사에 실패했어요. 브라우저가 클립보드 쓰기를 막았어요.',
+        title: 'lab1 접속 URL 복사에 실패했어요',
+        detail: '브라우저가 클립보드 쓰기를 막았어요.',
         action: null,
       }),
     );
@@ -147,7 +148,8 @@ describe('copyToken', () => {
     expect(toast).toEqual({
       key: 'lab1:copyToken',
       tone: 'info',
-      message: 'lab1 토큰을 복사했어요. 다른 사람과 공유하지 마세요.',
+      title: 'lab1 토큰을 복사했어요',
+      detail: '다른 사람과 공유하지 마세요.',
       action: null,
     });
     expect(JSON.stringify(toastShow.mock.calls)).not.toContain('secret-token');
@@ -163,7 +165,8 @@ describe('copyToken', () => {
       expect.objectContaining({
         key: 'lab1:copyToken',
         tone: 'error',
-        message: `lab1 토큰 복사에 실패했어요. ${ErrorCode.WORKSPACE_TOKEN_NOT_READY.message}`,
+        title: 'lab1 토큰 복사에 실패했어요',
+        detail: ErrorCode.WORKSPACE_TOKEN_NOT_READY.message,
       }),
     );
   });
@@ -175,7 +178,8 @@ describe('copyToken', () => {
     await flush();
     expect(toastShow).toHaveBeenLastCalledWith(
       expect.objectContaining({
-        message: `lab1 토큰 복사에 실패했어요. ${ErrorCode.WORKSPACE_NOT_FOUND.message}`,
+        title: 'lab1 토큰 복사에 실패했어요',
+        detail: ErrorCode.WORKSPACE_NOT_FOUND.message,
       }),
     );
     expect(refreshNow).toHaveBeenCalledTimes(1);
@@ -204,8 +208,8 @@ describe('copyToken', () => {
     expect(toastShow).toHaveBeenLastCalledWith(
       expect.objectContaining({
         tone: 'error',
-        message:
-          'lab1 토큰 복사에 실패했어요. 브라우저가 클립보드 쓰기를 막았어요.',
+        title: 'lab1 토큰 복사에 실패했어요',
+        detail: '브라우저가 클립보드 쓰기를 막았어요.',
       }),
     );
     expect(result.current.copyingToken).toBe(false);

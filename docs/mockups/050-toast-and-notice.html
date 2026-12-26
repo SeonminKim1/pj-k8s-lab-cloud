@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>050 토스트·안내 띠 시안</title>
+<style>
+  :root {
+    --brand: #0e6b5c; --text: #17201e; --sub: #636d6a; --bg: #fff; --soft: #f7f8f6;
+    --line: #e5e7e4; --danger: #b3261e; --shadow: 0 20px 50px rgb(20 26 24 / 25%);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 24px; background: var(--soft); color: var(--text);
+    font-family: Pretendard, -apple-system, "Apple SD Gothic Neo", sans-serif; font-size: 14px; }
+  h2 { font-size: 15px; margin: 28px 0 10px; }
+  .row { display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start; }
+  .label { font-size: 12px; color: var(--sub); margin-bottom: 6px; }
+
+  /* 지금 */
+  .old { width: 380px; padding: 12px 16px; border: 1px solid var(--line); border-left: 4px solid var(--brand);
+    border-radius: 8px; background: var(--bg); box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+  .old p { margin: 0; line-height: 1.5; }
+  .old b { color: var(--brand); margin-right: 8px; }
+  .old .acts { display: flex; justify-content: flex-end; gap: 8px; }
+
+  /* 시안 */
+  .toast { width: 380px; display: grid; grid-template-columns: 20px 1fr 32px; column-gap: 12px; row-gap: 10px;
+    padding: 14px 10px 14px 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+    box-shadow: var(--shadow); word-break: keep-all; overflow-wrap: anywhere; }
+  .narrow .toast, .narrow .old { width: 328px; }
+  .icon { width: 20px; height: 20px; border-radius: 50%; color: #fff; font-weight: 800; font-size: 12px;
+    display: grid; place-items: center; margin-top: 1px; }
+  .info .icon { background: var(--brand); }
+  .error .icon { background: var(--danger); }
+  .title { font-weight: 700; line-height: 1.45; }
+  .detail { margin-top: 2px; color: var(--sub); font-size: 13px; line-height: 1.5; }
+  .close { width: 32px; height: 32px; margin-top: -6px; border: 0; border-radius: 6px; background: none;
+    color: var(--sub); font-size: 16px; cursor: pointer; }
+  .close:hover { background: var(--soft); }
+  .acts { grid-column: 2 / 3; display: flex; gap: 8px; }
+  .btn { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg);
+    font: inherit; font-size: 13px; font-weight: 600; }
+  .btn.ghost { border-color: transparent; }
+
+  /* 안내 띠 */
+  .notice { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; width: 900px;
+    padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+    color: var(--sub); font-size: 13px; word-break: keep-all; }
+  .narrow .notice { width: 328px; flex-direction: column; }
+  .notice ul { margin: 0; padding-left: 18px; line-height: 1.7; }
+  .notice strong { color: var(--text); font-weight: 700; }
+  .notice a { color: var(--brand); font-weight: 600; white-space: nowrap; }
+  .oldnotice { width: 900px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg);
+    color: var(--sub); font-size: 13px; }
+</style>
+</head>
+<body>
+<h1 style="font-size:18px">050 시안: 토스트·목록 안내 띠</h1>
+
+<h2>1. 토스트 (넓은 화면 380px)</h2>
+<div class="row">
+  <div>
+    <div class="label">지금</div>
+    <div class="old"><p><b>알림</b>ml-lab 시작을 요청했어요. 준비되면 과금이 시작돼요.</p>
+      <div class="acts"><button class="btn ghost">닫기</button></div></div>
+  </div>
+  <div>
+    <div class="label">시안: 성공</div>
+    <div class="toast info"><div class="icon">i</div>
+      <div><div class="title">ml-lab 시작을 요청했어요</div><div class="detail">준비되면 과금이 시작돼요.</div></div>
+      <button class="close" aria-label="알림 닫기">✕</button></div>
+  </div>
+  <div>
+    <div class="label">시안: 다음 동작 있음</div>
+    <div class="toast info"><div class="icon">i</div>
+      <div><div class="title">ml-lab 중지를 요청했어요</div><div class="detail">파일은 그대로 남고, 중지되면 과금도 멈춰요.</div></div>
+      <button class="close" aria-label="알림 닫기">✕</button>
+      <div class="acts"><button class="btn">사용량 보기</button></div></div>
+  </div>
+  <div>
+    <div class="label">시안: 실패 + 다시 시도</div>
+    <div class="toast error"><div class="icon">!</div>
+      <div><div class="title">pandas-practice 시작에 실패했어요</div><div class="detail">서버에 연결하지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.</div></div>
+      <button class="close" aria-label="알림 닫기">✕</button>
+      <div class="acts"><button class="btn">다시 시도</button></div></div>
+  </div>
+</div>
+
+<h2>2. 토스트 (360px 화면, 폭 328px)</h2>
+<div class="row narrow">
+  <div class="toast info"><div class="icon">i</div>
+    <div><div class="title">very-long-workspace-name-30ch 삭제를 요청했어요</div><div class="detail">정리가 끝나면 목록에서 사라져요.</div></div>
+    <button class="close" aria-label="알림 닫기">✕</button></div>
+</div>
+
+<h2>3. 목록 안내 띠</h2>
+<div class="label">지금</div>
+<div class="oldnotice">오래 쓰지 않으면 자동으로 중지돼요 · 실행 한도를 넘으면 자리가 날 때 자동으로 시작돼요 · 중지해도 파일은 남아요 <a style="color:var(--brand);font-weight:600">요금 보기</a></div>
+<div class="label" style="margin-top:12px">시안 (넓은 화면)</div>
+<div class="notice"><ul>
+  <li>오래 쓰지 않으면 <strong>자동으로 중지</strong>돼요</li>
+  <li>실행 한도를 넘으면 <strong>자리가 날 때 자동으로 시작</strong>돼요</li>
+  <li>중지해도 <strong>파일은 남아요</strong></li></ul><a>요금 보기</a></div>
+<div class="label" style="margin-top:12px">시안 (360px)</div>
+<div class="narrow"><div class="notice"><ul>
+  <li>오래 쓰지 않으면 <strong>자동으로 중지</strong>돼요</li>
+  <li>실행 한도를 넘으면 <strong>자리가 날 때 자동으로 시작</strong>돼요</li>
+  <li>중지해도 <strong>파일은 남아요</strong></li></ul><a>요금 보기</a></div></div>
+</body>
+</html>

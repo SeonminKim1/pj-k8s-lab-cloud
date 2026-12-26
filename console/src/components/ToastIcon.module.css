@@ -1,0 +1,16 @@
+.icon {
+  display: block;
+  flex: none;
+}
+
+.info .circle {
+  fill: var(--color-brand);
+}
+
+.error .circle {
+  fill: var(--color-danger);
+}
+
+.mark {
+  fill: var(--color-text-on-brand);
+}

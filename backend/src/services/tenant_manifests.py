@@ -15,7 +15,7 @@ from src.models.k8s_names import (
     POD_SECURITY_LEVEL,
     namespace_for,
 )
-from src.models.tenant_models import TENANT_KIND, Tenant, max_workspaces_for
+from src.models.tenant_models import MAX_WORKSPACES_PER_USER, TENANT_KIND, Tenant
 from src.models.workspace_models import (
     CRD_API_VERSION,
     CRD_GROUP,
@@ -114,7 +114,7 @@ def _workspace_count_quota(tenant: Tenant) -> dict[str, Any]:
             name=WORKSPACE_COUNT_QUOTA_NAME,
             namespace=namespace_for(tenant.name),
         ),
-        "spec": {"hard": {WORKSPACE_COUNT_KEY: str(max_workspaces_for(tenant.name))}},
+        "spec": {"hard": {WORKSPACE_COUNT_KEY: str(MAX_WORKSPACES_PER_USER)}},
     }
 
 

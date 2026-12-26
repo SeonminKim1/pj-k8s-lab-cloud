@@ -121,7 +121,7 @@ describe('LoginPage 체험하기(046)', () => {
     expect(trial).toHaveAttribute('type', 'button');
     expect(trial.closest('form')).toBeNull();
     expect(trial).toHaveAccessibleDescription(
-      '가입 없이 공용 체험 계정으로 들어가요. 방문자 모두가 workspace 1개를 함께 써요.',
+      '가입 없이 공용 체험 계정으로 들어가요. 방문자 모두가 한 계정을 함께 써요.',
     );
     await userEvent.click(trial);
     expect(form.submitAlternate).toHaveBeenCalledTimes(1);
