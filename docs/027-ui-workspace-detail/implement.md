@@ -53,7 +53,7 @@
 - [x] `npm run lint`·`npm run format` 통과
 - [x] 레이어 규칙·에러 표현 준수
 - [x] spec의 정상·에러 케이스를 브라우저에서 확인(`npm run dev`, T10, Playwright 엔진)
-- [ ] 실제 Safari·Chrome에서 토큰 복사와 복사 중 탭 전환(유저 확인 대기)
+- [x] 실제 Safari·Chrome에서 토큰 복사와 복사 중 탭 전환(2026-12-27 유저 확인)
 - [x] `npm run typecheck`·`npm test`·`npm run build` 통과
 - [x] `npm run preview`, 360px·데스크톱 레이아웃, 브라우저 콘솔 에러·경고 없음(Firefox 글꼴 경고 제외)
 - [x] `docs/getting-started.md` 화면 표 등 관련 문서 갱신
