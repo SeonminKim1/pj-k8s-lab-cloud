@@ -109,6 +109,18 @@ CLOUDFLARE_API_TOKEN=<토큰> deploy/prod.sh release   # 태그를 빼면 현재
 - 스키마가 바뀌면 API의 initContainer가 새 Pod를 띄우기 전에 마이그레이션을 적용한다. 마이그레이션은 이전 코드와도 맞게(열·테이블 추가만) 쓴다. API가 잠깐 옛 버전과 새 스키마로 함께 돈다.
 - operator는 `Recreate`라 몇 초 동안 멈춘다. 그동안 바뀐 것은 다시 뜬 뒤 반영된다.
 
+### 일 집계 시간대가 바뀐 배포 (`docs/047-domain-usage-kst-day/spec.md`)
+일 집계를 만든 시간대(`daily_usage_basis`)가 코드(`Asia/Seoul`)와 다르면, 새 operator의 첫 집계가 `daily_usage`를 지우고 사용 구간에서 다시 만든다. 손으로 할 일은 없다.
+- 확인: operator 로그에 "일 집계를 Asia/Seoul 날짜로 다시 만들었다"가 한 번 남는다. 사용량 화면의 날짜가 한국 날짜다. workspace마다 전체 기간의 사용 시간·금액 합은 같고, 1일 한국 0~9시의 사용만 지난달에서 그달로 옮겨 간다.
+- 다시 만드는 동안(operator 시작 직후 잠깐) 사용량 화면이 일부만 보일 수 있다.
+- 마이그레이션(API initContainer)보다 새 operator가 먼저 뜨면 기준 테이블이 없어 집계가 에러로 끝난다. 마이그레이션이 끝나면 다음 주기(`OPERATOR_BILLING_INTERVAL_S`)에 저절로 회복한다.
+- 구간이 아주 많아 다시 집계가 문장 시간 제한에 걸려 되풀이되면(operator 로그의 집계 실패) operator의 `DATABASE_STATEMENT_TIMEOUT_MS`를 잠시 올린다.
+- **되돌릴 때**: 옛 이미지로 바로 되돌리지 않는다. 옛 API는 모르는 DB 리비전에서 시작하지 못하고, 기준 행이 남아 나중에 다시 올려도 다시 집계가 일어나지 않는다.
+  1. `kubectl --context k8slab-prod -n k8slab-system scale deploy/operator --replicas 0`
+  2. 새 이미지로 `alembic downgrade 0003`을 돌린다(API Pod에서 `kubectl exec deploy/api -c api -- alembic downgrade 0003`).
+  3. 한 트랜잭션에서 `DELETE FROM daily_usage; UPDATE usage_segments SET aggregated_at = NULL WHERE aggregated_at IS NOT NULL;`
+  4. 옛 이미지로 배포한다. 옛 operator가 UTC 날짜로 다시 집계한다.
+
 ## 백업
 `postgres-backup` PVC에 매일(UTC 18시) `k8s_lab-<UTC 시각>.dump`가 쌓이고 7일 뒤 지워진다. 같은 디스크라 VM을 잃으면 함께 잃으므로, 중요한 시점에는 노트북으로 꺼낸다. 아래는 로컬 k3d에서 그대로 돌려 확인했다(2026-12-22).
 

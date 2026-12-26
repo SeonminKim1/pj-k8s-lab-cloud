@@ -86,7 +86,7 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 | `OPERATOR_RECONCILE_INTERVAL_S` | `60` | operator. `Ready`·`Failed`인 `Tenant`, `Running`·`Stopped`·`Failed`인 `Workspace`를 다시 맞추는 주기(초). `Workspace`의 spec 변경은 주기를 기다리지 않는다 |
 | `OPERATOR_RETRY_S` | `2` | operator. `Pending`이나 오류 뒤 다시 시도하기까지(초). `Workspace` 삭제 중 하위 리소스가 사라졌는지 다시 보는 간격이기도 하다 |
 | `OPERATOR_USAGE_SWEEP_INTERVAL_S` | `300` | operator. CR이 사라진 열린 사용 구간을 찾아 닫는 주기(초). 시작 때 한 번 바로 돈다. `OPERATOR_RECONCILE_INTERVAL_S`의 2배 이상이어야 한다 |
-| `OPERATOR_BILLING_INTERVAL_S` | `300` | operator. 사용 구간을 UTC 날짜별로 잘라 `daily_usage`에 반영하는 일 집계 주기(초). 시작 때 한 번 바로 돈다. 0보다 커야 한다 |
+| `OPERATOR_BILLING_INTERVAL_S` | `300` | operator. 사용 구간을 한국 날짜별로 잘라 `daily_usage`에 반영하는 일 집계 주기(초). 시작 때 한 번 바로 돈다. 0보다 커야 한다 |
 | `OPERATOR_IDLE_TIMEOUT_S` | `1800` | operator. 유휴 자동 중지 시간(초). 노트북의 마지막 활동(JupyterLab 기준, busy 커널은 활동)이 이만큼 지나면 멈춘다. 0보다 크고 1년(31536000) 이하여야 한다 |
 | `OPERATOR_NOTEBOOK_ENDPOINT` | 빈 값 | operator. 유휴 확인에서 노트북에 붙는 주소. 비우면 클러스터 안 Service 주소(배포 기본). 클러스터 밖 operator(클러스터 테스트)만 `http://127.0.0.1:8080`처럼 경로 없는 주소를 주고 workspace 호스트를 `Host` 헤더로 붙인다 |
 | `WORKSPACE_UNSCHEDULABLE_TIMEOUT_S` | `300` | operator. Pod가 노드에 배치되지 못한 채 이 시간(초)이 지나면 `Failed`(`unschedulable`). 0보다 커야 한다 |
@@ -108,7 +108,7 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 | DELETE | `/api/v1/workspaces/{name}` | 내 workspace 삭제(Bearer 토큰 필요). CR을 Foreground로 지우고 본문 없이 204. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | POST | `/api/v1/workspaces/{name}/stop` | 내 workspace 중지(Bearer 토큰 필요). `desired_state`만 `stopped`로 바꾸고 200. Pod는 operator가 내리고 디스크는 남는다. 이미 `stopped`를 원하는 상태면 바꾸지 않고 200. 없음·남의 것·정리 중·잘못된 이름은 같은 404 |
 | POST | `/api/v1/workspaces/{name}/start` | 내 workspace 시작(Bearer 토큰 필요). `desired_state`만 `running`으로 바꾸고 200. Pod가 Ready가 되면 `running`. 그 밖은 중지와 같다 |
-| GET | `/api/v1/usage` | 내 사용량 조회(Bearer 토큰 필요). `month`(`YYYY-MM`, UTC, 생략하면 이번 달)의 일별(모든 날짜, 안 쓴 날은 0)·workspace별·월 합계. 금액은 원 단위 문자열(`"250.00"`), 합계마다 한 번만 반올림. 실행 중인 workspace의 최근 값은 몇 분 늦은 잠정 값 |
+| GET | `/api/v1/usage` | 내 사용량 조회(Bearer 토큰 필요). `month`(`YYYY-MM`, 한국 시간, 생략하면 이번 달)의 일별(모든 날짜, 안 쓴 날은 0)·workspace별·월 합계. 금액은 원 단위 문자열(`"250.00"`), 합계마다 한 번만 반올림. 실행 중인 workspace의 최근 값은 몇 분 늦은 잠정 값 |
 | GET | `/api/v1/workspace-sizes` | 크기 프리셋 목록(Bearer 토큰 필요). 크기마다 사양(밀리코어·바이트 정수)과 지금 기준 시간당 단가(원), 생성의 기본 크기. 스토리지는 과금하지 않는다 |
 | GET | `/api/v1/quota` | 내 쿼터 조회(Bearer 토큰 필요). workspace 개수·CPU(밀리코어)·메모리(바이트)의 한도와 사용량. 값은 유저 네임스페이스 ResourceQuota의 `status`이고, 계정이 준비되기 전에는 400(`tenant_not_ready`) |
 
