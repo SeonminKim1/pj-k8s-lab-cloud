@@ -16,6 +16,16 @@ configMapGenerator:
     envs:
       - operator.env
 patches:
+  # k3d는 앞단 로드밸런서 컨테이너를 거쳐 모든 요청이 같은 IP로 보인다. e2e를 여러 번 돌려도 걸리지 않게 올린다.
+  - target:
+      kind: Deployment
+      name: api
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: AUTH_IP_LIMIT
+          value: "1000"
   - target:
       kind: Ingress
       name: console

@@ -91,3 +91,58 @@ def test_api_quota_reader_within_operator_verbs() -> None:
         for verb in rule["verbs"]
     }
     assert set(role["rules"][0]["verbs"]) <= operator_verbs
+
+
+# API에는 kube-system의 Traefik Pod만 8000 포트로 들어온다. 두 셀렉터는 from 항목 하나에 함께 있어야 한다
+# (나누면 OR가 되어 다른 네임스페이스의 traefik 라벨 Pod나 kube-system 전체가 들어온다).
+def test_api_network_policy_allows_only_traefik() -> None:
+    docs = yaml.safe_load_all((BASE_DIR / "network-policy.yaml").read_text())
+    policy = next(d for d in docs if d and d["metadata"]["name"] == "api")
+    api = _load("api.yaml", "Deployment")
+    assert (
+        policy["spec"]["podSelector"]["matchLabels"]
+        == api["spec"]["template"]["metadata"]["labels"]
+    )
+    assert policy["spec"]["policyTypes"] == ["Ingress"]
+    assert policy["spec"]["ingress"] == [
+        {
+            "from": [
+                {
+                    "namespaceSelector": {
+                        "matchLabels": {"kubernetes.io/metadata.name": "kube-system"}
+                    },
+                    "podSelector": {
+                        "matchLabels": {"app.kubernetes.io/name": "traefik"}
+                    },
+                }
+            ],
+            "ports": [{"port": 8000}],
+        }
+    ]
+
+
+# 믿을 프록시는 Pod 대역으로 좁힌다. 이미지에 "*"가 남으면 X-Forwarded-For 맨 왼쪽(위조 가능)을 쓴다.
+def test_api_trusts_only_cluster_proxies() -> None:
+    container = _load("api.yaml", "Deployment")["spec"]["template"]["spec"][
+        "containers"
+    ][0]
+    env = {item["name"]: item["value"] for item in container["env"]}
+    assert env["FORWARDED_ALLOW_IPS"] == "10.42.0.0/16"
+    dockerfile = (BASE_DIR.parents[2] / "backend" / "Dockerfile").read_text()
+    assert "--forwarded-allow-ips" not in dockerfile
+    assert '"--proxy-headers"' in dockerfile
+
+
+# 운영 Traefik은 출발 주소를 보존하고(externalTrafficPolicy: Local), 로컬 k3d는 IP 한도를 올린다.
+def test_overlay_rate_limit_settings() -> None:
+    overlays = BASE_DIR.parent / "overlays"
+    tls = yaml.safe_load_all((overlays / "prod" / "tls.yaml").read_text())
+    traefik = next(d for d in tls if d and d["kind"] == "HelmChartConfig")
+    values = yaml.safe_load(traefik["spec"]["valuesContent"])
+    assert values["service"]["spec"]["externalTrafficPolicy"] == "Local"
+    local = yaml.safe_load((overlays / "local" / "kustomization.yaml").read_text())
+    api_patch = next(p for p in local["patches"] if p["target"]["name"] == "api")
+    assert yaml.safe_load(api_patch["patch"])[0]["value"] == {
+        "name": "AUTH_IP_LIMIT",
+        "value": "1000",
+    }
