@@ -18,7 +18,7 @@
 (이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영).<br>
 👉 실제로 어떻게 개발했는지는 [🧭 개발 흐름과 문서](#-개발-흐름과-문서)에 있습니다.
 
-<br>
+---
 
 ### 🎬 시연
 
@@ -30,7 +30,7 @@ https://github.com/user-attachments/assets/b680d285-0bef-4d75-9a1e-0e18a90ce8f9
 **흐름**: 체험 로그인 → workspace 만들기 → JupyterLab에서 코드 실행 → 중지 → 사용량 · 요금 확인 → 삭제<br>
 <sub>운영 VM에서 녹화 · 1.2배속 · 주황 테두리는 지금 볼 곳</sub>
 
-<br>
+---
 
 ### ✨ 핵심 기능
 
@@ -44,7 +44,7 @@ https://github.com/user-attachments/assets/b680d285-0bef-4d75-9a1e-0e18a90ce8f9
 | **노트북 접속** | • workspace별 접속 URL과 토큰<br>• 토큰은 Secret에만 두고, 상세 API로 소유자에게만 보임 |
 | **콘솔** | • workspace 목록(검색 · 필터 · 정렬, 이번 달 금액) · 상세 · 만들기, 월 사용량 차트 · 쿼터<br>• 실패 · 자동 중지 이유 안내, 상태가 바뀌는 동안 자동 새로 고침, 시각은 한국 시간 |
 
-<br>
+---
 
 ### 🏗 아키텍처
 
@@ -99,7 +99,7 @@ operator가 Pod의 Ready 구간을 사용 구간으로 기록하고, 한국 날�
 
 </details>
 
-<br>
+---
 
 ### 🗄 데이터 모델 (PostgreSQL)
 
@@ -130,7 +130,7 @@ erDiagram
     }
 ```
 
-<br>
+---
 
 ### 💡 기술적 고민
 
@@ -146,7 +146,7 @@ erDiagram
 | 6 | IP별 시도 제한이<br>클러스터 안에서 뚫림 | • 노트북 Pod에서 API를 직접 불러 `X-Forwarded-For`를 위조할 수 있는 문제를 확인<br>• API Pod에 Traefik에서 오는 요청만 받는 NetworkPolicy를 붙임 ([45.1](docs/design-notes.md#451-ip-시도-제한을-무엇이-뚫나--구현)) |
 | 7 | 유휴 자동 중지에서<br>확인 요청 자체가<br>활동으로 기록됨 | • JupyterLab의 마지막 활동 시각과 커널 상태(busy)로 "쓰는 중"을 판정<br>• 확인 요청이 활동으로 기록되는 문제를 `no_track_activity`로 막음 ([35.2](docs/design-notes.md#352-확인하는-요청이-활동이-된다--구현)) |
 
-<br>
+---
 
 ### ✅ 테스트 및 검증
 
@@ -166,7 +166,7 @@ erDiagram
 | **API 계약** | 백엔드 응답 필드 이름 하나를 바꿈<br>→ 백엔드 OpenAPI 스냅샷 테스트와 콘솔의 요청 · 응답 예시 대조 테스트가 둘 다 실패 |
 | **콘솔** | 실제 API · k3d에 붙여 화면을 조작(좁은 모바일 화면, 키보드만 사용)<br>→ 상태 변화가 폴링으로 화면에 반영되고, 키보드만으로도 조작됨 |
 
-<br>
+---
 
 ### 🧭 개발 흐름과 문서
 
@@ -177,7 +177,7 @@ erDiagram
 | 3. 배포 · 공개<br>(12/23 ~ 12/27) | • 엘리스 클라우드 VM 한 대의 k3s에 배포(12/23)<br>• 체험 계정 · 시도 제한 등 공개 준비를 마치고 시연 영상과 함께 공개(12/27) | [`deploy.md`](docs/deploy.md) |
 | 4. 기록<br>(기능마다) | • 어려웠던 문제를 남김(설계 고민 기록)<br>&nbsp;&nbsp;&nbsp;문제 → 선택지 → 결정 → 대가 → 검증 순서<br>• 개발 방식과 방향을 바꾼 결정도 남김(만든 과정) | [`design-notes.md`](docs/design-notes.md)<br>[`process-notes.md`](docs/process-notes.md) |
 
-<br>
+---
 
 ### 📁 폴더 구조
 
