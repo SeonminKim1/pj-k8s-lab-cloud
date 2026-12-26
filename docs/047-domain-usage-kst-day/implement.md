@@ -28,4 +28,4 @@
 - [x] task.md 체크리스트 모두 완료
 
 ## 메모
-- design-notes와 로드맵은 같은 PR의 `ui-kst-display`를 마친 뒤 함께 쓴다.
+- design-notes(47)와 로드맵은 같은 PR의 `ui-kst-display` T3에서 함께 썼다.
