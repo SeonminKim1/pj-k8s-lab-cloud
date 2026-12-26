@@ -1,6 +1,10 @@
 import pytest
 
-from src.core.auth_settings import load_auth_settings
+from src.core.auth_settings import (
+    RateLimitSettings,
+    load_auth_settings,
+    load_rate_limit_settings,
+)
 from tests.conftest import TEST_JWT_SECRET_KEY
 
 
@@ -59,3 +63,46 @@ def test_invalid_expire(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
 # repr에 키가 나오지 않는다.
 def test_repr_hides_key() -> None:
     assert TEST_JWT_SECRET_KEY not in repr(load_auth_settings())
+
+
+# 시도 제한은 설정하지 않으면 IP 60초에 20번, 이메일 900초에 10번이다.
+def test_rate_limit_defaults() -> None:
+    settings = load_rate_limit_settings()
+    assert (settings.ip_limit, settings.ip_window_s) == (20, 60)
+    assert (settings.email_limit, settings.email_window_s) == (10, 900)
+
+
+# 지정한 값을 받는다. 창 길이는 86400초(하루)까지다.
+def test_rate_limit_custom(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("AUTH_IP_LIMIT", "1000")
+    monkeypatch.setenv("AUTH_IP_WINDOW_S", "86400")
+    monkeypatch.setenv("AUTH_EMAIL_LIMIT", "1")
+    monkeypatch.setenv("AUTH_EMAIL_WINDOW_S", "1")
+    assert load_rate_limit_settings() == RateLimitSettings(
+        ip_limit=1000, ip_window_s=86400, email_limit=1, email_window_s=1
+    )
+
+
+# 1 이상의 ASCII 정수가 아니거나, 한도가 1000을 넘거나, 창이 하루를 넘으면 시작하지 않는다.
+@pytest.mark.parametrize(
+    ("name", "value"),
+    [
+        ("AUTH_IP_LIMIT", "0"),
+        ("AUTH_IP_LIMIT", "-1"),
+        ("AUTH_IP_LIMIT", " 20"),
+        ("AUTH_IP_LIMIT", "+5"),
+        ("AUTH_IP_LIMIT", "1_0"),
+        ("AUTH_IP_LIMIT", "２０"),
+        ("AUTH_EMAIL_LIMIT", ""),
+        ("AUTH_EMAIL_LIMIT", "1001"),
+        ("AUTH_IP_LIMIT", "1001"),
+        ("AUTH_IP_WINDOW_S", "86401"),
+        ("AUTH_EMAIL_WINDOW_S", "0"),
+    ],
+)
+def test_rate_limit_invalid(
+    monkeypatch: pytest.MonkeyPatch, name: str, value: str
+) -> None:
+    monkeypatch.setenv(name, value)
+    with pytest.raises(RuntimeError, match=name):
+        load_rate_limit_settings()

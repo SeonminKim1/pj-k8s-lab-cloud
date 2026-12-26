@@ -24,19 +24,9 @@ export async function signup(
   });
 }
 
-/** 로그인한다. `access_token`이 빈 문자열이거나 `expires_in`이 양의 정수가 아니면 `UNKNOWN_ERROR`. */
-export async function login(
-  credentials: Credentials,
-  signal?: AbortSignal,
-): Promise<LoginResult> {
-  const body = asRecord(
-    await requestJson({
-      method: 'POST',
-      path: '/auth/login',
-      body: credentials,
-      signal,
-    }),
-  );
+/** 토큰 응답(로그인·체험 로그인). `access_token`이 빈 문자열이거나 `expires_in`이 양의 정수가 아니면 `UNKNOWN_ERROR`. */
+function parseLoginResult(value: unknown): LoginResult {
+  const body = asRecord(value);
   const { access_token: accessToken, expires_in: expiresIn } = body;
   if (typeof accessToken !== 'string' || accessToken === '') {
     throw new AppError(ErrorCode.UNKNOWN_ERROR);
@@ -49,6 +39,28 @@ export async function login(
     throw new AppError(ErrorCode.UNKNOWN_ERROR);
   }
   return { accessToken, expiresIn };
+}
+
+/** 로그인한다. 응답 검사는 `parseLoginResult`. */
+export async function login(
+  credentials: Credentials,
+  signal?: AbortSignal,
+): Promise<LoginResult> {
+  return parseLoginResult(
+    await requestJson({
+      method: 'POST',
+      path: '/auth/login',
+      body: credentials,
+      signal,
+    }),
+  );
+}
+
+/** 공용 체험 계정으로 로그인한다(본문 없음, 046 SPEC). 응답 검사는 로그인과 같다. */
+export async function trialLogin(signal?: AbortSignal): Promise<LoginResult> {
+  return parseLoginResult(
+    await requestJson({ method: 'POST', path: '/auth/trial', signal }),
+  );
 }
 
 /** 내 정보를 가져온다. 토큰은 hook이 `sessionRepository`에서 읽어 넘긴다. */

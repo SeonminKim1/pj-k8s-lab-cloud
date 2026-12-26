@@ -41,6 +41,7 @@ const TARGETS = [
   'POST /api/v1/auth/signup 201 응답',
   'POST /api/v1/auth/login 요청',
   'POST /api/v1/auth/login 200 응답',
+  'POST /api/v1/auth/trial 200 응답',
   'GET /api/v1/users/me 200 응답',
   'GET /api/v1/workspaces 200 응답',
   'POST /api/v1/workspaces 요청',

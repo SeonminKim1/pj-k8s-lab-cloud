@@ -11,7 +11,9 @@ from src.schemas.common_response import ResponseDatetime
 class UserResponse(BaseModel):
     """유저 정보. 비밀번호 해시는 담지 않는다."""
 
-    id: str = Field(description="유저 ID(`u` + 소문자 16진수 12자). 서버가 만든다")
+    id: str = Field(
+        description="유저 ID(`u` + 소문자 16진수 12자, 공용 체험 계정은 고정 `trial`). 서버가 만든다"
+    )
     email: str = Field(description="정규화한(소문자) 이메일")
     created_at: ResponseDatetime = Field(description="가입 시각(UTC, 밀리초)")
 

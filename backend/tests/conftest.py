@@ -3,6 +3,8 @@ from collections.abc import Iterator
 import pytest
 
 from src import main
+from src.core.auth_settings import RateLimitSettings
+from src.core.dependencies import build_rate_limiters
 from tests.k8s_fakes import FakeK8sApiClient
 from tests.pg_test_db import reset_schema
 
@@ -27,6 +29,26 @@ def fake_k8s_api_client(monkeypatch: pytest.MonkeyPatch) -> FakeK8sApiClient:
     fake = FakeK8sApiClient()
     monkeypatch.setattr(main, "build_k8s_api_client", lambda: fake)
     return fake
+
+
+# 라우터 테스트는 lifespan을 돌리지 않아 `app.state`에 제한기가 없다. 걸리지 않을 만큼 넉넉한 제한기를 넣는다.
+# 시도 제한을 보는 테스트는 `get_ip_limiter`·`get_email_limiter`를 덮어쓴다. lifespan을 돌리면 설정값으로 바뀐다.
+@pytest.fixture(autouse=True)
+def generous_rate_limiters(monkeypatch: pytest.MonkeyPatch) -> None:
+    ip, email = build_rate_limiters(
+        RateLimitSettings(
+            ip_limit=10**9, ip_window_s=1, email_limit=10**9, email_window_s=1
+        )
+    )
+    monkeypatch.setattr(main.app.state, "ip_limiter", ip, raising=False)
+    monkeypatch.setattr(main.app.state, "email_limiter", email, raising=False)
+    for name in (
+        "AUTH_IP_LIMIT",
+        "AUTH_IP_WINDOW_S",
+        "AUTH_EMAIL_LIMIT",
+        "AUTH_EMAIL_WINDOW_S",
+    ):
+        monkeypatch.delenv(name, raising=False)
 
 
 # 세션에 한 번: PostgreSQL 테스트 DB의 스키마를 비우고 `alembic upgrade head`로 만든다.

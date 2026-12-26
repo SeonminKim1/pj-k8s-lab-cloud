@@ -83,6 +83,13 @@ class ErrorEnum(Enum):
         "인증 토큰이 없거나 올바르지 않습니다.",
     )
 
+    # 가입·로그인·체험 로그인의 시도 제한 초과. `RateLimitedError`로만 던진다(`Retry-After`가 필요하다).
+    AUTH_RATE_LIMITED = (
+        "auth_rate_limited",
+        429,
+        "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+    )
+
     def __init__(self, code: str, status_code: int, message: str) -> None:
         self.code = code
         self.status_code = status_code
@@ -95,3 +102,11 @@ class MyApiError(Exception):
     def __init__(self, error_enum: ErrorEnum) -> None:
         self.error_enum = error_enum
         super().__init__(error_enum.message)
+
+
+class RateLimitedError(MyApiError):
+    """시도 제한 초과(429). 처리기가 `retry_after_s`를 `Retry-After` 헤더로 보낸다."""
+
+    def __init__(self, retry_after_s: int) -> None:
+        super().__init__(ErrorEnum.AUTH_RATE_LIMITED)
+        self.retry_after_s = retry_after_s

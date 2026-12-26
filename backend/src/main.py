@@ -6,10 +6,10 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from src.core.auth_settings import load_auth_settings
+from src.core.auth_settings import load_auth_settings, load_rate_limit_settings
 from src.core.db.postgres import check_connection, create_db_engine
-from src.core.dependencies import build_hash_executor
-from src.core.exception.my_exception import ErrorEnum, MyApiError
+from src.core.dependencies import build_hash_executor, build_rate_limiters
+from src.core.exception.my_exception import ErrorEnum, MyApiError, RateLimitedError
 from src.core.exception.validation import error_for_validation
 from src.core.k8s import build_k8s_api_client, load_k8s_request_timeout
 from src.core.openapi import build_openapi
@@ -24,12 +24,16 @@ from src.routers import (
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
-# 시작: JWT 설정, 쿠버네티스 클라이언트, 해시 풀, PostgreSQL(연결 확인).
+# 시작: JWT·시도 제한 설정, 쿠버네티스 클라이언트, 해시 풀, PostgreSQL(연결 확인).
 # 종료: 만든 반대 순서로 정리. 스키마는 만들지 않는다(마이그레이션은 `alembic upgrade head`로 따로 실행).
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 설정을 가장 먼저 읽는다: 키가 없거나 약하면 아무것도 열기 전에 기동이 실패한다.
     app.state.auth_settings = load_auth_settings()
+    # 시도 제한 값도 먼저 읽는다. 제한기는 프로세스 메모리라 재시작하면 처음부터 센다.
+    app.state.ip_limiter, app.state.email_limiter = build_rate_limiters(
+        load_rate_limit_settings()
+    )
     # 쿠버네티스 설정도 아무것도 열기 전에 읽는다: kubeconfig가 없으면 배포 실수라 기동을 멈춘다.
     # 클러스터에 붙어 보지는 않는다. 클러스터가 잠시 내려가도 가입·로그인은 되어야 한다.
     app.state.k8s_request_timeout_s = load_k8s_request_timeout()
@@ -74,17 +78,16 @@ app.include_router(workspace_size_router.router, prefix="/api/v1")
 app.openapi = lambda: build_openapi(app)  # type: ignore[method-assign]
 
 
-def _error_response(error: ErrorEnum) -> JSONResponse:
+def _error_response(
+    error: ErrorEnum, headers: dict[str, str] | None = None
+) -> JSONResponse:
     """`ErrorEnum` 항목을 `{code, message}` 응답으로 만든다.
 
     토큰 401(`AUTH_INVALID_TOKEN`)에만 `WWW-Authenticate: Bearer`를 붙인다(RFC 6750).
     로그인 실패 401에는 붙이지 않는다. Bearer 토큰으로 다시 시도하라는 뜻이라 클라이언트가 토큰 만료로 오해한다.
     """
-    headers = (
-        {"WWW-Authenticate": "Bearer"}
-        if error is ErrorEnum.AUTH_INVALID_TOKEN
-        else None
-    )
+    if error is ErrorEnum.AUTH_INVALID_TOKEN:
+        headers = {"WWW-Authenticate": "Bearer"}
     return JSONResponse(
         status_code=error.status_code,
         content={"code": error.code, "message": error.message},
@@ -95,6 +98,10 @@ def _error_response(error: ErrorEnum) -> JSONResponse:
 # MyApiError는 error_enum에 담긴 상태 코드로 구조화된 JSON 응답을 돌려준다.
 @app.exception_handler(MyApiError)
 async def my_api_error_handler(request: Request, exc: MyApiError) -> JSONResponse:
+    if isinstance(exc, RateLimitedError):
+        return _error_response(
+            exc.error_enum, headers={"Retry-After": str(exc.retry_after_s)}
+        )
     return _error_response(exc.error_enum)
 
 

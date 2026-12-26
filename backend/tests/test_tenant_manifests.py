@@ -233,3 +233,25 @@ def test_no_shared_dicts(manifests: TenantManifests) -> None:
     labels = manifests.namespace["metadata"]["labels"]
     labels["extra"] = "x"
     assert all("extra" not in m["metadata"]["labels"] for m in manifests.namespaced)
+
+
+# 체험 계정(`trial`)의 개수 한도는 1이다. 실행 한도 Quota는 일반 유저와 같다.
+def test_trial_workspace_count_quota(manifests: TenantManifests) -> None:
+    trial = build_tenant_manifests(
+        Tenant(
+            name="trial", uid="uid-t", created_at=datetime(2026, 12, 26, tzinfo=UTC)
+        ),
+        _SETTINGS,
+    )
+
+    def quotas(m: TenantManifests) -> dict[str, Any]:
+        return {
+            q["metadata"]["name"]: q["spec"]
+            for q in m.namespaced
+            if q["kind"] == "ResourceQuota"
+        }
+
+    assert quotas(trial)["user-workspace-count"] == {
+        "hard": {"count/workspaces.k8slab.io": "1"}
+    }
+    assert quotas(trial)["user-quota"] == quotas(manifests)["user-quota"]

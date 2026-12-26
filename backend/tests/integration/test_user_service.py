@@ -68,3 +68,24 @@ async def test_concurrent_register_same_email(
     async with engine.connect() as connection:
         emails_saved = (await connection.execute(select(users.c.email))).scalars()
         assert list(emails_saved) == ["a@example.com"]
+
+
+# 체험 계정을 10개 요청이 동시에 처음 만들면 행은 하나이고, 모두 같은 유저를 받으며 만든 쪽은 하나다.
+async def test_concurrent_ensure_trial_user(
+    engine: AsyncEngine, hash_executor: ThreadPoolExecutor
+) -> None:
+    repository = UserRepository(engine)
+    service = UserService(
+        repository=repository, clock=SystemClock(), hash_executor=hash_executor
+    )
+
+    results = await asyncio.gather(
+        *(service.ensure_trial_user() for _ in range(_CONCURRENT))
+    )
+
+    assert [created for _, created in results].count(True) == 1
+    assert {user.id for user, _ in results} == {"trial"}
+    assert len({user.password_hash for user, _ in results}) == 1
+    async with engine.connect() as connection:
+        saved = (await connection.execute(select(users.c.id, users.c.email))).all()
+        assert [tuple(row) for row in saved] == [("trial", "trial@k8slab.invalid")]

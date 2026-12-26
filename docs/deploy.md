@@ -99,6 +99,10 @@ CLOUDFLARE_API_TOKEN=<토큰> deploy/prod.sh release   # 태그를 빼면 현재
 - `http://{콘솔 호스트}`가 HTTPS로 넘어가는지 본다.
 - 중지·시작, 사용량 화면에 금액이 쌓이는지 본다.
 - `kubectl --context k8slab-prod -n k8slab-system rollout restart deploy/operator` 뒤에도 workspace 상태가 그대로인지 본다.
+- **방문자 IP가 따로 잡히는지** 본다. 시도 제한이 IP별로 세기 때문이다(`docs/045-api-auth-trial-and-rate-limit/spec.md` "클라이언트 IP").
+  1. Traefik이 출발 주소를 보존하는지: `kubectl --context k8slab-prod -n kube-system get svc traefik -o jsonpath='{.spec.externalTrafficPolicy}'`가 `Local`이다. HelmChartConfig를 바꾸면 k3s가 차트를 다시 적용하므로 Traefik을 재시작하지 않아도 된다.
+  2. 맥에서 `for i in $(seq 21); do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://{콘솔 호스트}/api/v1/auth/trial; done`의 마지막 줄이 `429`다.
+  3. 바로 휴대폰(LTE)에서 "체험하기"가 된다. 된다면 IP가 나뉘어 있다. `429`면 모든 방문자가 같은 IP로 보이는 것이니, API에 `AUTH_IP_LIMIT=200`을 넣어 한도를 올린다(이메일별 제한은 그대로 비밀번호 대입을 막는다).
 
 ## 업데이트
 변경을 커밋한 뒤 `deploy/prod.sh release`를 실행한다.

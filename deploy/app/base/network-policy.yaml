@@ -18,3 +18,26 @@ spec:
                 values: [k8slab-api, k8slab-operator, postgres-backup]
       ports:
         - port: 5432
+---
+# API에는 Traefik만 들어온다. 유저 Pod(노트북)가 api Service를 바로 불러 X-Forwarded-For를 위조하면
+# IP 시도 제한을 피할 수 있다(docs/045-api-auth-trial-and-rate-limit/spec.md "클라이언트 IP").
+# 네임스페이스와 Pod 조건을 from 항목 하나에 함께 둔다(나누면 둘 중 하나만 맞아도 들어온다).
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: api
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: k8slab-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: traefik
+      ports:
+        - port: 8000

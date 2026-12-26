@@ -7,6 +7,9 @@ export type FocusRequest = {
   seq: number;
 };
 
+/** 요청을 시작한 쪽. `form`은 폼 제출, `alternate`는 폼의 두 번째 동작(로그인 화면의 체험하기, 046). */
+export type AuthFormVia = 'form' | 'alternate';
+
 /** 가입·로그인 폼 상태. */
 export type AuthFormState = {
   values: AuthFormValues;
@@ -15,7 +18,10 @@ export type AuthFormState = {
   formError: ErrorDetail | null;
   /** 들어올 때 받은 안내(세션 만료, 가입 완료). 제출하면 사라진다. */
   notice: ErrorDetail | null;
+  /** 어느 쪽이든 처리 중. `pendingVia`와 `submit`·`failed`에서만 함께 바뀐다. */
   submitting: boolean;
+  /** 처리 중인 쪽. 처리 중이 아니면 null. 버튼 문구를 고르는 데 쓴다. */
+  pendingVia: AuthFormVia | null;
   focus: FocusRequest | null;
 };
 
@@ -25,8 +31,8 @@ export type AuthFormAction =
   | { type: 'edit'; field: AuthField; value: string }
   /** 콘솔 검증에 걸렸다(요청을 보내지 않는다). */
   | { type: 'fieldInvalid'; fieldError: FieldError }
-  /** 검증을 통과해 요청을 시작한다. */
-  | { type: 'submit' }
+  /** 요청을 시작한다(폼 제출은 검증 통과 뒤). `via`가 없으면 `form`. */
+  | { type: 'submit'; via?: AuthFormVia }
   /** 요청이 실패했다. `clearPassword`면 비밀번호를 비우고 초점을 옮긴다. */
   | { type: 'failed'; error: ErrorDetail; clearPassword?: boolean };
 
@@ -40,6 +46,7 @@ export function createAuthFormState(
     formError: null,
     notice: init.notice ?? null,
     submitting: false,
+    pendingVia: null,
     focus: null,
   };
 }
@@ -87,15 +94,22 @@ export function authFormReducer(
         formError: null,
         notice: null,
         submitting: true,
+        pendingVia: action.via ?? 'form',
       };
     }
     case 'failed': {
       if (!action.clearPassword) {
-        return { ...state, submitting: false, formError: action.error };
+        return {
+          ...state,
+          submitting: false,
+          pendingVia: null,
+          formError: action.error,
+        };
       }
       return {
         ...state,
         submitting: false,
+        pendingVia: null,
         formError: action.error,
         values: { ...state.values, password: '' },
         focus: nextFocus(state, 'password'),

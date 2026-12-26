@@ -1,3 +1,31 @@
+/* 체험하기 영역(046): 구분 줄, 버튼, 안내 한 줄. */
+.trial {
+  margin-top: var(--space-5);
+}
+
+.divider {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-4);
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
+.dividerLine {
+  flex: 1;
+  height: 1px;
+  background: var(--color-line);
+}
+
+.trialHint {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+  text-align: center;
+  word-break: keep-all;
+}
+
 .footer {
   margin: var(--space-5) 0 0;
   color: var(--color-text-sub);

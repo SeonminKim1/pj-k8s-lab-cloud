@@ -8,7 +8,7 @@ import pytest
 from src.core.exception.my_exception import ErrorEnum, MyApiError
 from src.models.k8s_names import is_user_id
 from src.models.user_models import User
-from src.repository.user_repository import UserRepository
+from src.repository.user_repository import UserIdConflictError, UserRepository
 from src.services import user_service as user_service_module
 from src.services.password_hashing import verify_password
 from src.services.user_service import UserService
@@ -173,3 +173,83 @@ async def test_find_user(service: UserService) -> None:
     registered = await service.register(email="a@example.com", password="correct-horse")
     assert await service.find_user(registered.id) == registered
     assert await service.find_user("u000000000000") is None
+
+
+# 체험 계정이 없으면 고정 ID·이메일로 만들고(True), 비밀번호 해시는 주입된 풀에서 만든다.
+async def test_ensure_trial_user_creates(
+    service: UserService, repository: FakeUserRepository, executor: RecordingExecutor
+) -> None:
+    user, created = await service.ensure_trial_user()
+    assert created is True
+    assert (user.id, user.email, user.created_at) == (
+        "trial",
+        "trial@k8slab.invalid",
+        _NOW,
+    )
+    assert repository.users == [user]
+    assert executor.calls == ["hash_password"]
+
+
+# 있으면 만들지 않고 그대로 돌려준다(False). 해시도 하지 않는다.
+async def test_ensure_trial_user_existing(
+    service: UserService, repository: FakeUserRepository, executor: RecordingExecutor
+) -> None:
+    first, _ = await service.ensure_trial_user()
+    executor.calls.clear()
+    second, created = await service.ensure_trial_user()
+    assert (second, created) == (first, False)
+    assert executor.calls == []
+    assert len(repository.users) == 1
+
+
+# 이메일·비밀번호 로그인으로는 체험 계정에 들어갈 수 없다(아무도 모르는 비밀번호).
+async def test_trial_user_cannot_login_with_password(service: UserService) -> None:
+    await service.ensure_trial_user()
+    for password in ("", "trial", "password"):
+        with pytest.raises(MyApiError) as exc_info:
+            await service.authenticate(email="trial@k8slab.invalid", password=password)
+        assert exc_info.value.error_enum is ErrorEnum.USER_INVALID_CREDENTIALS
+
+
+# 찾은 뒤 넣기 전에 다른 요청이 먼저 넣었으면(충돌) 그 행을 돌려준다(False).
+async def test_ensure_trial_user_conflict_returns_existing(
+    service: UserService, repository: FakeUserRepository
+) -> None:
+    other = User(
+        id="trial",
+        email="trial@k8slab.invalid",
+        password_hash="other-hash",
+        created_at=_NOW,
+    )
+    original_find = repository.find_by_id
+    calls = 0
+
+    async def find_then_race(user_id: str) -> User | None:
+        nonlocal calls
+        calls += 1
+        if calls == 1:
+            # 첫 조회는 없음, 그 사이 다른 요청이 넣는다.
+            repository.users.append(other)
+            return None
+        return await original_find(user_id)
+
+    repository.find_by_id = find_then_race  # type: ignore[method-assign]
+    user, created = await service.ensure_trial_user()
+    assert (user, created) == (other, False)
+    assert repository.users == [other]
+
+
+# 충돌했는데 다시 찾아도 없으면 예상 밖이라 올린다(전역 처리기가 500).
+async def test_ensure_trial_user_conflict_then_missing(
+    service: UserService, repository: FakeUserRepository
+) -> None:
+    async def always_missing(user_id: str) -> User | None:
+        return None
+
+    async def conflict(user: User) -> None:
+        raise UserIdConflictError
+
+    repository.find_by_id = always_missing  # type: ignore[method-assign]
+    repository.insert = conflict  # type: ignore[method-assign]
+    with pytest.raises(RuntimeError):
+        await service.ensure_trial_user()

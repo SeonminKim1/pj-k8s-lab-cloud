@@ -27,6 +27,7 @@ function handle(
     },
     edit: vi.fn(),
     submit: vi.fn(),
+    submitAlternate: vi.fn(),
     showLoginLink,
   };
 }

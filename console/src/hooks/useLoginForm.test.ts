@@ -1,17 +1,21 @@
 import { act, renderHook, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { login } from '../data/authRepository';
+import { login, trialLogin } from '../data/authRepository';
 import { sessionRepository } from '../data/sessionRepository';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { createRouterHarness } from '../test/routerHarness';
 import { useLoginForm } from './useLoginForm';
 
-vi.mock('../data/authRepository', () => ({ login: vi.fn() }));
+vi.mock('../data/authRepository', () => ({
+  login: vi.fn(),
+  trialLogin: vi.fn(),
+}));
 vi.mock('../data/sessionRepository', () => ({
   sessionRepository: { read: vi.fn(), save: vi.fn(), clear: vi.fn() },
 }));
 
 const loginMock = vi.mocked(login);
+const trialMock = vi.mocked(trialLogin);
 const saveMock = vi.mocked(sessionRepository.save);
 const NOW = 1_800_000_000_000;
 
@@ -252,5 +256,98 @@ describe('useLoginForm 들어올 때 받은 state', () => {
     expect(result.current.state.notice).toBeNull();
     await act(async () => {});
     expect(onLocation).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('useLoginForm 체험하기(046)', () => {
+  it('성공하면 토큰을 저장하고 받은 from으로 간다. 입력은 쓰지 않는다', async () => {
+    trialMock.mockResolvedValue({ accessToken: 'trial-tok', expiresIn: 3600 });
+    const { result, lastLocation } = setup({ from: '/usage' });
+    act(() => result.current.submitAlternate());
+    expect(result.current.state).toMatchObject({
+      submitting: true,
+      pendingVia: 'alternate',
+    });
+    await waitFor(() => expect(lastLocation()?.path).toBe('/usage'));
+    expect(trialMock).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(loginMock).not.toHaveBeenCalled();
+    expect(saveMock).toHaveBeenCalledWith({
+      accessToken: 'trial-tok',
+      expiresAt: NOW + 3_600_000,
+    });
+  });
+
+  it('제출과 같은 틱에 겹쳐도 요청은 하나다(어느 쪽이 먼저든)', () => {
+    loginMock.mockReturnValue(new Promise(() => {}));
+    trialMock.mockReturnValue(new Promise(() => {}));
+    const first = setup();
+    fill(first.result, 'a@example.com', 'password1');
+    act(() => {
+      first.result.current.submit();
+      first.result.current.submitAlternate();
+    });
+    expect(loginMock).toHaveBeenCalledTimes(1);
+    expect(trialMock).not.toHaveBeenCalled();
+    first.unmount();
+
+    const second = setup();
+    fill(second.result, 'a@example.com', 'password1');
+    act(() => {
+      second.result.current.submitAlternate();
+      second.result.current.submit();
+      second.result.current.submitAlternate();
+    });
+    expect(trialMock).toHaveBeenCalledTimes(1);
+    expect(loginMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('실패하면 폼 에러이고 비밀번호·초점은 그대로다. 안내와 이전 에러는 지운다', async () => {
+    trialMock.mockRejectedValue(new AppError(ErrorCode.AUTH_RATE_LIMITED));
+    const { result } = setup({ notice: 'session_expired' });
+    const { password } = attachInputs(result);
+    fill(result, 'a@example.com', 'password1');
+    act(() => result.current.submitAlternate());
+    expect(result.current.state.notice).toBeNull();
+    await waitFor(() =>
+      expect(result.current.state.formError).toEqual(
+        ErrorCode.AUTH_RATE_LIMITED,
+      ),
+    );
+    expect(result.current.state).toMatchObject({
+      submitting: false,
+      pendingVia: null,
+    });
+    expect(result.current.state.values.password).toBe('password1');
+    expect(document.activeElement).not.toBe(password);
+  });
+
+  it('로그인의 429는 비밀번호를 비우지 않는다', async () => {
+    loginMock.mockRejectedValue(new AppError(ErrorCode.AUTH_RATE_LIMITED));
+    const { result } = setup();
+    fill(result, 'a@example.com', 'password1');
+    act(() => result.current.submit());
+    await waitFor(() =>
+      expect(result.current.state.formError).toEqual(
+        ErrorCode.AUTH_RATE_LIMITED,
+      ),
+    );
+    expect(result.current.state.values.password).toBe('password1');
+  });
+
+  it('언마운트하면 요청을 취소하고 늦게 온 성공은 저장·이동하지 않는다', async () => {
+    let resolve: (value: {
+      accessToken: string;
+      expiresIn: number;
+    }) => void = () => {};
+    trialMock.mockReturnValue(new Promise((r) => (resolve = r)));
+    const { result, unmount, onLocation } = setup();
+    act(() => result.current.submitAlternate());
+    const signal = trialMock.mock.calls[0][0];
+    const seen = onLocation.mock.calls.length;
+    unmount();
+    expect(signal?.aborted).toBe(true);
+    await act(async () => resolve({ accessToken: 'tok', expiresIn: 3600 }));
+    expect(saveMock).not.toHaveBeenCalled();
+    expect(onLocation.mock.calls.length).toBe(seen);
   });
 });

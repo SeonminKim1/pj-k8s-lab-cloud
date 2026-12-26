@@ -42,7 +42,7 @@ spec:
   defaultCertificate:
     secretName: k8slab-tls
 ---
-# k3s가 설치한 Traefik 차트 값 덮어쓰기: HTTP(80) 요청을 HTTPS로 영구 이동.
+# k3s가 설치한 Traefik 차트 값 덮어쓰기: HTTP(80) 요청을 HTTPS로 영구 이동, 방문자 출발 주소 보존.
 apiVersion: helm.cattle.io/v1
 kind: HelmChartConfig
 metadata:
@@ -50,6 +50,10 @@ metadata:
   namespace: kube-system
 spec:
   valuesContent: |-
+    # 앞단(ServiceLB)이 출발 주소를 바꾸지 않게 해 API가 방문자 IP로 시도를 센다. VM 한 대라 노드 간 분산이 없다.
+    service:
+      spec:
+        externalTrafficPolicy: Local
     ports:
       web:
         http:

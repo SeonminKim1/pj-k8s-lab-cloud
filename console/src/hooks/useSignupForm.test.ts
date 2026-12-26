@@ -108,6 +108,7 @@ describe('useSignupForm 제출', () => {
     ErrorCode.USER_INVALID_PASSWORD,
     ErrorCode.NETWORK_ERROR,
     ErrorCode.UNKNOWN_ERROR,
+    ErrorCode.AUTH_RATE_LIMITED,
   ])('가입이 $code면 폼 에러이고 로그인 링크는 없다', async (detail) => {
     signupMock.mockRejectedValue(new AppError(detail));
     const { result } = setup();

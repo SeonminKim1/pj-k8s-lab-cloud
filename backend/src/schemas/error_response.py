@@ -76,3 +76,19 @@ ERROR_404: dict[int | str, dict[str, Any]] = {
 ERROR_500: dict[int | str, dict[str, Any]] = {
     500: _error_doc("서버 내부 오류", UNKNOWN_ERROR_BODY)
 }
+
+# 시도 제한 초과 429. `Retry-After`(초)를 함께 보낸다.
+ERROR_429: dict[int | str, dict[str, Any]] = {
+    429: {
+        **_error_doc(
+            "시도 제한 초과(가입·로그인·체험 로그인)",
+            _enum_body(ErrorEnum.AUTH_RATE_LIMITED),
+        ),
+        "headers": {
+            "Retry-After": {
+                "description": "다시 시도할 수 있을 때까지의 초",
+                "schema": {"type": "integer", "minimum": 1},
+            }
+        },
+    }
+}

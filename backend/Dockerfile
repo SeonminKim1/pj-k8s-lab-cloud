@@ -19,5 +19,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
 USER 10001
 ENV PATH="/app/.venv/bin:$PATH" PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1
 EXPOSE 8000
-# Traefik이 보낸 X-Forwarded-Proto를 믿어 리다이렉트가 https로 나가게 한다(앞단은 늘 Traefik).
-CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers", "--forwarded-allow-ips", "*"]
+# Traefik이 보낸 X-Forwarded-Proto·For를 믿어 리다이렉트가 https로 나가고 클라이언트 IP로 시도를 센다.
+# 믿을 프록시는 환경 변수 FORWARDED_ALLOW_IPS(uvicorn이 읽는다)로 배포가 정한다. "*"로 두면 누가 보낸
+# X-Forwarded-For든 맨 왼쪽 값을 믿어 IP 시도 제한을 피할 수 있다(docs/045-api-auth-trial-and-rate-limit/spec.md).
+CMD ["uvicorn", "src.main:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]

@@ -7,6 +7,7 @@ import {
 import { Link } from 'react-router';
 import type { CurrentUserState } from '../hooks/useCurrentUser';
 import { formatAmount, formatMonthUsageLabel } from '../lib/usageFormat';
+import { TRIAL_USER_ID } from '../types/auth';
 import type { MonthlyTotal } from '../types/usage';
 import { ActionMenu, type ActionMenuItem } from './ActionMenu';
 import styles from './AppTopBar.module.css';
@@ -38,7 +39,8 @@ function accountHeader(user: CurrentUserState): string {
     case 'loading':
       return '불러오는 중…';
     case 'ready':
-      return user.user.email;
+      // 공용 체험 계정은 예약 도메인 이메일 대신 "체험 계정"(046 SPEC).
+      return user.user.id === TRIAL_USER_ID ? '체험 계정' : user.user.email;
     case 'error':
       return '내 정보를 불러오지 못했어요';
   }
