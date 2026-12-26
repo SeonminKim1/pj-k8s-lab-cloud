@@ -77,8 +77,8 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 | `AUTH_EMAIL_WINDOW_S` | `900` | 이메일별 시도 창(초). 1~86400 |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1,::1` | uvicorn이 읽는다. `X-Forwarded-For`·`X-Forwarded-Proto`를 믿을 프록시 주소. 배포는 Pod 대역 `10.42.0.0/16`. `*`로 두면 클라이언트 IP를 위조할 수 있다 |
 | `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API·operator는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |
-| `TENANT_QUOTA_CPU` | `2` | operator. 유저당 동시 실행 CPU 한도(Quota `requests.cpu`·`limits.cpu`, 쿠버네티스 수량) |
-| `TENANT_QUOTA_MEMORY` | `4Gi` | operator. 유저당 메모리 한도(Quota `requests.memory`·`limits.memory`) |
+| `TENANT_QUOTA_CPU` | `4` | operator. 유저당 동시 실행 CPU 한도(Quota `requests.cpu`·`limits.cpu`, 쿠버네티스 수량) |
+| `TENANT_QUOTA_MEMORY` | `8Gi` | operator. 유저당 메모리 한도(Quota `requests.memory`·`limits.memory`) |
 | `TENANT_QUOTA_STORAGE` | `100Gi` | operator. 유저당 PVC 용량 합계 한도(Quota `requests.storage`) |
 | `TENANT_QUOTA_PVC` | `10` | operator. 유저당 PVC 개수 한도 |
 | `INGRESS_NAMESPACE` | `kube-system` | operator. 유저 Pod로 들어오는 트래픽을 허용할 Ingress 컨트롤러의 네임스페이스 |

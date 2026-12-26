@@ -33,8 +33,8 @@ def _clean_env(monkeypatch: pytest.MonkeyPatch) -> None:
 # 환경 변수가 없으면 SPEC "설정"의 기본값이다.
 def test_defaults() -> None:
     assert load_operator_settings() == OperatorSettings(
-        quota_cpu="2",
-        quota_memory="4Gi",
+        quota_cpu="4",
+        quota_memory="8Gi",
         quota_storage="100Gi",
         quota_pvc=10,
         ingress_namespace="kube-system",

@@ -213,7 +213,7 @@ async def test_deleting_name(
 
 # 정리 중인 하나를 포함해 10개까지만 받고, 11번째는 한도 초과다.
 # 9개일 때 보낸 중복 이름은 Quota를 쓰지 않아 10번째가 바로 된다(409는 Quota를 약 5분 쓴다).
-# operator가 반영하므로 기본 CPU 한도(2)에 맞는 small 몇 개는 Pod가 뜨고 나머지는 quota_exceeded가 된다.
+# operator가 반영하므로 기본 CPU 한도(4)에 맞는 small 몇 개는 Pod가 뜨고 나머지는 quota_exceeded가 된다.
 # 이 테스트는 개수 한도만 보므로 결과와 상관없다. Tenant를 지울 때 모두 함께 지워진다.
 async def test_limit_counts_deleting(
     service: WorkspaceService, custom_api: client.CustomObjectsApi, tenant_name: str

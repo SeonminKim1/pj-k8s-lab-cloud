@@ -2,7 +2,7 @@
 
 - 저장소·래퍼는 API 서비스 계정으로 가장한 클라이언트(`api_sa_client`)로 만든다. 그래서 operator가 만든
   RoleBinding(`k8slab-api-quota-reader`)으로 Quota를 읽을 수 있는지도 함께 확인된다.
-- operator의 CPU·메모리 한도를 기본값(2코어, 4Gi)과 다르게 띄워, 응답 한도가 환경 변수를 따르는지 본다.
+- operator의 CPU·메모리 한도를 기본값(4코어, 8Gi)과 다르게 띄워, 응답 한도가 환경 변수를 따르는지 본다.
 - HTTP 층은 띄우지 않는다. HTTP는 `tests/test_quota_router.py`가 가짜로 본다.
 """
 
@@ -31,7 +31,7 @@ from tests.k8s.conftest import new_test_name, wait_until
 
 pytestmark = pytest.mark.usefixtures("operator_process")
 
-# 기본값(2, 4Gi)과 다른 한도. 응답이 이 값이면 API가 값을 따로 갖지 않고 Quota를 읽은 것이다.
+# 기본값(4, 8Gi)과 다른 한도. 응답이 이 값이면 API가 값을 따로 갖지 않고 Quota를 읽은 것이다.
 OPERATOR_ENV_OVERRIDES = {
     "TENANT_QUOTA_CPU": "1500m",
     "TENANT_QUOTA_MEMORY": "3Gi",

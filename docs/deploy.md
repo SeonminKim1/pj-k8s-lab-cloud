@@ -44,7 +44,7 @@
 | 노트북 | 나머지(약 3코어, 5GiB 이상) | |
 
 - 실측은 `kubectl top`(로컬 k3d, 2026-12-22)이다. VM에서 다시 잰다.
-- 유저당 실행 한도 기본값(CPU 2, 메모리 4Gi)은 노드보다 작아 그대로 둔다. 노드 전체가 차면 새 workspace는 `Failed`(`unschedulable`)로 보인다.
+- 유저당 실행 한도 기본값(CPU 4, 메모리 8Gi)은 노트북 몫보다 크다(051). 한 유저가 노드를 다 쓸 수 있고, 그동안 다른 유저의 새 workspace는 `Failed`(`unschedulable`)로 보이다가 자리가 나면 뜬다. requests와 limits가 같아 노드는 넘치지 않는다. 공개 기간에 더 켤 수 있게 하려고 받아들였다. 유저가 늘면 `TENANT_QUOTA_CPU`·`TENANT_QUOTA_MEMORY`로 낮춘다.
 
 ## 값 정하기
 배포 전에 아래를 정하고 `deploy/app/overlays/prod/`에 적는다. `deploy/install.sh prod`는 `CHANGE_ME`나 `example.com`이 남아 있으면 멈춘다.
