@@ -19,12 +19,22 @@
 | 상태 | 핵심 기능 구현 완료(로컬 k3d에서 검증, 실행 방법은 [`getting-started.md`](docs/getting-started.md))<br>엘리스 클라우드 VM(k3s)에 HTTPS로 배포([`deploy.md`](docs/deploy.md)) |
 | 개발 방식 | SDD(Spec-Driven Development): 기능마다 문서로 먼저 합의한 뒤 구현.<br>**직접 만들고 관리하는 Claude Code 스킬 모음**인 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을<br>`.claude/` 서브모듈로 붙여 진행. 이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영 |
 
+## 🎬 시연
+
+**직접 써 보기: https://k8slabs.cloud** — 로그인 화면의 "체험하기"로 가입 없이 들어갑니다.<br>
+운영 비용 때문에 서버를 켜 둔 동안만 열립니다.
+
+https://github.com/user-attachments/assets/4a4835a7-cc0a-4a8b-94ee-80e275bd41fe
+
+체험 계정으로 들어가 workspace를 만들고 → 준비 중을 거쳐 JupyterLab에서 코드를 실행한 뒤 →<br>
+중지하고 → 사용량 · 요금을 보고 → 지우는 흐름입니다(운영 VM, 1.2배속, 주황 테두리는 볼 곳 표시).
+
 ## 🧭 개발 흐름과 문서
 
 | 순서 (기간) | 한 일 | 문서 |
 |:---:|---|:---:|
 | 1. 설계<br>(12/9 · 1일) | • 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정함(설계 개요)<br>• 기능 순서를 정함(로드맵)<br>• [`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로 백엔드 · 프론트 뼈대를 만듦<br>• 서비스 요구사항을 `CLAUDE.md` 한 곳에 모아 사람과 AI가 같은 규칙으로 작업 | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
-| 2. 기능 구현<br>(12/10 ~ 12/25) | • [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행(기능 하나 = 문서 폴더 · 브랜치 · PR 하나)<br>• 기능마다 문서 넷을 씀: PRD(왜 · 무엇을) → SPEC(동작)<br>&nbsp;&nbsp;&nbsp;→ PLAN(바꿀 코드) → TASK(작업 순서)<br>• TASK 단위로 구현 · 커밋<br>• **단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고, 사람이 확인한 뒤 넘어감** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
+| 2. 기능 구현<br>(12/10 ~ 12/27) | • [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행(기능 하나 = 문서 폴더 · 브랜치 · PR 하나)<br>• 기능마다 문서 넷을 씀: PRD(왜 · 무엇을) → SPEC(동작)<br>&nbsp;&nbsp;&nbsp;→ PLAN(바꿀 코드) → TASK(작업 순서)<br>• TASK 단위로 구현 · 커밋<br>• **단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고, 사람이 확인한 뒤 넘어감** | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
 | 3. 기록<br>(기능마다) | • 어려웠던 문제를 남김(설계 고민 기록)<br>&nbsp;&nbsp;&nbsp;문제 → 선택지 → 결정 → 대가 → 검증 순서<br>• 개발 방식과 방향을 바꾼 결정도 남김(만든 과정) | [`design-notes.md`](docs/design-notes.md)<br>[`process-notes.md`](docs/process-notes.md) |
 
 ## ✨ 핵심 기능
@@ -35,8 +45,9 @@
 | **멀티테넌트 격리** | • 가입하면 유저 전용 네임스페이스에 Quota · LimitRange · NetworkPolicy · RoleBinding이 생깁니다<br>• API에는 Pod를 직접 만들 권한이 없습니다 |
 | **과금** | • Pod가 Ready인 구간만 초 단위로 기록하고, 한국 날짜 단위로 멱등 집계합니다<br>• 금액은 정수(`단가 × 밀리초`)로 저장해 float 오차가 없습니다 |
 | **workspace** | • 만들기 · 열기 · 중지 · 시작 · 삭제<br>• 크기 프리셋 3종, 중지하면 replicas 0(디스크 유지)<br>• 30분 동안 쓰지 않으면 operator가 자동으로 멈춥니다(실행 중인 셀은 쓰는 중으로 봅니다)<br>• 유저당 10개 제한은 ResourceQuota가 원자적으로 지킵니다 |
+| **체험 · 보호** | • 가입 없이 "체험하기"로 공용 체험 계정에 들어갑니다(지우거나 초기화하지 않음)<br>• 가입 · 로그인 · 체험 로그인은 IP별, 로그인은 이메일별로도 시도 수를 세어 넘으면 429로 거절합니다 |
 | **노트북 접속** | • workspace별 URL과 토큰<br>• 토큰은 Secret에만 두고, 상세 API로 소유자에게만 보입니다 |
-| **콘솔** | • 가입 · 로그인, workspace 표(검색 · 상태 · 크기 필터, 열 정렬, 이번 달 사용 금액) · 상세 · 만들기<br>• 월 사용량 차트, 쿼터(사이드바 · 사용량 카드), 크기별로 더 실행할 수 있는 개수 안내<br>• 실패 사유 · 자동 중지 이유는 목록 상태 칸의 짧은 글과 ⓘ 풍선, 상세에 보여 줍니다 |
+| **콘솔** | • 가입 · 로그인, workspace 표(검색 · 상태 · 크기 필터, 열 정렬, 이번 달 사용 금액) · 상세 · 만들기<br>• 월 사용량 차트, 쿼터(사이드바 · 사용량 카드), 크기별로 더 실행할 수 있는 개수 안내<br>• 실패 사유 · 자동 중지 이유는 목록 상태 칸의 짧은 글과 ⓘ 풍선, 상세에 보여 줍니다<br>• 동작 결과는 토스트로, 목록은 바뀌는 중이면 5초 · 아니면 30초마다 자동으로 새로 고칩니다<br>• 날짜 · 달 경계와 화면의 시각은 한국 시간 하나로 맞춥니다 |
 
 ## 🏗 아키텍처
 
@@ -117,7 +128,7 @@ erDiagram
 
 ## ✅ 테스트 및 검증
 
-- 백엔드 약 1,400개(실제 PostgreSQL · k3d 클러스터 통합 테스트 약 180개 포함), 콘솔 약 1,480개의 자동화 테스트.
+- 백엔드 약 1,470개(실제 PostgreSQL · k3d 클러스터 통합 테스트 약 190개 포함), 콘솔 약 1,560개의 자동화 테스트.
 - PR마다 GitHub Actions가 lint와 단위 · PostgreSQL 통합 테스트를 돌립니다. k3d 클러스터 테스트와 E2E 연기 테스트(가입부터 삭제까지, 360 · 1280px 화면 겹침 검사)는 배포 전에 로컬에서 돌립니다.
 - 보안 · 동시성 테스트는 코드를 일부러 망가뜨려 **테스트가 실제로 실패하는지**(변이 검사)도 확인했습니다.
 
@@ -145,6 +156,7 @@ erDiagram
 │   ├── process-notes.md     # 만든 과정: 개발 방식, 방향을 바꾼 결정, 일하는 방식 규칙
 │   ├── getting-started.md   # 실행 방법: 로컬 실행, 테스트, 환경 변수, API · 화면 목록
 │   ├── architecture/        # 아키텍처 그림(SVG)과 원본(JSON), /arch-diagram으로 생성
+│   ├── mockups/             # 화면 시안(HTML)
 │   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement
 ├── .claude/                 # 서브모듈 ai-shared-dev-toolkit(직접 관리): SDD 스킬 · 스택 규칙
 └── CLAUDE.md                # 서비스 요구사항: 사람과 AI가 함께 따르는 규칙

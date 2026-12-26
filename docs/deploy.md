@@ -104,6 +104,26 @@ CLOUDFLARE_API_TOKEN=<토큰> deploy/prod.sh release   # 태그를 빼면 현재
   2. 맥에서 `for i in $(seq 21); do curl -s -o /dev/null -w '%{http_code}\n' -X POST https://{콘솔 호스트}/api/v1/auth/trial; done`의 마지막 줄이 `429`다.
   3. 바로 휴대폰(LTE)에서 "체험하기"가 된다. 된다면 IP가 나뉘어 있다. `429`면 모든 방문자가 같은 IP로 보이는 것이니, API에 `AUTH_IP_LIMIT=200`을 넣어 한도를 올린다(이메일별 제한은 그대로 비밀번호 대입을 막는다).
 
+## VM 끄고 켜기
+비용 때문에 VM을 켜 둔 동안만 서비스를 연다. 끄기 전에 할 일은 없다.
+
+| 켜면 저절로 되는 것 | 이유 |
+|---|---|
+| k3s와 모든 Pod(API·operator·콘솔·PostgreSQL·Traefik·cert-manager) | k3s 설치 스크립트가 systemd 서비스(`k3s`)로 켜 둔다. 이미지와 PVC는 VM 디스크에 남는다 |
+| 끄기 전에 실행 중이던 workspace | `desiredState`가 `Running`이라 operator가 다시 띄운다. 30분 쓰지 않으면 자동으로 멈춘다 |
+| 과금 | 꺼진 동안은 청구하지 않는다. 열린 구간을 마지막으로 Ready를 확인한 시각으로 닫고, 다시 Ready가 되면 새 구간을 연다 |
+
+켠 뒤 맥에서 확인한다(1~3분).
+
+```sh
+deploy/prod.sh tunnel                                  # 터널 다시 열기(kubectl용)
+kubectl --context k8slab-prod get pods -A              # 모두 Running·Completed
+curl -s -o /dev/null -w '%{http_code}\n' https://k8slabs.cloud/   # 200
+```
+
+- **공인 IP가 바뀌면** 접속이 끊긴다. Cloudflare A 레코드 둘(콘솔 호스트, `*.{노트북 도메인}`)과 `~/.ssh/config`의 `k8slab-vm` 주소를 새 IP로 바꾼다.
+- VM을 껐다 켠 경우는 아직 운영에서 확인하지 않았다. 처음 켤 때 위 확인을 꼭 한다.
+
 ## 업데이트
 변경을 커밋한 뒤 `deploy/prod.sh release`를 실행한다.
 - 스키마가 바뀌면 API의 initContainer가 새 Pod를 띄우기 전에 마이그레이션을 적용한다. 마이그레이션은 이전 코드와도 맞게(열·테이블 추가만) 쓴다. API가 잠깐 옛 버전과 새 스키마로 함께 돈다.
