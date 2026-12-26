@@ -41,7 +41,7 @@
 - 거절 로그는 WARNING 한 줄이다. 묶음 이름과 다시 시도까지의 초만 남긴다. IP·이메일은 남기지 않는다(개인정보).
 
 ### 클라이언트 IP
-- uvicorn의 proxy headers가 정한 `request.client.host`를 쓴다. 없으면(테스트 클라이언트 등) 빈 문자열 하나를 키로 쓴다.
+- uvicorn의 proxy headers가 정한 `request.client.host`를 쓴다. 없으면 빈 문자열 하나를 키로 쓴다. 그런 요청은 모두 한 묶음이 되지만, uvicorn 뒤에서는 항상 주소가 있어 실제로는 생기지 않는다.
 - **위조 경로는 Ingress가 아니라 클러스터 안이다**
   - Ingress로 오는 요청: Traefik은 믿는 주소(`forwardedHeaders.trustedIPs`)가 없으면 클라이언트가 보낸 `X-Forwarded-For`를 버리고 자기가 본 주소로 채운다. 이 저장소의 Traefik 설정(`deploy/app/overlays/prod/tls.yaml`)에도 믿는 주소가 없다.
   - 클러스터 안의 요청: 지금 API는 `--forwarded-allow-ips "*"`라 누가 보낸 `X-Forwarded-For`든 맨 왼쪽 값을 쓴다(uvicorn 0.56 `get_trusted_client_address`). API Pod에는 NetworkPolicy가 없어 노트북 Pod가 `api` Service를 바로 부를 수 있다. 체험 계정으로 누구나 노트북을 얻으므로, 요청마다 헤더를 바꿔 IP 묶음을 피할 수 있다.

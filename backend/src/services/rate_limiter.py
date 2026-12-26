@@ -5,9 +5,14 @@
 """
 
 import ipaddress
+import logging
 import math
 from collections import deque
 from collections.abc import Callable
+
+from src.core.exception.my_exception import RateLimitedError
+
+logger = logging.getLogger(__name__)
 
 # 묶음마다 둘 키의 상한. 무작위 이메일·IP로 표를 키우는 공격을 막는다.
 DEFAULT_MAX_KEYS = 10_000
@@ -37,11 +42,13 @@ class SlidingWindowLimiter:
     def __init__(
         self,
         *,
+        name: str,
         limit: int,
         window_s: float,
         monotonic: Callable[[], float],
         max_keys: int = DEFAULT_MAX_KEYS,
     ) -> None:
+        self._name = name
         self._limit = limit
         self._window_s = window_s
         self._monotonic = monotonic
@@ -63,6 +70,15 @@ class SlidingWindowLimiter:
             self._hits[key] = hits
         hits.append(now)
         return None
+
+    def check(self, key: str) -> None:
+        """시도 하나를 센다. 넘으면 `RateLimitedError`(429). 로그에는 묶음 이름과 초만 남긴다(키는 개인정보)."""
+        retry_after_s = self.hit(key)
+        if retry_after_s is not None:
+            logger.warning(
+                "시도 제한 초과: bucket=%s retry_after_s=%s", self._name, retry_after_s
+            )
+            raise RateLimitedError(retry_after_s)
 
     def _drop_expired(self, hits: deque[float], now: float) -> None:
         """창 밖(`window_s`초 이전) 시각을 버린다."""

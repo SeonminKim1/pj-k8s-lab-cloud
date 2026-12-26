@@ -11,7 +11,7 @@
           "auth"
         ],
         "summary": "가입",
-        "description": "이메일과 비밀번호로 유저를 만들고 그 유저의 Tenant를 만든다(Tenant 생성이 실패해도 가입은 성공). 토큰은 주지 않는다. 에러 code: `docs/003-api-auth/spec.md`",
+        "description": "이메일과 비밀번호로 유저를 만들고 그 유저의 Tenant를 만든다(Tenant 생성이 실패해도 가입은 성공). 토큰은 주지 않는다. 에러 code: `docs/003-api-auth/spec.md`, `docs/045-api-auth-trial-and-rate-limit/spec.md`",
         "operationId": "signup_api_v1_auth_signup_post",
         "requestBody": {
           "content": {
@@ -75,6 +75,29 @@
                 }
               }
             }
+          },
+          "429": {
+            "description": "시도 제한 초과(가입·로그인·체험 로그인)",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도할 수 있을 때까지의 초",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth_rate_limited",
+                  "message": "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+                }
+              }
+            }
           }
         }
       }
@@ -85,7 +108,7 @@
           "auth"
         ],
         "summary": "로그인",
-        "description": "이메일과 비밀번호가 맞으면 access token을 발급한다. 에러 code: `docs/003-api-auth/spec.md`",
+        "description": "이메일과 비밀번호가 맞으면 access token을 발급한다. IP별·이메일별 시도 제한이 있다. 에러 code: `docs/003-api-auth/spec.md`, `docs/045-api-auth-trial-and-rate-limit/spec.md`",
         "operationId": "login_api_v1_auth_login_post",
         "requestBody": {
           "content": {
@@ -160,6 +183,107 @@
                 "example": {
                   "code": "user_invalid_credentials",
                   "message": "이메일 또는 비밀번호가 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "시도 제한 초과(가입·로그인·체험 로그인)",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도할 수 있을 때까지의 초",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth_rate_limited",
+                  "message": "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/trial": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "체험 계정 로그인",
+        "description": "공용 체험 계정의 access token을 발급한다(비밀번호 없음, 요청 본문 없음). 체험 계정이 없으면 만든다. 체험 계정은 workspace를 1개만 가질 수 있다. IP별 시도 제한이 있다. 에러 code: `docs/003-api-auth/spec.md`, `docs/045-api-auth-trial-and-rate-limit/spec.md`",
+        "operationId": "trial_login_api_v1_auth_trial_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                },
+                "example": {
+                  "access_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJ1M2Y5YzJhMWI3ZDBlIiwiaWF0IjoxNzk2ODY1MjAwLCJleHAiOjE3OTY4Njg4MDB9.c2lnbmF0dXJl",
+                  "token_type": "bearer",
+                  "expires_in": 3600
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "잘못된 요청·규칙 위반·중복",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "user_invalid_email",
+                  "message": "이메일 형식이 올바르지 않습니다."
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "서버 내부 오류",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "unknown_error",
+                  "message": "알 수 없는 오류가 발생했습니다."
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "시도 제한 초과(가입·로그인·체험 로그인)",
+            "headers": {
+              "Retry-After": {
+                "description": "다시 시도할 수 있을 때까지의 초",
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1.0
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                },
+                "example": {
+                  "code": "auth_rate_limited",
+                  "message": "시도가 너무 많습니다. 잠시 후 다시 시도해 주세요."
                 }
               }
             }

@@ -4,9 +4,10 @@
 """
 
 from src.core.exception.my_exception import ErrorEnum, MyApiError
-from src.models.user_models import LoginEmail, LoginPassword, User
+from src.models.user_models import LoginEmail, LoginPassword, User, normalize_email
 from src.schemas.auth_response import TokenResponse
 from src.schemas.user_response import UserResponse
+from src.services.rate_limiter import SlidingWindowLimiter
 from src.services.token_service import TokenService
 from src.services.user_service import UserService
 
@@ -15,15 +16,26 @@ class AuthService:
     """auth API의 비즈니스 로직. 라우터는 이 클래스의 함수 하나만 부른다."""
 
     def __init__(
-        self, *, user_service: UserService, token_service: TokenService
+        self,
+        *,
+        user_service: UserService,
+        token_service: TokenService,
+        email_limiter: SlidingWindowLimiter | None = None,
     ) -> None:
+        """`email_limiter`는 로그인 API만 넣는다. 현재 유저 확인은 제한을 세지 않는다."""
         self._user_service = user_service
         self._token_service = token_service
+        self._email_limiter = email_limiter
 
     async def login(
         self, *, email: LoginEmail, password: LoginPassword
     ) -> TokenResponse:
-        """자격 증명이 맞으면 access token을 발급한다. 틀리면 USER_INVALID_CREDENTIALS."""
+        """자격 증명이 맞으면 access token을 발급한다. 틀리면 USER_INVALID_CREDENTIALS.
+
+        이메일 묶음을 비밀번호 검증 전에 센다. 넘으면 AUTH_RATE_LIMITED(429)이고 해시 풀을 쓰지 않는다.
+        """
+        if self._email_limiter is not None:
+            self._email_limiter.check(normalize_email(email))
         user = await self._user_service.authenticate(email=email, password=password)
         return self._token_service.issue(user.id)
 

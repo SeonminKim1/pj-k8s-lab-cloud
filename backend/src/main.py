@@ -6,9 +6,9 @@ from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
-from src.core.auth_settings import load_auth_settings
+from src.core.auth_settings import load_auth_settings, load_rate_limit_settings
 from src.core.db.postgres import check_connection, create_db_engine
-from src.core.dependencies import build_hash_executor
+from src.core.dependencies import build_hash_executor, build_rate_limiters
 from src.core.exception.my_exception import ErrorEnum, MyApiError, RateLimitedError
 from src.core.exception.validation import error_for_validation
 from src.core.k8s import build_k8s_api_client, load_k8s_request_timeout
@@ -24,12 +24,16 @@ from src.routers import (
 from src.schemas.error_response import UNKNOWN_ERROR_BODY
 
 
-# 시작: JWT 설정, 쿠버네티스 클라이언트, 해시 풀, PostgreSQL(연결 확인).
+# 시작: JWT·시도 제한 설정, 쿠버네티스 클라이언트, 해시 풀, PostgreSQL(연결 확인).
 # 종료: 만든 반대 순서로 정리. 스키마는 만들지 않는다(마이그레이션은 `alembic upgrade head`로 따로 실행).
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     # 설정을 가장 먼저 읽는다: 키가 없거나 약하면 아무것도 열기 전에 기동이 실패한다.
     app.state.auth_settings = load_auth_settings()
+    # 시도 제한 값도 먼저 읽는다. 제한기는 프로세스 메모리라 재시작하면 처음부터 센다.
+    app.state.ip_limiter, app.state.email_limiter = build_rate_limiters(
+        load_rate_limit_settings()
+    )
     # 쿠버네티스 설정도 아무것도 열기 전에 읽는다: kubeconfig가 없으면 배포 실수라 기동을 멈춘다.
     # 클러스터에 붙어 보지는 않는다. 클러스터가 잠시 내려가도 가입·로그인은 되어야 한다.
     app.state.k8s_request_timeout_s = load_k8s_request_timeout()

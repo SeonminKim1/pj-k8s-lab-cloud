@@ -1,6 +1,7 @@
 """실제 객체 조립. API는 FastAPI `Depends`로, lifespan은 `build_*`로 받는다(테스트는 가짜를 생성자로 주입)."""
 
 import os
+import time
 from concurrent.futures import Executor, ThreadPoolExecutor
 from typing import Annotated
 
@@ -17,7 +18,7 @@ from kubernetes.client import (
 )
 from sqlalchemy.ext.asyncio import AsyncEngine
 
-from src.core.auth_settings import AuthSettings
+from src.core.auth_settings import AuthSettings, RateLimitSettings
 from src.core.clock import SystemClock
 from src.core.operator_settings import OperatorSettings
 from src.models.usage_segment_models import UNIT_PRICES
@@ -33,9 +34,11 @@ from src.services.daily_usage_service import DailyUsageService
 from src.services.k8s_service import K8sQuotaService, K8sSecretService, K8sService
 from src.services.notebook_service import NotebookService
 from src.services.quota_service import QuotaService
+from src.services.rate_limiter import SlidingWindowLimiter, client_ip_key
 from src.services.signup_service import SignupService
 from src.services.tenant_service import TenantService
 from src.services.token_service import TokenService
+from src.services.trial_service import TrialService
 from src.services.usage_service import UsageService
 from src.services.user_service import UserService
 from src.services.workspace_idle_service import WorkspaceIdleService
@@ -300,6 +303,74 @@ def get_auth_service(
 ) -> AuthService:
     """auth 서비스."""
     return AuthService(user_service=user_service, token_service=token_service)
+
+
+def get_ip_limiter(request: Request) -> SlidingWindowLimiter:
+    """lifespan이 `app.state`에 둔 IP 묶음 제한기(가입·로그인·체험 로그인이 함께 센다)."""
+    return request.app.state.ip_limiter
+
+
+def get_email_limiter(request: Request) -> SlidingWindowLimiter:
+    """lifespan이 `app.state`에 둔 이메일 묶음 제한기(로그인만 센다)."""
+    return request.app.state.email_limiter
+
+
+async def check_ip_rate_limit(
+    request: Request,
+    limiter: Annotated[SlidingWindowLimiter, Depends(get_ip_limiter)],
+) -> None:
+    """클라이언트 IP로 시도 하나를 센다. 넘으면 AUTH_RATE_LIMITED(429).
+
+    `async def`여야 한다: 동기 의존성은 스레드 풀에서 돌아 제한기의 확인·기록이 겹칠 수 있다.
+    주소는 uvicorn proxy headers가 정한 값이다(믿을 프록시는 `FORWARDED_ALLOW_IPS`).
+    """
+    host = request.client.host if request.client else None
+    limiter.check(client_ip_key(host))
+
+
+def get_login_service(
+    user_service: Annotated[UserService, Depends(get_user_service)],
+    token_service: Annotated[TokenService, Depends(get_token_service)],
+    email_limiter: Annotated[SlidingWindowLimiter, Depends(get_email_limiter)],
+) -> AuthService:
+    """로그인 API의 auth 서비스. 이메일 제한기는 여기서만 넣는다(현재 유저 의존성은 세지 않는다)."""
+    return AuthService(
+        user_service=user_service,
+        token_service=token_service,
+        email_limiter=email_limiter,
+    )
+
+
+def get_trial_service(
+    user_service: Annotated[UserService, Depends(get_user_service)],
+    token_service: Annotated[TokenService, Depends(get_token_service)],
+    tenant_repository: Annotated[TenantRepository, Depends(get_tenant_repository)],
+) -> TrialService:
+    """체험 계정 로그인 서비스. 가입처럼 쿠버네티스 클라이언트에 의존한다."""
+    return TrialService(
+        user_service=user_service,
+        token_service=token_service,
+        tenant_repository=tenant_repository,
+    )
+
+
+def build_rate_limiters(
+    settings: RateLimitSettings,
+) -> tuple[SlidingWindowLimiter, SlidingWindowLimiter]:
+    """(IP 묶음, 이메일 묶음) 제한기. lifespan이 한 번 만들어 앱 전체가 나눠 쓴다."""
+    ip = SlidingWindowLimiter(
+        name="ip",
+        limit=settings.ip_limit,
+        window_s=settings.ip_window_s,
+        monotonic=time.monotonic,
+    )
+    email = SlidingWindowLimiter(
+        name="email",
+        limit=settings.email_limit,
+        window_s=settings.email_window_s,
+        monotonic=time.monotonic,
+    )
+    return ip, email
 
 
 def get_signup_service(

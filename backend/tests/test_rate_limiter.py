@@ -1,7 +1,10 @@
 """시도 제한기: `docs/045-api-auth-trial-and-rate-limit/spec.md` "시도 제한"."""
 
+import logging
+
 import pytest
 
+from src.core.exception.my_exception import RateLimitedError
 from src.services.rate_limiter import SlidingWindowLimiter, client_ip_key
 
 
@@ -19,7 +22,7 @@ def make_limiter(
     clock: FakeMonotonic, *, limit: int = 3, window_s: float = 60, max_keys: int = 100
 ) -> SlidingWindowLimiter:
     return SlidingWindowLimiter(
-        limit=limit, window_s=window_s, monotonic=clock, max_keys=max_keys
+        name="test", limit=limit, window_s=window_s, monotonic=clock, max_keys=max_keys
     )
 
 
@@ -112,3 +115,15 @@ def test_max_keys_drops_oldest_when_all_live() -> None:
 )
 def test_client_ip_key(host: str | None, key: str) -> None:
     assert client_ip_key(host) == key
+
+
+# `check`는 넘으면 `RateLimitedError`(다시 시도까지의 초)를 던지고, 로그에는 키(IP·이메일)를 남기지 않는다.
+def test_check_raises_without_logging_key(caplog: pytest.LogCaptureFixture) -> None:
+    clock = FakeMonotonic()
+    limiter = make_limiter(clock, limit=1, window_s=60)
+    limiter.check("alice@example.com")
+    with caplog.at_level(logging.WARNING), pytest.raises(RateLimitedError) as exc_info:
+        limiter.check("alice@example.com")
+    assert exc_info.value.retry_after_s == 60
+    assert "bucket=test" in caplog.text
+    assert "alice" not in caplog.text
