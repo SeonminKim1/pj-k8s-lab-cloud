@@ -10,11 +10,10 @@
 | 실습 환경 | JupyterLab 노트북 템플릿, workspace별 접속 URL |
 | 과금 | Ready부터 멈출 때까지 초 단위 적재 → 일 단위 멱등 집계 |
 | 리소스 관리 | 유저별 네임스페이스·ResourceQuota·NetworkPolicy, 최소 권한 RBAC, operator가 CR에 맞춰 계속 맞춤 |
-| GPU (Tier 3) | 확장 리소스로 GPU 프리셋·쿼터·단가 흐름 검증 |
 | 인증 | 가입·로그인·JWT, 노트북 토큰은 본인에게만 |
 | 화면 | React·TypeScript 콘솔: 생성 → 준비 중 → 열기까지 한 화면 |
 | 안정성 | 이벤트 유실·operator 재시작에도 결국 일치 |
-| 비용 (Tier 2) | 유휴 자동 중지로 낭비되는 과금·자원 회수 |
+| 비용 | 유휴 자동 중지로 낭비되는 과금·자원 회수 |
 
 ### 범위 원칙: 핵심 기능 최소화
 클라우드 실습 플랫폼의 핵심(API, 리소스 관리, 과금, 인증)에 해당하는 기능만 만든다. 흔히 있는 기능이어도 핵심이 아니면 넣지 않는다(예: 요금제·플랜, 두 번째 workspace 타입). 확장(Tier 2·3)은 핵심이 끝난 뒤 선택한다.
@@ -40,13 +39,12 @@
 | operator | Python kopf, API와 별도 프로세스, 하나만 | Watch 재연결·finalizer·객체별 반복 작업(daemon)을 프레임워크에 맡기고 reconcile 판단에 집중 |
 | 개수 제한 | 개수 전용 ResourceQuota `count/workspaces.<group>: 10` | API 서버가 원자적으로 막음. 앱 코드에 잠금이 없음. 실행 한도 Quota와 나눈다(design-notes 13.1) |
 | 삭제 | Foreground 삭제 + finalizer(사용 구간 닫기) + ownerReferences GC | 부분 삭제·같은 이름 충돌이 남지 않음 |
-| 권한 | API 서비스 계정은 `tenants`·`workspaces` CR과 Secret `get`(토큰 조회)만, operator는 하위 리소스까지 | 최소 권한 |
+| 권한 | API 서비스 계정은 `tenants`·`workspaces` CR과, 유저 네임스페이스 RoleBinding으로 받은 Secret·ResourceQuota `get`만. operator는 하위 리소스까지 | 최소 권한. API가 뚫려도 Pod를 만들 수 없음 |
 | 과금 기준 | Ready 시각부터 | 이미지 pull 지연·실패 시간을 과금하지 않음 |
 | 금액 정밀도 | 단가는 정수(원/시간). 금액은 정수 원본(`단가 × 밀리초`의 합)으로 저장·합산하고, 표시할 때만 `Decimal`로 나눠 소수 둘째 자리 반올림(ROUND_HALF_UP) | float 오차가 없고, `단가 × 시간 / 1시간`이 무한소수여도 저장·기간 합계가 정확함 |
 | 중지 | replicas 0, 리소스 유지 | 재시작이 빠르고 중지 중엔 과금 없음 |
 | 스토리지 과금 | 하지 않음. 컴퓨트(Ready 구간)만 과금 | 구간·집계 모델을 단순하게. 대가: 중지된 workspace가 디스크를 계속 차지해도 비용이 없음. 개수 제한과 고정 용량으로 총량을 묶음 |
 | 인증 | API 안에 가입·로그인·JWT | 외부 인증 서비스 없이 최소 구현 |
-| GPU | 실제 GPU 대신 확장 리소스(`example.com/gpu`) | 비용 없이 흐름 검증 |
 | 배포 | 엘리스 클라우드 C-4 VM 한 대 + k3s, 로컬은 k3d | 같은 k3s 계열로 로컬과 배포 차이를 줄임 |
 | 개발 방식 | `/sdd-feat` (PRD → SPEC → PLAN → TASK → IMPLEMENT) | 기능 문서는 `docs/NNN-<feature-name>/` |
 
@@ -66,20 +64,20 @@
 `/sdd-feat` 단위 목록과 진행 상태는 `docs/roadmap.md`.
 
 ### Tier 1 — 핵심
-단계 번호는 `docs/roadmap.md`와 같다. 진행 상태는 roadmap에서 본다.
+단계 번호는 `docs/roadmap.md`와 같다.
 
 | # | 단계 | 기능 | 핵심 포인트 |
 |---|---|---|---|
 | 1 | 기반 | 가입·로그인(JWT), notebook 템플릿 → 매니페스트, job API | MongoDB로 만든 뒤 2단계에서 옮김 |
 | 2 | 전환 | 유저 저장소를 PostgreSQL로, CRD 정의, job API를 workspace CR 조작으로. operator: tenant(NS·Quota·LimitRange·NetworkPolicy), workspace reconcile(server-side apply, ownerReferences, Ready → `Running`, finalizer) | 규칙과 응답 모양은 유지하고 저장소만 바꿈. 이벤트 유실·재시작에도 결국 일치, 부분 삭제 없음 |
 | 3 | lifecycle | 중지·시작: `spec.desiredState`만 바꾸고 응답 | 리소스 유지로 빠른 재시작 |
-| 4 | notebook | workspace별 URL(Traefik Ingress + sslip.io), operator가 만든 노트북 토큰 | 토큰은 본인에게만 |
+| 4 | notebook | workspace별 URL(Traefik Ingress, 로컬은 sslip.io · 운영은 `*.ws.k8slabs.cloud`), operator가 만든 노트북 토큰 | 토큰은 본인에게만 |
 | 5 | metering | Ready에 구간 열기, 중지·삭제·실패에 닫기. 재확인 때 열린 구간 대조 | 단가는 구간 시작 시 스냅샷 |
 | 6 | billing | 구간(열린 구간은 마지막 확인 시각까지 잠정)을 한국 날짜로 잘라 `daily_usage` upsert, 사용량 조회 API | 재실행해도 결과 같음, 자정 걸친 구간 분할 |
 | 7 | console | 로그인 / 환경 목록 / 만들기 / 열기·중지·시작·삭제 / 사용량 차트 | 생성 → 준비 중 → "열기" 기다림을 화면으로 |
 | 8 | 배포 | 엘리스 클라우드 C-4 + k3s | |
 | 9 | 콘솔 개편 | 디자인 기준, 사이드바·표·상세·쿼터 화면 | 화면마다 돈과 여유를 문장으로 |
-| 10 | 검증 자동화 | CI(lint·단위·통합), 로컬 E2E 연기 테스트, OpenAPI 계약 스냅샷 | 테스트가 저절로 돌고, 브라우저에서만 보이는 버그를 잡음 |
+| 10 | 검증 자동화 | CI(lint·단위·통합), 로컬 E2E 테스트, OpenAPI 계약 스냅샷 | 테스트가 저절로 돌고, 브라우저에서만 보이는 버그를 잡음 |
 
 ### Tier 2 — 확장
 | 기능 | 목적 | 상태 |
@@ -92,11 +90,11 @@
 
 **콘솔 디자인 다듬기(2026-12-25)**: 콘솔 다듬기를 VM에서 써 보고 합의한 시안 v6대로 모양과 글을 다듬었다. 상태 배지 폭·색, 이번 달 사용 열, 제품 이름 링크와 사이드바 요약 카드, 안내 글 강조와 사용량 달 이동 아이콘 버튼(`docs/roadmap.md` "콘솔 디자인 다듬기").
 
-**공개 준비(2026-12-26)**: 링크를 며칠 열기 전에 공용 체험 계정("체험하기"), 가입·로그인 시도 제한, 한국 시간 일 집계·표시, 동작 결과 토스트와 목록 안내 띠를 더하고, 유저당 실행 한도를 CPU 4·메모리 8Gi로 올렸다. 시연 영상은 README에 있다(`docs/roadmap.md` "공개 준비").
+**공개 준비(2026-12-26)**: 링크를 공개하기 전에 공용 체험 계정("체험하기"), 가입·로그인 시도 제한, 한국 시간 일 집계·표시, 동작 결과 토스트와 목록 안내 띠를 더하고, 유저당 실행 한도를 CPU 4·메모리 8Gi로 올렸다. 시연 영상은 README에 있다(`docs/roadmap.md` "공개 준비").
 
 Tier 2 재검토(2026-12-24)에서 로그인 시도 제한·GPU 모사·operator 지표·부하 측정을 Tier 3으로 옮겼다(`docs/roadmap.md` "나중에"). 로그인 시도 제한은 공개 준비에서 다시 꺼내 구현했다.
 
-### Tier 3 — 여유 있을 때
+### Tier 3 — 하지 않고 남긴 것
 - GPU 모사: 확장 리소스 등록, `gpu` 프리셋, GPU Quota·단가
 - 관측: operator 지표 `/metrics`
 - 부하 측정: k3d에서 50~100개 동시 생성 → Running까지 p50/p95(노드 용량을 재게 되어 미룸)
@@ -119,6 +117,7 @@ Tier 2 재검토(2026-12-24)에서 로그인 시도 제한·GPU 모사·operator
 | [③ 테넌트 격리](architecture/03-tenant-isolation.svg) | 가입하면 생기는 유저 네임스페이스와 NetworkPolicy |
 | [④ workspace](architecture/04-workspace-resources.svg) | 하위 리소스와 브라우저 접속 경로 |
 | [⑤ 과금](architecture/05-billing.svg) | 사용 구간 → 일 집계 → 사용량 조회 |
+| [⑥ 배포 구조](architecture/06-deployment.svg) | VM 한 대의 k3s, 도메인 · 인증서, 맥에서 배포 |
 
 그림 원본은 `docs/architecture/<이름>.json`(내용·배치)과 `<이름>.logos.json`(기술 로고)이고, 구성이 바뀌면 `/arch-diagram`(`.claude/skills/arch-diagram`)으로 다시 만든다. SVG는 손으로 고치지 않는다.
 

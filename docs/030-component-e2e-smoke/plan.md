@@ -1,4 +1,4 @@
-# PLAN: E2E 연기 테스트
+# PLAN: E2E 테스트
 
 ## 변경 파일
 테스트 코드는 콘솔 앱(`src/`)과 나눠 `console/e2e/`에 둔다. 앱 레이어(Page → Hook → Lib / Data)는 바꾸지 않는다.
