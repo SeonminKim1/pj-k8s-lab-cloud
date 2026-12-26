@@ -1,4 +1,4 @@
-# Component: E2E 연기 테스트
+# Component: E2E 테스트
 
 ## 역할
 로컬 k3d의 앱 배포에 실제 브라우저(Playwright, Chromium)로 붙어, 가입부터 사용량까지 한 흐름이 되는지와 좁은·넓은 화면에서 목록·상세가 겹치지 않는지 확인한다.

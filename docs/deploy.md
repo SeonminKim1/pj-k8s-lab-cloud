@@ -43,7 +43,7 @@
 | 노드 전체(k3s 포함, workspace 1개) | | 약 1.6GiB |
 | 노트북 | 나머지(약 3코어, 5GiB 이상) | |
 
-- 실측은 `kubectl top`(로컬 k3d, 2026-12-22)이다. VM에서 다시 잰다.
+- 실측은 `kubectl top`(로컬 k3d, 2026-12-22)이다.
 - 유저당 실행 한도 기본값(CPU 4, 메모리 8Gi)은 노트북 몫보다 크다(051). 한 유저가 노드를 다 쓸 수 있고, 그동안 다른 유저의 새 workspace는 `Failed`(`unschedulable`)로 보이다가 자리가 나면 뜬다. requests와 limits가 같아 노드는 넘치지 않는다. 공개 기간에 더 켤 수 있게 하려고 받아들였다. 유저가 늘면 `TENANT_QUOTA_CPU`·`TENANT_QUOTA_MEMORY`로 낮춘다.
 
 ## 값 정하기
@@ -122,7 +122,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://k8slabs.cloud/   # 200
 ```
 
 - **공인 IP가 바뀌면** 접속이 끊긴다. Cloudflare A 레코드 둘(콘솔 호스트, `*.{노트북 도메인}`)과 `~/.ssh/config`의 `k8slab-vm` 주소를 새 IP로 바꾼다.
-- VM을 껐다 켠 경우는 아직 운영에서 확인하지 않았다. 처음 켤 때 위 확인을 꼭 한다.
+- 2026-12-27 운영 VM을 껐다 켜서 위 확인을 모두 마쳤다.
 
 ## 업데이트
 변경을 커밋한 뒤 `deploy/prod.sh release`를 실행한다.
@@ -173,16 +173,15 @@ deploy/install.sh local   # k3d 클러스터 k8s-lab-app(호스트 8081·8443)�
 - 개발용 클러스터 `k8s-lab`과 따로 돈다. 현재 컨텍스트를 바꾸지 않는다. 다 쓰면 `k3d cluster delete k8s-lab-app`.
 - 콘솔은 `http://k8slab.127.0.0.1.sslip.io:8081`이다. TLS는 넣지 않는다(prod의 `tls.yaml`은 Let's Encrypt가 필요하다).
 - 이미지 태그가 `dev`로 같아 apply만으로는 Pod가 바뀌지 않으므로, 스크립트가 api·operator·console을 `rollout restart` 한다.
-- 일 집계 주기는 15초다(`overlays/local/operator.env`, prod는 300초). E2E 연기 테스트가 사용량을 1분 안에 보게 하려는 것이다.
-- 배포 전 확인은 이 클러스터에 `cd console && npm run e2e`를 돌린다(`docs/getting-started.md` "E2E 연기 테스트").
+- 일 집계 주기는 15초다(`overlays/local/operator.env`, prod는 300초). E2E 테스트가 사용량을 1분 안에 보게 하려는 것이다.
+- 배포 전 확인은 이 클러스터에 `cd console && npm run e2e`를 돌린다(`docs/getting-started.md` "E2E 테스트").
 
 ## 지켜야 할 것
 - **Traefik access log를 켜지 않는다.** 노트북을 여는 URL에 `?token=`이 실려 로그에 남는다.
 - **Secret `k8slab-db`·`k8slab-api`를 지우거나 바꾸지 않는다.** DB 비밀번호는 데이터 폴더에 이미 들어가 있어 바꾸면 접속이 끊기고, JWT 키를 바꾸면 발급된 토큰이 모두 무효가 된다.
 - **operator를 두 개 띄우지 않는다.** 노트북에서 `uv run python -m kopf ...`로 운영 클러스터에 붙이지 않는다.
-- 상시 공개 링크는 두지 않는다(`docs/roadmap.md` 8단계). 시연이 끝나면 VM을 멈춘다.
 
-## 유저에게 열기 전에 남은 것
+## 남은 보안 과제
 - **노트북끼리의 cookie tossing**: 모든 노트북이 같은 상위 도메인(`{노트북 도메인}`) 아래에 있어, 한 노트북의 페이지가 상위 도메인에 쿠키를 심으면 다른 노트북 요청에도 실린다. 보유 도메인을 써서 sslip.io를 함께 쓰는 제3자는 빠졌지만 유저끼리는 남는다. JupyterLab의 `_xsrf` 쿠키가 영향을 받는지 확인하지 않았다(`docs/013-domain-workspace-notebook/spec.md` "확인 필요").
 - **operator 쓰기를 `user-*` 네임스페이스로 제한하는 ValidatingAdmissionPolicy**: 하지 않았다(같은 문서 "확인 필요").
 - **HSTS와 콘솔 보안 헤더**(`X-Frame-Options`, CSP 등): 넣지 않았다. HTTP→HTTPS 이동만 있다.

@@ -1,4 +1,4 @@
-# IMPLEMENT: E2E 연기 테스트
+# IMPLEMENT: E2E 테스트
 
 ## 진행 기록
 - ▶ 1단계 T1 시작: Playwright 설치·설정, 시작 전 확인
@@ -23,7 +23,7 @@
   - CSS를 되돌린 뒤 첫 실행에서 `toBeVisible` 실패가 한 번 있었다. 바로 다시 돌리면 재현되지 않았고 trace는 덮였다. 배포 직후 옛 Pod가 응답했을 가능성이 있다(메모)
 - ■ 3단계 완료. 다음: 4단계 T5(문서)
 - ▶ 4단계 T5 시작: 문서 갱신
-- ✔ T5 완료: `docs/getting-started.md`(E2E 연기 테스트 절, CI 주석), `docs/deploy.md`(local 재시작·집계 주기·E2E), `console/CLAUDE.md`(고유 모듈 `e2e/`, PageHeader 줄바꿈), `docs/design-notes.md`(32.1, 32.2, 한눈에 보기), `docs/roadmap.md`
+- ✔ T5 완료: `docs/getting-started.md`(E2E 테스트 절, CI 주석), `docs/deploy.md`(local 재시작·집계 주기·E2E), `console/CLAUDE.md`(고유 모듈 `e2e/`, PageHeader 줄바꿈), `docs/design-notes.md`(32.1, 32.2, 한눈에 보기), `docs/roadmap.md`
 
 ## 완료 체크리스트
 - [x] SPEC 테스트 1의 7단계와 상한, 정리(중간 실패 때도 workspace 없음)
