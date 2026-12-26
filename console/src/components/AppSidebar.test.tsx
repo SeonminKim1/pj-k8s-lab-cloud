@@ -112,21 +112,58 @@ describe('요약 패널', () => {
     expect(summaryPanel()).toHaveTextContent('Workspace 3');
   });
 
-  it('쿼터를 받으면 개수 줄이 "Workspace 사용량 / 한도"가 되고 실행 줄보다 앞이다', () => {
+  const READY_QUOTA = {
+    status: 'ready',
+    quota: {
+      workspaces: { used: 9, limit: 10 },
+      cpuMillicores: { used: 500, limit: 2000 },
+      memoryBytes: { used: 1024 ** 3, limit: 4 * 1024 ** 3 },
+    },
+  } as const;
+
+  it('쿼터를 받으면 Workspace·CPU·메모리 세 줄("사용량 / 한도")이 실행 줄보다 앞이다', () => {
     renderSidebar({
-      summary: { total: 3, running: 0, pricePerHour: 0 },
+      summary: { total: 9, running: 0, pricePerHour: 0 },
+      quota: READY_QUOTA,
+    });
+    expect(summaryPanel()).toHaveTextContent(
+      /^실행 현황Workspace 9 \/ 10CPU 0\.5 \/ 2 vCPU메모리 1 \/ 4 GiB과금 중인 workspace 없음$/,
+    );
+    expect(summaryPanel().querySelectorAll('[data-reached]')).toHaveLength(6);
+  });
+
+  it('한도에 닿은 줄만 숫자와 막대가 주의 상태다', () => {
+    renderSidebar({
       quota: {
         status: 'ready',
         quota: {
-          workspaces: { used: 9, limit: 10 },
-          cpuMillicores: { used: 0, limit: 2000 },
-          memoryBytes: { used: 0, limit: 4 },
+          ...READY_QUOTA.quota,
+          cpuMillicores: { used: 2000, limit: 2000 },
         },
       },
     });
+    const reached = [
+      ...summaryPanel().querySelectorAll('[data-reached="true"]'),
+    ];
+    // CPU 줄의 글자와 막대 둘.
+    expect(reached).toHaveLength(2);
+    expect(reached[0]).toHaveTextContent('CPU 2 / 2 vCPU');
+  });
+
+  it('쿼터를 받고 목록을 불러오는 중이면 세 줄만(실행 줄 없음)', () => {
+    renderSidebar({ load: 'loading', quota: READY_QUOTA });
     expect(summaryPanel()).toHaveTextContent(
-      /^실행 현황Workspace 9 \/ 10과금 중인 workspace 없음$/,
+      /^실행 현황Workspace 9 \/ 10CPU 0\.5 \/ 2 vCPU메모리 1 \/ 4 GiB$/,
     );
+  });
+
+  it('쿼터를 받고 목록이 실패면 세 줄과 실패 문구·다시 시도', () => {
+    renderSidebar({ load: 'failed', quota: READY_QUOTA });
+    expect(summaryPanel()).toHaveTextContent('메모리 1 / 4 GiB');
+    expect(summaryPanel()).toHaveTextContent('현황을 불러오지 못했어요');
+    expect(
+      screen.getByRole('button', { name: '실행 현황 다시 시도' }),
+    ).toBeInTheDocument();
   });
 
   it.each([
@@ -140,6 +177,8 @@ describe('요약 패널', () => {
     });
     expect(summaryPanel()).toHaveTextContent('Workspace 3');
     expect(summaryPanel()).not.toHaveTextContent('/');
+    expect(summaryPanel()).not.toHaveTextContent('CPU');
+    expect(summaryPanel()).not.toHaveTextContent('메모리');
   });
 
   it('쿼터가 없고 목록도 처음 불러오는 중이면 전체 개수 줄은 비어 있다', () => {
