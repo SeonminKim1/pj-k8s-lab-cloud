@@ -1,8 +1,8 @@
+/* 세 줄 목록 + "요금 보기"(050). 좁은 화면은 링크를 목록 아래로, 768px 이상은 오른쪽 위로. */
 .notice {
   display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0 var(--space-2);
+  flex-direction: column;
+  gap: var(--space-1);
   margin: 0 0 var(--space-3);
   padding: var(--space-2) var(--space-3);
   /* 페이지 배경이 `--color-bg-soft`라 같은 색이면 띠가 보이지 않는다. 흰 바탕과 선으로 나눈다(049 T5). */
@@ -14,15 +14,33 @@
   word-break: keep-all;
 }
 
-/* 항목 앞의 "·"는 항목과 함께 줄을 바꾼다(줄 끝에 "·"만 남지 않게). */
-.part {
-  display: inline-flex;
-  gap: var(--space-2);
+@media (min-width: 768px) {
+  .notice {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: var(--space-4);
+  }
+}
+
+.list {
+  margin: 0;
+  padding-left: var(--space-4);
+  line-height: 1.7;
+}
+
+/* 핵심 말은 새 색 없이 본문색 + 굵게. */
+.strong {
+  color: var(--color-text);
+  font-weight: 700;
 }
 
 .link {
+  align-self: flex-start;
   color: var(--color-brand);
   font-weight: 600;
+  line-height: 1.7;
+  white-space: nowrap;
 }
 
 .link:hover {

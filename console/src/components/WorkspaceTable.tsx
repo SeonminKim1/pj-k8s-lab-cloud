@@ -331,9 +331,9 @@ export function WorkspaceTable({
     >
       <table className={`${table.table} ${styles.fixed}`}>
         <caption className={table.caption}>workspace 목록</caption>
-        {/* 열 폭 고정(049 SPEC "열 정렬과 폭"). 이름 열이 남는 폭을 갖는다. */}
+        {/* 열 폭 고정(049, 050). 모든 열에 폭이 있고 남는 폭은 비율로 나눈다. */}
         <colgroup>
-          <col />
+          <col className={styles.colName} />
           <col className={styles.colStatus} />
           <col className={styles.colSize} />
           <col className={styles.colUsage} />

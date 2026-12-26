@@ -1001,16 +1001,31 @@ describe('만들기', () => {
   });
 });
 
-describe('안내 띠(049)', () => {
-  const NOTICE =
-    '오래 쓰지 않으면 자동으로 중지돼요·실행 한도를 넘으면 자리가 날 때 자동으로 시작돼요·중지해도 파일은 남아요요금 보기';
+describe('안내 띠(049, 050)', () => {
+  const ITEMS = [
+    '오래 쓰지 않으면 자동으로 중지돼요',
+    '실행 한도를 넘으면 자리가 날 때 자동으로 시작돼요',
+    '중지해도 파일은 남아요',
+  ];
+  const NOTICE = `${ITEMS.join('')}요금 보기`;
 
   function notice(): HTMLElement {
     const link = screen.getByRole('link', { name: '요금 보기' });
-    const band = link.closest('p');
+    const band = link.parentElement;
     if (band === null) throw new Error('안내 띠가 없다');
     return band;
   }
+
+  it('세 항목을 한 줄에 하나씩 목록으로 두고, 핵심 말을 굵게 한다(050)', () => {
+    renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
+    const items = within(within(notice()).getByRole('list')).getAllByRole(
+      'listitem',
+    );
+    expect(items.map((item) => item.textContent)).toEqual(ITEMS);
+    expect(
+      items.map((item) => item.querySelector('strong')?.textContent),
+    ).toEqual(['자동으로 중지', '자리가 날 때 자동으로 시작', '파일은 남아요']);
+  });
 
   it('목록이 있으면 조건 줄 위에 있고, "요금 보기"는 요금 화면으로 간다', async () => {
     renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
