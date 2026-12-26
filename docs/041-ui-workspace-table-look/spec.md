@@ -2,6 +2,8 @@
 
 PRD: `docs/041-ui-workspace-table-look/prd.md`. 합의 시안: `docs/mockups/v6.html`의 4·7·12번.
 
+> 049에서 바뀜: 목록 표의 동작 열은 가운데 맞춤이고(상세는 그대로 오른쪽), 만든 시각은 `title` 대신 바로 뜨는 툴팁이다(`docs/049-ui-workspace-list-and-pricing/spec.md`).
+
 목록 화면(`/`) 표의 상태·이름·동작·만든 시각 칸이 바뀐다. 상태 배지와 동작 버튼은 상세 화면(`/workspaces/:name`)과 같은 컴포넌트라 상세 머리도 함께 바뀐다. 표의 열 구성, 정렬, 필터, 초점, 폴링은 `docs/026-ui-workspace-table/spec.md`와 `docs/040-ui-workspace-list-tools/spec.md`를 그대로 따른다. 새 경로, 요청, 에러는 없다.
 
 ## 진입 경로

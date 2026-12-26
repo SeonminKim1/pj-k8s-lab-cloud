@@ -158,3 +158,44 @@ export function quotaCards(
     { kind: 'memory', view: quotaCard('memory', quota.memoryBytes) },
   ];
 }
+
+/** 사이드바 폭에 맞춘 짧은 라벨(049 SPEC "사이드바 실행 현황"). */
+const SIDEBAR_LABELS: Record<QuotaKind, string> = {
+  workspaces: 'Workspace',
+  cpu: 'CPU',
+  memory: '메모리',
+};
+
+/** 사이드바 실행 현황의 한 줄. `limit`·`ratio`가 null이면 한도를 모른다(큰 숫자만, 막대 없음). */
+export type SidebarQuotaLine = {
+  label: string;
+  used: string;
+  limit: string | null;
+  ratio: number | null;
+  reached: boolean;
+};
+
+/**
+ * 쿼터를 받았을 때 사이드바의 세 줄(Workspace·CPU·메모리). 값과 한도 도달은 사용량 카드와 같은 `quotaCards`다.
+ * Workspace 한도는 카드의 "10개" 대신 숫자만("9 / 10") 둔다(043부터의 모양).
+ */
+export function sidebarQuotaLines(quota: Quota): SidebarQuotaLine[] {
+  return quotaCards(quota).map(({ kind, view }) => ({
+    label: SIDEBAR_LABELS[kind],
+    used: view.used,
+    limit: kind === 'workspaces' ? String(quota.workspaces.limit) : view.limit,
+    ratio: view.ratio,
+    reached: view.reached,
+  }));
+}
+
+/** 쿼터를 모를 때의 한 줄: 목록으로 센 Workspace 개수만(CPU·메모리 줄 없음). */
+export function sidebarCountOnlyLine(total: number): SidebarQuotaLine {
+  return {
+    label: SIDEBAR_LABELS.workspaces,
+    used: String(total),
+    limit: null,
+    ratio: null,
+    reached: false,
+  };
+}

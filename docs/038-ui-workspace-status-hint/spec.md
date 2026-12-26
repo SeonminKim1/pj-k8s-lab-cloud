@@ -2,6 +2,8 @@
 
 PRD: `docs/038-ui-workspace-status-hint/prd.md`. 표시 상태·실패 사유 문구는 `docs/020-ui-workspace-list/spec.md`, 표·초점 규칙은 `docs/026-ui-workspace-table/spec.md`, 자동 중지 표시 조건·문구는 `docs/036-ui-workspace-idle-reason/spec.md`를 그대로 따른다. 이 문서는 목록 표의 이름 칸·상태 칸에서 바뀌는 것만 적는다. 새 경로·요청·에러는 없다.
 
+> 049에서 바뀜: 짧은 사유 옆 ⓘ 대신 짧은 사유 글자 자체가 점선 밑줄 버튼이다(`docs/049-ui-workspace-list-and-pricing/spec.md`).
+
 ## 진입 경로
 바뀌지 않는다. 목록 화면 `/`의 표가 대상이다. 상세 화면(`/workspaces/:name`)은 바꾸지 않는다.
 

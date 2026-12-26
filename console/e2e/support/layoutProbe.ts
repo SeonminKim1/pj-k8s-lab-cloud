@@ -29,12 +29,35 @@ export async function measureTableRows(
       width: rect.width,
       height: rect.height,
     });
+    // 글자를 잘라 내는 가장 가까운 조상(칸 안). 말줄임한 이름·화면 읽기용 숨긴 글자는 글자 영역이 잘린 부분까지
+    // 넓어 늘 "칸 밖"으로 잡히므로, 그 조상의 상자로 잰다(049). 보이는 글자는 그 상자 밖으로 나가지 않는다.
+    const clipperOf = (node: Node, cell: Element): Element | null => {
+      for (
+        let element = node.parentElement;
+        element !== null && element !== cell;
+        element = element.parentElement
+      ) {
+        const style = getComputedStyle(element);
+        if (style.overflowX !== 'visible' || style.clipPath !== 'none') {
+          return element;
+        }
+      }
+      return null;
+    };
     const contentsOf = (cell: Element): LabeledBox[] => {
       const found: LabeledBox[] = [];
       const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         const text = (node.textContent ?? '').trim();
         if (text === '') continue;
+        const clipper = clipperOf(node, cell);
+        if (clipper !== null) {
+          found.push({
+            label: `잘린 글자 "${text.slice(0, 20)}"`,
+            box: toBox(clipper.getBoundingClientRect()),
+          });
+          continue;
+        }
         const range = document.createRange();
         range.selectNodeContents(node);
         found.push({

@@ -79,3 +79,8 @@
   color: var(--color-text-sub);
   font-size: var(--text-sm);
 }
+
+/* 남는 폭을 밀어 오른쪽 끝에 붙인다. 줄이 넘치면 마지막 줄의 오른쪽에 간다. */
+.trailing {
+  margin-left: auto;
+}

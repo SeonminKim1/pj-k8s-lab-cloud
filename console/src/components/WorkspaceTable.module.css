@@ -1,17 +1,65 @@
-/* 이름 칸: 로고(줄어들지 않음) + 이름(줄바꿈). 로고는 이름 첫 줄 높이에 맞춘다(041 SPEC "이름 칸"). */
+/*
+ * 열 폭 고정(049 SPEC "열 정렬과 폭"). 이름 열(첫 `col`, 폭 없음)이 남는 폭을 갖는다. 표의 최소 폭은 열 폭의 합이라
+ * 그보다 좁으면 표 영역만 가로로 스크롤한다. 768px 미만은 이름 열 140px(360px에서 화면 절반 이하, 026), 이상은 최소 160px.
+ */
+.fixed {
+  table-layout: fixed;
+  min-width: 836px;
+}
+
+@media (min-width: 768px) {
+  .fixed {
+    min-width: 856px;
+  }
+}
+
+.colStatus {
+  width: 152px;
+}
+
+.colSize {
+  width: 128px;
+}
+
+.colUsage {
+  width: 136px;
+}
+
+.colCreated {
+  width: 112px;
+}
+
+.colActions {
+  width: 168px;
+}
+
+/* 열 맞춤. 공통 표의 왼쪽 맞춤(`.table th`)을 이기도록 표 클래스를 붙인다. */
+.fixed .center {
+  text-align: center;
+}
+
+.fixed .right {
+  text-align: right;
+}
+
+/* 이름 칸: 로고(줄어들지 않음) + 이름(한 줄, 넘치면 말줄임, 049). */
 .nameLine {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 6px;
+  min-width: 0;
 }
 
 .logo {
   flex: none;
-  margin-top: 2px;
 }
 
 .name {
+  display: block;
   min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-brand);
   font-weight: 700;
   text-decoration: none;
@@ -35,14 +83,8 @@
 .status {
   display: inline-flex;
   flex-direction: column;
-  align-items: flex-start;
-  white-space: nowrap;
-}
-
-.hintLine {
-  display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  white-space: nowrap;
 }
 
 /* 자동 중지 안내는 보조 글자, 실패 사유는 위험 색(041 SPEC "상태 칸"). */
@@ -99,10 +141,44 @@
 }
 
 /* 두 줄 칸(크기·이번 달 사용, 042): 위 줄은 본문, 아래 줄은 12px 보조 글자. 각 줄은 줄바꿈하지 않는다. */
-.twoLine {
+.twoLine,
+.twoLineEnd {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
+}
+
+/* 금액 열은 오른쪽 맞춤(049). */
+.twoLineEnd {
+  align-items: flex-end;
+}
+
+/*
+ * 만든 시각: 키보드로 닿아 툴팁을 연다(049). 키보드로 왔을 때만 테두리.
+ * 숨긴 글자(`.srOnly`, absolute)의 기준 상자. 없으면 기준이 body가 되어 표의 가로 스크롤 영역 밖에 놓이고,
+ * 좁은 화면에서 페이지를 넓힌다(360px에서 626px로 넘침, 049 T5).
+ */
+.time {
+  position: relative;
+}
+
+.time:focus {
+  outline: none;
+}
+
+.time:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+/* 화면 읽기에만 주는 글자(보이지 않음). */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .sub {
@@ -118,26 +194,4 @@
 
 .sizeName {
   font-weight: 700;
-}
-
-/* 단계 막대(장식): 폭 4px, 높이는 차례로 커지고 아래를 맞춘다. 높이는 컴포넌트가 막대 수로 정한다. */
-.levelBars {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 2px;
-  height: 14px;
-}
-
-.levelBar,
-.levelBarFilled {
-  width: 4px;
-  border-radius: 1px;
-}
-
-.levelBar {
-  background: var(--color-bg-muted);
-}
-
-.levelBarFilled {
-  background: var(--color-level);
 }

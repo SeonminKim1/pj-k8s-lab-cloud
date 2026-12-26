@@ -1,0 +1,32 @@
+.page {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.title {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-xl);
+  font-weight: 700;
+}
+
+.title:focus {
+  outline: none;
+}
+
+.title:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-ring-offset);
+}
+
+.text {
+  margin: 0;
+  color: var(--color-text-sub);
+}
+
+/* 표 아래 한 줄(쿼터 상태 안내). */
+.note {
+  margin: var(--space-2) 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}

@@ -2,6 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Quota, QuotaState } from '../types/quota';
 import type { Workspace } from '../types/workspace';
 import {
+  sidebarCountOnlyLine,
+  sidebarQuotaLines,
   QUOTA_REFRESH_MS,
   initialQuotaState,
   quotaCard,
@@ -259,5 +261,50 @@ describe('quotaCards', () => {
       'cpu',
       'memory',
     ]);
+  });
+});
+
+describe('sidebarQuotaLines', () => {
+  const GIB = 1024 ** 3;
+  const quota: Quota = {
+    workspaces: { used: 10, limit: 10 },
+    cpuMillicores: { used: 500, limit: 2000 },
+    memoryBytes: { used: 4 * GIB, limit: 4 * GIB },
+  };
+
+  it('Workspace·CPU·메모리 순서의 짧은 라벨과 "사용량 / 한도". Workspace 한도는 숫자만', () => {
+    expect(
+      sidebarQuotaLines(quota).map(({ label, used, limit }) => [
+        label,
+        used,
+        limit,
+      ]),
+    ).toEqual([
+      ['Workspace', '10', '10'],
+      ['CPU', '0.5', '2 vCPU'],
+      ['메모리', '4', '4 GiB'],
+    ]);
+  });
+
+  it('한도에 닿은 줄만 reached이고 비율은 카드와 같다', () => {
+    expect(
+      sidebarQuotaLines(quota).map(({ reached, ratio }) => [reached, ratio]),
+    ).toEqual([
+      [true, 1],
+      [false, 0.25],
+      [true, 1],
+    ]);
+  });
+});
+
+describe('sidebarCountOnlyLine', () => {
+  it('쿼터를 모르면 Workspace 개수만이고 한도·막대가 없다', () => {
+    expect(sidebarCountOnlyLine(3)).toEqual({
+      label: 'Workspace',
+      used: '3',
+      limit: null,
+      ratio: null,
+      reached: false,
+    });
   });
 });

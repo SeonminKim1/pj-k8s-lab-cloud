@@ -9,6 +9,7 @@ import {
   type ReactElement,
 } from 'react';
 import { Button } from './Button';
+import { placeBubble } from '../lib/bubblePlacement';
 import styles from './InfoTip.module.css';
 
 export type InfoTipProps = {
@@ -21,35 +22,12 @@ export type InfoTipProps = {
    * 떼는 순간에는 버튼이 아직 문서에 있어 `document.activeElement`로 정확히 안다.
    */
   onRemovedWithFocus?: () => void;
+  /**
+   * 버튼 모양(049 SPEC "상태 칸의 사유"). 없으면 ⓘ 아이콘이다. 있으면 이 글자를 점선 밑줄로 보인다.
+   * `className`은 글자 색(실패색 등)이다. 버튼 이름(`label`)은 이 글자를 포함해야 한다.
+   */
+  textTrigger?: { text: string; className?: string };
 };
-
-/** 풍선과 버튼 사이 간격(px). `--space-1`과 같다. */
-const GAP = 4;
-/** 풍선과 화면 끝 사이 최소 여백(px). `--space-2`와 같다. */
-const EDGE = 8;
-
-/**
- * 풍선 위치. 왼쪽 끝을 버튼에 맞추고 오른쪽이 모자라면 화면 오른쪽 끝에서 EDGE 안쪽에 맞춘다.
- * 아래에 들어가면 아래, 아니면 위. 어느 쪽에도 안 들어가면(낮은 화면) 자리가 넓은 쪽에 높이를 묶어 둔다(안에서 스크롤).
- */
-function placeBubble(
-  button: DOMRect,
-  bubble: { width: number; height: number },
-): CSSProperties {
-  const left = Math.max(
-    Math.min(button.left, window.innerWidth - EDGE - bubble.width),
-    EDGE,
-  );
-  const below = window.innerHeight - button.bottom - GAP;
-  const above = button.top - GAP;
-  const top = button.bottom + GAP;
-  const bottom = window.innerHeight - button.top + GAP;
-  if (bubble.height <= below) return { top, left };
-  if (bubble.height <= above) return { bottom, left };
-  return below >= above
-    ? { top, left, maxHeight: Math.max(below - EDGE, 0) }
-    : { bottom, left, maxHeight: Math.max(above - EDGE, 0) };
-}
 
 /**
  * 누르면 여는 설명 풍선(toggletip, 038 SPEC "ⓘ 버튼과 풍선"). 마우스 올리기에는 반응하지 않는다.
@@ -63,6 +41,7 @@ export function InfoTip({
   label,
   text,
   onRemovedWithFocus,
+  textTrigger,
 }: InfoTipProps): ReactElement {
   const [open, setOpen] = useState(false);
   // 읽어 주기 영역에 문장을 채웠는지. 열 때는 false로 두고 다음 틱에 true.
@@ -101,9 +80,10 @@ export function InfoTip({
         box.height,
         bubble.scrollHeight + box.height - bubble.clientHeight,
       );
-      const next = placeBubble(button.getBoundingClientRect(), {
-        width: box.width,
-        height,
+      const next = placeBubble({
+        anchor: button.getBoundingClientRect(),
+        bubble: { width: box.width, height },
+        viewport: { width: window.innerWidth, height: window.innerHeight },
       });
       const key = JSON.stringify(next);
       if (key === lastPlacementRef.current) return;
@@ -186,40 +166,55 @@ export function InfoTip({
     if (event.key === 'Tab' && open) close();
   };
 
+  // 두 버튼 모양이 함께 쓰는 속성.
+  const buttonProps = {
+    'aria-label': label,
+    'aria-expanded': open,
+    'aria-controls': open ? regionId : undefined,
+    onClick: (): void => {
+      if (open) {
+        close();
+      } else {
+        setPosition({});
+        setOpen(true);
+      }
+    },
+    onKeyDown: onButtonKeyDown,
+  };
+
   return (
     <span className={styles.root}>
-      <Button
-        ref={buttonRef}
-        variant="ghost"
-        size="iconSm"
-        aria-label={label}
-        aria-expanded={open}
-        aria-controls={open ? regionId : undefined}
-        onClick={() => {
-          if (open) {
-            close();
-          } else {
-            setPosition({});
-            setOpen(true);
+      {textTrigger === undefined ? (
+        <Button ref={buttonRef} variant="ghost" size="iconSm" {...buttonProps}>
+          <svg
+            aria-hidden="true"
+            width="16"
+            height="16"
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            strokeLinecap="round"
+          >
+            <circle cx="8" cy="8" r="6.25" />
+            <path d="M8 7.25v4" />
+            <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
+          </svg>
+        </Button>
+      ) : (
+        <button
+          ref={buttonRef}
+          type="button"
+          className={
+            textTrigger.className === undefined
+              ? styles.textButton
+              : `${styles.textButton} ${textTrigger.className}`
           }
-        }}
-        onKeyDown={onButtonKeyDown}
-      >
-        <svg
-          aria-hidden="true"
-          width="16"
-          height="16"
-          viewBox="0 0 16 16"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.5"
-          strokeLinecap="round"
+          {...buttonProps}
         >
-          <circle cx="8" cy="8" r="6.25" />
-          <path d="M8 7.25v4" />
-          <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
-        </svg>
-      </Button>
+          {textTrigger.text}
+        </button>
+      )}
       <span id={regionId} ref={regionRef} role="status">
         {shown && (
           <span ref={bubbleRef} className={styles.bubble} style={position}>

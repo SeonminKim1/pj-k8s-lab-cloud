@@ -25,9 +25,10 @@ const RUNNING_NAME = 'wrun'.padEnd(NAME_MAX_LENGTH, 'w');
 // 이 코드가 가장 길다(038 SPEC "의존 리소스").
 const FAILURE_REASON = 'quota_exceeded';
 const FAILURE_TEXT =
-  '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.';
+  '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.';
 const FAILURE_SHORT = '실행 한도 초과';
 const TABLE_REGION = 'workspace 목록 표';
+const PRICING_REGION = '크기별 요금 표';
 const VIEWPORTS = [
   { width: 360, height: 800 },
   { width: 1280, height: 800 },
@@ -95,10 +96,8 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
       const region = page.getByRole('region', { name: TABLE_REGION });
       await expect(region.locator('tbody tr')).toHaveCount(2);
       await expect(region.getByText(FAILURE_SHORT)).toBeVisible();
-      // 표 아래 "실행 여유와 요금" 카드(039, 044). 넘침은 아래 페이지 폭 검사가 카드까지 잰다.
-      await expect(
-        page.getByRole('heading', { level: 2, name: '실행 여유와 요금' }),
-      ).toBeVisible();
+      // 조건 줄 위 안내 띠(049). 넘침은 아래 페이지 폭 검사가 띠까지 잰다.
+      await expect(page.getByRole('link', { name: '요금 보기' })).toBeVisible();
 
       // 행 검사는 풍선을 닫은 채로 한다(풍선은 행 안의 요소라 다음 행과 겹쳐 잡힌다, 038 SPEC).
       const problems = [
@@ -125,7 +124,9 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
     await test.step(`${viewport.width}px 목록 실패 사유 풍선`, async () => {
       // 연 뒤에는 표를 다시 재지 않고 풍선 상자만 화면 안인지 본다.
       await page
-        .getByRole('button', { name: `${FAILED_NAME} 실패 사유` })
+        .getByRole('button', {
+          name: `${FAILED_NAME} 실패 사유: ${FAILURE_SHORT}`,
+        })
         .click();
       const bubble = page.getByText(FAILURE_TEXT);
       await expect(bubble).toBeVisible();
@@ -160,6 +161,23 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
           : findEscapes(header.failureParent, [header.failure])),
       ];
       expect.soft(problems, `${viewport.width}px 상세`).toEqual([]);
+    });
+
+    await test.step(`${viewport.width}px 요금`, async () => {
+      await page.goto('/pricing');
+      const region = page.getByRole('region', { name: PRICING_REGION });
+      // 실제 크기 목록으로 그린다(행이 없으면 잴 것이 없어 거짓으로 통과한다).
+      await expect(region.locator('tbody tr').first()).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 2, name: '과금 방식' }),
+      ).toBeVisible();
+      const problems = [
+        ...findPageOverflow(await measurePageWidth(page)),
+        ...(await measureTableRows(page, PRICING_REGION)).flatMap(
+          findRowProblems,
+        ),
+      ];
+      expect.soft(problems, `${viewport.width}px 요금`).toEqual([]);
     });
   }
 });

@@ -3,6 +3,7 @@ import {
   formatBytes,
   formatCpu,
   formatPricePerHour,
+  formatWon,
 } from './workspaceSizeFormat';
 
 const MIB = 1024 ** 2;
@@ -48,5 +49,15 @@ describe('formatPricePerHour', () => {
     [1234567, '시간당 1,234,567원'],
   ])('%i → %s', (price, expected) => {
     expect(formatPricePerHour(price)).toBe(expected);
+  });
+});
+
+describe('formatWon', () => {
+  it.each([
+    [100, '100원'],
+    [0, '0원'],
+    [1234567, '1,234,567원'],
+  ])('%i → %s', (price, expected) => {
+    expect(formatWon(price)).toBe(expected);
   });
 });

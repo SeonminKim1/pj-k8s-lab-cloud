@@ -318,6 +318,85 @@ describe('폴링', () => {
   });
 });
 
+describe('다음 새로 고침 예약(nextRefresh, 049)', () => {
+  it('처음 불러오기 전과 요청 중에는 null이고, 응답 뒤 예약 시각과 간격(30초)을 준다', async () => {
+    vi.setSystemTime(new Date('2026-12-26T00:00:00.000Z'));
+    const second = deferred<Workspace[]>();
+    listMock
+      .mockResolvedValueOnce([ws('a')])
+      .mockReturnValueOnce(second.promise);
+    const { result } = renderHook(() => useWorkspacePolling(), { wrapper });
+    expect(result.current.nextRefresh).toBeNull();
+
+    await advance(0);
+    expect(result.current.nextRefresh).toEqual({
+      at: Date.parse('2026-12-26T00:00:00.000Z'),
+      delayMs: 30_000,
+    });
+
+    await advance(30_000);
+    expect(listMock).toHaveBeenCalledTimes(2);
+    expect(result.current.nextRefresh).toBeNull();
+
+    second.resolve([ws('a', 'pending')]);
+    await advance(0);
+    expect(result.current.nextRefresh).toEqual({
+      at: Date.parse('2026-12-26T00:00:30.000Z'),
+      delayMs: 5_000,
+    });
+  });
+
+  it('바로 다시 부르면(reload) 요청 중 null, 응답 뒤 새 예약', async () => {
+    const slow = deferred<Workspace[]>();
+    listMock.mockResolvedValueOnce([ws('a')]).mockReturnValueOnce(slow.promise);
+    const { result } = renderHook(() => useWorkspacePolling(), { wrapper });
+    await advance(0);
+    expect(result.current.nextRefresh?.delayMs).toBe(30_000);
+
+    act(() => result.current.reload());
+    expect(result.current.nextRefresh).toBeNull();
+    slow.resolve([ws('a', 'pending')]);
+    await advance(0);
+    expect(result.current.nextRefresh?.delayMs).toBe(5_000);
+  });
+
+  it('갱신이 실패해도 다음 요청을 예약한다', async () => {
+    listMock
+      .mockResolvedValueOnce([ws('a')])
+      .mockRejectedValueOnce(new AppError(ErrorCode.NETWORK_ERROR));
+    const { result } = renderHook(() => useWorkspacePolling(), { wrapper });
+    await advance(0);
+    await advance(30_000);
+    expect(result.current.state.refreshFailed).toBe(true);
+    expect(result.current.nextRefresh?.delayMs).toBe(30_000);
+  });
+
+  it('처음 불러오기 실패면 예약이 없다', async () => {
+    listMock.mockRejectedValue(new AppError(ErrorCode.NETWORK_ERROR));
+    const { result } = renderHook(() => useWorkspacePolling(), { wrapper });
+    await advance(0);
+    expect(result.current.nextRefresh).toBeNull();
+  });
+
+  it('탭이 숨으면 null, 다시 보이면 요청 중 null 뒤 새 예약', async () => {
+    const again = deferred<Workspace[]>();
+    listMock
+      .mockResolvedValueOnce([ws('a')])
+      .mockReturnValueOnce(again.promise);
+    const { result } = renderHook(() => useWorkspacePolling(), { wrapper });
+    await advance(0);
+    expect(result.current.nextRefresh).not.toBeNull();
+
+    setVisibility('hidden');
+    expect(result.current.nextRefresh).toBeNull();
+    setVisibility('visible');
+    expect(result.current.nextRefresh).toBeNull();
+    again.resolve([ws('a')]);
+    await advance(0);
+    expect(result.current.nextRefresh?.delayMs).toBe(30_000);
+  });
+});
+
 describe('인증 실패', () => {
   it('401이면 토큰을 지우고 로그인 화면으로 가며 다시 부르지 않는다', async () => {
     listMock.mockRejectedValue(new AppError(ErrorCode.AUTH_INVALID_TOKEN));

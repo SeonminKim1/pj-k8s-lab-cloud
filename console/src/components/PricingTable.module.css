@@ -1,0 +1,22 @@
+/* 열 맞춤. 공통 표의 왼쪽 맞춤(`.table th`)을 이기도록 표 클래스를 붙인다. */
+.pricing .right {
+  text-align: right;
+}
+
+.headWithTip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+/* 행 머리(크기 이름)는 본문 칸처럼 보이되 이름만 굵게 둔다. */
+.pricing .size {
+  color: var(--color-text);
+  font-weight: 700;
+}
+
+.sizeLine {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

@@ -63,8 +63,9 @@ export function availableActions(
 }
 
 export const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
+  // "1분"은 operator 재확인 주기의 기본값(`OPERATOR_RECONCILE_INTERVAL_S` 60, 049 SPEC). 바꾸면 함께 고친다.
   quota_exceeded:
-    '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.',
+    '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.',
   image_pull_failed:
     '실행 이미지를 받지 못했어요. 잠시 후 자동으로 다시 시도해요.',
   crash_loop: '노트북이 계속 종료되고 있어요. 중지했다가 다시 시작해 보세요.',

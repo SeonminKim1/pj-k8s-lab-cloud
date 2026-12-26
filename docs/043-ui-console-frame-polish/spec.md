@@ -2,6 +2,8 @@
 
 PRD: `docs/043-ui-console-frame-polish/prd.md`. 합의 시안: `docs/mockups/v6.html`의 1·2·3번과 "첫 화면 문구".
 
+> 049에서 바뀜: 사이드바 실행 현황은 Workspace·CPU·메모리 세 줄이다(`docs/049-ui-workspace-list-and-pricing/spec.md`).
+
 틀(상단바·사이드바)과 로그인·가입 카드의 모양과 문구만 바뀐다. 보이는 값, 불러오는 때, 실패 처리는 `docs/025-ui-console-layout/spec.md`·`docs/029-ui-quota/spec.md`·`docs/037-ui-console-polish/spec.md`를 그대로 따른다. 새 경로·API·에러 식별자는 없다.
 
 ## UI: 상단바

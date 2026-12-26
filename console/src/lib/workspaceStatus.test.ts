@@ -164,7 +164,7 @@ describe('failureMessage', () => {
   it.each([
     [
       'quota_exceeded',
-      '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.',
+      '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.',
     ],
     [
       'image_pull_failed',
@@ -293,7 +293,7 @@ describe('tableStatusHintOf', () => {
     ).toEqual({
       kind: 'failure',
       short: '실행 한도 초과',
-      text: '동시 실행 한도를 넘었어요. 다른 workspace를 중지하면 자동으로 다시 시도해요.',
+      text: '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.',
     });
   });
 

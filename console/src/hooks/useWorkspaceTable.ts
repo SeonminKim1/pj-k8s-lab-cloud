@@ -8,16 +8,11 @@ import {
   type RefObject,
 } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import type { WorkspaceTableRow } from '../types/workspace';
+import type { NextRefresh, WorkspaceTableRow } from '../types/workspace';
 import { createdAtViewOf } from '../lib/dateFormat';
 import { selectMonthUsage } from '../lib/monthUsageSelection';
 import { formatMonthUsageLabel } from '../lib/usageFormat';
 import { currentKoreaMonth } from '../lib/usageMonth';
-import {
-  capacityGuideView,
-  type CapacityGuideView,
-} from '../lib/workspaceCapacity';
-import { summarizeWorkspaces } from '../lib/workspaceSummary';
 import { deletedNameFromState } from '../lib/workspaceDetail';
 import {
   filterWorkspaces,
@@ -41,8 +36,7 @@ import {
 import { useLayoutMonthUsageContext } from './useLayoutMonthUsageContext';
 import { useMinuteClock } from './useMinuteClock';
 import { useWorkspaceList, type WorkspaceListHandle } from './useWorkspaceList';
-import { useQuotaContext } from './useQuotaContext';
-import { useWorkspacePricesContext } from './useWorkspacePricesContext';
+import { useWorkspacePollingContext } from './useWorkspacePollingContext';
 import { useWorkspaceSizesContext } from './useWorkspaceSizesContext';
 
 /** 삭제 모달이 그릴 대상. 렌더마다 지금 목록에서 다시 계산한다. */
@@ -81,8 +75,8 @@ export type WorkspaceTableHandle = {
   cancelDelete: () => void;
   /** "{M}월 사용" 열 머리 글자(042). 사용량 응답의 달, 없으면 브라우저 시계의 한국 달. */
   usageColumnLabel: string;
-  /** 표 아래 "실행 여유와 요금" 카드의 글자(039). 사이드바와 같은 요약, 쿼터·크기 목록으로 센 실행 여유. */
-  guide: CapacityGuideView;
+  /** 조건 줄의 새로 고침 표시(049). `seconds`는 지금(요청 중이면 직전) 간격, 아직 모르면 null. */
+  refresh: { seconds: number | null; nextRefresh: NextRefresh | null };
 };
 
 /** 모달이 닫힌 뒤 초점을 줄 곳. 모달이 열린 동안에는 바깥이 inert라 닫힌 뒤에 옮긴다. */
@@ -106,8 +100,7 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
   }, []);
 
   const list = useWorkspaceList({ onActionStarted });
-  const prices = useWorkspacePricesContext();
-  const quota = useQuotaContext().state;
+  const { nextRefresh } = useWorkspacePollingContext();
   const sizes = useWorkspaceSizesContext();
   const { items, busy, load } = list.state;
   // URL `size` 판정 기준: 크기 목록과 목록 항목을 모두 받았을 때만(040 SPEC "크기 값 검증").
@@ -130,16 +123,12 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     [sizes, items, selectedSize],
   );
 
-  // 사이드바와 같은 함수로 센다(레이아웃 요약은 Context가 없어 한 번 더 부른다, 039 PLAN).
-  const guide = useMemo(
-    () =>
-      capacityGuideView({
-        quota,
-        sizes: sizes === null ? null : [...sizes.values()],
-        summary: summarizeWorkspaces({ items, prices }),
-      }),
-    [quota, sizes, items, prices],
-  );
+  // 다음 새로 고침 표시(049 SPEC "다음 새로 고침 막대"). 요청 중(null)에는 직전 간격을 그대로 보인다.
+  const [lastSeconds, setLastSeconds] = useState<number | null>(null);
+  const refreshSeconds =
+    nextRefresh === null ? lastSeconds : nextRefresh.delayMs / 1000;
+  // 렌더 중 갱신: 값이 바뀔 때만 한 번 다시 그린다(effect에서 setState를 하지 않는다).
+  if (refreshSeconds !== lastSeconds) setLastSeconds(refreshSeconds);
 
   // 상세 화면에서 삭제하고 왔다: 성공 토스트, 제목 초점, 그리고 state를 지운다(history state는 새로 고쳐도
   // 남아 토스트가 다시 뜬다). 같은 경로·쿼리로 `replace`하므로 필터 조건은 그대로다. 처리한 `location.key`를
@@ -325,6 +314,6 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     confirmDelete,
     cancelDelete,
     usageColumnLabel,
-    guide,
+    refresh: { seconds: refreshSeconds, nextRefresh },
   };
 }

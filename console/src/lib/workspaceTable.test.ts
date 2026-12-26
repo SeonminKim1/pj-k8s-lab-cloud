@@ -16,6 +16,7 @@ import {
   parseSizeParam,
   parseSortParam,
   sizeCellOf,
+  sizeLevel,
   sizeFilterOptions,
   sortParamOf,
   sortWorkspaces,
@@ -753,5 +754,25 @@ describe('usageSortValue', () => {
         ],
       }),
     ).toBe(0n);
+  });
+});
+
+describe('sizeLevel', () => {
+  const order = ['small', 'medium', 'large'];
+
+  it('목록 순서까지 채운다(1부터)', () => {
+    expect(sizeLevel({ size: 'small', order })).toEqual({
+      filled: 1,
+      total: 3,
+    });
+    expect(sizeLevel({ size: 'large', order })).toEqual({
+      filled: 3,
+      total: 3,
+    });
+  });
+
+  it('목록에 없는 크기면 null', () => {
+    expect(sizeLevel({ size: 'xlarge', order })).toBeNull();
+    expect(sizeLevel({ size: 'small', order: [] })).toBeNull();
   });
 });
