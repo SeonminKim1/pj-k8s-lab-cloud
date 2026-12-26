@@ -49,6 +49,8 @@ DEFAULT_EMAIL_LIMIT = 10
 DEFAULT_EMAIL_WINDOW_S = 900
 # 창 길이 상한(하루). 아주 큰 값으로 사실상 풀리지 않는 제한이 되는 것을 막는다.
 MAX_WINDOW_S = 86400
+# 시도 한도의 최댓값. 제한기는 키마다 시각을 한도만큼 두므로 메모리를 묶는다(키 상한도 한도에 맞춰 준다).
+MAX_LIMIT = 1000
 
 
 @dataclass(frozen=True)
@@ -81,11 +83,13 @@ def load_rate_limit_settings() -> RateLimitSettings:
     틀리면 RuntimeError(API가 시작하지 않는다).
     """
     return RateLimitSettings(
-        ip_limit=_read_int("AUTH_IP_LIMIT", DEFAULT_IP_LIMIT),
+        ip_limit=_read_int("AUTH_IP_LIMIT", DEFAULT_IP_LIMIT, maximum=MAX_LIMIT),
         ip_window_s=_read_int(
             "AUTH_IP_WINDOW_S", DEFAULT_IP_WINDOW_S, maximum=MAX_WINDOW_S
         ),
-        email_limit=_read_int("AUTH_EMAIL_LIMIT", DEFAULT_EMAIL_LIMIT),
+        email_limit=_read_int(
+            "AUTH_EMAIL_LIMIT", DEFAULT_EMAIL_LIMIT, maximum=MAX_LIMIT
+        ),
         email_window_s=_read_int(
             "AUTH_EMAIL_WINDOW_S", DEFAULT_EMAIL_WINDOW_S, maximum=MAX_WINDOW_S
         ),

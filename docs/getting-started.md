@@ -71,9 +71,9 @@ API와 operator가 함께 읽는다. 설명이 "operator."로 시작하는 것�
 | `PASSWORD_HASH_CONCURRENCY` | `4` | 동시에 도는 비밀번호 해시·검증 수(해시 전용 스레드 수). 해시 한 번에 메모리 64MiB를 쓰고, 워커 프로세스마다 따로 센다 |
 | `JWT_SECRET_KEY` | 없음(필수) | access token 서명 키(HS256). UTF-8 32바이트 이상. 바꾸면 발급된 토큰이 모두 무효가 된다 |
 | `JWT_EXPIRE_MINUTES` | `60` | access token 만료(분). 1~1440 |
-| `AUTH_IP_LIMIT` | `20` | 가입·로그인·체험 로그인을 합친 IP별 시도 한도(창 안). 1 이상. 넘으면 비밀번호 검증 전에 429 |
+| `AUTH_IP_LIMIT` | `20` | 가입·로그인·체험 로그인을 합친 IP별 시도 한도(창 안). 1~1000. 넘으면 비밀번호 검증 전에 429 |
 | `AUTH_IP_WINDOW_S` | `60` | IP별 시도 창(초). 1~86400 |
-| `AUTH_EMAIL_LIMIT` | `10` | 로그인의 이메일별 시도 한도(창 안). 1 이상 |
+| `AUTH_EMAIL_LIMIT` | `10` | 로그인의 이메일별 시도 한도(창 안). 1~1000 |
 | `AUTH_EMAIL_WINDOW_S` | `900` | 이메일별 시도 창(초). 1~86400 |
 | `FORWARDED_ALLOW_IPS` | `127.0.0.1,::1` | uvicorn이 읽는다. `X-Forwarded-For`·`X-Forwarded-Proto`를 믿을 프록시 주소. 배포는 Pod 대역 `10.42.0.0/16`. `*`로 두면 클라이언트 IP를 위조할 수 있다 |
 | `K8S_REQUEST_TIMEOUT_S` | `5` | 쿠버네티스 API 요청 하나의 전체 시간(초). 0보다 커야 한다. 자동 재시도는 하지 않는다. API·operator는 기동할 때 클러스터 안이면 서비스 계정, 밖이면 kubeconfig의 현재 컨텍스트를 읽고, 읽지 못하면 기동이 실패한다(연결 확인은 하지 않는다) |

@@ -83,7 +83,7 @@ def test_rate_limit_custom(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
-# 1 이상의 ASCII 정수가 아니거나 창이 하루를 넘으면 시작하지 않는다.
+# 1 이상의 ASCII 정수가 아니거나, 한도가 1000을 넘거나, 창이 하루를 넘으면 시작하지 않는다.
 @pytest.mark.parametrize(
     ("name", "value"),
     [
@@ -94,6 +94,8 @@ def test_rate_limit_custom(monkeypatch: pytest.MonkeyPatch) -> None:
         ("AUTH_IP_LIMIT", "1_0"),
         ("AUTH_IP_LIMIT", "２０"),
         ("AUTH_EMAIL_LIMIT", ""),
+        ("AUTH_EMAIL_LIMIT", "1001"),
+        ("AUTH_IP_LIMIT", "1001"),
         ("AUTH_IP_WINDOW_S", "86401"),
         ("AUTH_EMAIL_WINDOW_S", "0"),
     ],

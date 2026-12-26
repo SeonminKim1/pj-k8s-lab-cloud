@@ -5,7 +5,12 @@ import logging
 import pytest
 
 from src.core.exception.my_exception import RateLimitedError
-from src.services.rate_limiter import SlidingWindowLimiter, client_ip_key
+from src.services.rate_limiter import (
+    EVICT_SCAN,
+    MAX_TOTAL_HITS,
+    SlidingWindowLimiter,
+    client_ip_key,
+)
 
 
 class FakeMonotonic:
@@ -89,15 +94,70 @@ def test_max_keys_drops_expired_first() -> None:
     assert limiter.hit("recent") is not None
 
 
-# 창이 지난 키가 없으면 가장 먼저 들어온 키를 지운다(그 키는 다시 0부터 센다).
-def test_max_keys_drops_oldest_when_all_live() -> None:
+# 창이 지난 키가 없으면 가장 오래 시도가 없던(한도 아래인) 키를 지운다. 순서는 넣은 순서가 아니라 마지막 시도다.
+def test_max_keys_drops_least_recent_under_limit() -> None:
     clock = FakeMonotonic()
-    limiter = make_limiter(clock, limit=1, window_s=60, max_keys=2)
+    limiter = make_limiter(clock, limit=2, window_s=60, max_keys=2)
     limiter.hit("first")
     limiter.hit("second")
-    limiter.hit("third")
-    assert limiter.hit("second") is not None
-    assert limiter.hit("first") is None
+    limiter.hit("first")  # "first"가 가장 최근이 된다
+    assert limiter.hit("third") is None  # "second"를 지운다
+    assert limiter.hit("first") is not None  # 2번 센 그대로 남았다
+    assert limiter.hit("second") is None  # 지워져 0부터 센다(이때 "third"가 지워진다)
+
+
+# 리뷰 시나리오: 한도에 걸린 키는 새 키로 표를 채워도 지워지지 않는다(지우면 제한이 풀린다).
+def test_blocked_key_survives_flood_of_new_keys() -> None:
+    clock = FakeMonotonic()
+    limiter = make_limiter(clock, limit=2, window_s=60, max_keys=3)
+    limiter.hit("victim")
+    limiter.hit("victim")
+    assert limiter.hit("victim") is not None
+    for i in range(50):
+        limiter.hit(f"random-{i}")
+    assert limiter.hit("victim") is not None
+
+
+# 볼 수 있는 키가 모두 한도에 걸렸으면 새 키를 거절한다(fail closed). 가장 먼저 풀리는 키의 초를 준다.
+def test_new_key_rejected_when_all_keys_blocked() -> None:
+    clock = FakeMonotonic()
+    limiter = make_limiter(clock, limit=1, window_s=60, max_keys=2)
+    limiter.hit("a")
+    clock.now += 10
+    limiter.hit("b")
+    assert limiter.hit("new") == 50
+    assert limiter.hit("a") is not None
+    assert limiter.hit("b") is not None
+    clock.now += 50  # "a"의 창이 지났다
+    assert limiter.hit("new") is None
+
+
+# 표가 차도 한 번에 앞의 `EVICT_SCAN`개만 본다(요청마다 표 전체를 훑지 않는다).
+def test_eviction_scans_bounded_number_of_keys() -> None:
+    clock = FakeMonotonic()
+    size = EVICT_SCAN + 4
+    limiter = make_limiter(clock, limit=2, window_s=60, max_keys=size)
+    for i in range(EVICT_SCAN):
+        limiter.hit(f"blocked-{i}")
+        limiter.hit(f"blocked-{i}")
+    for i in range(size - EVICT_SCAN):
+        limiter.hit(
+            f"tail-{i}"
+        )  # 한도 아래라 지울 수 있지만 앞의 EVICT_SCAN개 뒤에 있다
+    assert limiter.hit("new") is not None
+    # 본 키는 끝으로 옮겨져, 다음 새 키는 한도 아래인 "tail-0"을 지우고 들어온다.
+    assert limiter.hit("new") is None
+    assert "tail-0" not in limiter._hits
+    assert all(f"blocked-{i}" in limiter._hits for i in range(EVICT_SCAN))
+
+
+# 키 상한은 한도에 맞춰 줄어 보관할 시각 수(키 × 한도)가 `MAX_TOTAL_HITS`를 넘지 않는다.
+def test_max_keys_shrinks_with_limit() -> None:
+    clock = FakeMonotonic()
+    limiter = make_limiter(clock, limit=MAX_TOTAL_HITS // 2, window_s=60, max_keys=100)
+    for key in ("a", "b", "c", "d"):
+        limiter.hit(key)
+    assert len(limiter._hits) == 2
 
 
 # IPv4는 그대로, IPv6는 /64로 묶는다. IPv4가 섞인 IPv6는 IPv4로, 주소가 아니면 그대로, 없으면 빈 문자열.
