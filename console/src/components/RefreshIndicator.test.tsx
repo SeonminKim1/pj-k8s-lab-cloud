@@ -19,14 +19,14 @@ afterEach(() => {
 });
 
 describe('RefreshIndicator', () => {
-  it('간격 글자와, 예약 간격만큼 줄어드는 막대', () => {
+  it('"자동 새로 고침" 글자(간격 숫자 없음)와, 예약 간격만큼 줄어드는 막대', () => {
     const { container } = render(
       <RefreshIndicator
         seconds={30}
         nextRefresh={{ at: NOW, delayMs: 30_000 }}
       />,
     );
-    expect(screen.getByText('30초마다 새로 고침')).toBeInTheDocument();
+    expect(screen.getByText('자동 새로 고침')).toBeInTheDocument();
     expect(fill(container)).toHaveStyle({
       '--drain-duration': '30000ms',
       '--drain-delay': '-0ms',
@@ -53,7 +53,7 @@ describe('RefreshIndicator', () => {
       <RefreshIndicator seconds={5} nextRefresh={null} />,
     );
     expect(fill(container)).toBeNull();
-    expect(screen.getByText('5초마다 새로 고침')).toBeInTheDocument();
+    expect(screen.getByText('자동 새로 고침')).toBeInTheDocument();
   });
 
   it('새 예약이 오면 막대를 새로 그린다(같은 예약이면 그대로)', () => {

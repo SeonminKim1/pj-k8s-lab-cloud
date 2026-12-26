@@ -1070,29 +1070,40 @@ describe('안내 띠(049, 050)', () => {
 });
 
 describe('새로 고침 표시(049)', () => {
-  it('조건 줄 끝에 예약 간격을 보이고, 요청 중에는 직전 간격을 그대로 둔다', () => {
+  it('조건 줄 끝에 "자동 새로 고침"을 보이고 간격은 막대 시간으로만, 요청 중에도 글자를 남긴다', () => {
     nextRefresh = { at: Date.now(), delayMs: 30_000 };
     renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
-    expect(screen.getByText('30초마다 새로 고침')).toBeInTheDocument();
+    expect(screen.getByText('자동 새로 고침')).toBeInTheDocument();
+    expect(screen.queryByText(/초마다/)).toBeNull();
+    expect(renderResult.container.querySelector('[data-counting]')).toHaveStyle(
+      {
+        '--drain-duration': '30000ms',
+      },
+    );
 
     nextRefresh = null;
     updateState({});
-    expect(screen.getByText('30초마다 새로 고침')).toBeInTheDocument();
+    expect(screen.getByText('자동 새로 고침')).toBeInTheDocument();
 
     nextRefresh = { at: Date.now(), delayMs: 5_000 };
     updateState({});
-    expect(screen.getByText('5초마다 새로 고침')).toBeInTheDocument();
+    expect(screen.getByText('자동 새로 고침')).toBeInTheDocument();
+    expect(renderResult.container.querySelector('[data-counting]')).toHaveStyle(
+      {
+        '--drain-duration': '5000ms',
+      },
+    );
   });
 
   it('아직 예약된 적이 없으면 글자가 없다', () => {
     renderPage({ load: 'ready', items: [ws({ name: 'w1' })] });
-    expect(screen.queryByText(/초마다 새로 고침/)).toBeNull();
+    expect(screen.queryByText(/자동 새로 고침/)).toBeNull();
   });
 
   it('빈 목록에는 조건 줄이 없어 보이지 않는다', () => {
     nextRefresh = { at: Date.now(), delayMs: 30_000 };
     renderPage({ load: 'ready', items: [] });
-    expect(screen.queryByText(/초마다 새로 고침/)).toBeNull();
+    expect(screen.queryByText(/자동 새로 고침/)).toBeNull();
   });
 });
 
