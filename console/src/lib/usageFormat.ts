@@ -53,8 +53,8 @@ export function formatDuration(usageMs: number): string {
 }
 
 /**
- * 상단바 금액 앞의 달 표시("12월 사용"). "이번 달"이라고 쓰지 않는다: 달은 UTC라 한국 시간
- * 1일 0~9시에는 서버의 지금 달이 지난달이다(SPEC "상단바 이번 달 금액").
+ * 상단바 금액 앞의 달 표시("12월 사용"). 달은 서버가 준 한국 달이다. 달 이름이 "이번 달"보다 정확해 그대로 둔다
+ * (048 SPEC "바뀌는 표시").
  */
 export function formatMonthUsageLabel(month: UsageMonth): string {
   return `${month.month}월 사용`;

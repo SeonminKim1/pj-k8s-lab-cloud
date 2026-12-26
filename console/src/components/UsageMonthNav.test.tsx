@@ -26,6 +26,7 @@ describe('UsageMonthNav', () => {
     const { container } = render(<UsageMonthNav {...props({})} />);
     expect(screen.queryByRole('heading')).toBeNull();
     expect(container).toHaveTextContent(/^2026년 11월/);
+    expect(container).not.toHaveTextContent('UTC');
     expect(screen.getByRole('status')).toHaveTextContent('2026년 11월');
   });
 

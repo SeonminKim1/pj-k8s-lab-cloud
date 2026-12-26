@@ -29,8 +29,7 @@ const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
 
 /** "{M}월 사용" 머리 ⓘ의 이름과 풍선 문장(042 SPEC "열 머리"). 집계 주기(운영 설정)는 적지 않는다. */
 const USAGE_TIP_LABEL = '이번 달 사용 안내';
-const USAGE_TIP_TEXT =
-  '이번 달(UTC 기준) 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.';
+const USAGE_TIP_TEXT = '이번 달 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.';
 
 /** 단계 막대 높이(px): 마지막 막대가 가장 높고 앞으로 갈수록 4px씩 낮다(최소 4px, 042 SPEC "크기 칸"). */
 const LEVEL_BAR_MAX = 14;

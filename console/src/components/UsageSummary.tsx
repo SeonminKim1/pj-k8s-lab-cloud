@@ -24,10 +24,7 @@ export function UsageSummary({ total }: UsageSummaryProps): ReactElement {
           <dd className={styles.amount}>{formatAmount(total.amount)}</dd>
         </div>
       </dl>
-      <p className={styles.note}>
-        날짜는 UTC 기준이에요(한국 시간 오전 9시에 바뀌어요). 최근 사용량은 몇
-        분 늦게 반영돼요.
-      </p>
+      <p className={styles.note}>최근 사용량은 몇 분 늦게 반영돼요.</p>
     </section>
   );
 }

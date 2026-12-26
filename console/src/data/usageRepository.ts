@@ -67,7 +67,7 @@ function toWorkspace(value: unknown, month: UsageMonth): UsageWorkspace {
   };
 }
 
-/** 사용량 조회 요청. `month`가 null이면 쿼리 없이 보내 서버의 이번 달(UTC)을 받는다. */
+/** 사용량 조회 요청. `month`가 null이면 쿼리 없이 보내 서버의 이번 달(한국 달)을 받는다. */
 export type GetUsageRequest = {
   token: string;
   month: UsageMonth | null;
