@@ -3,7 +3,8 @@
 `docs/018-api-usage/spec.md` "테스트 범위"의 마지막 행. 앱은 실제 lifespan(테스트 DB)으로 띄운다.
 """
 
-from datetime import UTC, datetime
+from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pytest
 from fastapi.testclient import TestClient
@@ -14,6 +15,8 @@ from src.repository.daily_usage_repository import DailyUsageRepository
 from tests.fakes import FakeTenantRepository
 from tests.integration.daily_usage_support import aggregate_all, insert_segment
 
+# 테스트 입력은 한국 시각으로 직접 적는다(코드의 시간대 상수를 쓰면 상수가 틀려도 통과한다).
+_KST = ZoneInfo("Asia/Seoul")
 pytestmark = pytest.mark.integration
 
 _PASSWORD = "correct-horse-battery"
@@ -25,7 +28,7 @@ _HOUR_MS = 3_600_000
 
 
 def _at(day: int, hour: int, minute: int = 0, month: int = 12) -> datetime:
-    return datetime(2026, month, day, hour, minute, tzinfo=UTC)
+    return datetime(2026, month, day, hour, minute, tzinfo=_KST)
 
 
 def _login(client: TestClient, email: str) -> tuple[str, dict[str, str]]:

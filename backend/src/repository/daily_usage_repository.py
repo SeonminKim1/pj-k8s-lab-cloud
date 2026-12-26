@@ -1,4 +1,4 @@
-"""PostgreSQL `daily_usage` 집계: 사용 구간을 UTC 날짜로 잘라 (workspace, 날짜)마다 다시 계산해 덮어쓴다.
+"""PostgreSQL `daily_usage` 집계: 사용 구간을 한국 날짜로 잘라 (workspace, 날짜)마다 다시 계산해 덮어쓴다.
 
 규칙은 `docs/017-component-billing-daily/spec.md` "집계 한 번"이다. 배치 하나가 트랜잭션 하나이고
 집계 잠금 → 대상 workspace 고르기 → workspace 잠금 → 대상 다시 읽기 → 다시 계산 → upsert·삭제 → 반영 표시를 그 안에서 한다. 판단(날짜 자르기, 날짜 범위)은
@@ -6,7 +6,7 @@
 """
 
 from collections import defaultdict
-from datetime import UTC, date, datetime, time, timedelta
+from datetime import UTC, date, timedelta
 from typing import Any
 
 from sqlalchemy import Row, and_, delete, func, select, text, update
@@ -17,6 +17,7 @@ from src.models.daily_usage_models import (
     DailyUsage,
     DailyUsageBatch,
     UsageSpan,
+    day_start,
     recompute_range,
     sum_days,
 )
@@ -48,11 +49,6 @@ def _to_span(row: Row[Any]) -> UsageSpan:
     fields["started_at"] = fields["started_at"].astimezone(UTC)
     fields["end_at"] = fields["end_at"].astimezone(UTC)
     return UsageSpan.model_validate(fields)
-
-
-def _midnight(day: date) -> datetime:
-    """그 UTC 날짜의 0시."""
-    return datetime.combine(day, time(), tzinfo=UTC)
 
 
 async def _try_lock(connection: AsyncConnection) -> bool:
@@ -137,12 +133,12 @@ async def _existing_last_dates(
 async def _spans_in_range(
     connection: AsyncConnection, *, workspace_uid: str, first: date, last: date
 ) -> list[UsageSpan]:
-    """그 workspace의 구간 중 [first 0시, last 다음 날 0시)에 걸친 것 모두(닫힘·열림, 표시 여부 상관없이)."""
+    """그 workspace의 구간 중 [first 0시, last 다음 날 0시)(한국 자정)에 걸친 것 모두(닫힘·열림, 표시 여부 상관없이)."""
     result = await connection.execute(
         select(*_SPAN_COLUMNS).where(
             usage_segments.c.workspace_uid == workspace_uid,
-            usage_segments.c.started_at < _midnight(last + timedelta(days=1)),
-            _END_AT > _midnight(first),
+            usage_segments.c.started_at < day_start(last + timedelta(days=1)),
+            _END_AT > day_start(first),
         )
     )
     return [_to_span(row) for row in result]
