@@ -30,50 +30,64 @@
 }
 
 .toast {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2);
-  padding: var(--space-3) var(--space-4);
+  /* 아이콘 | 글자 | ✕, 다음 동작은 글자 열 아래(050 SPEC "동작 토스트"). ✕는 DOM 마지막이고 자리만 grid로 옮긴다. */
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) 30px;
+  column-gap: var(--space-3);
+  row-gap: var(--space-2);
+  align-items: start;
+  padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
   border: 1px solid var(--color-line);
-  border-left-width: 4px;
   border-radius: var(--radius-md);
   background: var(--color-bg);
   box-shadow: var(--shadow-overlay);
   pointer-events: auto;
   animation: toast-in 160ms ease-out;
+  /* 낱말 단위로 줄을 바꾸고, 끊을 곳 없는 긴 이름만 아무 곳에서 끊는다. */
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
-.info {
-  border-left-color: var(--color-brand);
+.icon {
+  grid-row: 1;
+  grid-column: 1;
+  /* 제목 첫 줄(위 여백 4px + 줄 높이 약 20px) 가운데에 맞춘다. */
+  padding-top: 5px;
 }
 
-.error {
-  border-left-color: var(--color-danger);
+.text {
+  grid-row: 1;
+  grid-column: 2;
+  min-width: 0;
+  /* ✕ 버튼(30px)과 첫 줄이 어긋나지 않게 위를 조금 띄운다. */
+  padding-top: 4px;
 }
 
-.message {
+.title {
   margin: 0;
+  color: var(--color-text);
   font-size: var(--text-md);
+  font-weight: 700;
+  line-height: 1.45;
+}
+
+.detail {
+  margin: 2px 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
   line-height: 1.5;
 }
 
-.tone {
-  margin-right: var(--space-2);
-  font-weight: 700;
-}
-
-.info .tone {
-  color: var(--color-brand);
-}
-
-.error .tone {
-  color: var(--color-danger);
-}
-
 .actions {
+  grid-row: 2;
+  grid-column: 2;
   display: flex;
-  justify-content: flex-end;
   gap: var(--space-2);
+}
+
+.close {
+  grid-row: 1;
+  grid-column: 3;
 }
 
 @keyframes toast-in {

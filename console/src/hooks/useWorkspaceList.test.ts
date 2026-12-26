@@ -112,7 +112,8 @@ function expectLastToast(
   expect(toast).toMatchObject({
     key: content.key,
     tone: content.tone,
-    message: content.message,
+    title: content.title,
+    detail: content.detail,
   });
   expect(toast?.action?.label ?? null).toBe(actionLabel);
 }

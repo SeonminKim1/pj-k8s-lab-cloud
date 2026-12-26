@@ -193,7 +193,8 @@ export function useWorkspaceList(
       show({
         key: content.key,
         tone: content.tone,
-        message: content.message,
+        title: content.title,
+        detail: content.detail,
         action: next,
       });
     },

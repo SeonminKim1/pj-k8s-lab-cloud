@@ -176,7 +176,13 @@ describe('useConsoleLayout', () => {
     expect(result.current.sizes?.get('medium')?.pricePerHour).toBe(200);
     const api = result.current.toasts.api;
     act(() =>
-      api.show({ key: 'a', tone: 'error', message: '문구', action: null }),
+      api.show({
+        key: 'a',
+        tone: 'error',
+        title: '문구',
+        detail: null,
+        action: null,
+      }),
     );
     expect(result.current.toasts.toasts).toHaveLength(1);
     expect(result.current.toasts.api).toBe(api);
@@ -199,7 +205,8 @@ describe('useConsoleLayout', () => {
           view.result.current.toasts.api.show({
             key: 'lab1:stop',
             tone: 'error',
-            message: '실패',
+            title: '실패',
+            detail: null,
             action: { label: '다시 시도', ariaLabel: 'x', navigates, run },
           }),
         );

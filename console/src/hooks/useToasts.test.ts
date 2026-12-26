@@ -16,7 +16,7 @@ function setVisibility(value: DocumentVisibilityState): void {
 }
 
 function input(key: string, tone: ToastTone = 'info'): ToastInput {
-  return { key, tone, message: `${key} 문구`, action: null };
+  return { key, tone, title: `${key} 문구`, detail: null, action: null };
 }
 
 function renderToasts(options: { strict?: boolean; path?: string } = {}) {

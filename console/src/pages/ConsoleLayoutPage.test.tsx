@@ -87,7 +87,8 @@ function ToastBody(): ReactElement {
           show({
             key: 'lab1:stop',
             tone: 'error',
-            message: 'lab1 중지에 실패했어요.',
+            title: 'lab1 중지에 실패했어요',
+            detail: null,
             action: {
               label: '다시 시도',
               ariaLabel: 'lab1 중지 다시 시도',
@@ -468,7 +469,7 @@ describe('토스트·단가', () => {
       screen.getByRole('button', { name: '토스트 띄우기' }),
     );
     const region = screen.getByRole('region', { name: '알림' });
-    expect(region).toHaveTextContent('lab1 중지에 실패했어요.');
+    expect(region).toHaveTextContent('lab1 중지에 실패했어요');
     await userEvent.click(
       within(region).getByRole('button', { name: 'lab1 중지 다시 시도' }),
     );
