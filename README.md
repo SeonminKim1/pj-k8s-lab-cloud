@@ -21,7 +21,10 @@
 
 ## 🎬 시연
 
-[![시연 영상](docs/media/demo-poster.png)](docs/media/demo.mp4)
+**직접 써 보기: https://k8slabs.cloud** — 로그인 화면의 "체험하기"로 가입 없이 들어갑니다.<br>
+운영 비용 때문에 서버를 켜 둔 동안만 열립니다.
+
+https://github.com/user-attachments/assets/4a4835a7-cc0a-4a8b-94ee-80e275bd41fe
 
 체험 계정으로 들어가 workspace를 만들고 → 준비 중을 거쳐 JupyterLab에서 코드를 실행한 뒤 →<br>
 중지하고 → 사용량 · 요금을 보고 → 지우는 흐름입니다(운영 VM, 1.2배속, 주황 테두리는 볼 곳 표시).
@@ -154,7 +157,6 @@ erDiagram
 │   ├── getting-started.md   # 실행 방법: 로컬 실행, 테스트, 환경 변수, API · 화면 목록
 │   ├── architecture/        # 아키텍처 그림(SVG)과 원본(JSON), /arch-diagram으로 생성
 │   ├── mockups/             # 화면 시안(HTML)
-│   ├── media/               # 시연 영상과 포스터
 │   └── NNN-<기능>/          # 기능별 prd · spec · plan · task · implement
 ├── .claude/                 # 서브모듈 ai-shared-dev-toolkit(직접 관리): SDD 스킬 · 스택 규칙
 └── CLAUDE.md                # 서비스 요구사항: 사람과 AI가 함께 따르는 규칙
