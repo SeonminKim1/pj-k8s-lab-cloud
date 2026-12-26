@@ -1,9 +1,13 @@
 import type { KeyboardEventHandler, ReactElement, Ref } from 'react';
 import { Link, NavLink } from 'react-router';
 import type { WorkspacePollingState } from '../lib/workspacePollingReducer';
-import { quotaCards, type QuotaKind } from '../lib/quota';
+import {
+  sidebarCountOnlyLine,
+  sidebarQuotaLines,
+  type SidebarQuotaLine,
+} from '../lib/quota';
 import { summaryRunningParts } from '../lib/workspaceSummary';
-import type { Quota, QuotaState } from '../types/quota';
+import type { QuotaState } from '../types/quota';
 import type { WorkspaceSummary } from '../types/workspace';
 import styles from './AppSidebar.module.css';
 import { Button } from './Button';
@@ -77,38 +81,11 @@ function TagIcon(): ReactElement {
   );
 }
 
-/** 사이드바 폭에 맞춘 짧은 라벨(049 SPEC "사이드바 실행 현황"). 값은 사용량 화면과 같은 `quotaCards`다. */
-const QUOTA_LINE_LABELS: Record<QuotaKind, string> = {
-  workspaces: 'Workspace',
-  cpu: 'CPU',
-  memory: '메모리',
-};
-
-/** 한 줄의 글자. `limit`·`ratio`가 null이면 한도를 모른다(큰 숫자만, 막대 없음). */
-type QuotaLineView = {
-  label: string;
-  used: string;
-  limit: string | null;
-  ratio: number | null;
-  reached: boolean;
-};
-
-/** 쿼터를 받았을 때의 세 줄. Workspace 한도는 지금처럼 숫자만("9 / 10") 둔다. */
-function quotaLines(quota: Quota): QuotaLineView[] {
-  return quotaCards(quota).map(({ kind, view }) => ({
-    label: QUOTA_LINE_LABELS[kind],
-    used: view.used,
-    limit: kind === 'workspaces' ? String(quota.workspaces.limit) : view.limit,
-    ratio: view.ratio,
-    reached: view.reached,
-  }));
-}
-
 /**
  * 쿼터 줄(043 SPEC "사이드바 요약 카드", 049에서 셋으로): 왼쪽 라벨, 오른쪽 큰 숫자와 "/ 한도", 아래 작은 막대.
  * 화면 읽기에는 "CPU 0.5 / 2 vCPU"로 읽힌다. 한도에 닿으면 숫자·"/ 한도"·막대가 주의색이다(라벨은 그대로).
  */
-function QuotaLine({ line }: { line: QuotaLineView }): ReactElement {
+function QuotaLine({ line }: { line: SidebarQuotaLine }): ReactElement {
   return (
     <div className={styles.count}>
       <p className={styles.countText} data-reached={line.reached}>
@@ -201,20 +178,12 @@ export function AppSidebar({
             실행 현황
           </h2>
           {quota.status === 'ready' ? (
-            quotaLines(quota.quota).map((line) => (
+            sidebarQuotaLines(quota.quota).map((line) => (
               <QuotaLine key={line.label} line={line} />
             ))
           ) : ready ? (
             // 쿼터를 모르면 목록으로 센 개수만(한도·막대 없음, CPU·메모리 줄 없음).
-            <QuotaLine
-              line={{
-                label: QUOTA_LINE_LABELS.workspaces,
-                used: String(summary.total),
-                limit: null,
-                ratio: null,
-                reached: false,
-              }}
-            />
+            <QuotaLine line={sidebarCountOnlyLine(summary.total)} />
           ) : (
             <div className={styles.count} />
           )}
