@@ -184,13 +184,3 @@
   color: var(--color-text-sub);
   font-size: var(--text-xs);
 }
-
-.sizeLine {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sizeName {
-  font-weight: 700;
-}

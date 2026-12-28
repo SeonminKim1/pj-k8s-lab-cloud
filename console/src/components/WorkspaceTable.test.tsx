@@ -77,7 +77,14 @@ describe('WorkspaceTable', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent?.trim()),
-    ).toEqual(['이름', '상태', '크기', '12월 사용', '만든 시각', '동작']);
+    ).toEqual([
+      '이름',
+      '상태',
+      '인스턴스 유형',
+      '12월 사용',
+      '만든 시각',
+      '동작',
+    ]);
     expect(within(table).getByRole('rowheader')).toHaveTextContent('lab1');
   });
 

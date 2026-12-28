@@ -28,7 +28,7 @@ const FAILURE_TEXT =
   '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.';
 const FAILURE_SHORT = '실행 한도 초과';
 const TABLE_REGION = 'workspace 목록 표';
-const PRICING_REGION = '크기별 요금 표';
+const PRICING_REGION = '인스턴스 유형별 요금 표';
 const VIEWPORTS = [
   { width: 360, height: 800 },
   { width: 1280, height: 800 },

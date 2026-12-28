@@ -36,7 +36,7 @@ export function PricingPage(): ReactElement {
           tabIndex={-1}
           className={styles.title}
         >
-          크기별 요금
+          인스턴스 유형별 요금
         </h2>
 
         {/* 알림 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}
@@ -50,7 +50,10 @@ export function PricingPage(): ReactElement {
         )}
 
         {state.status === 'failed' && (
-          <Button onClick={handleRetry} aria-label="크기별 요금 다시 시도">
+          <Button
+            onClick={handleRetry}
+            aria-label="인스턴스 유형별 요금 다시 시도"
+          >
             다시 시도
           </Button>
         )}

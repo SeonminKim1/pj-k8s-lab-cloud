@@ -4,7 +4,7 @@ import type {
   WorkspaceSizeOption,
 } from '../types/workspace';
 import { formatKoreaDateTime } from './dateFormat';
-import { priceCellOf, rowActions } from './workspaceTable';
+import { priceCellOf, rowActions, sizeLevel } from './workspaceTable';
 import {
   failureTextOf,
   isIdleStopped,
@@ -42,6 +42,10 @@ export function toDetailView({
     name: ws.name,
     type: ws.type,
     size: ws.size,
+    sizeLevel:
+      sizes === null
+        ? null
+        : sizeLevel({ size: ws.size, order: [...sizes.keys()] }),
     status,
     failureText: failureTextOf(ws),
     idleStopped: isIdleStopped(ws),

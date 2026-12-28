@@ -125,6 +125,8 @@ export type WorkspaceDetailView = {
   name: string;
   type: string;
   size: string;
+  /** 유형 태그의 단계(052). 크기 목록을 모르거나 목록에 없으면 null. */
+  sizeLevel: SizeLevelView | null;
   status: DisplayStatus;
   /** 실패 사유 문구. 실패가 아니면 null. */
   failureText: string | null;

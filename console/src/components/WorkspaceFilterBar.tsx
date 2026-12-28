@@ -153,11 +153,11 @@ export function WorkspaceFilterBar({
         ))}
       </FilterSelect>
       <FilterSelect
-        label="크기"
+        label="인스턴스 유형"
         value={size ?? ALL_SIZES}
         onChange={(raw) => onSizeChange(raw === ALL_SIZES ? null : raw)}
       >
-        <option value={ALL_SIZES}>모든 크기</option>
+        <option value={ALL_SIZES}>모든 인스턴스 유형</option>
         {sizeOptions.map((value) => (
           <option key={value} value={value}>
             {value}

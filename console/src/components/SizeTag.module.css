@@ -1,11 +1,19 @@
+/* 인스턴스 유형 태그(052 SPEC "유형 태그"): 회색 바탕, 모서리 6px, 높이 22px. */
 .tag {
-  display: inline-block;
-  padding: 1px var(--space-2);
-  border: 1px solid var(--color-line);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 22px;
+  padding: 0 var(--space-2);
   border-radius: var(--radius-sm);
   background: var(--color-bg-muted);
   color: var(--color-text);
-  font-size: var(--text-xs);
-  line-height: 1.5;
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+.name {
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1;
 }

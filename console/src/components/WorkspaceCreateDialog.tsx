@@ -134,12 +134,12 @@ export function WorkspaceCreateDialog({
         />
 
         <fieldset className={styles.sizes}>
-          <legend className={styles.legend}>크기</legend>
+          <legend className={styles.legend}>인스턴스 유형</legend>
           {sizes.status === 'loading' && (
             <p className={styles.text}>불러오는 중…</p>
           )}
           {sizes.status === 'failed' && (
-            <Button onClick={onRetrySizes}>크기 다시 시도</Button>
+            <Button onClick={onRetrySizes}>인스턴스 유형 다시 시도</Button>
           )}
           {sizes.status === 'ready' && (
             <>

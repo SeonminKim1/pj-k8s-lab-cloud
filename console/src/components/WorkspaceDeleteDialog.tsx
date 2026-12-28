@@ -45,7 +45,7 @@ export function WorkspaceDeleteDialog({
             <dd>{name}</dd>
           </div>
           <div>
-            <dt>크기</dt>
+            <dt>인스턴스 유형</dt>
             <dd>{size}</dd>
           </div>
         </dl>

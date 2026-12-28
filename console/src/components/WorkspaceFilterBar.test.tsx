@@ -118,21 +118,21 @@ describe('WorkspaceFilterBar', () => {
 
   it('크기 필터: 모든 크기 뒤에 받은 선택지 순서, 고른 값을 보인다', () => {
     renderBar({ size: 'medium', sizeOptions: ['small', 'medium', 'old'] });
-    const size = screen.getByRole('combobox', { name: '크기' });
+    const size = screen.getByRole('combobox', { name: '인스턴스 유형' });
     expect(size).toHaveValue('medium');
     expect(
       within(size)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['모든 크기', 'small', 'medium', 'old']);
+    ).toEqual(['모든 인스턴스 유형', 'small', 'medium', 'old']);
   });
 
   it('크기를 고르면 이름을, 모든 크기면 null을 올린다', async () => {
     const { onSizeChange } = renderBar({ size: 'small' });
-    const size = screen.getByRole('combobox', { name: '크기' });
+    const size = screen.getByRole('combobox', { name: '인스턴스 유형' });
     await userEvent.selectOptions(size, 'medium');
     expect(onSizeChange).toHaveBeenLastCalledWith('medium');
-    await userEvent.selectOptions(size, '모든 크기');
+    await userEvent.selectOptions(size, '모든 인스턴스 유형');
     expect(onSizeChange).toHaveBeenLastCalledWith(null);
   });
 });

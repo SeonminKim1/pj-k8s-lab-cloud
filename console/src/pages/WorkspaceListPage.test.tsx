@@ -612,12 +612,12 @@ describe('검색·필터', () => {
         ws({ name: 'c' }),
       ],
     });
-    const size = screen.getByRole('combobox', { name: '크기' });
+    const size = screen.getByRole('combobox', { name: '인스턴스 유형' });
     expect(
       within(size)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['모든 크기', ...SIZES.keys(), 'old']);
+    ).toEqual(['모든 인스턴스 유형', ...SIZES.keys(), 'old']);
     await userEvent.selectOptions(size, 'medium');
     expect(rowNames()).toEqual(['a']);
     expect(harness.location().path).toBe('/?size=medium');
@@ -627,7 +627,9 @@ describe('검색·필터', () => {
   it('URL의 모르는 크기는 크기 목록과 목록을 받은 뒤 지운다', () => {
     renderPage({ load: 'ready', items }, { url: '/?q=lab&size=gone' });
     expect(harness.location().path).toBe('/?q=lab');
-    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: '인스턴스 유형' })).toHaveValue(
+      '',
+    );
   });
 
   it('목록에만 있는 옛 크기는 지우지 않는다', () => {
@@ -643,7 +645,9 @@ describe('검색·필터', () => {
     sizes = null;
     renderPage({ load: 'ready', items }, { url: '/?size=gone' });
     expect(harness.location().path).toBe('/?size=gone');
-    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('gone');
+    expect(screen.getByRole('combobox', { name: '인스턴스 유형' })).toHaveValue(
+      'gone',
+    );
   });
 
   it('틀린 status는 URL에서 지우고 전체로 보인다', () => {

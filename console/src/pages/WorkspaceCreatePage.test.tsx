@@ -125,7 +125,7 @@ describe('크기', () => {
     expect(alertText()).toBe(ErrorCode.NETWORK_ERROR.message);
     expect(submitButton()).toHaveAttribute('aria-disabled', 'true');
     await userEvent.click(
-      screen.getByRole('button', { name: '크기 다시 시도' }),
+      screen.getByRole('button', { name: '인스턴스 유형 다시 시도' }),
     );
     expect(handle.retrySizes).toHaveBeenCalled();
   });
@@ -144,7 +144,9 @@ describe('크기', () => {
         name: 'large 2 vCPU · 메모리 4 GiB · 디스크 20 GiB 시간당 1,200원',
       }),
     ).toBeChecked();
-    expect(screen.getByRole('group', { name: '크기' })).toBeInTheDocument();
+    expect(
+      screen.getByRole('group', { name: '인스턴스 유형' }),
+    ).toBeInTheDocument();
     // 요금 안내: 머리 아래 세 줄 목록(044).
     const note = screen.getByText('요금 안내').parentElement as HTMLElement;
     expect(
