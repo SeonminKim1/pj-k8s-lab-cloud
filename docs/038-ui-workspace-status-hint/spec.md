@@ -4,6 +4,8 @@ PRD: `docs/038-ui-workspace-status-hint/prd.md`. 표시 상태·실패 사유 �
 
 > 049에서 바뀜: 짧은 사유 옆 ⓘ 대신 짧은 사유 글자 자체가 점선 밑줄 버튼이다(`docs/049-ui-workspace-list-and-pricing/spec.md`).
 
+> 052에서 바뀜: 마우스를 올리면 풍선이 잠깐 열린다(읽히지 않음, 누르면 고정). 목록 상태 칸은 다시 배지 옆 ⓘ 하나이고 짧은 사유는 ⓘ 이름에만 있다(`docs/052-ui-console-density-list/spec.md`).
+
 ## 진입 경로
 바뀌지 않는다. 목록 화면 `/`의 표가 대상이다. 상세 화면(`/workspaces/:name`)은 바꾸지 않는다.
 

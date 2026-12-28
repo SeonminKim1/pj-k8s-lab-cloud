@@ -11,18 +11,20 @@
 - ✔ T4 완료 — `InfoTip`에 잠깐 열림을 더했다. `pointerType` mouse만, 나간 뒤 100ms(풍선 위로 옮기면 유지), Esc·스크롤·창 크기 변경에 닫힘. 풍선은 `role="status"` 밖 `aria-hidden`이고 `aria-expanded`는 false 그대로. 잠깐 열린 채 누르면 고정 열림(채우기 전 한 틱은 잠깐 풍선을 남겨 깜빡이지 않음). 테스트 6개를 더했고, `pointerType` 검사와 100ms를 각각 바꾸면 테스트가 실패함을 확인했다. 브라우저(Chromium)에서 요금 화면·목록 사유에 올림 → 보임, 풍선 위 유지, 떠나면 닫힘, 누르면 고정되어 떠나도 남음, 360px 터치 탭은 고정 열림만, 콘솔 에러 없음을 확인했다.
 - ▶ T5 시작 — 목록 표 화면(열·폭·맞춤, 상태 ⓘ, 꺼진 "열기").
 - ✔ T5 완료 — CPU·메모리를 열로 나누고(단위 12px 보조 글자, 모르면 "—"), 열 폭을 이름 200(768px 미만 140)·상태 140·유형 140·CPU 100·메모리 90·만든 시각 150·동작 나머지로, 최소 폭 960(900)으로 바꿨다. 상태는 왼쪽 맞춤에 배지 + ⓘ(`InfoTip`의 `textTrigger`를 지우고 `tone` `danger`를 더함), 이름은 본문색(올리면 브랜드색·밑줄), 동작은 오른쪽 맞춤, 꺼진 "열기"는 글자만(`WorkspaceActions`의 `quietDisabled`, 목록만). e2e는 짧은 사유 글자 대신 ⓘ 이름을 본다. lint·typecheck·format·build, 테스트 1546개 통과. 브라우저(Chromium)에서 1440×900에 10행이 스크롤 없이 보이고(마지막 행 아래 718px), 1280px 동작 열 178px, 360px 페이지 넘침 없음, 실패 ⓘ 올림 풍선, 이름 올림 색, 콘솔 에러·경고 없음을 확인했다. 시안 "목록" 탭과 배치가 같다.
+- ▶ T6 시작 — 확인과 문서.
+- ✔ T6 완료 — 로컬 k3d 앱을 새 콘솔로 다시 설치하고 `npm run e2e` 2개 통과(겹침 검사 포함). preview 빌드에서 목록·상세·사용량·요금·만들기·로그인을 1440·360px로 찍어 페이지 넘침·콘솔 에러·경고 없음. `web-design-guidelines` 점검에서 바뀐 화면 파일의 지적 없음. `docs/ui-design.md`, 038·041·042·049·050 spec 한 줄씩, `console/CLAUDE.md`, `docs/getting-started.md` 화면 표, `docs/design-notes.md` 52장과 "한눈에 보기" 두 줄을 고쳤다.
 
 ## spec과 달라진 점
 - 없음
 
 ## 완료 체크리스트
-- [ ] `npm run lint`, `npm run format` 통과
-- [ ] 레이어 규칙·에러 표현 준수
-- [ ] spec의 화면 상태·사용자 동작을 브라우저에서 확인
-- [ ] `npm run typecheck`, `npm test`, `npm run build` 통과
-- [ ] `npm run preview`, 360px·데스크톱 레이아웃(가장 긴 값), 브라우저 콘솔, `web-design-guidelines` 점검
-- [ ] 이번 변경으로 틀려진 문서를 고침
-- [ ] task.md 체크리스트 모두 완료
+- [x] `npm run lint`, `npm run format` 통과
+- [x] 레이어 규칙·에러 표현 준수
+- [x] spec의 화면 상태·사용자 동작을 브라우저에서 확인
+- [x] `npm run typecheck`, `npm test`, `npm run build` 통과
+- [x] `npm run preview`, 360px·데스크톱 레이아웃(가장 긴 값), 브라우저 콘솔, `web-design-guidelines` 점검
+- [x] 이번 변경으로 틀려진 문서를 고침
+- [x] task.md 체크리스트 모두 완료
 
 ## 메모
 - T3: 데이터가 바뀌어 컴파일되도록 표 컴포넌트도 최소한만 고쳤다. 월 사용 열·머리 ⓘ를 지우고, 만든 시각은 글자만(툴팁·초점·숨긴 글자 없음), CPU·메모리는 임시로 유형 칸 아래 줄에 둔다. 열 나누기·폭·맞춤은 T5.

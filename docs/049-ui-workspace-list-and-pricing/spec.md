@@ -2,6 +2,8 @@
 
 PRD: `docs/049-ui-workspace-list-and-pricing/prd.md`. 합의 시안은 없다. 공통 컴포넌트와 토큰은 `docs/ui-design.md`를 따른다.
 
+> 052에서 바뀜: 목록 열 폭·맞춤(상태 왼쪽, 동작 오른쪽), 상태 칸의 점선 밑줄 사유 글자 → ⓘ, 만든 시각은 정확한 한국 시각(툴팁 없음), 요금 표의 크기 칸은 유형 태그다(`docs/052-ui-console-density-list/spec.md`).
+
 ## UI: 목록 표 (`/`)
 
 ### 열 정렬과 폭
