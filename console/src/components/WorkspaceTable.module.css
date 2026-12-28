@@ -20,10 +20,6 @@
   width: 128px;
 }
 
-.colUsage {
-  width: 136px;
-}
-
 .colCreated {
   width: 112px;
 }
@@ -139,45 +135,11 @@
   color: var(--color-text);
 }
 
-/* 두 줄 칸(크기·이번 달 사용, 042): 위 줄은 본문, 아래 줄은 12px 보조 글자. 각 줄은 줄바꿈하지 않는다. */
-.twoLine,
-.twoLineEnd {
+/* 두 줄 칸(유형, 042): 위 줄은 유형 태그, 아래 줄은 12px 보조 글자. 각 줄은 줄바꿈하지 않는다. */
+.twoLine {
   display: inline-flex;
   flex-direction: column;
   align-items: flex-start;
-}
-
-/* 금액 열은 오른쪽 맞춤(049). */
-.twoLineEnd {
-  align-items: flex-end;
-}
-
-/*
- * 만든 시각: 키보드로 닿아 툴팁을 연다(049). 키보드로 왔을 때만 테두리.
- * 숨긴 글자(`.srOnly`, absolute)의 기준 상자. 없으면 기준이 body가 되어 표의 가로 스크롤 영역 밖에 놓이고,
- * 좁은 화면에서 페이지를 넓힌다(360px에서 626px로 넘침, 049 T5).
- */
-.time {
-  position: relative;
-}
-
-.time:focus {
-  outline: none;
-}
-
-.time:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* 화면 읽기에만 주는 글자(보이지 않음). */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
 }
 
 .sub {

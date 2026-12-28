@@ -24,17 +24,16 @@ function row(patch: Partial<WorkspaceTableRow> = {}): WorkspaceTableRow {
     size: {
       name: 'small',
       level: { filled: 1, total: 3 },
-      spec: '0.5 vCPU · 1 GiB',
+      cpu: { value: '0.5', unit: 'vCPU' },
+      memory: { value: '1', unit: 'GiB' },
     },
     status: 'running',
     hint: null,
     logo: 'jupyter',
     createdAt: {
-      relative: '3일 전',
-      exact: '2026-12-01 09:30',
+      text: '2026-12-01 09:30',
       iso: '2026-12-01T00:30:00.000Z',
     },
-    monthUsage: { amount: '1,820.35원', detail: '18시간 12분' },
     actions: RUNNING_ACTIONS,
     ...patch,
   };
@@ -54,7 +53,6 @@ function renderTable(
 ) {
   const handlers = {
     sort,
-    usageColumnLabel: '12월 사용',
     onSortChange: vi.fn(),
     onOpen: vi.fn(),
     onStart: vi.fn(),
@@ -77,14 +75,7 @@ describe('WorkspaceTable', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent?.trim()),
-    ).toEqual([
-      '이름',
-      '상태',
-      '인스턴스 유형',
-      '12월 사용',
-      '만든 시각',
-      '동작',
-    ]);
+    ).toEqual(['이름', '상태', '인스턴스 유형', '만든 시각', '동작']);
     expect(within(table).getByRole('rowheader')).toHaveTextContent('lab1');
   });
 
@@ -94,36 +85,25 @@ describe('WorkspaceTable', () => {
     expect(region).toHaveAttribute('tabIndex', '0');
   });
 
-  it('행에 상태·크기·이번 달 사용·만든 시각을 보인다', () => {
+  it('행에 상태·인스턴스 유형·만든 시각을 보인다', () => {
     renderTable([row()]);
     const cells = screen.getAllByRole('cell');
     expect(cells.map((cell) => cell.textContent)).toEqual([
       '실행 중',
       'small 0.5 vCPU · 1 GiB',
-      '1,820.35원 18시간 12분',
-      // 정확한 시각은 화면 읽기용 숨긴 글자다(049).
-      '3일 전, 2026-12-01 09:30',
+      '2026-12-01 09:30',
       '열기⋯',
     ]);
   });
 
-  it('만든 시각은 상대 시각이고, 정확한 시각은 숨긴 글자와 툴팁으로 준다(title 없음, 049)', () => {
+  it('만든 시각은 보이는 글자가 정확한 시각이라 툴팁·초점이 없다(052)', () => {
     renderTable([row()]);
-    const time = screen.getByText('3일 전');
+    const time = screen.getByText('2026-12-01 09:30');
     expect(time.tagName).toBe('TIME');
-    expect(time).not.toHaveAttribute('title');
     expect(time).toHaveAttribute('dateTime', '2026-12-01T00:30:00.000Z');
-    // 키보드로 닿아 툴팁을 연다.
-    expect(time).toHaveAttribute('tabIndex', '0');
-    expect(time).toHaveTextContent('3일 전, 2026-12-01 09:30');
-  });
-
-  it('만든 시각에 마우스를 올리면 정확한 시각 툴팁이 바로 뜬다', () => {
-    renderTable([row()]);
-    fireEvent.pointerEnter(screen.getByText('3일 전'));
-    const tooltip = document.querySelector('[data-tooltip]');
-    expect(tooltip).toHaveTextContent('2026-12-01 09:30');
-    expect(tooltip).toHaveAttribute('aria-hidden', 'true');
+    expect(time).not.toHaveAttribute('tabIndex');
+    fireEvent.pointerEnter(time);
+    expect(document.querySelector('[data-tooltip]')).toBeNull();
   });
 
   it('이름은 잘렸을 때만 전체 이름 툴팁', () => {
@@ -143,14 +123,13 @@ describe('WorkspaceTable', () => {
     );
   });
 
-  it('열 맞춤: 상태·동작은 가운데, 금액은 오른쪽(머리와 칸이 같다)', () => {
+  it('열 맞춤: 상태·동작은 가운데(머리와 칸이 같다)', () => {
     renderTable([row()]);
     const heads = screen.getAllByRole('columnheader');
     const cells = screen.getAllByRole('cell');
     expect(heads[1].className).toBe(cells[0].className);
-    expect(heads[5].className).toBe(cells[4].className);
+    expect(heads[4].className).toBe(cells[3].className);
     expect(heads[1].className).not.toBe(heads[2].className);
-    expect(cells[2].className).toMatch(heads[3].className);
   });
 
   it('Jupyter 로고는 이름 앞의 장식이고 이름 링크에 들지 않는다', () => {
@@ -166,20 +145,11 @@ describe('WorkspaceTable', () => {
     expect(second.querySelector('img')).toBeNull();
   });
 
-  it('크기 목록을 모르면 크기 칸은 이름만', () => {
-    renderTable([row({ size: { name: 'small', level: null, spec: null } })]);
+  it('크기 목록을 모르면 인스턴스 유형 칸은 이름만', () => {
+    renderTable([
+      row({ size: { name: 'small', level: null, cpu: null, memory: null } }),
+    ]);
     expect(screen.getAllByRole('cell')[1]).toHaveTextContent(/^small$/);
-  });
-
-  it.each([
-    [{ amount: '—', detail: null }, '—'],
-    [{ amount: '0.00원', detail: '0분' }, '0.00원 0분'],
-    [{ amount: '—', detail: '사용량 화면에서 확인' }, '— 사용량 화면에서 확인'],
-  ])('이번 달 사용 칸 %o', (monthUsage, text) => {
-    renderTable([row({ monthUsage })]);
-    expect(screen.getAllByRole('cell')[2]).toHaveTextContent(text, {
-      normalizeWhitespace: false,
-    });
   });
 
   it('실패는 상태 칸에 배지와 짧은 사유 버튼(ⓘ 없음), 이름 칸은 이름만', async () => {
@@ -235,7 +205,7 @@ describe('WorkspaceTable', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('탭 순서: 이름 → 사유 버튼 → 만든 시각 → 주 버튼', async () => {
+  it('탭 순서: 이름 → 사유 버튼 → 주 버튼', async () => {
     const user = userEvent.setup();
     renderTable([
       row({
@@ -252,8 +222,6 @@ describe('WorkspaceTable', () => {
     expect(
       screen.getByRole('button', { name: 'lab1 실패 사유: 기타 오류' }),
     ).toHaveFocus();
-    await user.tab();
-    expect(screen.getByText('3일 전')).toHaveFocus();
     await user.tab();
     expect(
       screen.getByRole('button', { name: 'lab1 JupyterLab 열기, 새 탭' }),
@@ -355,7 +323,6 @@ describe('WorkspaceTable', () => {
       <WorkspaceTable
         rows={[row()]}
         sort={DEFAULT_SORT}
-        usageColumnLabel="12월 사용"
         onSortChange={vi.fn()}
         onOpen={vi.fn()}
         onStart={vi.fn()}
@@ -372,7 +339,6 @@ describe('WorkspaceTable', () => {
   it('행이 그대로면 다시 그려도 null을 올리지 않는다(폴링)', () => {
     const handlers = {
       sort: DEFAULT_SORT,
-      usageColumnLabel: '12월 사용',
       onSortChange: vi.fn(),
       onOpen: vi.fn(),
       onStart: vi.fn(),
@@ -394,7 +360,7 @@ describe('WorkspaceTable', () => {
     expect(handlers.registerMenu).not.toHaveBeenCalledWith('lab1', null);
   });
 
-  it('크기 칸: 막대는 읽지 않고 이름·사양만 읽는다', () => {
+  it('인스턴스 유형 칸: 막대는 읽지 않고 이름·사양만 읽는다', () => {
     renderTable([row()]);
     const cell = screen.getAllByRole('cell')[1];
     const bars = cell.querySelector('[aria-hidden="true"]');
@@ -402,24 +368,8 @@ describe('WorkspaceTable', () => {
     expect(cell).toHaveTextContent(/^small 0\.5 vCPU · 1 GiB$/);
   });
 
-  // 머리 이름에 ⓘ 이름이 함께 붙는지("12월 사용 이번 달 사용 안내", SPEC)는 jsdom 계산이 브라우저와 달라
-  // 실제 브라우저 접근성 트리로 확인한다(implement.md T5). 여기서는 구조만 본다.
-  it('"{M}월 사용" 머리: 정렬 버튼 뒤 ⓘ, 누르면 안내 문장', async () => {
-    renderTable([row()], { column: 'usage', direction: 'desc' });
-    const header = screen.getAllByRole('columnheader')[3];
-    expect(header).toHaveAttribute('aria-sort', 'descending');
-    const [sortButton, tip] = within(header).getAllByRole('button');
-    expect(sortButton).toHaveAccessibleName('12월 사용');
-    expect(tip).toHaveAccessibleName('이번 달 사용 안내');
-    await userEvent.click(tip);
-    expect(within(header).getByRole('status')).toHaveTextContent(
-      '이번 달 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.',
-    );
-    expect(header).not.toHaveTextContent('UTC');
-  });
-
   describe('정렬 머리(040)', () => {
-    it('이름·상태·이번 달 사용·만든 시각 머리만 버튼이고 이름은 열 이름 그대로', () => {
+    it('이름·상태·만든 시각 머리만 버튼이고 이름은 열 이름 그대로("{M}월 사용" 없음, 052)', () => {
       renderTable([row()]);
       const table = screen.getByRole('table', { name: 'workspace 목록' });
       const headers = within(table).getAllByRole('columnheader');
@@ -427,7 +377,7 @@ describe('WorkspaceTable', () => {
         headers.map(
           (th) => within(th).queryAllByRole('button')[0]?.textContent ?? null,
         ),
-      ).toEqual(['이름', '상태', null, '12월 사용', '만든 시각', null]);
+      ).toEqual(['이름', '상태', null, '만든 시각', null]);
     });
 
     it('기본 정렬이면 만든 시각에만 aria-sort descending', () => {
@@ -453,8 +403,8 @@ describe('WorkspaceTable', () => {
     it('머리를 누르면(클릭·Enter·Space) 그 열로 onSortChange', async () => {
       const user = userEvent.setup();
       const { onSortChange } = renderTable([row()]);
-      await user.click(screen.getByRole('button', { name: '12월 사용' }));
-      expect(onSortChange).toHaveBeenLastCalledWith('usage');
+      await user.click(screen.getByRole('button', { name: '만든 시각' }));
+      expect(onSortChange).toHaveBeenLastCalledWith('created');
       screen.getByRole('button', { name: '이름' }).focus();
       await user.keyboard('{Enter}');
       expect(onSortChange).toHaveBeenLastCalledWith('name');

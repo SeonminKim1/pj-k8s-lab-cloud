@@ -9,7 +9,6 @@ import {
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
 import type {
-  MonthUsageCellView,
   SizeCellView,
   TableStatusHint,
   WorkspaceSort,
@@ -29,35 +28,19 @@ import styles from './WorkspaceTable.module.css';
 const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
 
-/** "{M}월 사용" 머리 ⓘ의 이름과 풍선 문장(042 SPEC "열 머리"). 집계 주기(운영 설정)는 적지 않는다. */
-const USAGE_TIP_LABEL = '이번 달 사용 안내';
-const USAGE_TIP_TEXT = '이번 달 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.';
-
 /** 인스턴스 유형 칸: 유형 태그(052), 아래 줄에 사양(042 SPEC "크기 칸"). */
 function SizeCell({ cell }: { cell: SizeCellView }): ReactElement {
   const { level } = cell;
   return (
     <span className={styles.twoLine}>
       <SizeTag size={cell.name} level={level} />
-      {cell.spec !== null && (
+      {cell.cpu !== null && cell.memory !== null && (
         <>
           {' '}
-          <span className={styles.sub}>{cell.spec}</span>
-        </>
-      )}
-    </span>
-  );
-}
-
-/** 이번 달 사용 칸: 금액, 아래 줄에 사용 시간 또는 안내(042 SPEC "이번 달 사용 칸"). */
-function MonthUsageCell({ cell }: { cell: MonthUsageCellView }): ReactElement {
-  return (
-    <span className={styles.twoLineEnd}>
-      <span>{cell.amount}</span>
-      {cell.detail !== null && (
-        <>
-          {' '}
-          <span className={styles.sub}>{cell.detail}</span>
+          <span className={styles.sub}>
+            {cell.cpu.value} {cell.cpu.unit} · {cell.memory.value}{' '}
+            {cell.memory.unit}
+          </span>
         </>
       )}
     </span>
@@ -91,8 +74,6 @@ export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
   /** 지금 정렬(행은 이미 이 순서다). 머리 화살표·`aria-sort`만 그린다. */
   sort: WorkspaceSort;
-  /** "{M}월 사용" 열 머리 글자(042). */
-  usageColumnLabel: string;
   /** 정렬할 수 있는 열 머리를 누름(040 SPEC "누르기"). */
   onSortChange: (column: WorkspaceSortColumn) => void;
   onOpen: (name: string) => void;
@@ -110,7 +91,7 @@ export type WorkspaceTableProps = {
 
 type WorkspaceTableRowViewProps = Omit<
   WorkspaceTableProps,
-  'rows' | 'sort' | 'usageColumnLabel' | 'onSortChange'
+  'rows' | 'sort' | 'onSortChange'
 > & {
   row: WorkspaceTableRow;
 };
@@ -205,24 +186,9 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
       <td>
         <SizeCell cell={row.size} />
       </td>
-      <td className={`${table.number} ${styles.right}`}>
-        <MonthUsageCell cell={row.monthUsage} />
-      </td>
       <td className={table.number}>
-        {/*
-         * 상대 시각, 마우스·키보드 초점에 바로 뜨는 정확한 한국 시각 툴팁(049 SPEC "만든 시각 칸").
-         * 툴팁은 보이기만 하고, 화면 읽기에는 늘 두는 숨긴 글자로 정확한 시각을 준다.
-         */}
-        <Tooltip text={row.createdAt.exact}>
-          <time
-            dateTime={row.createdAt.iso}
-            tabIndex={0}
-            className={styles.time}
-          >
-            {row.createdAt.relative}
-            <span className={styles.srOnly}>, {row.createdAt.exact}</span>
-          </time>
-        </Tooltip>
+        {/* 보이는 글자가 정확한 한국 시각이라 툴팁·숨긴 글자가 없다(052 SPEC "목록 표"). */}
+        <time dateTime={row.createdAt.iso}>{row.createdAt.text}</time>
       </td>
       <td className={styles.center}>
         <WorkspaceActions
@@ -309,7 +275,6 @@ function SortHeader({
 export function WorkspaceTable({
   rows,
   sort,
-  usageColumnLabel,
   onSortChange,
   onOpen,
   onStart,
@@ -333,7 +298,6 @@ export function WorkspaceTable({
           <col className={styles.colName} />
           <col className={styles.colStatus} />
           <col className={styles.colSize} />
-          <col className={styles.colUsage} />
           <col className={styles.colCreated} />
           <col className={styles.colActions} />
         </colgroup>
@@ -354,14 +318,6 @@ export function WorkspaceTable({
               className={styles.center}
             />
             <th scope="col">인스턴스 유형</th>
-            <SortHeader
-              column="usage"
-              label={usageColumnLabel}
-              sort={sort}
-              onSortChange={onSortChange}
-              className={styles.right}
-              extra={<InfoTip label={USAGE_TIP_LABEL} text={USAGE_TIP_TEXT} />}
-            />
             <SortHeader
               column="created"
               label="만든 시각"

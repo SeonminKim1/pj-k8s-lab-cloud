@@ -112,22 +112,26 @@ describe('useWorkspaceFilter', () => {
     });
 
     it('URL sort를 읽는다(반복되면 마지막 값)', () => {
-      const { result } = renderFilter('/?sort=name&sort=-usage');
+      const { result } = renderFilter('/?sort=name&sort=-status');
       expect(result.current.sort).toEqual({
-        column: 'usage',
+        column: 'status',
         direction: 'desc',
       });
     });
 
-    // `price`는 042 전의 요금 열이다(옛 링크).
-    it.each(['sort=bogus', 'sort=', 'sort=-created', 'sort=-price'])(
-      '%s는 기본으로 보고 sort만 지운다',
-      (query) => {
-        const { result, location } = renderFilter(`/?q=lab&${query}`);
-        expect(result.current.sort.column).toBe('created');
-        expect(location().path).toBe('/?q=lab');
-      },
-    );
+    // `price`는 042 전의 요금 열, `usage`는 052 전의 "{M}월 사용" 열이다(옛 링크).
+    it.each([
+      'sort=bogus',
+      'sort=',
+      'sort=-created',
+      'sort=-price',
+      'sort=usage',
+      'sort=-usage',
+    ])('%s는 기본으로 보고 sort만 지운다', (query) => {
+      const { result, location } = renderFilter(`/?q=lab&${query}`);
+      expect(result.current.sort.column).toBe('created');
+      expect(location().path).toBe('/?q=lab');
+    });
 
     it('머리를 누르면 바로 바뀌고 URL에 replace로 쓴다. 기본으로 돌아가면 뺀다', () => {
       const { result, location } = renderFilter('/?q=lab');
@@ -140,8 +144,8 @@ describe('useWorkspaceFilter', () => {
       expect(location().state).toEqual({ workspaceFilter: true });
       act(() => result.current.toggleSort('created'));
       expect(location().path).toBe('/?q=lab');
-      act(() => result.current.toggleSort('usage'));
-      expect(location().path).toBe('/?q=lab&sort=-usage');
+      act(() => result.current.toggleSort('name'));
+      expect(location().path).toBe('/?q=lab&sort=name');
     });
 
     it('링크로 들어온 정렬은 화면 값에 옮긴다', () => {

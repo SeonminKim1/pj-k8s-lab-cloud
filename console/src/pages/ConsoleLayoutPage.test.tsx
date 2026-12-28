@@ -13,7 +13,6 @@ import {
 } from '../data/workspaceRepository';
 import { AppError, ErrorCode } from '../errors/AppError';
 import { useToastContext } from '../hooks/useToastContext';
-import { useLayoutMonthUsageContext } from '../hooks/useLayoutMonthUsageContext';
 import { useQuotaContext } from '../hooks/useQuotaContext';
 import { useWorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import { useWorkspacePricesContext } from '../hooks/useWorkspacePricesContext';
@@ -73,14 +72,12 @@ function QuotaBody(): string {
 function ToastBody(): ReactElement {
   const prices = useWorkspacePricesContext();
   const sizes = useWorkspaceSizesContext();
-  const monthUsage = useLayoutMonthUsageContext();
   const { show } = useToastContext();
   return (
     <section>
       <h1 tabIndex={-1}>토스트 화면</h1>
       <p>단가 {prices?.get('small') ?? '모름'}</p>
       <p>사양 크기 {sizes?.get('small')?.size ?? '모름'}</p>
-      <p>사용량 합계 {monthUsage?.total.amount ?? '모름'}</p>
       <button
         type="button"
         onClick={() =>
@@ -452,13 +449,12 @@ describe('좁은 화면', () => {
 });
 
 describe('토스트·단가', () => {
-  it('본문은 레이아웃의 단가와 크기 목록, 이번 달 사용량을 받는다', async () => {
+  it('본문은 레이아웃의 단가와 크기 목록을 받는다', async () => {
     renderLayout('/toast');
     await flush();
     expect(screen.getByRole('main')).toHaveTextContent('단가 100');
     expect(screen.getByRole('main')).toHaveTextContent('사양 크기 small');
-    expect(screen.getByRole('main')).toHaveTextContent('사용량 합계 1234.50');
-    // 상단바와 본문이 같은 응답 하나를 쓴다(요청 하나).
+    // 이번 달 사용량은 상단바만 쓴다(052에서 목록 열을 뺐다). 요청은 하나.
     expect(usageMock).toHaveBeenCalledTimes(1);
   });
 
