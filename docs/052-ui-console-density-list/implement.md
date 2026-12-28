@@ -9,6 +9,8 @@
 - ✔ T3 완료 — 행에서 `monthUsage`, 정렬 열에서 `usage`를 지웠다(`monthUsageCellOf`·`usageSortValue`·`amountCents`도). `sizeCellOf`는 CPU·메모리를 숫자와 단위로 나눠 돌려준다. 만든 시각은 한국 시각 `YYYY-MM-DD HH:mm` + ISO. `useMinuteClock`, 레이아웃의 이번 달 사용량 Context와 provider를 지웠다(상단바는 그대로). 옛 `?sort=usage`·`-usage`는 기본 정렬로 보고 지우는 것을 lib·hook·목록 화면 테스트로 확인했다. lint·typecheck·테스트(1543, 지운 테스트만큼 줄었다)·build 통과.
 - ▶ T4 시작 — 설명 풍선을 마우스 올림으로 잠깐 연다.
 - ✔ T4 완료 — `InfoTip`에 잠깐 열림을 더했다. `pointerType` mouse만, 나간 뒤 100ms(풍선 위로 옮기면 유지), Esc·스크롤·창 크기 변경에 닫힘. 풍선은 `role="status"` 밖 `aria-hidden`이고 `aria-expanded`는 false 그대로. 잠깐 열린 채 누르면 고정 열림(채우기 전 한 틱은 잠깐 풍선을 남겨 깜빡이지 않음). 테스트 6개를 더했고, `pointerType` 검사와 100ms를 각각 바꾸면 테스트가 실패함을 확인했다. 브라우저(Chromium)에서 요금 화면·목록 사유에 올림 → 보임, 풍선 위 유지, 떠나면 닫힘, 누르면 고정되어 떠나도 남음, 360px 터치 탭은 고정 열림만, 콘솔 에러 없음을 확인했다.
+- ▶ T5 시작 — 목록 표 화면(열·폭·맞춤, 상태 ⓘ, 꺼진 "열기").
+- ✔ T5 완료 — CPU·메모리를 열로 나누고(단위 12px 보조 글자, 모르면 "—"), 열 폭을 이름 200(768px 미만 140)·상태 140·유형 140·CPU 100·메모리 90·만든 시각 150·동작 나머지로, 최소 폭 960(900)으로 바꿨다. 상태는 왼쪽 맞춤에 배지 + ⓘ(`InfoTip`의 `textTrigger`를 지우고 `tone` `danger`를 더함), 이름은 본문색(올리면 브랜드색·밑줄), 동작은 오른쪽 맞춤, 꺼진 "열기"는 글자만(`WorkspaceActions`의 `quietDisabled`, 목록만). e2e는 짧은 사유 글자 대신 ⓘ 이름을 본다. lint·typecheck·format·build, 테스트 1546개 통과. 브라우저(Chromium)에서 1440×900에 10행이 스크롤 없이 보이고(마지막 행 아래 718px), 1280px 동작 열 178px, 360px 페이지 넘침 없음, 실패 ⓘ 올림 풍선, 이름 올림 색, 콘솔 에러·경고 없음을 확인했다. 시안 "목록" 탭과 배치가 같다.
 
 ## spec과 달라진 점
 - 없음

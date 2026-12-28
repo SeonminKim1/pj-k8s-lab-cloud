@@ -286,7 +286,7 @@ describe('화면 상태', () => {
 });
 
 describe('행', () => {
-  it('상태·인스턴스 유형·만든 시각(정확한 한국 시각, 052)', () => {
+  it('상태·인스턴스 유형·CPU·메모리·만든 시각(정확한 한국 시각, 052)', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', size: 'medium' })],
@@ -295,25 +295,25 @@ describe('행', () => {
     // 테스트는 TZ=UTC라 만든 시각 09:05(UTC)는 한국 18:05다.
     expect(cells.map((cell) => cell.textContent)).toEqual([
       '실행 중',
-      'medium 1 vCPU · 2 GiB',
+      'medium',
+      '1 vCPU',
+      '2 GiB',
       '2026-12-17 18:05',
       expect.any(String),
     ]);
-    expect(within(cells[2]).getByText('2026-12-17 18:05')).toHaveAttribute(
+    expect(within(cells[4]).getByText('2026-12-17 18:05')).toHaveAttribute(
       'datetime',
       '2026-12-17T09:05:00.000Z',
     );
   });
 
-  it('실패면 상태 칸에 배지와 짧은 사유 버튼, 이름 칸은 이름만', async () => {
+  it('실패면 상태 칸에 배지와 ⓘ(이름에 짧은 사유), 이름 칸은 이름만', async () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
     });
     const el = row('lab1');
-    expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(
-      '실패 계속 종료됨',
-    );
+    expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(/^실패$/);
     expect(within(el).getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     await userEvent.click(
       within(el).getByRole('button', { name: 'lab1 실패 사유: 계속 종료됨' }),
@@ -342,7 +342,7 @@ describe('행', () => {
       ],
     });
     expect(within(row('lab1')).getAllByRole('cell')[0]).toHaveTextContent(
-      '중지됨 자동 중지',
+      /^중지됨$/,
     );
     expect(within(row('lab1')).getByRole('rowheader')).toHaveTextContent(
       /^lab1$/,
@@ -361,7 +361,7 @@ describe('행', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('사유 버튼에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
+  it('상태 ⓘ에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
@@ -384,7 +384,7 @@ describe('행', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('사유 버튼에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
+  it('상태 ⓘ에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
     renderPage({
       load: 'ready',
       items: [

@@ -75,7 +75,15 @@ describe('WorkspaceTable', () => {
       within(table)
         .getAllByRole('columnheader')
         .map((th) => th.textContent?.trim()),
-    ).toEqual(['이름', '상태', '인스턴스 유형', '만든 시각', '동작']);
+    ).toEqual([
+      '이름',
+      '상태',
+      '인스턴스 유형',
+      'CPU',
+      '메모리',
+      '만든 시각',
+      '동작',
+    ]);
     expect(within(table).getByRole('rowheader')).toHaveTextContent('lab1');
   });
 
@@ -85,12 +93,14 @@ describe('WorkspaceTable', () => {
     expect(region).toHaveAttribute('tabIndex', '0');
   });
 
-  it('행에 상태·인스턴스 유형·만든 시각을 보인다', () => {
+  it('행에 상태·인스턴스 유형·CPU·메모리·만든 시각을 열마다 보인다(052)', () => {
     renderTable([row()]);
     const cells = screen.getAllByRole('cell');
     expect(cells.map((cell) => cell.textContent)).toEqual([
       '실행 중',
-      'small 0.5 vCPU · 1 GiB',
+      'small',
+      '0.5 vCPU',
+      '1 GiB',
       '2026-12-01 09:30',
       '열기⋯',
     ]);
@@ -123,13 +133,13 @@ describe('WorkspaceTable', () => {
     );
   });
 
-  it('열 맞춤: 상태·동작은 가운데(머리와 칸이 같다)', () => {
+  it('열 맞춤: 동작만 오른쪽(머리와 칸이 같다), 상태는 다른 열처럼 왼쪽(052)', () => {
     renderTable([row()]);
     const heads = screen.getAllByRole('columnheader');
     const cells = screen.getAllByRole('cell');
-    expect(heads[1].className).toBe(cells[0].className);
-    expect(heads[4].className).toBe(cells[3].className);
-    expect(heads[1].className).not.toBe(heads[2].className);
+    expect(heads[6].className).toBe(cells[5].className);
+    expect(heads[6].className).not.toBe(heads[2].className);
+    expect(heads[1].className).toBe(heads[2].className);
   });
 
   it('Jupyter 로고는 이름 앞의 장식이고 이름 링크에 들지 않는다', () => {
@@ -145,14 +155,18 @@ describe('WorkspaceTable', () => {
     expect(second.querySelector('img')).toBeNull();
   });
 
-  it('크기 목록을 모르면 인스턴스 유형 칸은 이름만', () => {
+  it('크기 목록을 모르면 인스턴스 유형 칸은 이름만, CPU·메모리는 "—"', () => {
     renderTable([
       row({ size: { name: 'small', level: null, cpu: null, memory: null } }),
     ]);
-    expect(screen.getAllByRole('cell')[1]).toHaveTextContent(/^small$/);
+    const cells = screen.getAllByRole('cell');
+    expect(cells[1]).toHaveTextContent(/^small$/);
+    expect(cells[1].querySelector('[aria-hidden="true"]')).toBeNull();
+    expect(cells[2]).toHaveTextContent(/^—$/);
+    expect(cells[3]).toHaveTextContent(/^—$/);
   });
 
-  it('실패는 상태 칸에 배지와 짧은 사유 버튼(ⓘ 없음), 이름 칸은 이름만', async () => {
+  it('실패는 상태 칸에 배지와 ⓘ(이름에 짧은 사유), 이름 칸은 이름만(052)', async () => {
     renderTable([
       row({
         status: 'failed',
@@ -165,32 +179,27 @@ describe('WorkspaceTable', () => {
     ]);
     expect(screen.getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     const status = screen.getAllByRole('cell')[0];
-    // 배지와 사유는 따로 있고(줄이 나뉜다) 가운뎃점은 없다(041). 글자로 이으면 공백 하나로 띄운다.
-    expect(status).toHaveTextContent(/^실패 실행 한도 초과$/);
-    expect(within(status).getByText('실패')).not.toHaveTextContent(
-      '실행 한도 초과',
-    );
-    expect(within(status).queryByText('·')).not.toBeInTheDocument();
-    // 짧은 사유 글자 자체가 버튼이고, 이름에 그 글자가 붙는다(049).
+    // 보이는 글자는 배지뿐이다. 짧은 사유는 ⓘ 이름에만 있다(052).
+    expect(status).toHaveTextContent(/^실패$/);
     const button = within(status).getByRole('button', {
       name: 'lab1 실패 사유: 실행 한도 초과',
     });
-    expect(button).toHaveTextContent(/^실행 한도 초과$/);
-    expect(button.querySelector('svg')).toBeNull();
+    expect(button).toHaveTextContent('');
+    expect(button.querySelector('svg')).not.toBeNull();
     await userEvent.click(button);
     expect(within(status).getByRole('status')).toHaveTextContent(
       '한도를 넘었어요.',
     );
   });
 
-  it('유휴 자동 중지는 "자동 중지" 버튼(이름에 이미 들어 있어 그대로), 풍선은 036 문구', async () => {
+  it('유휴 자동 중지는 ⓘ(이름에 "자동 중지"가 이미 들어 있어 그대로), 풍선은 036 문구', async () => {
     renderTable([row({ status: 'stopped', hint: { kind: 'idle' } })]);
     const status = screen.getAllByRole('cell')[0];
-    expect(status).toHaveTextContent(/^중지됨 자동 중지$/);
+    expect(status).toHaveTextContent(/^중지됨$/);
     const button = within(status).getByRole('button', {
       name: 'lab1 자동 중지 안내',
     });
-    expect(button).toHaveTextContent(/^자동 중지$/);
+    expect(button).toHaveTextContent('');
     await userEvent.click(button);
     expect(within(status).getByRole('status')).toHaveTextContent(
       '오래 쓰지 않아 자동으로 중지했어요.',
@@ -205,7 +214,7 @@ describe('WorkspaceTable', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('탭 순서: 이름 → 사유 버튼 → 주 버튼', async () => {
+  it('탭 순서: 이름 → 상태 ⓘ → 주 버튼', async () => {
     const user = userEvent.setup();
     renderTable([
       row({
@@ -360,12 +369,22 @@ describe('WorkspaceTable', () => {
     expect(handlers.registerMenu).not.toHaveBeenCalledWith('lab1', null);
   });
 
-  it('인스턴스 유형 칸: 막대는 읽지 않고 이름·사양만 읽는다', () => {
+  it('인스턴스 유형 칸: 막대는 읽지 않고 이름만 읽는다', () => {
     renderTable([row()]);
     const cell = screen.getAllByRole('cell')[1];
     const bars = cell.querySelector('[aria-hidden="true"]');
     expect(bars?.children).toHaveLength(3);
-    expect(cell).toHaveTextContent(/^small 0\.5 vCPU · 1 GiB$/);
+    expect(cell).toHaveTextContent(/^small$/);
+  });
+
+  it('CPU·메모리의 단위는 숨기지 않고 숫자에 이어 읽힌다(052)', () => {
+    renderTable([row()]);
+    const [, , cpu, memory] = screen.getAllByRole('cell');
+    expect(within(cpu).getByText('vCPU', { exact: false })).not.toHaveAttribute(
+      'aria-hidden',
+    );
+    expect(cpu).toHaveTextContent(/^0\.5 vCPU$/);
+    expect(memory).toHaveTextContent(/^1 GiB$/);
   });
 
   describe('정렬 머리(040)', () => {
@@ -377,7 +396,7 @@ describe('WorkspaceTable', () => {
         headers.map(
           (th) => within(th).queryAllByRole('button')[0]?.textContent ?? null,
         ),
-      ).toEqual(['이름', '상태', null, '만든 시각', null]);
+      ).toEqual(['이름', '상태', null, null, null, '만든 시각', null]);
     });
 
     it('기본 정렬이면 만든 시각에만 aria-sort descending', () => {

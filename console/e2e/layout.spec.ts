@@ -21,8 +21,8 @@ const NAME_MAX_LENGTH = 30;
 // `-`가 있으면 그 자리에서 줄바꿈돼 검사가 약해지므로 한 덩어리로, 넓은 글자(w)로 채운다.
 const FAILED_NAME = 'wfail'.padEnd(NAME_MAX_LENGTH, 'w');
 const RUNNING_NAME = 'wrun'.padEnd(NAME_MAX_LENGTH, 'w');
-// 사유 문구 중 가장 긴 것(`src/lib/workspaceStatus.ts` `FAILURE_MESSAGES`). 짧은 사유(`FAILURE_SHORT_LABELS`)도
-// 이 코드가 가장 길다(038 SPEC "의존 리소스").
+// 사유 문구 중 가장 긴 것(`src/lib/workspaceStatus.ts` `FAILURE_MESSAGES`, 038 SPEC "의존 리소스").
+// 짧은 사유(`FAILURE_SHORT_LABELS`)는 보이지 않고 상태 ⓘ의 이름에만 든다(052).
 const FAILURE_REASON = 'quota_exceeded';
 const FAILURE_TEXT =
   '동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.';
@@ -95,7 +95,11 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
       // 화면이 제대로 그려졌는지 먼저 본다(응답 모양이 틀려 에러 화면이면 잴 것이 없어 거짓으로 통과한다).
       const region = page.getByRole('region', { name: TABLE_REGION });
       await expect(region.locator('tbody tr')).toHaveCount(2);
-      await expect(region.getByText(FAILURE_SHORT)).toBeVisible();
+      await expect(
+        region.getByRole('button', {
+          name: `${FAILED_NAME} 실패 사유: ${FAILURE_SHORT}`,
+        }),
+      ).toBeVisible();
       // 조건 줄 위 안내 띠(049). 넘침은 아래 페이지 폭 검사가 띠까지 잰다.
       await expect(page.getByRole('link', { name: '요금 보기' })).toBeVisible();
 

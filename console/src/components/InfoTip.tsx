@@ -26,11 +26,8 @@ export type InfoTipProps = {
    * 떼는 순간에는 버튼이 아직 문서에 있어 `document.activeElement`로 정확히 안다.
    */
   onRemovedWithFocus?: () => void;
-  /**
-   * 버튼 모양(049 SPEC "상태 칸의 사유"). 없으면 ⓘ 아이콘이다. 있으면 이 글자를 점선 밑줄로 보인다.
-   * `className`은 글자 색(실패색 등)이다. 버튼 이름(`label`)은 이 글자를 포함해야 한다.
-   */
-  textTrigger?: { text: string; className?: string };
+  /** ⓘ 색. `danger`는 실패 사유(052 SPEC "목록 표"), 기본은 보조 글자색. */
+  tone?: 'default' | 'danger';
 };
 
 /**
@@ -49,7 +46,7 @@ export function InfoTip({
   label,
   text,
   onRemovedWithFocus,
-  textTrigger,
+  tone = 'default',
 }: InfoTipProps): ReactElement {
   const [open, setOpen] = useState(false);
   // 마우스를 올려 잠깐 연 상태(052). 고정 열림 풍선이 보이면 그쪽이 앞선다.
@@ -235,38 +232,27 @@ export function InfoTip({
   };
 
   return (
-    <span className={styles.root}>
-      {textTrigger === undefined ? (
-        <Button ref={buttonRef} variant="ghost" size="iconSm" {...buttonProps}>
-          <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <circle cx="8" cy="8" r="6.25" />
-            <path d="M8 7.25v4" />
-            <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
-          </svg>
-        </Button>
-      ) : (
-        <button
-          ref={buttonRef}
-          type="button"
-          className={
-            textTrigger.className === undefined
-              ? styles.textButton
-              : `${styles.textButton} ${textTrigger.className}`
-          }
-          {...buttonProps}
+    <span
+      className={
+        tone === 'danger' ? `${styles.root} ${styles.danger}` : styles.root
+      }
+    >
+      <Button ref={buttonRef} variant="ghost" size="iconSm" {...buttonProps}>
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
         >
-          {textTrigger.text}
-        </button>
-      )}
+          <circle cx="8" cy="8" r="6.25" />
+          <path d="M8 7.25v4" />
+          <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
+        </svg>
+      </Button>
       <span id={regionId} ref={regionRef} role="status">
         {shown && (
           <span ref={bubbleRef} className={styles.bubble} style={position}>
