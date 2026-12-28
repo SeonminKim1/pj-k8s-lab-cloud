@@ -8,7 +8,7 @@
 5. (순차) T7
 
 ## 작업
-- [ ] T1 [ui-console-density-pages] 상세 값(types·lib): 상세 view에 로고·짧은 사유, 사양을 숫자·단위로(`specValueOf` export, `WorkspaceSpecValues`), `WorkspaceSpecText` 삭제 + `workspaceDetail` 테스트 — 선행: 없음
+- [x] T1 [ui-console-density-pages] 상세 값(types·lib): 상세 view에 로고·짧은 사유, 사양을 숫자·단위로(`specValueOf` export, `WorkspaceSpecValues`), `WorkspaceSpecText` 삭제 + `workspaceDetail` 테스트 — 선행: 없음
 - [ ] T2 [ui-console-density-pages] 복사됨(hook·lib): `useWorkspaceCopy`의 성공 토스트를 `copied`·`announcement`로(대상별 2초, 다시 누르면 다시 셈, 문장 하나는 마지막 성공에서 2초, 같은 문장도 비운 뒤 다음 틱에 채움, 토큰 다시 누르면 복사됨 끔, 실패면 그 대상 복사됨·문장 지움, 언마운트 정리), 실패 토스트 유지. `workspaceToast`의 복사 성공 토스트를 `copyAnnouncement`로 + hook·lib 테스트(URL 성공 뒤 토큰 성공의 타이머, 같은 대상 연속 성공) — 선행: 없음
 - [ ] T3 [ui-console-density-pages] 비중(lib): `UsageShare` 타입과 `amountShare`(`BigInt`, 합계 0원 · 0원 · 1% 미만 경계(`200·a < t`) · 0.5% 올림 경계 · 100%) + lib 테스트 — 선행: 없음
 - [ ] T4 [ui-console-density-pages] 상세 카드·개요·띠: 카드 여백, 개요(로고 · `SpecText` 단위 · 디스크 안내), 이번 달 사용(머리 링크 · 큰 숫자), 실패 · 자동 중지 띠, 목록 표의 `SpecCell`을 `SpecText`로 + 컴포넌트·상세 화면·목록 표 테스트. 시안 "상세"·"상세 · 실패"와 360px·1440px 비교 — 선행: T1

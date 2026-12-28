@@ -114,27 +114,32 @@ export type RowActions = {
 };
 
 /** 상세 화면 개요의 사양 문구(크기 목록에서 찾은 값). */
-export type WorkspaceSpecText = {
-  cpu: string;
-  memory: string;
-  storage: string;
+/** 상세 개요의 사양(053): 숫자와 단위를 나눠 화면이 단위를 흐리게 그린다. */
+export type WorkspaceSpecValues = {
+  cpu: SpecValue;
+  memory: SpecValue;
+  storage: SpecValue;
 };
 
 /** 상세 화면에 그릴 값(027 SPEC "표시 데이터"). 화면이 lib로 정해 넘긴다(표시 전용). */
 export type WorkspaceDetailView = {
   name: string;
   type: string;
+  /** 타입 앞 로고(목록 이름 칸과 같은 값, 053). */
+  logo: WorkspaceLogo | null;
   size: string;
   /** 유형 태그의 단계(052). 크기 목록을 모르거나 목록에 없으면 null. */
   sizeLevel: SizeLevelView | null;
   status: DisplayStatus;
   /** 실패 사유 문구. 실패가 아니면 null. */
   failureText: string | null;
+  /** 실패 띠 앞의 짧은 사유(목록 ⓘ 이름과 같은 말, 053). 실패가 아니면 null. */
+  failureShort: string | null;
   /** 유휴 자동 중지 안내를 보일지(036 SPEC "표시 조건"). */
   idleStopped: boolean;
   price: PriceCell;
   /** 크기 목록을 모르거나 `size`가 없으면 null(세 칸 모두 "—"). */
-  spec: WorkspaceSpecText | null;
+  spec: WorkspaceSpecValues | null;
   createdAtText: string;
   url: string | null;
   actions: RowActions;

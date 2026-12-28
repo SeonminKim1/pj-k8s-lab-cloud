@@ -26,12 +26,14 @@ export function WorkspaceOverview({
           <SizeTag size={view.size} level={view.sizeLevel} />
         </dd>
         <dt>CPU</dt>
-        <dd>{spec?.cpu ?? '—'}</dd>
+        <dd>{spec === null ? '—' : `${spec.cpu.value} ${spec.cpu.unit}`}</dd>
         <dt>메모리</dt>
-        <dd>{spec?.memory ?? '—'}</dd>
+        <dd>
+          {spec === null ? '—' : `${spec.memory.value} ${spec.memory.unit}`}
+        </dd>
         <dt>디스크</dt>
         <dd>
-          {spec?.storage ?? '—'}
+          {spec === null ? '—' : `${spec.storage.value} ${spec.storage.unit}`}
           <span className={card.sub}>과금하지 않아요</span>
         </dd>
         <dt>요금</dt>

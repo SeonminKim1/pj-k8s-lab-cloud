@@ -4,8 +4,15 @@ import type {
   WorkspaceSizeOption,
 } from '../types/workspace';
 import { formatKoreaDateTime } from './dateFormat';
-import { priceCellOf, rowActions, sizeLevel } from './workspaceTable';
 import {
+  logoOf,
+  priceCellOf,
+  rowActions,
+  sizeLevel,
+  specValueOf,
+} from './workspaceTable';
+import {
+  failureShortLabel,
   failureTextOf,
   isIdleStopped,
   toDisplayStatus,
@@ -38,25 +45,28 @@ export function toDetailView({
 }: DetailViewInput): WorkspaceDetailView {
   const status = toDisplayStatus(ws);
   const option = sizes?.get(ws.size);
+  const failureText = failureTextOf(ws);
   return {
     name: ws.name,
     type: ws.type,
+    logo: logoOf(ws.type),
     size: ws.size,
     sizeLevel:
       sizes === null
         ? null
         : sizeLevel({ size: ws.size, order: [...sizes.keys()] }),
     status,
-    failureText: failureTextOf(ws),
+    failureText,
+    failureShort: failureText === null ? null : failureShortLabel(ws.reason),
     idleStopped: isIdleStopped(ws),
     price: priceCellOf({ ws, prices }),
     spec:
       option === undefined
         ? null
         : {
-            cpu: formatCpu(option.cpuMillicores),
-            memory: formatBytes(option.memoryBytes),
-            storage: formatBytes(option.storageBytes),
+            cpu: specValueOf(formatCpu(option.cpuMillicores)),
+            memory: specValueOf(formatBytes(option.memoryBytes)),
+            storage: specValueOf(formatBytes(option.storageBytes)),
           },
     createdAtText: formatKoreaDateTime(ws.createdAt),
     url: ws.url,

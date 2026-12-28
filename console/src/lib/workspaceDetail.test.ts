@@ -42,7 +42,7 @@ const sizes = new Map([['small', small]]);
 const prices = new Map([['small', 100]]);
 
 describe('toDetailView', () => {
-  it('실행 중: 사양·요금·동작·복사', () => {
+  it('실행 중: 로고·사양(숫자와 단위)·요금·동작·복사', () => {
     const view = toDetailView({
       ws: ws('running'),
       prices,
@@ -53,12 +53,18 @@ describe('toDetailView', () => {
     expect(view).toMatchObject({
       name: 'lab1',
       type: 'notebook',
+      logo: 'jupyter',
       size: 'small',
       status: 'running',
       failureText: null,
+      failureShort: null,
       idleStopped: false,
       price: { kind: 'perHour', price: 100 },
-      spec: { cpu: '0.5 vCPU', memory: '1 GiB', storage: '5 GiB' },
+      spec: {
+        cpu: { value: '0.5', unit: 'vCPU' },
+        memory: { value: '1', unit: 'GiB' },
+        storage: { value: '5', unit: 'GiB' },
+      },
       url: 'http://lab.example/',
       canCopyUrl: true,
       canCopyToken: true,
@@ -175,16 +181,44 @@ describe('toDetailView', () => {
     ).toBe(true);
   });
 
-  it('실패면 사유 문구', () => {
+  it('실패면 사유 문구와 짧은 사유(목록 ⓘ 이름과 같은 말, 053)', () => {
+    const view = toDetailView({
+      ws: ws('failed', 'running', { reason: 'crash_loop' }),
+      prices,
+      sizes,
+      busy: false,
+      copyingToken: false,
+    });
+    expect(view.failureText).toContain('계속 종료');
+    expect(view.failureShort).toBe('계속 종료됨');
+  });
+
+  it('모르는 실패 사유는 "기타 오류", 실패가 아니면 짧은 사유 없음(053)', () => {
+    const base = { prices, sizes, busy: false, copyingToken: false };
     expect(
       toDetailView({
-        ws: ws('failed', 'running', { reason: 'crash_loop' }),
+        ...base,
+        ws: ws('failed', 'running', { reason: 'new_code' }),
+      }).failureShort,
+    ).toBe('기타 오류');
+    expect(
+      toDetailView({
+        ...base,
+        ws: ws('stopped', 'stopped', { reason: 'crash_loop' }),
+      }).failureShort,
+    ).toBeNull();
+  });
+
+  it('로고가 없는 타입은 null(053)', () => {
+    expect(
+      toDetailView({
+        ws: ws('running', 'running', { type: 'other' }),
         prices,
         sizes,
         busy: false,
         copyingToken: false,
-      }).failureText,
-    ).toContain('계속 종료');
+      }).logo,
+    ).toBeNull();
   });
 
   it('유휴로 자동 중지됐으면 idleStopped, 유저가 멈췄으면 아님', () => {
