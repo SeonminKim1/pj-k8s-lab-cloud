@@ -6,6 +6,8 @@ PRD: `docs/029-ui-quota/prd.md`. 이 기능은 다음 두 가지를 바꾼다.
 
 새 라우트와 새 `ErrorCode`는 없다. 모양의 기준은 `docs/ui-design.md` "쿼터 표시"와 시안 `docs/ui-design.html`이다.
 
+> 053에서 바뀜: 쿼터 카드는 머리 한 줄(제목 · 남은 양 12px) → 20px 숫자 → 진행 바로 낮췄다(28px 큰 숫자 예외는 없어졌다, `docs/053-ui-console-density-pages/spec.md`).
+
 ## 쿼터 불러오기 (레이아웃)
 - **출처**: `GET /api/v1/quota`(`docs/028-api-quota/spec.md`). 레이아웃이 하나만 갖고 사이드바와 사용량 화면이 같은 값을 쓴다(목록·크기 목록과 같은 방식, `docs/025-ui-console-layout/spec.md` "목록 데이터 공유").
 

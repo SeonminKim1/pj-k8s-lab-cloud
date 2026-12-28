@@ -75,7 +75,10 @@ function FieldValue({ value }: { value: CopyFieldValue }): ReactElement {
   }
   return (
     <Tooltip text={value.text} onlyWhenTruncated>
-      <span className={`${styles.value} ${styles.mono}`}>{value.text}</span>
+      {/* URL은 식별자라 자동 번역에서 뺀다. */}
+      <span className={`${styles.value} ${styles.mono}`} translate="no">
+        {value.text}
+      </span>
     </Tooltip>
   );
 }

@@ -2,6 +2,8 @@
 
 PRD: `docs/027-ui-workspace-detail/prd.md`. 표시 상태·버튼 조건·실패 사유 문구·열기 흐름·폴링·에러 식별자는 `docs/020-ui-workspace-list/spec.md`, 요금 칸·동작 배치·삭제 모달·토스트는 `docs/026-ui-workspace-table/spec.md`를 그대로 따른다. 이 문서는 상세 화면에서 새로 정하는 것만 적는다.
 
+> 053에서 바뀜: URL·토큰 복사의 성공 토스트를 없애고, 버튼이 2초 동안 "복사됨"이 되며 접속 카드의 숨긴 `role="status"`가 결과를 읽는다(실패 토스트는 그대로). 접속 카드는 쓰는 법 · URL·토큰 값 칸 · 경고로 바뀌었고, URL이 없으면 "실행되면 보여요"다(`docs/053-ui-console-density-pages/spec.md`).
+
 ## UI: workspace 상세
 - **진입 경로**: `/workspaces/:name`(로그인 필요, 레이아웃 아래). 목록 표의 이름 링크에서 들어오고, 주소로 바로 열 수 있다. 나가는 곳은 브레드크럼의 "Workspace"(`/`), "사용량 보기"(`/usage`), 삭제 성공 뒤 목록(`/`)이다. 열기는 새 탭이다.
 - **설명**: workspace 하나의 상태·사양·요금·접속 정보·이번 달 사용을 보이고, 목록과 같은 동작을 한다.
