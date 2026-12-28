@@ -94,13 +94,6 @@ describe('InfoTip', () => {
     expect(button).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('마우스 올리기에는 열리지 않는다', async () => {
-    const user = userEvent.setup();
-    const { button, region } = renderTip();
-    await user.hover(button);
-    expect(region).toBeEmptyDOMElement();
-  });
-
   it('Enter·Space로 연다', async () => {
     const user = userEvent.setup();
     const { button, region } = renderTip();
@@ -315,6 +308,102 @@ describe('InfoTip', () => {
     const { rerender } = renderTip(onRemoved);
     rerender(<button type="button">다음 버튼</button>);
     expect(onRemoved).not.toHaveBeenCalled();
+  });
+});
+
+describe('InfoTip 잠깐 열림(마우스 올리기, 052)', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const mouse = { pointerType: 'mouse' };
+  const peekBubble = (): HTMLElement | null =>
+    document.querySelector('[data-peek]');
+
+  it('마우스를 올리면 풍선을 보이되 읽히지 않는다(영역 밖, aria-hidden, 초점·aria-expanded 그대로)', () => {
+    const { button, region } = renderTip();
+    fireEvent.pointerEnter(button, mouse);
+    const bubble = peekBubble();
+    expect(bubble).toHaveTextContent(TEXT);
+    expect(bubble).toHaveAttribute('aria-hidden', 'true');
+    expect(region).toBeEmptyDOMElement();
+    expect(region).not.toContainElement(bubble);
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(button).not.toHaveFocus();
+  });
+
+  it('터치(가짜 마우스 이벤트 포함)로는 잠깐 열지 않는다', () => {
+    const { button } = renderTip();
+    fireEvent.pointerEnter(button, { pointerType: 'touch' });
+    expect(peekBubble()).toBeNull();
+  });
+
+  it('나가고 100ms 뒤 닫는다. 그 안에 버튼이나 풍선으로 돌아오면 남는다', () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    const { button } = renderTip();
+    fireEvent.pointerEnter(button, mouse);
+    fireEvent.pointerLeave(button, mouse);
+    act(() => {
+      vi.advanceTimersByTime(99);
+    });
+    fireEvent.pointerEnter(button, mouse);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(peekBubble()).not.toBeNull();
+
+    // 버튼에서 풍선 위로 옮긴다.
+    fireEvent.pointerLeave(button, mouse);
+    fireEvent.pointerEnter(peekBubble() as HTMLElement, mouse);
+    act(() => {
+      vi.advanceTimersByTime(200);
+    });
+    expect(peekBubble()).not.toBeNull();
+
+    fireEvent.pointerLeave(peekBubble() as HTMLElement, mouse);
+    act(() => {
+      vi.advanceTimersByTime(100);
+    });
+    expect(peekBubble()).toBeNull();
+  });
+
+  it('Esc·스크롤·창 크기 변경에 닫는다', () => {
+    const { button } = renderTip();
+    fireEvent.pointerEnter(button, mouse);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(peekBubble()).toBeNull();
+
+    fireEvent.pointerEnter(button, mouse);
+    fireEvent.scroll(window);
+    expect(peekBubble()).toBeNull();
+
+    fireEvent.pointerEnter(button, mouse);
+    fireEvent(window, new Event('resize'));
+    expect(peekBubble()).toBeNull();
+  });
+
+  it('잠깐 열린 채 누르면 고정 열림: 읽히고, 마우스가 떠나도 남는다', async () => {
+    const { button, region } = renderTip();
+    fireEvent.pointerEnter(button, mouse);
+    await openTip(button);
+    expect(region).toHaveTextContent(TEXT);
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(peekBubble()).toBeNull();
+
+    fireEvent.pointerLeave(button, mouse);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    expect(region).toHaveTextContent(TEXT);
+  });
+
+  it('고정 열림을 다시 누르면 닫고, 올려 둔 마우스로 다시 열리지 않는다', async () => {
+    const { button, region } = renderTip();
+    fireEvent.pointerEnter(button, mouse);
+    await openTip(button);
+    fireEvent.click(button);
+    expect(region).toBeEmptyDOMElement();
+    expect(peekBubble()).toBeNull();
   });
 });
 

@@ -7,6 +7,8 @@
 - ✔ T2 완료 — 화면의 "크기" 문구(목록 머리·필터·만들기·상세 개요·삭제 대화상자·요금 화면·풍선)와 e2e 요금 표 이름을 바꿨다. `SizeTag`는 `level`을 받아 회색 태그 안에 막대 + 굵은 이름을 그리고, 목록 유형 칸·상세 개요·요금 표 첫 열이 쓴다. 상세 view에 `sizeLevel`을 더했다. 막대 색은 본문색·흐린 글자색, `--color-level`은 지웠다. lint·typecheck·테스트(1568) 통과. 목록·상세·요금을 360px·1440px로 찍어 확인했다.
 - ▶ T3 시작 — 목록 행 값에서 월 사용 칸·정렬을 빼고, CPU·메모리 글자와 정확한 만든 시각을 만든다.
 - ✔ T3 완료 — 행에서 `monthUsage`, 정렬 열에서 `usage`를 지웠다(`monthUsageCellOf`·`usageSortValue`·`amountCents`도). `sizeCellOf`는 CPU·메모리를 숫자와 단위로 나눠 돌려준다. 만든 시각은 한국 시각 `YYYY-MM-DD HH:mm` + ISO. `useMinuteClock`, 레이아웃의 이번 달 사용량 Context와 provider를 지웠다(상단바는 그대로). 옛 `?sort=usage`·`-usage`는 기본 정렬로 보고 지우는 것을 lib·hook·목록 화면 테스트로 확인했다. lint·typecheck·테스트(1543, 지운 테스트만큼 줄었다)·build 통과.
+- ▶ T4 시작 — 설명 풍선을 마우스 올림으로 잠깐 연다.
+- ✔ T4 완료 — `InfoTip`에 잠깐 열림을 더했다. `pointerType` mouse만, 나간 뒤 100ms(풍선 위로 옮기면 유지), Esc·스크롤·창 크기 변경에 닫힘. 풍선은 `role="status"` 밖 `aria-hidden`이고 `aria-expanded`는 false 그대로. 잠깐 열린 채 누르면 고정 열림(채우기 전 한 틱은 잠깐 풍선을 남겨 깜빡이지 않음). 테스트 6개를 더했고, `pointerType` 검사와 100ms를 각각 바꾸면 테스트가 실패함을 확인했다. 브라우저(Chromium)에서 요금 화면·목록 사유에 올림 → 보임, 풍선 위 유지, 떠나면 닫힘, 누르면 고정되어 떠나도 남음, 360px 터치 탭은 고정 열림만, 콘솔 에러 없음을 확인했다.
 
 ## spec과 달라진 점
 - 없음
