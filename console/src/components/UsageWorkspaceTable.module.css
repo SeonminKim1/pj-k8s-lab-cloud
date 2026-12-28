@@ -4,26 +4,27 @@
   font-weight: 700;
 }
 
-/* 열 폭 고정(053). 비중 열만 폭을 두지 않아 남는 폭을 받는다. 좁으면 영역만 가로 스크롤. */
+/*
+ * 열 폭(053, 054). 값 열은 비율이라 표가 넓어지면 함께 늘고, 비중 열이 남는 폭(약 26%)을 받는다.
+ * 최소 폭은 목록 표와 같은 960px: 760px이면 사용 시간·금액 칸이 약 106px로 줄어 긴 값이 넘친다.
+ * 좁으면 영역만 가로 스크롤.
+ */
 .fixed {
-  min-width: 760px;
+  min-width: 960px;
   table-layout: fixed;
 }
 
 .colName {
-  width: 200px;
+  width: 24%;
 }
 
 .colPeriod {
-  width: 180px;
+  width: 22%;
 }
 
-.colDuration {
-  width: 120px;
-}
-
+.colDuration,
 .colAmount {
-  width: 140px;
+  width: 14%;
 }
 
 .name {
@@ -42,14 +43,19 @@
   text-align: right;
 }
 
+/*
+ * 비중 칸은 칸 폭을 채우고, 막대가 남는 폭을 따라 최대 240px까지 늘어난다(054). % 글자 칸은 가장 긴
+ * "1% 미만"이 드는 고정 폭이라 행마다 막대 길이가 같다(길이가 다르면 비중을 견줄 수 없다).
+ */
 .share {
-  display: inline-flex;
+  display: grid;
+  grid-template-columns: minmax(0, 240px) 4.5em;
   align-items: center;
   gap: var(--space-2);
+  white-space: nowrap;
 }
 
 .bar {
-  width: 120px;
   height: 6px;
   overflow: hidden;
   border-radius: var(--radius-full);
@@ -64,7 +70,7 @@
 
 @media not all and (min-width: 768px) {
   .fixed {
-    min-width: 700px;
+    min-width: 900px;
   }
 
   .colName {
