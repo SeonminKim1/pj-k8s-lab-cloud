@@ -8,7 +8,6 @@ import {
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
 import type {
-  SpecValue,
   TableStatusHint,
   WorkspaceSort,
   WorkspaceSortColumn,
@@ -16,6 +15,7 @@ import type {
 } from '../types/workspace';
 import { InfoTip } from './InfoTip';
 import { SizeTag } from './SizeTag';
+import { SpecText } from './SpecText';
 import { StatusBadge } from './StatusBadge';
 import { Tooltip } from './Tooltip';
 import { WorkspaceActions } from './WorkspaceActions';
@@ -26,17 +26,6 @@ import styles from './WorkspaceTable.module.css';
 /** 유휴 자동 중지의 짧은 사유와 풍선 문장(036 SPEC "문구와 자리", 038). 유휴 시간은 바뀔 수 있어 적지 않는다. */
 const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
-
-/** CPU·메모리 칸(052 SPEC "목록 표"): 숫자는 본문, 단위는 12px 보조 글자. 단위도 이어서 읽힌다. 모르면 "—". */
-function SpecCell({ value }: { value: SpecValue | null }): ReactElement {
-  if (value === null) return <>—</>;
-  return (
-    <>
-      {value.value}
-      <span className={styles.unit}> {value.unit}</span>
-    </>
-  );
-}
 
 /**
  * 상태 칸 ⓘ의 풍선 문장·버튼 이름(038 SPEC "상태 칸", 052 "목록 표").
@@ -170,10 +159,10 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
         <SizeTag size={row.size.name} level={row.size.level} />
       </td>
       <td className={styles.number}>
-        <SpecCell value={row.size.cpu} />
+        <SpecText value={row.size.cpu} />
       </td>
       <td className={styles.number}>
-        <SpecCell value={row.size.memory} />
+        <SpecText value={row.size.memory} />
       </td>
       <td className={styles.created}>
         {/* 보이는 글자가 정확한 한국 시각이라 툴팁·숨긴 글자가 없다(052 SPEC "목록 표"). */}

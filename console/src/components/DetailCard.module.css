@@ -1,7 +1,7 @@
 /* 상세 화면의 카드 영역(개요·접속·이번 달 사용) 공통 모양. */
 .card {
   min-width: 0;
-  padding: var(--space-5);
+  padding: var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-bg);
@@ -9,7 +9,7 @@
 }
 
 .heading {
-  margin: 0 0 var(--space-4);
+  margin: 0 0 var(--space-3);
   font-size: var(--text-lg);
   font-weight: 700;
 }
@@ -18,8 +18,9 @@
 .list {
   display: grid;
   grid-template-columns: minmax(72px, max-content) 1fr;
-  gap: var(--space-2) var(--space-4);
+  gap: 6px var(--space-4);
   margin: 0;
+  line-height: 24px;
 }
 
 .list dt {
@@ -39,8 +40,54 @@
   font-size: var(--text-xs);
 }
 
+/* 값 옆의 짧은 보조 글자(디스크 "과금하지 않아요", 053). */
+.aside {
+  margin-left: var(--space-2);
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+/* 로고 + 글자를 한 줄에. */
+.inline {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 카드 머리: 제목 + 오른쪽 링크(053). */
+.head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+/* 큰 숫자 두 칸(이번 달 사용, 053): 위 12px 라벨, 아래 20px 굵은 숫자. 사용량 화면 월 합계와 같은 모양. */
+.figures {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-6);
+  margin: 0;
+}
+
+.figures dt {
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+.figures dd {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.figures .amount {
+  color: var(--color-brand);
+}
+
 .note {
-  margin: var(--space-4) 0 0;
+  margin: var(--space-3) 0 0;
   color: var(--color-text-sub);
   font-size: var(--text-xs);
 }

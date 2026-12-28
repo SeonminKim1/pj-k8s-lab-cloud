@@ -17,6 +17,7 @@ import styles from './WorkspaceDetailPage.module.css';
 const TITLE_ID = 'workspace-detail-title';
 
 /** 유휴 자동 중지 안내(036 SPEC "문구와 자리"). 유휴 시간은 바뀔 수 있어 적지 않는다. */
+const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT =
   '오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.';
 
@@ -54,13 +55,17 @@ function WorkspaceDetailContent(): ReactElement {
         }
       />
 
-      {/* 실패 사유는 상태 배지 바로 아래에 둔다(함께 읽힌다). */}
+      {/* 실패 사유는 상태 배지 바로 아래 띠에 둔다(함께 읽힌다). 앞은 목록 ⓘ 이름과 같은 짧은 사유(053). */}
       {view !== null && view.failureText !== null && (
-        <p className={styles.failure}>{view.failureText}</p>
+        <p className={styles.failure}>
+          <strong>{view.failureShort}</strong> {view.failureText}
+        </p>
       )}
-      {/* 유휴 자동 중지 안내도 같은 자리다(036). 실패 안내와 함께 보이지 않는다. */}
+      {/* 유휴 자동 중지 안내도 같은 자리·모양이다(036, 053). 실패 안내와 함께 보이지 않는다. */}
       {view !== null && view.idleStopped && (
-        <p className={styles.idle}>{IDLE_STOP_TEXT}</p>
+        <p className={styles.idle}>
+          <strong>{IDLE_STOP_SHORT}</strong> {IDLE_STOP_TEXT}
+        </p>
       )}
 
       {/* 갱신 실패 안내. 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}

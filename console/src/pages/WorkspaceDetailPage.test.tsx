@@ -192,6 +192,9 @@ describe('상세 화면', () => {
     const overview = screen.getByRole('region', { name: '개요' });
     expect(within(overview).getByText('인스턴스 유형')).toBeInTheDocument();
     expect(within(overview).getByText('small')).toBeInTheDocument();
+    // 053: 타입 앞 로고는 꾸밈(alt 빈 값), 단위는 숨기지 않고 값과 함께 읽힌다.
+    const typeValue = within(overview).getByText('notebook');
+    expect(typeValue.querySelector('img')).toHaveAttribute('alt', '');
     expect(overview).toHaveTextContent('0.5 vCPU');
     expect(overview).toHaveTextContent('1 GiB');
     expect(overview).toHaveTextContent('5 GiB');
@@ -215,7 +218,9 @@ describe('상세 화면', () => {
     ]);
     renderPage();
     await flush();
-    expect(screen.getByText(/계속 종료되고 있어요/)).toBeInTheDocument();
+    const band = screen.getByText(/계속 종료되고 있어요/);
+    // 053: 굵은 짧은 사유를 문장 앞에 둔다.
+    expect(band.querySelector('strong')).toHaveTextContent('계속 종료됨');
   });
 
   it('유휴로 자동 중지됐으면 머리 아래 안내', async () => {
@@ -224,11 +229,11 @@ describe('상세 화면', () => {
     ]);
     renderPage();
     await flush();
-    expect(
-      screen.getByText(
-        '오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.',
-      ),
-    ).toBeInTheDocument();
+    const band = screen.getByText(/오래 쓰지 않아 자동으로 중지했어요/);
+    expect(band).toHaveTextContent(
+      '자동 중지 오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.',
+    );
+    expect(band.querySelector('strong')).toHaveTextContent('자동 중지');
   });
 
   it('유저가 멈췄으면 자동 중지 안내가 없다', async () => {

@@ -16,32 +16,36 @@
   gap: var(--space-3);
 }
 
-/* 실패 사유. 상태 배지 바로 아래라 함께 읽힌다(폴링마다 읽지 않게 live region이 아니다). */
-.failure {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
+/* 실패 사유 띠(053). 상태 배지 바로 아래라 함께 읽힌다(폴링마다 읽지 않게 live region이 아니다). */
+.failure,
+.idle {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
   border-radius: var(--radius-md);
-  background: var(--color-danger-bg);
-  color: var(--color-danger);
   font-size: var(--text-sm);
 }
 
-/* 유휴 자동 중지 안내. 실패 안내와 같은 상자이고, 오류가 아니라 옅은 배경이다. */
+.failure strong,
+.idle strong {
+  margin-right: var(--space-2);
+}
+
+.failure {
+  background: var(--color-danger-bg);
+  color: var(--color-danger);
+}
+
+/* 유휴 자동 중지 안내. 실패 띠와 같은 모양이고, 오류가 아니라 회색 바탕·본문색이다(053). */
 .idle {
-  margin: 0 0 var(--space-4);
-  padding: var(--space-3) var(--space-4);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-md);
-  background: var(--color-bg-soft);
-  color: var(--color-text-sub);
-  font-size: var(--text-sm);
+  background: var(--color-bg-muted);
+  color: var(--color-text);
 }
 
 /* 넓은 화면은 두 열, 좁은 화면은 한 열로 쌓는다. */
 .cards {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 @media (min-width: 960px) {

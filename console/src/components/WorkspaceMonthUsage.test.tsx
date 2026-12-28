@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
@@ -44,6 +44,17 @@ describe('WorkspaceMonthUsage', () => {
     });
     expect(region).toHaveTextContent('0분');
     expect(region).toHaveTextContent('0.00원');
+  });
+
+  it('사용 시간과 금액을 이름-값 쌍으로 보인다(053)', () => {
+    const { region } = renderUsage({
+      status: 'ready',
+      selection: { kind: 'none' },
+    });
+    const terms = within(region).getAllByRole('term');
+    expect(terms.map((t) => t.textContent)).toEqual(['사용 시간', '금액']);
+    const values = within(region).getAllByRole('definition');
+    expect(values.map((v) => v.textContent)).toEqual(['0분', '0.00원']);
   });
 
   it('구분할 수 없으면 사용량 화면으로 안내하고 금액을 보이지 않는다', () => {
