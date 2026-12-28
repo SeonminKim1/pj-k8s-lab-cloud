@@ -11,7 +11,7 @@
 | 기간 · 인원 | 2026.12.09 ~ 2026.12.27 (약 3주) · 1인 |
 | 담당 | 설계, 백엔드(API · operator), 프론트(콘솔), 클러스터 구성 전체 |
 | 기술 스택 | • 백엔드: Python 3.11, FastAPI, PostgreSQL 17(SQLAlchemy · Alembic)<br>• 쿠버네티스: k3s, CRD, kopf operator<br>• 프론트: React 19, TypeScript |
-| 상태 | 완료 · 공개 중: [k8slabs.cloud](https://k8slabs.cloud) (엘리스 클라우드 VM 한 대의 k3s) |
+| 상태 | 완료 · 공개 중: [k8slabs.cloud](https://k8slabs.cloud) (엘리스 클라우드 VM 한 대의 k3s)<br>서버 비용 때문에 꺼져 있을 수 있습니다. 접속되지 않으면 [🎬 시연](#-시연) 영상을 봐 주세요 |
 
 **개발 방식**: SDD(Spec-Driven Development)로 기능마다 문서로 먼저 합의한 뒤 구현했습니다.<br>
 직접 만들고 관리하는 Claude Code 스킬 모음 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을 `.claude/` 서브모듈로 붙여 썼습니다<br>
@@ -24,7 +24,8 @@
 ---
 
 **직접 써 보기: https://k8slabs.cloud**<br>
-로그인 화면의 "체험하기"로 가입 없이 들어갑니다. 운영 비용 때문에 서버를 켜 둔 동안만 열립니다.
+로그인 화면의 "체험하기"로 가입 없이 들어갑니다.<br>
+운영 비용 때문에 서버를 켜 둔 동안만 열립니다. **접속되지 않으면 아래 시연 영상을 봐 주세요.**
 
 https://github.com/user-attachments/assets/b680d285-0bef-4d75-9a1e-0e18a90ce8f9
 
