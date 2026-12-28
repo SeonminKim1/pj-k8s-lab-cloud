@@ -55,7 +55,9 @@ export function amountShare({
   const a = amountCents(amount);
   if (a === 0n) return { kind: 'zero' };
   if (200n * a < t) return { kind: 'under' };
-  return { kind: 'percent', percent: Number((200n * a + t) / (2n * t)) };
+  // 서버가 workspace 금액과 합계를 따로 반올림해 드물게 a > t일 수 있다. 100%를 넘기지 않는다.
+  const percent = Number((200n * a + t) / (2n * t));
+  return { kind: 'percent', percent: Math.min(percent, 100) };
 }
 
 /** 비중 칸 글자(053 SPEC "비중 계산" 표): 합계 0원 "—", 0원 "0%", 반올림하면 0%인 값 "1% 미만", 그 밖 "N%". */

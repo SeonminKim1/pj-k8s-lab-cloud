@@ -7,6 +7,7 @@ import {
 } from 'react';
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
+import { IDLE_STOP_SHORT } from '../lib/workspaceStatus';
 import type {
   TableStatusHint,
   WorkspaceSort,
@@ -23,8 +24,7 @@ import jupyterLogoUrl from '../assets/jupyter-logomark.svg';
 import table from './Table.module.css';
 import styles from './WorkspaceTable.module.css';
 
-/** 유휴 자동 중지의 짧은 사유와 풍선 문장(036 SPEC "문구와 자리", 038). 유휴 시간은 바뀔 수 있어 적지 않는다. */
-const IDLE_STOP_SHORT = '자동 중지';
+/** 유휴 자동 중지의 풍선 문장(036 SPEC "문구와 자리", 038). 짧은 말은 `IDLE_STOP_SHORT`. 유휴 시간은 바뀔 수 있어 적지 않는다. */
 const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
 
 /**

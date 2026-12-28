@@ -368,16 +368,19 @@ describe('복사됨과 읽기 문장(053)', () => {
     expect(result.current.announcement).toBe('lab1 접속 URL을 복사했어요');
   });
 
-  it('토큰이 복사됨일 때 다시 누르면 바로 복사됨을 끄고 복사 중이 된다', async () => {
+  it('토큰이 복사됨일 때 다시 누르면 바로 복사됨과 지난 문장을 끄고 복사 중이 된다', async () => {
     getMock.mockResolvedValue(detail('t'));
     const { result } = renderCopy();
     act(() => result.current.copyToken('lab1'));
     await flush();
+    await tick(0);
     expect(result.current.copied.token).toBe(true);
+    expect(result.current.announcement).toBe('lab1 토큰을 복사했어요');
     getMock.mockReturnValue(new Promise(() => {}));
     act(() => result.current.copyToken('lab1'));
     expect(result.current.copyingToken).toBe(true);
     expect(result.current.copied.token).toBe(false);
+    expect(result.current.announcement).toBeNull();
   });
 
   it('언마운트하면 타이머를 모두 지운다', async () => {

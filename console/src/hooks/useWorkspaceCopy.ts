@@ -199,8 +199,9 @@ export function useWorkspaceCopy(): WorkspaceCopyHandle {
       controllersRef.current.add(controller);
       copyingRef.current = true;
       setCopyingToken(true);
-      // 다시 누르면 복사 중이 되므로 복사됨을 바로 끈다(053).
+      // 다시 누르면 복사 중이 되므로 복사됨과 지난 토큰 문장을 바로 끈다(053).
       resetCopied('token');
+      clearAnnouncement('token');
 
       // 토큰이 없으면 거절해 클립보드에 아무것도 쓰지 않는다. 클립보드에 쓸 수 없으면 래퍼가 부르지 않는다.
       const loadToken = (): Promise<string> =>
@@ -241,7 +242,7 @@ export function useWorkspaceCopy(): WorkspaceCopyHandle {
           setCopyingToken(false);
         });
     },
-    [markCopied, notifyFailure, refreshNow, resetCopied],
+    [clearAnnouncement, markCopied, notifyFailure, refreshNow, resetCopied],
   );
 
   return { copyUrl, copyToken, copyingToken, copied, announcement };

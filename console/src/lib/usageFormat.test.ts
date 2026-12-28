@@ -186,6 +186,10 @@ describe('amountShare(053)', () => {
     });
   });
 
+  it('따로 반올림해 workspace 금액이 합계보다 커도 100%를 넘지 않는다', () => {
+    expect(share('1.00', '0.99')).toEqual({ kind: 'percent', percent: 100 });
+  });
+
   it('1/100원 값이 2^53을 넘는 금액도 계산한다', () => {
     expect(share('50000000000000000.00', '99999999999999999.99')).toEqual({
       kind: 'percent',

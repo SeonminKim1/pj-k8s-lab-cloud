@@ -12,12 +12,12 @@ import { WorkspaceMonthUsage } from '../components/WorkspaceMonthUsage';
 import { WorkspaceOverview } from '../components/WorkspaceOverview';
 import { ErrorCode } from '../errors/AppError';
 import { useWorkspaceDetail } from '../hooks/useWorkspaceDetail';
+import { IDLE_STOP_SHORT } from '../lib/workspaceStatus';
 import styles from './WorkspaceDetailPage.module.css';
 
 const TITLE_ID = 'workspace-detail-title';
 
 /** 유휴 자동 중지 안내(036 SPEC "문구와 자리"). 유휴 시간은 바뀔 수 있어 적지 않는다. */
-const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT =
   '오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.';
 
