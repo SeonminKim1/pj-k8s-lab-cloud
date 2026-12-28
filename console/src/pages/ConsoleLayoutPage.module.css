@@ -43,7 +43,7 @@
   min-width: 0;
   /* 사이드바 바로 옆에서 시작한다(가운데 정렬 없음). 더 넓은 화면에서는 오른쪽이 빈다(037 SPEC "본문"). */
   max-width: 1280px;
-  padding: var(--space-5) var(--space-4) 40px;
+  padding: var(--space-4) var(--space-4) var(--space-6);
 }
 
 /* 건너뛰기 링크로 옮긴 초점(tabIndex=-1)은 테두리를 그리지 않는다(본문 전체라 의미가 없다). */
@@ -57,6 +57,6 @@
   }
 
   .main {
-    padding: var(--space-5) var(--space-6) 40px;
+    padding: var(--space-4) var(--space-6) var(--space-6);
   }
 }

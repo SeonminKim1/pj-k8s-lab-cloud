@@ -9,7 +9,7 @@ import { useLocation, useNavigate } from 'react-router';
 import { workspaceMenuCurrent } from '../lib/workspaceDetail';
 import { pricesBySize, summarizeWorkspaces } from '../lib/workspaceSummary';
 import type { Toast } from '../types/toast';
-import type { MonthlyTotal, UsageReport } from '../types/usage';
+import type { MonthlyTotal } from '../types/usage';
 import type { WorkspaceSizeOption, WorkspaceSummary } from '../types/workspace';
 import { useCurrentUser, type CurrentUserHandle } from './useCurrentUser';
 import { useLayoutMonthUsage } from './useLayoutMonthUsage';
@@ -46,9 +46,7 @@ export type ConsoleLayoutHandle = {
    * 다시 시도로 동작이 시작되면 목록 화면이 초점을 그 행으로 다시 옮긴다(SPEC "돌아갈 곳이 없으면 목록 제목").
    */
   runToastAction: (toast: Toast) => void;
-  /** 이번 달 사용량 응답(모르면 null). 목록의 "{M}월 사용" 열에 Context로 넘긴다(042). */
-  layoutMonthUsage: UsageReport | null;
-  /** 상단바의 그 달 합계. `layoutMonthUsage`에서 만든다. */
+  /** 상단바의 그 달 합계. 레이아웃이 받은 이번 달 사용량(`useLayoutMonthUsage`)에서 만든다. */
   monthlyTotal: MonthlyTotal | null;
   /** 쿼터(사이드바 전체 개수 줄, 사용량 화면). 화면에 Context로 넘긴다. */
   quota: QuotaHandle;
@@ -165,7 +163,6 @@ export function useConsoleLayout(): ConsoleLayoutHandle {
     toasts,
     dismissToast,
     runToastAction,
-    layoutMonthUsage,
     monthlyTotal,
     quota,
     sidebar,

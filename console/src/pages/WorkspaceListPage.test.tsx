@@ -1,14 +1,13 @@
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { StrictMode, useEffect, type ReactElement } from 'react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ErrorCode } from '../errors/AppError';
 import {
   useWorkspaceList,
   type WorkspaceListHandle,
   type WorkspaceListOptions,
 } from '../hooks/useWorkspaceList';
-import { LayoutMonthUsageContext } from '../hooks/useLayoutMonthUsageContext';
 import { WorkspacePollingContext } from '../hooks/useWorkspacePollingContext';
 import { WorkspaceSizesContext } from '../hooks/useWorkspaceSizesContext';
 import {
@@ -17,7 +16,6 @@ import {
 } from '../lib/workspaceListReducer';
 import { createNavigationHarness } from '../test/navigationHarness';
 import { initialWorkspacePollingState } from '../lib/workspacePollingReducer';
-import type { UsageReport } from '../types/usage';
 import type {
   NextRefresh,
   Workspace,
@@ -88,22 +86,6 @@ const SIZES: ReadonlyMap<string, WorkspaceSizeOption> = new Map([
   sizeOption('large', 2000, 4 * GIB),
 ]);
 
-// 이번 달 사용량: lab1만 사용이 있다(만든 날 이후 시작한 항목). 다른 이름은 0개라 "0.00원".
-const MONTH_USAGE: UsageReport = {
-  month: { year: 2026, month: 12 },
-  total: { usageMs: 0, amount: '1820.35' },
-  days: [],
-  workspaces: [
-    {
-      name: 'lab1',
-      firstDate: '2026-12-17',
-      lastDate: '2026-12-20',
-      usageMs: (18 * 60 + 12) * 60_000,
-      amount: '1820.35',
-    },
-  ],
-};
-
 /** 지금 hook이 돌려줄 값과 hook이 받은 옵션. */
 let handle: WorkspaceListHandle;
 let listOptions: WorkspaceListOptions | undefined;
@@ -111,7 +93,6 @@ let renderResult: ReturnType<typeof render>;
 let harness: ReturnType<typeof createNavigationHarness>;
 let nextRefresh: NextRefresh | null = null;
 let sizes: ReadonlyMap<string, WorkspaceSizeOption> | null = SIZES;
-let monthUsage: UsageReport | null = MONTH_USAGE;
 let strict = false;
 
 function tree(): ReactElement {
@@ -129,9 +110,7 @@ function tree(): ReactElement {
         }}
       >
         <WorkspaceSizesContext value={sizes}>
-          <LayoutMonthUsageContext value={monthUsage}>
-            <WorkspaceListPage />
-          </LayoutMonthUsageContext>
+          <WorkspaceListPage />
         </WorkspaceSizesContext>
       </WorkspacePollingContext>
     </Wrapper>
@@ -210,7 +189,6 @@ afterEach(() => {
   listOptions = undefined;
   nextRefresh = null;
   sizes = SIZES;
-  monthUsage = MONTH_USAGE;
   strict = false;
 });
 
@@ -308,55 +286,34 @@ describe('화면 상태', () => {
 });
 
 describe('행', () => {
-  // 만든 시각 칸은 지금 시각과의 차이라 Date만 고정한다(폴링·userEvent·waitFor는 실제 타이머를 쓴다).
-  const CREATED = new Date(2026, 11, 17, 9, 5).getTime();
-  beforeEach(() => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(CREATED + 2 * 60 * 60_000);
-  });
-  afterEach(() => {
-    vi.useRealTimers();
-  });
-
-  it('이름·상태·크기·이번 달 사용·만든 시각', () => {
+  it('상태·인스턴스 유형·CPU·메모리·만든 시각(정확한 한국 시각, 052)', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', size: 'medium' })],
     });
     const cells = within(row('lab1')).getAllByRole('cell');
-    expect(cells.slice(0, 3).map((cell) => cell.textContent)).toEqual([
+    // 테스트는 TZ=UTC라 만든 시각 09:05(UTC)는 한국 18:05다.
+    expect(cells.map((cell) => cell.textContent)).toEqual([
       '실행 중',
-      'medium 1 vCPU · 2 GiB',
-      '1,820.35원 18시간 12분',
+      'medium',
+      '1 vCPU',
+      '2 GiB',
+      '2026-12-17 18:05',
+      expect.any(String),
     ]);
-    // 만든 시각 뒤에는 화면 읽기용 정확한 시각이 붙는다(049).
-    expect(cells[3].textContent).toMatch(
-      /^2시간 전, \d{4}-\d{2}-\d{2} \d{2}:\d{2}$/,
+    expect(within(cells[4]).getByText('2026-12-17 18:05')).toHaveAttribute(
+      'datetime',
+      '2026-12-17T09:05:00.000Z',
     );
   });
 
-  it('만든 시각 칸은 화면을 다시 그리지 않아도 1분마다 바뀐다', () => {
-    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
-    vi.setSystemTime(CREATED + 59_000);
-    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    const createdCell = (): HTMLElement =>
-      within(row('lab1')).getAllByRole('cell')[3];
-    expect(createdCell()).toHaveTextContent('방금');
-    act(() => {
-      vi.advanceTimersByTime(60_000);
-    });
-    expect(createdCell()).toHaveTextContent('1분 전');
-  });
-
-  it('실패면 상태 칸에 배지와 짧은 사유 버튼, 이름 칸은 이름만', async () => {
+  it('실패면 상태 칸에 배지와 ⓘ(이름에 짧은 사유), 이름 칸은 이름만', async () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
     });
     const el = row('lab1');
-    expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(
-      '실패 계속 종료됨',
-    );
+    expect(within(el).getAllByRole('cell')[0]).toHaveTextContent(/^실패$/);
     expect(within(el).getByRole('rowheader')).toHaveTextContent(/^lab1$/);
     await userEvent.click(
       within(el).getByRole('button', { name: 'lab1 실패 사유: 계속 종료됨' }),
@@ -385,7 +342,7 @@ describe('행', () => {
       ],
     });
     expect(within(row('lab1')).getAllByRole('cell')[0]).toHaveTextContent(
-      '중지됨 자동 중지',
+      /^중지됨$/,
     );
     expect(within(row('lab1')).getByRole('rowheader')).toHaveTextContent(
       /^lab1$/,
@@ -404,7 +361,7 @@ describe('행', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('사유 버튼에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
+  it('상태 ⓘ에 초점이 있었는데 폴링으로 안내가 사라지면 그 행의 이름 링크로 초점', () => {
     renderPage({
       load: 'ready',
       items: [ws({ name: 'lab1', status: 'failed', reason: 'crash_loop' })],
@@ -427,7 +384,7 @@ describe('행', () => {
     expect(document.body).toHaveFocus();
   });
 
-  it('사유 버튼에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
+  it('상태 ⓘ에 초점이 있었는데 행이 사라지면 목록 제목으로(026)', () => {
     renderPage({
       load: 'ready',
       items: [
@@ -440,32 +397,6 @@ describe('행', () => {
       .focus();
     updateState({ items: [ws({ name: 'lab2' })] });
     expect(title()).toHaveFocus();
-  });
-
-  it('이번 달 사용: 항목이 없으면 0.00원·0분, 열 머리는 응답의 달', () => {
-    renderPage({
-      load: 'ready',
-      items: [ws({ name: 'lab1' }), ws({ name: 'lab2' })],
-    });
-    expect(within(row('lab2')).getAllByRole('cell')[2]).toHaveTextContent(
-      '0.00원 0분',
-    );
-    expect(
-      screen.getByRole('button', { name: '12월 사용' }),
-    ).toBeInTheDocument();
-  });
-
-  it('사용량을 모르면 사용 칸은 "—", 열 머리는 브라우저 시계의 한국 달', () => {
-    monthUsage = null;
-    // UTC 1/31 15:30 = 한국 2/1 00:30
-    vi.setSystemTime(new Date('2027-01-31T15:30:00.000Z'));
-    renderPage({ load: 'ready', items: [ws({ name: 'lab1' })] });
-    expect(within(row('lab1')).getAllByRole('cell')[2]).toHaveTextContent(
-      /^—$/,
-    );
-    expect(
-      screen.getByRole('button', { name: '2월 사용' }),
-    ).toBeInTheDocument();
   });
 
   it('크기 목록을 모르면 크기 칸은 이름만', () => {
@@ -612,12 +543,12 @@ describe('검색·필터', () => {
         ws({ name: 'c' }),
       ],
     });
-    const size = screen.getByRole('combobox', { name: '크기' });
+    const size = screen.getByRole('combobox', { name: '인스턴스 유형' });
     expect(
       within(size)
         .getAllByRole('option')
         .map((option) => option.textContent),
-    ).toEqual(['모든 크기', ...SIZES.keys(), 'old']);
+    ).toEqual(['모든 인스턴스 유형', ...SIZES.keys(), 'old']);
     await userEvent.selectOptions(size, 'medium');
     expect(rowNames()).toEqual(['a']);
     expect(harness.location().path).toBe('/?size=medium');
@@ -627,7 +558,9 @@ describe('검색·필터', () => {
   it('URL의 모르는 크기는 크기 목록과 목록을 받은 뒤 지운다', () => {
     renderPage({ load: 'ready', items }, { url: '/?q=lab&size=gone' });
     expect(harness.location().path).toBe('/?q=lab');
-    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('');
+    expect(screen.getByRole('combobox', { name: '인스턴스 유형' })).toHaveValue(
+      '',
+    );
   });
 
   it('목록에만 있는 옛 크기는 지우지 않는다', () => {
@@ -643,7 +576,9 @@ describe('검색·필터', () => {
     sizes = null;
     renderPage({ load: 'ready', items }, { url: '/?size=gone' });
     expect(harness.location().path).toBe('/?size=gone');
-    expect(screen.getByRole('combobox', { name: '크기' })).toHaveValue('gone');
+    expect(screen.getByRole('combobox', { name: '인스턴스 유형' })).toHaveValue(
+      'gone',
+    );
   });
 
   it('틀린 status는 URL에서 지우고 전체로 보인다', () => {
@@ -1176,37 +1111,22 @@ describe('정렬(040)', () => {
     expect(rowNames()).toEqual(['lab-c', 'lab-b', 'lab-a']);
   });
 
-  it('이번 달 사용 머리는 금액 큰 것부터', async () => {
-    monthUsage = {
-      ...MONTH_USAGE,
-      workspaces: [
-        {
-          name: 'cheap',
-          firstDate: '2026-12-20',
-          lastDate: '2026-12-20',
-          usageMs: 60_000,
-          amount: '9.00',
-        },
-        {
-          name: 'big',
-          firstDate: '2026-12-20',
-          lastDate: '2026-12-20',
-          usageMs: 60_000,
-          amount: '100.00',
-        },
-      ],
-    };
-    renderPage({
-      load: 'ready',
-      items: [
-        ws({ name: 'cheap', createdAt: new Date(2026, 11, 19) }),
-        ws({ name: 'big', createdAt: new Date(2026, 11, 18) }),
-      ],
-    });
-    expect(rowNames()).toEqual(['cheap', 'big']);
-    await userEvent.click(screen.getByRole('button', { name: '12월 사용' }));
-    expect(rowNames()).toEqual(['big', 'cheap']);
-    expect(harness.location().path).toBe('/?sort=-usage');
+  it('"{M}월 사용" 정렬 머리는 없다. 옛 URL `sort=-usage`는 기본 정렬로 보고 지운다(052)', () => {
+    renderPage(
+      {
+        load: 'ready',
+        items: [
+          ws({ name: 'old', createdAt: new Date(2026, 11, 18) }),
+          ws({ name: 'new', createdAt: new Date(2026, 11, 19) }),
+        ],
+      },
+      { url: '/?sort=-usage' },
+    );
+    expect(rowNames()).toEqual(['new', 'old']);
+    expect(harness.location().path).toBe('/');
+    expect(
+      screen.queryByRole('button', { name: /월 사용/ }),
+    ).not.toBeInTheDocument();
   });
 
   it('폴링으로 행 순서가 바뀌어 초점을 가진 행이 옮겨져도 초점이 남는다(React가 되돌린다)', () => {

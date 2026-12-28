@@ -6,11 +6,15 @@ import {
   useState,
   type CSSProperties,
   type KeyboardEvent,
+  type PointerEvent as ReactPointerEvent,
   type ReactElement,
 } from 'react';
 import { Button } from './Button';
 import { placeBubble } from '../lib/bubblePlacement';
 import styles from './InfoTip.module.css';
+
+/** 잠깐 열린 풍선: 버튼·풍선 밖으로 나간 뒤 닫기까지(052, `Tooltip`과 같은 값). 그 사이 풍선 위로 옮길 수 있다. */
+const PEEK_CLOSE_DELAY_MS = 100;
 
 export type InfoTipProps = {
   /** ⓘ 버튼의 이름(예: "lab1 실패 사유"). */
@@ -22,15 +26,16 @@ export type InfoTipProps = {
    * 떼는 순간에는 버튼이 아직 문서에 있어 `document.activeElement`로 정확히 안다.
    */
   onRemovedWithFocus?: () => void;
-  /**
-   * 버튼 모양(049 SPEC "상태 칸의 사유"). 없으면 ⓘ 아이콘이다. 있으면 이 글자를 점선 밑줄로 보인다.
-   * `className`은 글자 색(실패색 등)이다. 버튼 이름(`label`)은 이 글자를 포함해야 한다.
-   */
-  textTrigger?: { text: string; className?: string };
+  /** ⓘ 색. `danger`는 실패 사유(052 SPEC "목록 표"), 기본은 보조 글자색. */
+  tone?: 'default' | 'danger';
 };
 
 /**
- * 누르면 여는 설명 풍선(toggletip, 038 SPEC "ⓘ 버튼과 풍선"). 마우스 올리기에는 반응하지 않는다.
+ * 설명 풍선(toggletip, 038 SPEC "ⓘ 버튼과 풍선", 052 "설명 풍선 열기"). 열림은 둘이다.
+ * - 잠깐 열림: 마우스(`pointerType` mouse)를 올리면 연다. 버튼·풍선 밖으로 나가고 100ms 안에 돌아오지 않으면,
+ *   또는 Esc·스크롤·창 크기 변경에 닫는다. 초점을 옮기지 않고 읽히지 않는다(`role="status"` 밖, `aria-hidden`,
+ *   `aria-expanded`는 false 그대로). 잠깐 열린 채 누르면 고정 열림이 된다
+ * - 고정 열림: 누르기·Enter·Space·탭으로 연다. 아래 규칙대로 닫고, 마우스가 떠나도 남는다
  * - 초점은 버튼에 그대로 둔다(풍선 안에는 누를 것이 없다)
  * - 풍선은 늘 그려 둔 `role="status"` 영역 안에 그린다. 열 때는 영역이 빈 채로 두고 다음 틱에 문장을 채워,
  *   닫았다가 곧바로 다시 열어도 읽힌다. 문장이 들어오기 전에는 풍선을 그리지 않는다
@@ -41,9 +46,12 @@ export function InfoTip({
   label,
   text,
   onRemovedWithFocus,
-  textTrigger,
+  tone = 'default',
 }: InfoTipProps): ReactElement {
   const [open, setOpen] = useState(false);
+  // 마우스를 올려 잠깐 연 상태(052). 고정 열림 풍선이 보이면 그쪽이 앞선다.
+  const [peek, setPeek] = useState(false);
+  const peekTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 읽어 주기 영역에 문장을 채웠는지. 열 때는 false로 두고 다음 틱에 true.
   const [filled, setFilled] = useState(false);
   const [position, setPosition] = useState<CSSProperties>({});
@@ -52,10 +60,45 @@ export function InfoTip({
   const bubbleRef = useRef<HTMLSpanElement>(null);
   const regionId = useId();
   const shown = open && filled;
+  // 고정 열림으로 바뀌는 동안(문장을 채우기 전 한 틱)에도 잠깐 열린 풍선을 남겨 깜빡이지 않게 한다.
+  const peekShown = peek && !shown;
+  const visible = shown || peekShown;
+
+  const cancelPeekClose = (): void => {
+    if (peekTimerRef.current !== null) clearTimeout(peekTimerRef.current);
+    peekTimerRef.current = null;
+  };
+
+  const closePeek = (): void => {
+    cancelPeekClose();
+    setPeek(false);
+  };
 
   const close = (): void => {
+    closePeek();
     setOpen(false);
     setFilled(false);
+  };
+
+  useEffect(() => cancelPeekClose, []);
+
+  // 마우스만 받는다. 터치 뒤 따라오는 가짜 마우스 이벤트는 `pointerType`이 touch라 열렸다 닫히지 않는다.
+  const onPointerEnter = (event: ReactPointerEvent): void => {
+    if (event.pointerType !== 'mouse') return;
+    cancelPeekClose();
+    // 새로 보이는 풍선만 자리를 비운다. 고정 열린 풍선이 떠 있으면 그 자리를 그대로 둔다(위치 계산은
+    // `visible`이 바뀔 때만 처음부터 다시 하므로, 여기서 비우면 다시 채워지지 않는다).
+    if (!visible) setPosition({});
+    setPeek(true);
+  };
+
+  const onPointerLeave = (event: ReactPointerEvent): void => {
+    if (event.pointerType !== 'mouse' || !peek) return;
+    cancelPeekClose();
+    peekTimerRef.current = setTimeout(() => {
+      peekTimerRef.current = null;
+      setPeek(false);
+    }, PEEK_CLOSE_DELAY_MS);
   };
 
   // 열면 다음 틱에 문장을 채운다. 그 전에 닫히거나 사라지면 취소한다.
@@ -69,7 +112,7 @@ export function InfoTip({
   // 열린 동안에는 매 프레임 버튼 자리를 보고, 폴링으로 행이 움직이면 따라간다(화면 기준 위치라 저절로 따라가지 않는다).
   const lastPlacementRef = useRef('');
   useLayoutEffect(() => {
-    if (!shown) return;
+    if (!visible) return;
     const place = (): void => {
       const button = buttonRef.current;
       const bubble = bubbleRef.current;
@@ -97,11 +140,13 @@ export function InfoTip({
       frame = requestAnimationFrame(follow);
     });
     return () => cancelAnimationFrame(frame);
-  }, [shown, text]);
+  }, [visible, text]);
 
-  // 열린 동안 Esc(초점과 무관)·바깥 누르기·스크롤·창 크기 변경에 닫는다.
+  // 열린 동안 Esc(초점과 무관)·바깥 누르기·스크롤·창 크기 변경에 닫는다. 잠깐 열림은 바깥 누르기를 보지 않는다
+  // (누르는 곳은 마우스가 떠난 곳이라 이미 닫히는 중이다).
+  const listening = open || peek;
   useEffect(() => {
-    if (!open) return;
+    if (!listening) return;
     const onKeyDown = (event: globalThis.KeyboardEvent): void => {
       if (event.key !== 'Escape') return;
       const active = document.activeElement;
@@ -119,6 +164,7 @@ export function InfoTip({
       }
     };
     const onPointerDown = (event: PointerEvent): void => {
+      if (!open) return;
       const target = event.target;
       if (!(target instanceof Node)) return;
       if (buttonRef.current?.contains(target)) return;
@@ -126,10 +172,11 @@ export function InfoTip({
       close();
     };
     const onScrollOrResize = (event: Event): void => {
-      // 높이를 묶은 풍선 안의 스크롤은 무시한다.
+      // 높이를 묶은 풍선 안의 스크롤은 무시한다(잠깐 열린 풍선은 `role="status"` 밖에 있다).
       if (
         event.target instanceof Node &&
-        regionRef.current?.contains(event.target)
+        (regionRef.current?.contains(event.target) === true ||
+          bubbleRef.current?.contains(event.target) === true)
       ) {
         return;
       }
@@ -145,7 +192,7 @@ export function InfoTip({
       window.removeEventListener('scroll', onScrollOrResize, true);
       window.removeEventListener('resize', onScrollOrResize);
     };
-  }, [open]);
+  }, [listening, open]);
 
   // 사라질 때 초점을 갖고 있었는지 알린다. 마지막으로 받은 콜백을 부른다.
   const onRemovedRef = useRef(onRemovedWithFocus);
@@ -175,46 +222,39 @@ export function InfoTip({
       if (open) {
         close();
       } else {
-        setPosition({});
+        // 잠깐 열린 풍선이 있으면 그 자리를 그대로 쓴다(채우기 전까지 그 풍선이 남는다).
+        cancelPeekClose();
+        if (!peek) setPosition({});
         setOpen(true);
       }
     },
     onKeyDown: onButtonKeyDown,
+    onPointerEnter,
+    onPointerLeave,
   };
 
   return (
-    <span className={styles.root}>
-      {textTrigger === undefined ? (
-        <Button ref={buttonRef} variant="ghost" size="iconSm" {...buttonProps}>
-          <svg
-            aria-hidden="true"
-            width="16"
-            height="16"
-            viewBox="0 0 16 16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          >
-            <circle cx="8" cy="8" r="6.25" />
-            <path d="M8 7.25v4" />
-            <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
-          </svg>
-        </Button>
-      ) : (
-        <button
-          ref={buttonRef}
-          type="button"
-          className={
-            textTrigger.className === undefined
-              ? styles.textButton
-              : `${styles.textButton} ${textTrigger.className}`
-          }
-          {...buttonProps}
+    <span
+      className={
+        tone === 'danger' ? `${styles.root} ${styles.danger}` : styles.root
+      }
+    >
+      <Button ref={buttonRef} variant="ghost" size="iconSm" {...buttonProps}>
+        <svg
+          aria-hidden="true"
+          width="16"
+          height="16"
+          viewBox="0 0 16 16"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="1.5"
+          strokeLinecap="round"
         >
-          {textTrigger.text}
-        </button>
-      )}
+          <circle cx="8" cy="8" r="6.25" />
+          <path d="M8 7.25v4" />
+          <circle cx="8" cy="4.75" r="0.5" fill="currentColor" />
+        </svg>
+      </Button>
       <span id={regionId} ref={regionRef} role="status">
         {shown && (
           <span ref={bubbleRef} className={styles.bubble} style={position}>
@@ -222,6 +262,20 @@ export function InfoTip({
           </span>
         )}
       </span>
+      {/* 잠깐 열린 풍선: 보이기만 한다(읽기는 고정 열림의 `role="status"`가 맡는다). 위로 옮겨도 남는다. */}
+      {peekShown && (
+        <span
+          ref={bubbleRef}
+          className={styles.bubble}
+          style={position}
+          aria-hidden="true"
+          data-peek=""
+          onPointerEnter={onPointerEnter}
+          onPointerLeave={onPointerLeave}
+        >
+          {text}
+        </span>
+      )}
     </span>
   );
 }

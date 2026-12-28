@@ -30,8 +30,8 @@ export type WorkspaceActionsProps = {
   actions: RowActions;
   /** 주 버튼 크기. 표는 `sm`, 상세 머리는 `md`. */
   size?: Extract<ButtonSize, 'md' | 'sm'>;
-  /** 버튼 묶음 맞춤. 상세 머리는 오른쪽(`end`, 기본), 목록 표 칸은 가운데(`center`, 049). */
-  align?: 'end' | 'center';
+  /** 꺼진 주 버튼을 배경·테두리 없이 흐린 글자만 보인다(목록 표, 052 SPEC "목록 표"). */
+  quietDisabled?: boolean;
   onOpen: (name: string) => void;
   onStart: (name: string) => void;
   onStop: (name: string) => void;
@@ -49,7 +49,7 @@ export function WorkspaceActions({
   name,
   actions,
   size = 'sm',
-  align = 'end',
+  quietDisabled = false,
   onOpen,
   onStart,
   onStop,
@@ -76,7 +76,11 @@ export function WorkspaceActions({
         },
   );
   return (
-    <div className={styles.actions} data-align={align}>
+    <div
+      className={
+        quietDisabled ? `${styles.actions} ${styles.quiet}` : styles.actions
+      }
+    >
       {primary.action === 'open' ? (
         <Button
           variant="primary"

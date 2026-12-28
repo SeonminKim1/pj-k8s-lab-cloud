@@ -190,6 +190,7 @@ describe('상세 화면', () => {
     ).toBeEnabled();
 
     const overview = screen.getByRole('region', { name: '개요' });
+    expect(within(overview).getByText('인스턴스 유형')).toBeInTheDocument();
     expect(within(overview).getByText('small')).toBeInTheDocument();
     expect(overview).toHaveTextContent('0.5 vCPU');
     expect(overview).toHaveTextContent('1 GiB');

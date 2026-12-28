@@ -3,7 +3,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-  margin-bottom: var(--space-3);
+  margin-bottom: var(--space-2);
 }
 
 .hiddenLabel {
@@ -15,7 +15,7 @@
   white-space: nowrap;
 }
 
-/* 글자는 16px: iOS Safari는 16px 미만 입력칸에 초점이 가면 화면을 확대한다(TextField와 같다). */
+/* 768px 미만은 40px·16px(iOS 확대 방지), 넓은 화면은 32px·14px(TextField와 같다, 052). */
 .search,
 .select {
   min-height: 40px;
@@ -83,4 +83,14 @@
 /* 남는 폭을 밀어 오른쪽 끝에 붙인다. 줄이 넘치면 마지막 줄의 오른쪽에 간다. */
 .trailing {
   margin-left: auto;
+}
+
+@media (min-width: 768px) {
+  .search,
+  .select {
+    min-height: 32px;
+    padding-top: var(--space-1);
+    padding-bottom: var(--space-1);
+    font-size: var(--text-md);
+  }
 }

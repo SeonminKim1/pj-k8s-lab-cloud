@@ -1,42 +1,45 @@
 /*
- * 열 폭 고정(049 SPEC "열 정렬과 폭", 050에서 이름 열도 고정). 모든 열에 폭이 있어 표가 더 넓으면 남는 폭을 열 폭
- * 비율로 나눈다(1280px에서 이름 열 약 155px). 표의 최소 폭은 열 폭의 합이라 그보다 좁으면 표 영역만 가로로 스크롤한다.
- * 360px에서 이름 열 128px은 화면 절반 이하다(026).
+ * 열 폭 고정(049 SPEC "열 정렬과 폭", 052 "목록 표"). 동작 열만 폭을 두지 않아 남는 폭을 받는다. 표의 최소 폭은
+ * 다른 열 폭의 합 + 동작 열 최소 140px이라 그보다 좁으면 표 영역만 가로로 스크롤한다.
+ * 768px 미만은 이름 열 140px(360px에서 화면 절반 이하, 026)과 최소 폭 900px.
  */
 .fixed {
   table-layout: fixed;
-  min-width: 824px;
+  min-width: 960px;
 }
 
 .colName {
-  width: 128px;
+  width: 200px;
 }
 
-.colStatus {
-  width: 152px;
-}
-
+.colStatus,
 .colSize {
-  width: 128px;
+  width: 140px;
 }
 
-.colUsage {
-  width: 136px;
+.colCpu {
+  width: 100px;
+}
+
+.colMemory {
+  width: 90px;
 }
 
 .colCreated {
-  width: 112px;
+  width: 150px;
 }
 
-.colActions {
-  width: 168px;
+@media not all and (min-width: 768px) {
+  .fixed {
+    min-width: 900px;
+  }
+
+  .colName {
+    width: 140px;
+  }
 }
 
 /* 열 맞춤. 공통 표의 왼쪽 맞춤(`.table th`)을 이기도록 표 클래스를 붙인다. */
-.fixed .center {
-  text-align: center;
-}
-
 .fixed .right {
   text-align: right;
 }
@@ -59,12 +62,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  color: var(--color-brand);
+  color: var(--color-text);
   font-weight: 700;
   text-decoration: none;
 }
 
+/* 본문색 이름, 마우스를 올리면 밑줄과 브랜드색(052). */
 .name:hover {
+  color: var(--color-brand);
   text-decoration: underline;
 }
 
@@ -78,26 +83,29 @@
   outline-offset: var(--focus-ring-offset);
 }
 
-/* 상태 칸: 배지 줄과 안내 줄(짧은 사유 + ⓘ)을 위아래로(041 SPEC "상태 칸"). 각 줄은 줄바꿈하지 않는다. */
+/* 상태 칸: 배지 옆에 ⓘ(052). 줄바꿈하지 않는다. */
 .status {
   display: inline-flex;
-  flex-direction: column;
   align-items: center;
+  gap: var(--space-1);
   white-space: nowrap;
 }
 
-/* 자동 중지 안내는 보조 글자, 실패 사유는 위험 색(041 SPEC "상태 칸"). */
-.reason,
-.reasonFailure {
+/* CPU·메모리: 숫자 폭 고정, 단위는 12px 보조 글자(052). */
+.number {
+  font-variant-numeric: tabular-nums;
+}
+
+.unit {
+  color: var(--color-text-sub);
   font-size: var(--text-xs);
 }
 
-.reason {
+/* 만든 시각: 13px 보조 글자, 숫자 폭 고정(052). */
+.created {
   color: var(--color-text-sub);
-}
-
-.reasonFailure {
-  color: var(--color-danger);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
 }
 
 /* 정렬 머리 버튼(040 SPEC "표 머리"): 머리 글자 모양 그대로, 배경·테두리 없이 글자와 화살표만 감싼다. */
@@ -137,60 +145,4 @@
 /* 정렬된 열은 진한 글자색, 정렬되지 않은 열은 머리 글자색(보조) 그대로. */
 .sortActive {
   color: var(--color-text);
-}
-
-/* 두 줄 칸(크기·이번 달 사용, 042): 위 줄은 본문, 아래 줄은 12px 보조 글자. 각 줄은 줄바꿈하지 않는다. */
-.twoLine,
-.twoLineEnd {
-  display: inline-flex;
-  flex-direction: column;
-  align-items: flex-start;
-}
-
-/* 금액 열은 오른쪽 맞춤(049). */
-.twoLineEnd {
-  align-items: flex-end;
-}
-
-/*
- * 만든 시각: 키보드로 닿아 툴팁을 연다(049). 키보드로 왔을 때만 테두리.
- * 숨긴 글자(`.srOnly`, absolute)의 기준 상자. 없으면 기준이 body가 되어 표의 가로 스크롤 영역 밖에 놓이고,
- * 좁은 화면에서 페이지를 넓힌다(360px에서 626px로 넘침, 049 T5).
- */
-.time {
-  position: relative;
-}
-
-.time:focus {
-  outline: none;
-}
-
-.time:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
-}
-
-/* 화면 읽기에만 주는 글자(보이지 않음). */
-.srOnly {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-
-.sub {
-  color: var(--color-text-sub);
-  font-size: var(--text-xs);
-}
-
-.sizeLine {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.sizeName {
-  font-weight: 700;
 }

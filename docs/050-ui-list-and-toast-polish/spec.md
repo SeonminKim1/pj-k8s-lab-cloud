@@ -2,6 +2,8 @@
 
 PRD: `docs/050-ui-list-and-toast-polish/prd.md`. 시안: `docs/mockups/050-toast-and-notice.html`(SPEC 확인 때 함께 본다).
 
+> 052에서 바뀜: 목록 열 폭은 이름 200px(768px 미만 140px)이고 동작 열이 남는 폭을 받는다. 안내 띠는 세 줄 그대로 여백만 줄였다(`docs/052-ui-console-density-list/spec.md`).
+
 # UI: 동작 토스트
 - **진입 경로**: 로그인 필요 화면 모두(레이아웃의 토스트 영역). 위치·개수·시간 규칙은 그대로다(026).
 - **설명**: 한 문장이던 토스트 문구를 굵은 제목 줄과 보조 설명 줄로 나누고, 종류 아이콘과 ✕ 닫기를 둔다.

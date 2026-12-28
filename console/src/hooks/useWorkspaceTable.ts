@@ -10,15 +10,11 @@ import {
 import { useLocation, useNavigate } from 'react-router';
 import type { NextRefresh, WorkspaceTableRow } from '../types/workspace';
 import { createdAtViewOf } from '../lib/dateFormat';
-import { selectMonthUsage } from '../lib/monthUsageSelection';
-import { formatMonthUsageLabel } from '../lib/usageFormat';
-import { currentKoreaMonth } from '../lib/usageMonth';
 import { deletedNameFromState } from '../lib/workspaceDetail';
 import {
   filterWorkspaces,
   isDefaultFilter,
   logoOf,
-  monthUsageCellOf,
   rowActions,
   sizeCellOf,
   sizeFilterOptions,
@@ -33,8 +29,6 @@ import {
   useWorkspaceFilter,
   type WorkspaceFilterHandle,
 } from './useWorkspaceFilter';
-import { useLayoutMonthUsageContext } from './useLayoutMonthUsageContext';
-import { useMinuteClock } from './useMinuteClock';
 import { useWorkspaceList, type WorkspaceListHandle } from './useWorkspaceList';
 import { useWorkspacePollingContext } from './useWorkspacePollingContext';
 import { useWorkspaceSizesContext } from './useWorkspaceSizesContext';
@@ -73,8 +67,6 @@ export type WorkspaceTableHandle = {
   requestDelete: (name: string) => void;
   confirmDelete: () => void;
   cancelDelete: () => void;
-  /** "{M}월 사용" 열 머리 글자(042). 사용량 응답의 달, 없으면 브라우저 시계의 한국 달. */
-  usageColumnLabel: string;
   /** 조건 줄의 새로 고침 표시(049). `seconds`는 지금(요청 중이면 직전) 간격, 아직 모르면 null. */
   refresh: { seconds: number | null; nextRefresh: NextRefresh | null };
 };
@@ -150,38 +142,21 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     );
   }, [location, navigate, notifyDeleted]);
 
-  // 만든 시각 칸("N분 전")을 폴링과 상관없이 1분마다 다시 계산한다(041 SPEC "만든 시각 칸").
-  const now = useMinuteClock();
-  const monthUsage = useLayoutMonthUsageContext();
-  const usages = monthUsage?.workspaces ?? null;
   const rows = useMemo<WorkspaceTableRow[]>(
     () =>
       sortWorkspaces({
         items: filterWorkspaces(items, filter.filter),
         sort: filter.sort,
-        usages,
       }).map((ws) => ({
         name: ws.name,
         size: sizeCellOf({ size: ws.size, sizes }),
         status: toDisplayStatus(ws),
         hint: tableStatusHintOf(ws),
         logo: logoOf(ws.type),
-        createdAt: createdAtViewOf({ date: ws.createdAt, now }),
-        monthUsage: monthUsageCellOf(
-          usages === null
-            ? null
-            : selectMonthUsage({
-                workspaces: usages,
-                name: ws.name,
-                createdAt: ws.createdAt,
-              }),
-        ),
+        createdAt: createdAtViewOf(ws.createdAt),
         actions: rowActions(ws, busy.includes(ws.name)),
       })),
-    [items, busy, filter.filter, filter.sort, sizes, usages, now],
-  );
-  const usageColumnLabel = formatMonthUsageLabel(
-    monthUsage?.month ?? currentKoreaMonth(new Date(now)),
+    [items, busy, filter.filter, filter.sort, sizes],
   );
 
   const registerName = useCallback(
@@ -313,7 +288,6 @@ export function useWorkspaceTable(): WorkspaceTableHandle {
     requestDelete,
     confirmDelete,
     cancelDelete,
-    usageColumnLabel,
     refresh: { seconds: refreshSeconds, nextRefresh },
   };
 }

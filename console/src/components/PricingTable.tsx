@@ -1,14 +1,14 @@
 import type { ReactElement } from 'react';
 import type { PricingRow } from '../lib/pricing';
 import { InfoTip } from './InfoTip';
-import { SizeLevel } from './SizeLevel';
+import { SizeTag } from './SizeTag';
 import table from './Table.module.css';
 import styles from './PricingTable.module.css';
 
 /** "지금 더 실행" 머리 ⓘ의 이름과 풍선 문장(049 SPEC "크기별 요금 표"). */
 const MORE_TIP_LABEL = '지금 더 실행 안내';
 const MORE_TIP_TEXT =
-  '지금 남은 동시 실행 한도로 이 크기를 몇 개 더 실행할 수 있는지예요.';
+  '지금 남은 동시 실행 한도로 이 유형을 몇 개 더 실행할 수 있는지예요.';
 
 export type PricingTableProps = {
   rows: readonly PricingRow[];
@@ -21,14 +21,14 @@ export function PricingTable({ rows }: PricingTableProps): ReactElement {
     <div
       className={table.scroll}
       role="region"
-      aria-label="크기별 요금 표"
+      aria-label="인스턴스 유형별 요금 표"
       tabIndex={0}
     >
       <table className={`${table.table} ${styles.pricing}`}>
-        <caption className={table.caption}>크기별 요금</caption>
+        <caption className={table.caption}>인스턴스 유형별 요금</caption>
         <thead>
           <tr>
-            <th scope="col">크기</th>
+            <th scope="col">인스턴스 유형</th>
             <th scope="col" className={styles.right}>
               CPU
             </th>
@@ -52,11 +52,8 @@ export function PricingTable({ rows }: PricingTableProps): ReactElement {
         <tbody>
           {rows.map((row) => (
             <tr key={row.size}>
-              <th scope="row" className={styles.size}>
-                <span className={styles.sizeLine}>
-                  {row.level !== null && <SizeLevel level={row.level} />}
-                  {row.size}
-                </span>
+              <th scope="row">
+                <SizeTag size={row.size} level={row.level} />
               </th>
               <td className={`${table.number} ${styles.right}`}>{row.cpu}</td>
               <td className={`${table.number} ${styles.right}`}>

@@ -97,7 +97,7 @@ function renderPage({
 }
 
 function rowTexts(): string[][] {
-  const table = screen.getByRole('table', { name: '크기별 요금' });
+  const table = screen.getByRole('table', { name: '인스턴스 유형별 요금' });
   return within(table)
     .getAllByRole('row')
     .slice(1)
@@ -114,7 +114,7 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
-describe('크기별 요금 표', () => {
+describe('인스턴스 유형별 요금 표', () => {
   it('레이아웃의 크기 목록이 있으면 요청 없이 API 순서대로 그린다', () => {
     renderPage();
     expect(
@@ -133,7 +133,7 @@ describe('크기별 요금 표', () => {
     await user.click(screen.getByRole('button', { name: '지금 더 실행 안내' }));
     expect(
       await screen.findByText(
-        '지금 남은 동시 실행 한도로 이 크기를 몇 개 더 실행할 수 있는지예요.',
+        '지금 남은 동시 실행 한도로 이 유형을 몇 개 더 실행할 수 있는지예요.',
       ),
     ).toBeInTheDocument();
   });
@@ -167,7 +167,7 @@ describe('화면 상태', () => {
     renderPage({ sizes: null });
     expect(screen.getByText('불러오는 중…')).toBeVisible();
     expect(
-      await screen.findByRole('table', { name: '크기별 요금' }),
+      await screen.findByRole('table', { name: '인스턴스 유형별 요금' }),
     ).toBeVisible();
     expect(listMock).toHaveBeenCalledTimes(1);
     expect(rowTexts().map((row) => row[0])).toEqual(['small', 'medium']);
@@ -195,9 +195,11 @@ describe('화면 상태', () => {
     expect(screen.getByRole('heading', { name: '과금 방식' })).toBeVisible();
 
     await user.click(
-      screen.getByRole('button', { name: '크기별 요금 다시 시도' }),
+      screen.getByRole('button', { name: '인스턴스 유형별 요금 다시 시도' }),
     );
-    expect(screen.getByRole('heading', { name: '크기별 요금' })).toHaveFocus();
+    expect(
+      screen.getByRole('heading', { name: '인스턴스 유형별 요금' }),
+    ).toHaveFocus();
     // 옛 실패를 남기지 않고 바로 불러오는 중이 된다.
     expect(screen.getByText('불러오는 중…')).toBeVisible();
     expect(
@@ -205,7 +207,9 @@ describe('화면 상태', () => {
     ).not.toBeInTheDocument();
 
     await act(async () => resolveRetry({ items: SIZES, defaultSize: 'small' }));
-    expect(screen.getByRole('table', { name: '크기별 요금' })).toBeVisible();
+    expect(
+      screen.getByRole('table', { name: '인스턴스 유형별 요금' }),
+    ).toBeVisible();
     expect(listMock).toHaveBeenCalledTimes(2);
   });
 
@@ -216,9 +220,11 @@ describe('화면 상태', () => {
       await screen.findByText(ErrorCode.NETWORK_ERROR.message),
     ).toBeVisible();
     rerender({ sizes: SIZE_MAP });
-    expect(screen.getByRole('table', { name: '크기별 요금' })).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: '크기별 요금 다시 시도' }),
+      screen.getByRole('table', { name: '인스턴스 유형별 요금' }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: '인스턴스 유형별 요금 다시 시도' }),
     ).not.toBeInTheDocument();
   });
 
@@ -232,7 +238,9 @@ describe('화면 상태', () => {
     await waitFor(() => expect(signal).toBeDefined());
     rerender({ sizes: SIZE_MAP });
     expect(signal?.aborted).toBe(true);
-    expect(screen.getByRole('table', { name: '크기별 요금' })).toBeVisible();
+    expect(
+      screen.getByRole('table', { name: '인스턴스 유형별 요금' }),
+    ).toBeVisible();
   });
 
   it('401이면 토큰을 지우고 로그인 화면으로 보낸다', async () => {

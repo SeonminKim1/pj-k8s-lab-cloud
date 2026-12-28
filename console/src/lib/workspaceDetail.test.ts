@@ -90,6 +90,27 @@ describe('toDetailView', () => {
     ).toBeNull();
   });
 
+  it('유형 단계는 크기 목록 안 순서, 목록을 모르거나 없는 유형이면 null(052)', () => {
+    const order = new Map([
+      ['small', small],
+      ['large', small],
+    ]);
+    const base = { prices, busy: false, copyingToken: false };
+    expect(
+      toDetailView({ ...base, ws: ws('running'), sizes: order }).sizeLevel,
+    ).toEqual({ filled: 1, total: 2 });
+    expect(
+      toDetailView({ ...base, ws: ws('running'), sizes: null }).sizeLevel,
+    ).toBeNull();
+    expect(
+      toDetailView({
+        ...base,
+        ws: ws('running', 'running', { size: 'huge' }),
+        sizes: order,
+      }).sizeLevel,
+    ).toBeNull();
+  });
+
   it('url이 없으면 URL 복사를 끈다', () => {
     const view = toDetailView({
       ws: ws('pending', 'running', { url: null }),

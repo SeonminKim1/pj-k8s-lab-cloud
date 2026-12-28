@@ -4,20 +4,18 @@ import {
   useLayoutEffect,
   useRef,
   type ReactElement,
-  type ReactNode,
 } from 'react';
 import { Link } from 'react-router';
 import { workspaceDetailPath } from '../lib/workspaceDetail';
 import type {
-  MonthUsageCellView,
-  SizeCellView,
+  SpecValue,
   TableStatusHint,
   WorkspaceSort,
   WorkspaceSortColumn,
   WorkspaceTableRow,
 } from '../types/workspace';
 import { InfoTip } from './InfoTip';
-import { SizeLevel } from './SizeLevel';
+import { SizeTag } from './SizeTag';
 import { StatusBadge } from './StatusBadge';
 import { Tooltip } from './Tooltip';
 import { WorkspaceActions } from './WorkspaceActions';
@@ -29,52 +27,25 @@ import styles from './WorkspaceTable.module.css';
 const IDLE_STOP_SHORT = '자동 중지';
 const IDLE_STOP_TEXT = '오래 쓰지 않아 자동으로 중지했어요.';
 
-/** "{M}월 사용" 머리 ⓘ의 이름과 풍선 문장(042 SPEC "열 머리"). 집계 주기(운영 설정)는 적지 않는다. */
-const USAGE_TIP_LABEL = '이번 달 사용 안내';
-const USAGE_TIP_TEXT = '이번 달 사용 시간과 금액이에요. 몇 분 늦게 반영돼요.';
-
-/** 크기 칸: 단계 막대(장식) + 이름, 아래 줄에 사양(042 SPEC "크기 칸"). */
-function SizeCell({ cell }: { cell: SizeCellView }): ReactElement {
-  const { level } = cell;
+/** CPU·메모리 칸(052 SPEC "목록 표"): 숫자는 본문, 단위는 12px 보조 글자. 단위도 이어서 읽힌다. 모르면 "—". */
+function SpecCell({ value }: { value: SpecValue | null }): ReactElement {
+  if (value === null) return <>—</>;
   return (
-    <span className={styles.twoLine}>
-      <span className={styles.sizeLine}>
-        {level !== null && <SizeLevel level={level} />}
-        <span className={styles.sizeName}>{cell.name}</span>
-      </span>
-      {cell.spec !== null && (
-        <>
-          {' '}
-          <span className={styles.sub}>{cell.spec}</span>
-        </>
-      )}
-    </span>
-  );
-}
-
-/** 이번 달 사용 칸: 금액, 아래 줄에 사용 시간 또는 안내(042 SPEC "이번 달 사용 칸"). */
-function MonthUsageCell({ cell }: { cell: MonthUsageCellView }): ReactElement {
-  return (
-    <span className={styles.twoLineEnd}>
-      <span>{cell.amount}</span>
-      {cell.detail !== null && (
-        <>
-          {' '}
-          <span className={styles.sub}>{cell.detail}</span>
-        </>
-      )}
-    </span>
+    <>
+      {value.value}
+      <span className={styles.unit}> {value.unit}</span>
+    </>
   );
 }
 
 /**
- * 상태 칸 안내의 짧은 사유·풍선 문장·버튼 이름(038 SPEC "상태 칸", 049 "상태 칸의 사유").
- * 버튼은 짧은 사유 글자다. 이름에 그 글자가 없으면 뒤에 붙인다(보이는 글자가 이름에 들어 있게).
+ * 상태 칸 ⓘ의 풍선 문장·버튼 이름(038 SPEC "상태 칸", 052 "목록 표").
+ * 짧은 사유는 보이지 않으므로 이름에 그 글자가 없으면 뒤에 붙인다.
  */
 function hintView(
   name: string,
   hint: TableStatusHint,
-): { short: string; text: string; label: string } {
+): { text: string; label: string } {
   const { short, text, base } =
     hint.kind === 'failure'
       ? { short: hint.short, text: hint.text, base: `${name} 실패 사유` }
@@ -84,7 +55,6 @@ function hintView(
           base: `${name} 자동 중지 안내`,
         };
   return {
-    short,
     text,
     label: base.includes(short) ? base : `${base}: ${short}`,
   };
@@ -94,8 +64,6 @@ export type WorkspaceTableProps = {
   rows: readonly WorkspaceTableRow[];
   /** 지금 정렬(행은 이미 이 순서다). 머리 화살표·`aria-sort`만 그린다. */
   sort: WorkspaceSort;
-  /** "{M}월 사용" 열 머리 글자(042). */
-  usageColumnLabel: string;
   /** 정렬할 수 있는 열 머리를 누름(040 SPEC "누르기"). */
   onSortChange: (column: WorkspaceSortColumn) => void;
   onOpen: (name: string) => void;
@@ -113,7 +81,7 @@ export type WorkspaceTableProps = {
 
 type WorkspaceTableRowViewProps = Omit<
   WorkspaceTableProps,
-  'rows' | 'sort' | 'usageColumnLabel' | 'onSortChange'
+  'rows' | 'sort' | 'onSortChange'
 > & {
   row: WorkspaceTableRow;
 };
@@ -181,24 +149,17 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
           </Tooltip>
         </span>
       </th>
-      <td className={styles.center}>
-        {/* 배지 한 줄, 그 아래 안내 한 줄(041 SPEC "상태 칸"). 사이의 공백은 글자로 이어 읽을 때 두 말을 띄운다. */}
+      <td>
+        {/* 배지 옆에 ⓘ 하나(052 SPEC "목록 표"). 사이의 공백은 글자로 이어 읽을 때 두 말을 띄운다. */}
         <span className={styles.status}>
           <StatusBadge status={row.status} />
           {view !== null && (
             <>
               {' '}
-              {/* 짧은 사유 글자 자체가 설명을 여는 버튼이다(049 SPEC "상태 칸의 사유"). */}
               <InfoTip
                 label={view.label}
                 text={view.text}
-                textTrigger={{
-                  text: view.short,
-                  className:
-                    hint?.kind === 'failure'
-                      ? styles.reasonFailure
-                      : styles.reason,
-                }}
+                tone={hint?.kind === 'failure' ? 'danger' : 'default'}
                 onRemovedWithFocus={onHintRemovedWithFocus}
               />
             </>
@@ -206,30 +167,21 @@ const WorkspaceTableRowView = memo(function WorkspaceTableRowView({
         </span>
       </td>
       <td>
-        <SizeCell cell={row.size} />
+        <SizeTag size={row.size.name} level={row.size.level} />
       </td>
-      <td className={`${table.number} ${styles.right}`}>
-        <MonthUsageCell cell={row.monthUsage} />
+      <td className={styles.number}>
+        <SpecCell value={row.size.cpu} />
       </td>
-      <td className={table.number}>
-        {/*
-         * 상대 시각, 마우스·키보드 초점에 바로 뜨는 정확한 한국 시각 툴팁(049 SPEC "만든 시각 칸").
-         * 툴팁은 보이기만 하고, 화면 읽기에는 늘 두는 숨긴 글자로 정확한 시각을 준다.
-         */}
-        <Tooltip text={row.createdAt.exact}>
-          <time
-            dateTime={row.createdAt.iso}
-            tabIndex={0}
-            className={styles.time}
-          >
-            {row.createdAt.relative}
-            <span className={styles.srOnly}>, {row.createdAt.exact}</span>
-          </time>
-        </Tooltip>
+      <td className={styles.number}>
+        <SpecCell value={row.size.memory} />
       </td>
-      <td className={styles.center}>
+      <td className={styles.created}>
+        {/* 보이는 글자가 정확한 한국 시각이라 툴팁·숨긴 글자가 없다(052 SPEC "목록 표"). */}
+        <time dateTime={row.createdAt.iso}>{row.createdAt.text}</time>
+      </td>
+      <td className={styles.right}>
         <WorkspaceActions
-          align="center"
+          quietDisabled
           name={name}
           actions={actions}
           onOpen={onOpen}
@@ -256,8 +208,6 @@ type SortHeaderProps = {
   sort: WorkspaceSort;
   onSortChange: (column: WorkspaceSortColumn) => void;
   className?: string;
-  /** 정렬 버튼 뒤에 둘 것(예: ⓘ). 버튼 바깥이라 머리의 이름에 함께 읽힌다. */
-  extra?: ReactNode;
 };
 
 /**
@@ -270,7 +220,6 @@ function SortHeader({
   sort,
   onSortChange,
   className,
-  extra,
 }: SortHeaderProps): ReactElement {
   const direction = sort.column === column ? sort.direction : null;
   return (
@@ -300,7 +249,6 @@ function SortHeader({
           <path d={SORT_ARROW_PATHS[direction ?? 'none']} />
         </svg>
       </button>
-      {extra !== undefined && <> {extra}</>}
     </th>
   );
 }
@@ -312,7 +260,6 @@ function SortHeader({
 export function WorkspaceTable({
   rows,
   sort,
-  usageColumnLabel,
   onSortChange,
   onOpen,
   onStart,
@@ -331,12 +278,13 @@ export function WorkspaceTable({
     >
       <table className={`${table.table} ${styles.fixed}`}>
         <caption className={table.caption}>workspace 목록</caption>
-        {/* 열 폭 고정(049, 050). 모든 열에 폭이 있고 남는 폭은 비율로 나눈다. */}
+        {/* 열 폭 고정(049, 050, 052). 동작 열만 폭을 두지 않아 남는 폭을 받는다. */}
         <colgroup>
           <col className={styles.colName} />
           <col className={styles.colStatus} />
           <col className={styles.colSize} />
-          <col className={styles.colUsage} />
+          <col className={styles.colCpu} />
+          <col className={styles.colMemory} />
           <col className={styles.colCreated} />
           <col className={styles.colActions} />
         </colgroup>
@@ -354,24 +302,17 @@ export function WorkspaceTable({
               label="상태"
               sort={sort}
               onSortChange={onSortChange}
-              className={styles.center}
             />
-            <th scope="col">크기</th>
-            <SortHeader
-              column="usage"
-              label={usageColumnLabel}
-              sort={sort}
-              onSortChange={onSortChange}
-              className={styles.right}
-              extra={<InfoTip label={USAGE_TIP_LABEL} text={USAGE_TIP_TEXT} />}
-            />
+            <th scope="col">인스턴스 유형</th>
+            <th scope="col">CPU</th>
+            <th scope="col">메모리</th>
             <SortHeader
               column="created"
               label="만든 시각"
               sort={sort}
               onSortChange={onSortChange}
             />
-            <th scope="col" className={styles.center}>
+            <th scope="col" className={styles.right}>
               동작
             </th>
           </tr>

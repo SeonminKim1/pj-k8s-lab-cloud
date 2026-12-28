@@ -25,24 +25,8 @@
   overflow-y: auto;
 }
 
-/* 글자 버튼(049): 짧은 사유 글자에 점선 밑줄. 색은 부르는 쪽 클래스(실패색 등)를 따른다. 누를 자리는 높이 24px 이상. */
-.textButton {
-  display: inline-flex;
-  align-items: center;
-  min-height: 24px;
-  padding: 0;
-  border: 0;
-  background: none;
-  color: inherit;
-  font: inherit;
-  text-align: inherit;
-  text-decoration: underline dotted;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
-  cursor: pointer;
-}
-
-.textButton:focus-visible {
-  outline: var(--focus-ring);
-  outline-offset: var(--focus-ring-offset);
+/* 실패 사유의 ⓘ는 위험 색(052). 마우스를 올려도 색을 지킨다(ghost의 hover 글자색보다 앞선다). */
+.danger > button,
+.danger > button:hover {
+  color: var(--color-danger);
 }

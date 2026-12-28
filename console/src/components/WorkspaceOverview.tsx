@@ -21,9 +21,9 @@ export function WorkspaceOverview({
       <dl className={card.list}>
         <dt>타입</dt>
         <dd>{view.type}</dd>
-        <dt>크기</dt>
+        <dt>인스턴스 유형</dt>
         <dd>
-          <SizeTag size={view.size} />
+          <SizeTag size={view.size} level={view.sizeLevel} />
         </dd>
         <dt>CPU</dt>
         <dd>{spec?.cpu ?? '—'}</dd>
