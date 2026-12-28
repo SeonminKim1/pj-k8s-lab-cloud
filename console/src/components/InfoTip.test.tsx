@@ -332,6 +332,21 @@ describe('InfoTip 잠깐 열림(마우스 올리기, 052)', () => {
     expect(button).not.toHaveFocus();
   });
 
+  it('고정 열린 풍선에 마우스가 다시 올라와도 자리를 잃지 않는다', async () => {
+    const { button, region } = renderTip();
+    mockBoxes(button, { x: 100, y: 100 }, { width: 200, height: 60 });
+    await openTip(button);
+    fireEvent.pointerEnter(button, mouse);
+    fireEvent.pointerLeave(button, mouse);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 150));
+    });
+    fireEvent.pointerEnter(button, mouse);
+    const bubble = region.firstElementChild as HTMLElement;
+    expect(bubble.style.top).toBe('134px');
+    expect(bubble.style.left).toBe('100px');
+  });
+
   it('터치(가짜 마우스 이벤트 포함)로는 잠깐 열지 않는다', () => {
     const { button } = renderTip();
     fireEvent.pointerEnter(button, { pointerType: 'touch' });

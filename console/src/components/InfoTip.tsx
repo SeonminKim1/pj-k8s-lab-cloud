@@ -86,7 +86,9 @@ export function InfoTip({
   const onPointerEnter = (event: ReactPointerEvent): void => {
     if (event.pointerType !== 'mouse') return;
     cancelPeekClose();
-    if (!peek) setPosition({});
+    // 새로 보이는 풍선만 자리를 비운다. 고정 열린 풍선이 떠 있으면 그 자리를 그대로 둔다(위치 계산은
+    // `visible`이 바뀔 때만 처음부터 다시 하므로, 여기서 비우면 다시 채워지지 않는다).
+    if (!visible) setPosition({});
     setPeek(true);
   };
 
