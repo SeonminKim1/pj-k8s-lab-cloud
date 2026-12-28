@@ -1,34 +1,40 @@
-.summary {
-  margin-bottom: var(--space-5);
-  padding: var(--space-5);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg);
-  box-shadow: var(--shadow-card);
+/* 차트 카드 머리(053): 왼쪽 숫자, 오른쪽 아래 안내. 좁으면 안내가 아래 줄로 내려간다. */
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-3);
 }
 
-.heading {
-  margin: 0 0 var(--space-3);
-  font-size: var(--text-lg);
-  font-weight: 700;
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .values {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-3) var(--space-6);
+  gap: var(--space-2) var(--space-5);
   margin: 0;
 }
 
 .values dt {
   color: var(--color-text-sub);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .values dd {
-  margin: var(--space-1) 0 0;
-  font-size: var(--text-2xl);
+  margin: 2px 0 0;
+  font-size: var(--text-xl);
   font-weight: 700;
+  line-height: 1.3;
   font-variant-numeric: tabular-nums;
 }
 
@@ -37,7 +43,7 @@
 }
 
 .note {
-  margin: var(--space-4) 0 0;
+  margin: 0;
   color: var(--color-text-sub);
   font-size: var(--text-xs);
 }

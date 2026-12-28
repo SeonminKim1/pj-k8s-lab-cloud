@@ -71,7 +71,7 @@ export function sizeLevel({
 }
 
 /** "0.5 vCPU"를 숫자와 단위로 나눈다(마지막 공백 기준). */
-function specValueOf(text: string): SpecValue {
+export function specValueOf(text: string): SpecValue {
   const space = text.lastIndexOf(' ');
   return { value: text.slice(0, space), unit: text.slice(space + 1) };
 }

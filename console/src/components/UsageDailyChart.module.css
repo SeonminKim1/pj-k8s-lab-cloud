@@ -1,11 +1,8 @@
+/* 테두리·바탕은 바깥 차트 카드(UsagePage)가 그린다(053). */
 .chart {
   width: 100%;
   min-width: 0;
-  margin-bottom: var(--space-3);
-  padding: var(--space-4) var(--space-4) var(--space-2) var(--space-2);
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-lg);
-  background: var(--color-bg);
+  margin-bottom: var(--space-2);
 }
 
 /*
@@ -26,7 +23,7 @@
 }
 
 .chart :global(.recharts-bar-rectangle path) {
-  fill: var(--color-brand);
+  fill: var(--color-chart);
 }
 
 .chart :global(.recharts-tooltip-cursor) {

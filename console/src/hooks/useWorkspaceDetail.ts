@@ -17,7 +17,7 @@ import { availableActions } from '../lib/workspaceStatus';
 import type { MonthUsageView } from '../types/usage';
 import type { WorkspaceDetailView } from '../types/workspace';
 import { useCurrentMonthUsage } from './useCurrentMonthUsage';
-import { useWorkspaceCopy } from './useWorkspaceCopy';
+import { useWorkspaceCopy, type CopiedState } from './useWorkspaceCopy';
 import { useWorkspaceList } from './useWorkspaceList';
 import { useWorkspacePricesContext } from './useWorkspacePricesContext';
 import { useWorkspaceSizesContext } from './useWorkspaceSizesContext';
@@ -47,6 +47,10 @@ export type WorkspaceDetailHandle = {
   stop: () => void;
   copyUrl: () => void;
   copyToken: () => void;
+  /** 대상별 복사됨(성공 뒤 2초, 053). */
+  copied: CopiedState;
+  /** 접속 카드의 숨긴 `role="status"` 문장(없으면 null). */
+  copyAnnouncement: string | null;
   retryUsage: () => void;
   /** `⋯` 버튼 요소 등록(모달을 취소로 닫은 뒤 초점). 늘 같은 함수. */
   registerMenu: (element: HTMLButtonElement | null) => void;
@@ -212,6 +216,8 @@ export function useWorkspaceDetail(): WorkspaceDetailHandle {
     stop: stopThis,
     copyUrl,
     copyToken,
+    copied: copy.copied,
+    copyAnnouncement: copy.announcement,
     retryUsage: usage.retry,
     registerMenu,
     deleteTarget,

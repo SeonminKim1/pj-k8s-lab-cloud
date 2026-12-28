@@ -1,0 +1,32 @@
+.howTo {
+  margin: 0 0 var(--space-3);
+  color: var(--color-text-sub);
+  font-size: var(--text-sm);
+}
+
+.howTo strong {
+  color: var(--color-text);
+}
+
+.fields {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.warning {
+  margin: var(--space-3) 0 0;
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}
+
+/* 복사 결과 문장. 위치를 정하지 않아 제자리(카드 끝)의 1px 상자에 숨는다. */
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

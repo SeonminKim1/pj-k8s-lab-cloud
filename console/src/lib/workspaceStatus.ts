@@ -76,6 +76,9 @@ export const FAILURE_MESSAGES: Readonly<Record<string, string>> = {
 
 const UNKNOWN_FAILURE_MESSAGE = '알 수 없는 이유로 실패했어요.';
 
+/** 유휴 자동 중지의 짧은 말. 목록 ⓘ 이름과 상세 띠가 같은 말을 쓴다(036, 038, 053). */
+export const IDLE_STOP_SHORT = '자동 중지';
+
 /**
  * 목록 상태 칸의 짧은 사유(038 SPEC "짧은 사유"). 문장 표(`FAILURE_MESSAGES`)와 코드 목록이 같고,
  * 배지 옆 한 줄에 들어가게 띄어쓰기 포함 8자 안이다(테스트가 둘 다 지킨다).

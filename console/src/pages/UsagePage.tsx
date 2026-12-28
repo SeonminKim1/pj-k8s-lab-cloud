@@ -6,7 +6,10 @@ import { QuotaOverview } from '../components/QuotaOverview';
 import { UsageDailyChart } from '../components/UsageDailyChart';
 import { UsageDailyTable } from '../components/UsageDailyTable';
 import { UsageMonthNav } from '../components/UsageMonthNav';
-import { UsageSummary } from '../components/UsageSummary';
+import {
+  USAGE_SUMMARY_TITLE_ID,
+  UsageSummary,
+} from '../components/UsageSummary';
 import { UsageWorkspaceTable } from '../components/UsageWorkspaceTable';
 import { useUsage } from '../hooks/useUsage';
 import { daysWithUsage, hasUsage } from '../lib/usageFormat';
@@ -95,15 +98,26 @@ export function UsagePage(): ReactElement {
 
         {view.status === 'ready' && (
           <>
-            <UsageSummary total={view.report.total} />
-            {hasUsage(view.report) ? (
-              <>
-                <UsageDailyChart days={view.report.days} />
-                <UsageDailyTable days={daysWithUsage(view.report.days)} />
-                <UsageWorkspaceTable workspaces={view.report.workspaces} />
-              </>
-            ) : (
-              <p className={styles.text}>이 달에는 사용량이 없어요.</p>
+            {/* 차트 카드(053): 머리(월 합계) · 차트 · 날짜별 값 보기. 사용량이 없는 달은 차트 자리에 문장. */}
+            <section
+              className={styles.chartCard}
+              aria-labelledby={USAGE_SUMMARY_TITLE_ID}
+            >
+              <UsageSummary total={view.report.total} />
+              {hasUsage(view.report) ? (
+                <>
+                  <UsageDailyChart days={view.report.days} />
+                  <UsageDailyTable days={daysWithUsage(view.report.days)} />
+                </>
+              ) : (
+                <p className={styles.text}>이 달에는 사용량이 없어요.</p>
+              )}
+            </section>
+            {hasUsage(view.report) && (
+              <UsageWorkspaceTable
+                workspaces={view.report.workspaces}
+                total={view.report.total.amount}
+              />
             )}
           </>
         )}

@@ -25,7 +25,8 @@ export type UsageDailyChartProps = {
 /** 차트 한 점. 막대 높이(`height`)만 숫자이고 표시에는 쓰지 않는다. */
 type ChartPoint = { date: string; height: number };
 
-const CHART_HEIGHT = 220;
+/** 053: 220 → 160px(1440×900에서 workspace별 합계 머리까지 보이게). */
+const CHART_HEIGHT = 160;
 
 /**
  * 일별 금액 막대 차트. 막대 높이는 `Number(amount)`이고 표시용으로만 쓴다(018 넘김 규칙).

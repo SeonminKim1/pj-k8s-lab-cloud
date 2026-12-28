@@ -12,6 +12,7 @@ import { WorkspaceMonthUsage } from '../components/WorkspaceMonthUsage';
 import { WorkspaceOverview } from '../components/WorkspaceOverview';
 import { ErrorCode } from '../errors/AppError';
 import { useWorkspaceDetail } from '../hooks/useWorkspaceDetail';
+import { IDLE_STOP_SHORT } from '../lib/workspaceStatus';
 import styles from './WorkspaceDetailPage.module.css';
 
 const TITLE_ID = 'workspace-detail-title';
@@ -54,13 +55,17 @@ function WorkspaceDetailContent(): ReactElement {
         }
       />
 
-      {/* 실패 사유는 상태 배지 바로 아래에 둔다(함께 읽힌다). */}
+      {/* 실패 사유는 상태 배지 바로 아래 띠에 둔다(함께 읽힌다). 앞은 목록 ⓘ 이름과 같은 짧은 사유(053). */}
       {view !== null && view.failureText !== null && (
-        <p className={styles.failure}>{view.failureText}</p>
+        <p className={styles.failure}>
+          <strong>{view.failureShort}</strong> {view.failureText}
+        </p>
       )}
-      {/* 유휴 자동 중지 안내도 같은 자리다(036). 실패 안내와 함께 보이지 않는다. */}
+      {/* 유휴 자동 중지 안내도 같은 자리·모양이다(036, 053). 실패 안내와 함께 보이지 않는다. */}
       {view !== null && view.idleStopped && (
-        <p className={styles.idle}>{IDLE_STOP_TEXT}</p>
+        <p className={styles.idle}>
+          <strong>{IDLE_STOP_SHORT}</strong> {IDLE_STOP_TEXT}
+        </p>
       )}
 
       {/* 갱신 실패 안내. 영역은 항상 그려 두고 문구만 바꾼다(NoticeBar 주석). */}
@@ -104,6 +109,8 @@ function WorkspaceDetailContent(): ReactElement {
               url={screen.view.url}
               canCopyUrl={screen.view.canCopyUrl}
               canCopyToken={screen.view.canCopyToken}
+              copied={detail.copied}
+              announcement={detail.copyAnnouncement}
               // await 없이 부른다: 클립보드 쓰기는 클릭 안에서 시작해야 한다(Safari).
               onCopyUrl={detail.copyUrl}
               onCopyToken={detail.copyToken}

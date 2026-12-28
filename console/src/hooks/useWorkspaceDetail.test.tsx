@@ -181,7 +181,7 @@ describe('화면 상태', () => {
         name: 'lab1',
         status: 'running',
         price: { kind: 'perHour', price: 100 },
-        spec: { cpu: '0.5 vCPU' },
+        spec: { cpu: { value: '0.5', unit: 'vCPU' } },
         canCopyToken: true,
       },
       usage: {

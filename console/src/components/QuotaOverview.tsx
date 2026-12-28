@@ -59,15 +59,18 @@ export function QuotaOverview({
         <ul className={styles.cards}>
           {quotaCards(state.quota).map(({ kind, view }) => (
             <li key={kind} className={styles.card}>
-              <h3 className={styles.cardTitle}>{CARD_TITLES[kind]}</h3>
+              {/* 머리 한 줄(053): 왼쪽 제목, 오른쪽 남은 양. 좁으면 남은 양이 아래로 내려간다. */}
+              <div className={styles.cardHead}>
+                <h3 className={styles.cardTitle}>{CARD_TITLES[kind]}</h3>
+                <p className={styles.message} data-reached={view.reached}>
+                  {view.message}
+                </p>
+              </div>
               <p className={styles.value} data-reached={view.reached}>
                 <span className={styles.used}>{view.used}</span>{' '}
                 <span className={styles.limit}>/ {view.limit}</span>
               </p>
               <QuotaBar ratio={view.ratio} reached={view.reached} />
-              <p className={styles.message} data-reached={view.reached}>
-                {view.message}
-              </p>
             </li>
           ))}
         </ul>

@@ -51,7 +51,7 @@ export function isRetryable(
 
 /**
  * 성공 토스트(SPEC "토스트" 첫 표). 결과를 미리 말하지 않고 "요청했어요"까지만 말한다.
- * 열기는 새 탭이 열린 것이 결과라 null(띄우지 않는다).
+ * 열기는 새 탭이 열린 것이 결과라 null(띄우지 않는다). 복사도 null이다(버튼 글자로 알린다, 053).
  */
 export function successToast(
   name: string,
@@ -94,22 +94,9 @@ export function successToast(
     case 'open':
       return null;
     case 'copyUrl':
-      return {
-        key,
-        tone: 'info',
-        title: `${name} 접속 URL을 복사했어요`,
-        detail: null,
-        next: null,
-      };
     case 'copyToken':
-      // 토큰 원문은 싣지 않는다(027 SPEC "토큰은 지역 변수로만").
-      return {
-        key,
-        tone: 'info',
-        title: `${name} 토큰을 복사했어요`,
-        detail: '다른 사람과 공유하지 마세요.',
-        next: null,
-      };
+      // 복사 성공은 토스트 없이 버튼 글자와 읽기 문장으로 알린다(053 SPEC "접속 카드", `copyAnnouncement`).
+      return null;
   }
 }
 
@@ -158,4 +145,17 @@ export function retrySkippedToast(
     detail: '지금 상태를 확인해 주세요.',
     next: null,
   };
+}
+
+/**
+ * 복사 성공을 화면 읽기에 알리는 문장(053 SPEC "접속 카드"). 예전 성공 토스트의 제목과 같다.
+ * 토큰 원문은 싣지 않는다(027 SPEC "토큰은 지역 변수로만").
+ */
+export function copyAnnouncement(
+  name: string,
+  action: 'copyUrl' | 'copyToken',
+): string {
+  return action === 'copyUrl'
+    ? `${name} 접속 URL을 복사했어요`
+    : `${name} 토큰을 복사했어요`;
 }

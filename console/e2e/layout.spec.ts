@@ -127,14 +127,27 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
 
     await test.step(`${viewport.width}px 목록 실패 사유 풍선`, async () => {
       // 연 뒤에는 표를 다시 재지 않고 풍선 상자만 화면 안인지 본다.
-      await page
-        .getByRole('button', {
-          name: `${FAILED_NAME} 실패 사유: ${FAILURE_SHORT}`,
-        })
-        .click();
+      const tip = page.getByRole('button', {
+        name: `${FAILED_NAME} 실패 사유: ${FAILURE_SHORT}`,
+      });
+      await tip.click();
+      // 마우스로 누르면 올렸을 때의 잠깐 열림이 고정 열림으로 바뀌고, 고정 풍선은 문장을 채운 다음 틱에
+      // 다시 그려 자리를 잡는다(052). 그 사이에는 상자가 없거나 옮겨 가므로, 고정 열림을 확인한 뒤
+      // 50ms 사이 두 번 같은 상자가 잡힐 때까지 기다린다.
+      await expect(tip).toHaveAttribute('aria-expanded', 'true');
       const bubble = page.getByText(FAILURE_TEXT);
       await expect(bubble).toBeVisible();
-      const box = await bubble.boundingBox();
+      let box: Awaited<ReturnType<typeof bubble.boundingBox>> = null;
+      await expect
+        .poll(async () => {
+          const first = await bubble.boundingBox();
+          await page.waitForTimeout(50);
+          box = await bubble.boundingBox();
+          return (
+            first !== null && JSON.stringify(first) === JSON.stringify(box)
+          );
+        })
+        .toBe(true);
       const problems = [
         ...findPageOverflow(await measurePageWidth(page)),
         ...(box === null
@@ -155,7 +168,11 @@ test('360px·1280px에서 최대 길이 이름·실패 사유가 겹치지 않�
       ).toBeVisible();
       await expect(page.getByText(FAILURE_TEXT)).toBeVisible();
 
-      const header = await measureDetailHeader(page, FAILURE_TEXT);
+      // 상세 실패 띠는 굵은 짧은 사유 + 문장이다(053).
+      const header = await measureDetailHeader(
+        page,
+        `${FAILURE_SHORT} ${FAILURE_TEXT}`,
+      );
       const problems = [
         ...findPageOverflow(await measurePageWidth(page)),
         ...findOverlaps([header.title, ...header.actions]),

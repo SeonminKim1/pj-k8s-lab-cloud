@@ -1,7 +1,9 @@
 import type { ComponentPropsWithRef, ReactElement } from 'react';
 import styles from './Button.module.css';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
+/** `success`는 동작이 끝났음을 잠깐 보이는 모양(접속 카드의 "복사됨", 053). 누르면 같은 동작을 다시 한다. */
+export type ButtonVariant =
+  'primary' | 'secondary' | 'danger' | 'ghost' | 'success';
 export type ButtonSize = 'md' | 'sm' | 'iconSm' | 'icon';
 
 export type ButtonProps = ComponentPropsWithRef<'button'> & {

@@ -31,6 +31,16 @@ export type UsageWorkspace = UsageAmount & {
   lastDate: string;
 };
 
+/**
+ * workspace별 합계의 그 달 금액 비중(053 SPEC "비중 계산").
+ * - `none`: 그 달 합계 0원 / `zero`: 그 workspace 0원 / `under`: 0보다 크고 반올림하면 0% / `percent`: 정수 %
+ */
+export type UsageShare =
+  | { kind: 'none' }
+  | { kind: 'zero' }
+  | { kind: 'under' }
+  | { kind: 'percent'; percent: number };
+
 /** 사용량 조회 응답(`GET /api/v1/usage`). */
 export type UsageReport = {
   month: UsageMonth;

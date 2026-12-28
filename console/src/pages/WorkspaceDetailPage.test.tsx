@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement } from 'react';
 import {
@@ -192,6 +192,9 @@ describe('상세 화면', () => {
     const overview = screen.getByRole('region', { name: '개요' });
     expect(within(overview).getByText('인스턴스 유형')).toBeInTheDocument();
     expect(within(overview).getByText('small')).toBeInTheDocument();
+    // 053: 타입 앞 로고는 꾸밈(alt 빈 값), 단위는 숨기지 않고 값과 함께 읽힌다.
+    const typeValue = within(overview).getByText('notebook');
+    expect(typeValue.querySelector('img')).toHaveAttribute('alt', '');
     expect(overview).toHaveTextContent('0.5 vCPU');
     expect(overview).toHaveTextContent('1 GiB');
     expect(overview).toHaveTextContent('5 GiB');
@@ -200,6 +203,12 @@ describe('상세 화면', () => {
 
     const access = screen.getByRole('region', { name: '접속' });
     expect(access).toHaveTextContent('http://lab1.example/');
+    expect(access).toHaveTextContent('열기를 누르면 토큰 없이 바로 들어가요.');
+    expect(access).toHaveTextContent(
+      '토큰은 비밀번호와 같아요. 다른 사람과 공유하지 마세요.',
+    );
+    // 읽기 영역은 복사 전에도 늘 있다(새로 붙인 live region은 잘 읽히지 않는다).
+    expect(within(access).getByRole('status')).toBeEmptyDOMElement();
 
     const usage = screen.getByRole('region', { name: '이번 달 사용' });
     expect(usage).toHaveTextContent('1시간 30분');
@@ -215,7 +224,9 @@ describe('상세 화면', () => {
     ]);
     renderPage();
     await flush();
-    expect(screen.getByText(/계속 종료되고 있어요/)).toBeInTheDocument();
+    const band = screen.getByText(/계속 종료되고 있어요/);
+    // 053: 굵은 짧은 사유를 문장 앞에 둔다.
+    expect(band.querySelector('strong')).toHaveTextContent('계속 종료됨');
   });
 
   it('유휴로 자동 중지됐으면 머리 아래 안내', async () => {
@@ -224,11 +235,11 @@ describe('상세 화면', () => {
     ]);
     renderPage();
     await flush();
-    expect(
-      screen.getByText(
-        '오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.',
-      ),
-    ).toBeInTheDocument();
+    const band = screen.getByText(/오래 쓰지 않아 자동으로 중지했어요/);
+    expect(band).toHaveTextContent(
+      '자동 중지 오래 쓰지 않아 자동으로 중지했어요. 파일은 그대로 있으니 시작하면 이어서 쓸 수 있어요.',
+    );
+    expect(band.querySelector('strong')).toHaveTextContent('자동 중지');
   });
 
   it('유저가 멈췄으면 자동 중지 안내가 없다', async () => {
@@ -275,7 +286,7 @@ describe('상세 화면', () => {
     listMock.mockResolvedValue([ws('lab1', 'pending', { url: null })]);
     renderPage();
     await flush();
-    expect(screen.getByText('아직 준비 중이에요.')).toBeInTheDocument();
+    expect(screen.getByText('실행되면 보여요')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'lab1 접속 URL 복사' }),
     ).toBeDisabled();
@@ -298,7 +309,7 @@ describe('동작', () => {
     expect(toastRegion()).toHaveTextContent('lab1 중지를 요청했어요');
   });
 
-  it('URL 복사·토큰 복사는 클립보드에 쓰고 토스트로 알린다', async () => {
+  it('URL 복사·토큰 복사는 클립보드에 쓰고 성공 토스트는 띄우지 않는다(053)', async () => {
     const written: string[] = [];
     writeTextMock.mockImplementation(async (text) => {
       written.push(text);
@@ -317,8 +328,22 @@ describe('동작', () => {
     );
     await flush();
     expect(written).toEqual(['http://lab1.example/', 'secret']);
-    expect(toastRegion()).toHaveTextContent('lab1 접속 URL을 복사했어요');
-    expect(toastRegion()).toHaveTextContent('lab1 토큰을 복사했어요');
+    // 복사 결과는 접속 카드의 복사됨과 읽기 문장으로 알린다. 버튼 이름은 그대로다.
+    const access = screen.getByRole('region', { name: '접속' });
+    expect(
+      within(access).getByRole('button', { name: 'lab1 접속 URL 복사' }),
+    ).toHaveTextContent('복사됨');
+    expect(
+      within(access).getByRole('button', { name: 'lab1 토큰 복사' }),
+    ).toHaveTextContent('복사됨');
+    await waitFor(() =>
+      expect(within(access).getByRole('status')).toHaveTextContent(
+        'lab1 토큰을 복사했어요',
+      ),
+    );
+    expect(
+      screen.queryByRole('region', { name: '알림' }),
+    ).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('secret');
   });
 

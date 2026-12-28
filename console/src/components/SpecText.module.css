@@ -1,0 +1,4 @@
+.unit {
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+}

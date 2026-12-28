@@ -91,14 +91,9 @@
   white-space: nowrap;
 }
 
-/* CPU·메모리: 숫자 폭 고정, 단위는 12px 보조 글자(052). */
+/* CPU·메모리: 숫자 폭 고정(052). 단위 모양은 `SpecText`. */
 .number {
   font-variant-numeric: tabular-nums;
-}
-
-.unit {
-  color: var(--color-text-sub);
-  font-size: var(--text-xs);
 }
 
 /* 만든 시각: 13px 보조 글자, 숫자 폭 고정(052). */

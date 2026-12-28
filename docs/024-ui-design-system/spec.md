@@ -10,10 +10,11 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 
 | 변수 | 값 | 쓰임 | 대비 |
 |---|---|---|---|
-| `--color-brand` | `#0e6b5c` | 주 버튼 배경, 링크, 지금 메뉴, 초점 테두리, 차트 막대 | 흰 글자 6.41 |
+| `--color-brand` | `#0e6b5c` | 주 버튼 배경, 링크, 지금 메뉴, 초점 테두리 | 흰 글자 6.41 |
 | `--color-brand-hover` | `#0b5a4d` | 주 버튼 hover | 흰 글자 8.13 |
 | `--color-brand-weak` | `#e3f1ec` | 고른 항목·안내 알림 배경 | 브랜드 글자 5.51 |
 | `--color-brand-line` | `#bfe0d5` | 고른 항목 테두리 | 장식 |
+| `--color-chart` | `#3d8f7f` | 사용량 차트 막대, 비중 막대(053, 장식) | 흰 위 3.86, `--color-bg-soft` 위 3.63, `--color-bg-muted` 위 3.37 |
 | `--color-text` | `#17201e` | 본문 | 16.64 |
 | `--color-text-sub` | `#636d6a` | 보조 글자(설명, 표 머리, 안내) | 5.35 (`--color-bg-soft` 위 5.02) |
 | `--color-text-disabled` | `#9aa19e` | 꺼진 버튼 글자 | 대비 예외(꺼진 요소) |
@@ -23,7 +24,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-bg-muted` | `#eef0ee` | 삭제 중·알 수 없음 배지 배경, 크기 단계 막대의 빈 칸(042) | |
 | `--color-line` | `#e5e7e4` | 카드·구분선 | 장식 |
 | `--color-line-strong` | `#808885` | 입력칸·보통 버튼 테두리, 사용량 화면 영역 사이 점선(044) | 흰 위 3.63, `--color-bg-soft` 위 3.41 |
-| `--color-ok-text` / `--color-ok-bg` | `#146c4b` / `#e4f5ec` | 실행 중 배지 | 5.67 |
+| `--color-ok-text` / `--color-ok-bg` | `#146c4b` / `#e4f5ec` | 실행 중 배지, 복사됨 버튼(053) | 5.67 |
 | `--color-info-text` / `--color-info-bg` | `#1f5fae` / `#e6effb` | 준비 중·시작 중·중지 중 배지(041), 안내 글의 핵심 숫자·낱말 강조(글자만 굵게, 044) | 5.48 |
 | `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 중지됨 배지(041), 한도에 닿은 쿼터 | 5.86 |
 | `--color-danger` / `--color-danger-bg` | `#b3261e` / `#fcebea` | 실패 배지, 에러 글자·알림, 위험 버튼 글자·테두리 | 흰 위 6.54, 배경 위 5.67 |
@@ -40,6 +41,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | 그림자 | `--shadow-overlay` `0 20px 50px`(대화상자), `--shadow-card` `0 1px 2px`(필요한 카드만). 색은 글자색 계열의 25%·4% 투명도 |
 | 초점 | `--focus-ring`: `2px solid var(--color-brand)`, `--focus-ring-offset`: 2px |
 | 글꼴 | `--font-sans`: Pretendard Variable → Pretendard → 시스템 글꼴 순서 |
+| 고정폭 글꼴 | `--font-mono`: 시스템 고정폭 글꼴(받지 않는다). 접속 URL 값 칸에만(053) |
 
 - 본문 기본 글자 크기는 14px다(지금은 브라우저 기본 16px). 콘솔은 정보가 많아 한 화면에 더 담는다. 입력칸 글자는 16px로 둔다(iOS Safari가 16px 미만 입력칸에 초점이 가면 화면을 확대한다).
 - **숫자 폭 맞춤**: 금액, 시간, 시각을 보이는 곳은 `font-variant-numeric: tabular-nums`를 쓴다. 위치는 사용량 합계·표·차트 툴팁, workspace 만든 시각, 만들기 대화상자의 가격이다.
@@ -53,7 +55,7 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 ### Button
 | 속성 | 값 | 기본 |
 |---|---|---|
-| 종류 | `primary`(채운 브랜드), `secondary`(흰 배경, 진한 테두리), `danger`(흰 배경, 빨간 글자·테두리), `ghost`(테두리 없음) | `secondary` |
+| 종류 | `primary`(채운 브랜드), `secondary`(흰 배경, 진한 테두리), `danger`(흰 배경, 빨간 글자·테두리), `ghost`(테두리 없음), `success`(성공색 글자·테두리·배경, 동작이 끝났음을 잠깐 보인다. 접속 카드의 "복사됨", 053) | `secondary` |
 | 크기 | `md`(높이 36px), `sm`(높이 30px) | `md` |
 | 가로 채움 | `block`: 부모 폭을 꽉 채운다 | 끔 |
 | 그 밖 | 네이티브 `<button>` 속성을 그대로 받는다(`type`, `disabled`, `aria-*`, `onClick` 등). `type` 기본은 `button` | |

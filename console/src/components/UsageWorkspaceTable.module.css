@@ -1,0 +1,73 @@
+.heading {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+/* 열 폭 고정(053). 비중 열만 폭을 두지 않아 남는 폭을 받는다. 좁으면 영역만 가로 스크롤. */
+.fixed {
+  min-width: 760px;
+  table-layout: fixed;
+}
+
+.colName {
+  width: 200px;
+}
+
+.colPeriod {
+  width: 180px;
+}
+
+.colDuration {
+  width: 120px;
+}
+
+.colAmount {
+  width: 140px;
+}
+
+.name {
+  font-weight: 600;
+}
+
+/* 긴 이름은 한 줄 말줄임(잘렸을 때만 툴팁). */
+.ellipsis {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* 숫자 열 오른쪽 맞춤. Table.module.css의 `.table th`·`td`(왼쪽)보다 구체적이어야 한다. */
+.fixed .right {
+  text-align: right;
+}
+
+.share {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.bar {
+  width: 120px;
+  height: 6px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  background: var(--color-bg-muted);
+}
+
+.fill {
+  display: block;
+  height: 100%;
+  background: var(--color-chart);
+}
+
+@media not all and (min-width: 768px) {
+  .fixed {
+    min-width: 700px;
+  }
+
+  .colName {
+    width: 140px;
+  }
+}

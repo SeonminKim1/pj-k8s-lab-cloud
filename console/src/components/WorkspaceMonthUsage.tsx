@@ -45,32 +45,41 @@ function UsageBody({ usage, onRetry }: WorkspaceMonthUsageProps): ReactElement {
   }
   const amount = selection.kind === 'one' ? selection : null;
   return (
-    <dl className={card.list}>
-      <dt>사용 시간</dt>
-      <dd>{amount === null ? '0분' : formatDuration(amount.usageMs)}</dd>
-      <dt>금액</dt>
-      <dd>{formatAmount(amount === null ? '0.00' : amount.amount)}</dd>
+    <dl className={card.figures}>
+      <div>
+        <dt>사용 시간</dt>
+        <dd>{amount === null ? '0분' : formatDuration(amount.usageMs)}</dd>
+      </div>
+      <div>
+        <dt>금액</dt>
+        <dd className={card.amount}>
+          {formatAmount(amount === null ? '0.00' : amount.amount)}
+        </dd>
+      </div>
     </dl>
   );
 }
 
-/** 상세 화면의 이번 달 사용(027 SPEC "이번 달 사용"). 반영 지연 안내와 사용량 화면 링크를 둔다. */
+/**
+ * 상세 화면의 이번 달 사용(027 SPEC "이번 달 사용", 053 "상세 카드"). 머리 오른쪽에 사용량 화면 링크,
+ * 값은 큰 숫자 두 칸, 아래 반영 지연 안내.
+ */
 export function WorkspaceMonthUsage({
   usage,
   onRetry,
 }: WorkspaceMonthUsageProps): ReactElement {
   return (
     <section className={card.card} aria-labelledby="workspace-usage-title">
-      <h2 id="workspace-usage-title" className={card.heading}>
-        이번 달 사용
-      </h2>
-      <UsageBody usage={usage} onRetry={onRetry} />
-      <p className={card.note}>
-        최근 사용은 몇 분 늦게 반영돼요.{' '}
+      <div className={card.head}>
+        <h2 id="workspace-usage-title" className={card.heading}>
+          이번 달 사용
+        </h2>
         <Link to="/usage" className={card.link}>
           사용량 보기
         </Link>
-      </p>
+      </div>
+      <UsageBody usage={usage} onRetry={onRetry} />
+      <p className={card.note}>최근 사용은 몇 분 늦게 반영돼요.</p>
     </section>
   );
 }

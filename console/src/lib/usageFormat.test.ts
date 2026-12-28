@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { UsageReport } from '../types/usage';
 import {
+  amountShare,
+  formatShare,
   formatAmount,
   formatAxisAmount,
   formatDayLabel,
@@ -140,5 +142,69 @@ describe('formatMonthUsageLabel', () => {
   it('응답의 달을 "N월 사용"으로 보인다', () => {
     expect(formatMonthUsageLabel({ year: 2026, month: 12 })).toBe('12월 사용');
     expect(formatMonthUsageLabel({ year: 2027, month: 1 })).toBe('1월 사용');
+  });
+});
+
+describe('amountShare(053)', () => {
+  const share = (amount: string, total: string) =>
+    amountShare({ amount, total });
+
+  it('그 달 합계가 0원이면 none(0으로 나누지 않는다)', () => {
+    expect(share('0.00', '0.00')).toEqual({ kind: 'none' });
+  });
+
+  it('그 workspace가 0원이면 zero', () => {
+    expect(share('0.00', '100.00')).toEqual({ kind: 'zero' });
+  });
+
+  it('0보다 크고 0.5% 미만이면 under, 0.5%부터는 1%', () => {
+    // 100.00원의 0.49% → 0.49원, 0.5% → 0.50원
+    expect(share('0.49', '100.00')).toEqual({ kind: 'under' });
+    expect(share('0.50', '100.00')).toEqual({ kind: 'percent', percent: 1 });
+    // 200.00원의 0.495%(0.99원)는 아직 under, 0.505%(1.01원)는 1%
+    expect(share('0.99', '200.00')).toEqual({ kind: 'under' });
+    expect(share('1.01', '200.00')).toEqual({ kind: 'percent', percent: 1 });
+  });
+
+  it('0.5는 올림, 그 밖은 가까운 정수', () => {
+    expect(share('0.99', '2.00')).toEqual({ kind: 'percent', percent: 50 }); // 49.5%
+    expect(share('0.98', '2.00')).toEqual({ kind: 'percent', percent: 49 }); // 49%
+    expect(share('494.00', '1000.00')).toEqual({
+      kind: 'percent',
+      percent: 49,
+    }); // 49.4%
+    expect(share('1250.50', '2000.00')).toEqual({
+      kind: 'percent',
+      percent: 63,
+    }); // 62.525%
+  });
+
+  it('합계와 같으면 100%', () => {
+    expect(share('2000.00', '2000.00')).toEqual({
+      kind: 'percent',
+      percent: 100,
+    });
+  });
+
+  it('따로 반올림해 workspace 금액이 합계보다 커도 100%를 넘지 않는다', () => {
+    expect(share('1.00', '0.99')).toEqual({ kind: 'percent', percent: 100 });
+  });
+
+  it('1/100원 값이 2^53을 넘는 금액도 계산한다', () => {
+    expect(share('50000000000000000.00', '99999999999999999.99')).toEqual({
+      kind: 'percent',
+      percent: 50,
+    });
+  });
+});
+
+describe('formatShare(053)', () => {
+  it.each([
+    [{ kind: 'none' } as const, '—'],
+    [{ kind: 'zero' } as const, '0%'],
+    [{ kind: 'under' } as const, '1% 미만'],
+    [{ kind: 'percent', percent: 62 } as const, '62%'],
+  ])('%o → %s', (share, text) => {
+    expect(formatShare(share)).toBe(text);
   });
 });
