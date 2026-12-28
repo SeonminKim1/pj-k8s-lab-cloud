@@ -32,7 +32,7 @@
 .toast {
   /* 아이콘 | 글자 | ✕, 다음 동작은 글자 열 아래(050 SPEC "동작 토스트"). ✕는 DOM 마지막이고 자리만 grid로 옮긴다. */
   display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) 30px;
+  grid-template-columns: 20px minmax(0, 1fr) 28px;
   column-gap: var(--space-3);
   row-gap: var(--space-2);
   align-items: start;
@@ -59,7 +59,7 @@
   grid-row: 1;
   grid-column: 2;
   min-width: 0;
-  /* ✕ 버튼(30px)과 첫 줄이 어긋나지 않게 위를 조금 띄운다. */
+  /* ✕ 버튼(28px)과 첫 줄이 어긋나지 않게 위를 조금 띄운다. */
   padding-top: 4px;
 }
 

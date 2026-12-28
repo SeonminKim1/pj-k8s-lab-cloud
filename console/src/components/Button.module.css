@@ -15,13 +15,13 @@
 }
 
 .md {
-  min-height: 36px;
+  min-height: 32px;
   padding: 0 var(--space-4);
   font-size: var(--text-md);
 }
 
 .sm {
-  min-height: 30px;
+  min-height: 28px;
   padding: 0 var(--space-3);
   border-radius: var(--radius-sm);
   font-size: var(--text-sm);
@@ -29,8 +29,8 @@
 
 /* 아이콘 하나(예: `⋯` 메뉴)를 담는 정사각 버튼. 이름은 aria-label로 준다. */
 .iconSm {
-  min-width: 30px;
-  min-height: 30px;
+  min-width: 28px;
+  min-height: 28px;
   padding: 0;
   border-radius: var(--radius-sm);
   font-size: var(--text-lg);
@@ -39,8 +39,8 @@
 
 /* 상단바의 아이콘 버튼(계정 메뉴). 아이콘은 20px SVG다. */
 .icon {
-  min-width: 36px;
-  min-height: 36px;
+  min-width: 32px;
+  min-height: 32px;
   padding: 0;
 }
 
