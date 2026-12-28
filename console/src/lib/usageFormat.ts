@@ -58,6 +58,20 @@ export function amountShare({
   return { kind: 'percent', percent: Number((200n * a + t) / (2n * t)) };
 }
 
+/** 비중 칸 글자(053 SPEC "비중 계산" 표): 합계 0원 "—", 0원 "0%", 반올림하면 0%인 값 "1% 미만", 그 밖 "N%". */
+export function formatShare(share: UsageShare): string {
+  switch (share.kind) {
+    case 'none':
+      return '—';
+    case 'zero':
+      return '0%';
+    case 'under':
+      return '1% 미만';
+    case 'percent':
+      return `${share.percent}%`;
+  }
+}
+
 /**
  * 사용 시간을 분으로 내림해 보인다("1시간 30분", "1시간", "45분").
  * 0이면 "0분", 0보다 크고 1분 미만이면 "1분 미만". 표시가 실제보다 많아지지 않게 내림한다.

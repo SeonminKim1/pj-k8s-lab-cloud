@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { UsageReport } from '../types/usage';
 import {
   amountShare,
+  formatShare,
   formatAmount,
   formatAxisAmount,
   formatDayLabel,
@@ -190,5 +191,16 @@ describe('amountShare(053)', () => {
       kind: 'percent',
       percent: 50,
     });
+  });
+});
+
+describe('formatShare(053)', () => {
+  it.each([
+    [{ kind: 'none' } as const, '—'],
+    [{ kind: 'zero' } as const, '0%'],
+    [{ kind: 'under' } as const, '1% 미만'],
+    [{ kind: 'percent', percent: 62 } as const, '62%'],
+  ])('%o → %s', (share, text) => {
+    expect(formatShare(share)).toBe(text);
   });
 });

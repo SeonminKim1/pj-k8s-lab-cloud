@@ -96,6 +96,12 @@ describe('QuotaOverview', () => {
     expect(memory).toHaveTextContent('1 GiB 남음');
   });
 
+  it('머리 한 줄에 제목과 남은 양을 두고 그 아래 숫자(053)', () => {
+    renderOverview({ status: 'ready', quota });
+    const [, , memory] = within(region()).getAllByRole('listitem');
+    expect(memory!.textContent).toBe('동시 실행 메모리1 GiB 남음3 / 4 GiB');
+  });
+
   it('조회마다 읽어 주지 않는다(status 영역 아님)', () => {
     renderOverview({ status: 'ready', quota });
     expect(screen.queryByRole('status')).not.toBeInTheDocument();

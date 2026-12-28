@@ -157,10 +157,16 @@ describe('UsagePage', () => {
     // 같은 이름은 합치지 않고 기간으로 구분한다.
     const workspaceRows = within(workspaceTable).getAllByRole('row').slice(1);
     expect(workspaceRows.map((row) => row.textContent)).toEqual([
-      'lab12월 2일1시간 30분1,234.50원',
-      'lab12월 3일1분 미만0.40원',
+      'lab12월 2일1시간 30분1,234.50원100%',
+      'lab12월 3일1분 미만0.40원1% 미만',
     ]);
-    expect(within(workspaceTable).getAllByRole('columnheader')).toHaveLength(4);
+    expect(
+      within(workspaceTable)
+        .getAllByRole('columnheader')
+        .map((header) => header.textContent),
+    ).toEqual(['이름', '기간', '사용 시간', '금액', '비중']);
+    // 날짜별 값 보기는 차트 카드(월 합계) 안에 있다(053).
+    expect(summary).toContainElement(screen.getByText('날짜별 값 보기'));
     expect(screen.queryByText('불러오는 중…')).not.toBeInTheDocument();
     expect(hasChart()).toBe(true);
   });
@@ -170,7 +176,10 @@ describe('UsagePage', () => {
     expect(screen.getByRole('region', { name: '월 합계' })).toHaveTextContent(
       '0.00원',
     );
-    expect(screen.getByText('이 달에는 사용량이 없어요.')).toBeInTheDocument();
+    // 차트 자리(차트 카드 안)에 문장 하나(053).
+    expect(screen.getByRole('region', { name: '월 합계' })).toHaveTextContent(
+      '이 달에는 사용량이 없어요.',
+    );
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
     expect(screen.queryByText('날짜별 값 보기')).not.toBeInTheDocument();
     expect(hasChart()).toBe(false);

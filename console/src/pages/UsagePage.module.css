@@ -9,6 +9,16 @@
   color: var(--color-text-sub);
 }
 
+/* 월 합계 머리 · 차트 · 날짜별 값 보기를 담는 카드(053). */
+.chartCard {
+  margin-bottom: var(--space-5);
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  background: var(--color-bg);
+  box-shadow: var(--shadow-card);
+}
+
 .retry {
   align-self: flex-start;
 }

@@ -13,5 +13,5 @@
 - [x] T3 [ui-console-density-pages] 비중(lib): `UsageShare` 타입과 `amountShare`(`BigInt`, 합계 0원 · 0원 · 1% 미만 경계(`200·a < t`) · 0.5% 올림 경계 · 100%) + lib 테스트 — 선행: 없음
 - [x] T4 [ui-console-density-pages] 상세 카드·개요·띠: 카드 여백, 개요(로고 · `SpecText` 단위 · 디스크 안내), 이번 달 사용(머리 링크 · 큰 숫자), 실패 · 자동 중지 띠, 목록 표의 `SpecCell`을 `SpecText`로 + 컴포넌트·상세 화면·목록 표 테스트. 시안 "상세"·"상세 · 실패"와 360px·1440px 비교 — 선행: T1
 - [x] T5 [ui-console-density-pages] 접속 카드: `CopyField`(값 칸, 말줄임 + 툴팁, 복사 · 복사됨 · 꺼짐), 쓰는 법, 경고, 숨긴 status, 상세 화면 연결 + 컴포넌트·상세 화면 테스트(성공 토스트 검사를 복사됨 + status 문장으로). 시안과 360px·1440px 비교, 접근성 트리에서 status 문장 확인 — 선행: T2, T4
-- [ ] T6 [ui-console-density-pages] 사용량 화면: 쿼터 카드 머리 한 줄 · 20px, 차트 카드(월 합계 머리, 높이 160, `--color-chart`, 날짜별 값 보기 안으로, 사용량 없는 달), workspace별 합계 공통 표 + 비중 칸 + 컴포넌트·화면 테스트. 시안 "사용량"과 360px·1440px 비교, 1440×900에서 표 머리까지 보이는지 — 선행: T3
+- [x] T6 [ui-console-density-pages] 사용량 화면: 쿼터 카드 머리 한 줄 · 20px, 차트 카드(월 합계 머리, 높이 160, `--color-chart`, 날짜별 값 보기 안으로, 사용량 없는 달), workspace별 합계 공통 표 + 비중 칸 + 컴포넌트·화면 테스트. 시안 "사용량"과 360px·1440px 비교, 1440×900에서 표 머리까지 보이는지 — 선행: T3
 - [ ] T7 [ui-console-density-pages] 확인과 문서: `npm run e2e`, `npm run preview`, 브라우저 콘솔, 화면 점검(`web-design-guidelines`). `docs/ui-design.md`, 027·029·032 spec 한 줄씩, `console/CLAUDE.md`, `docs/getting-started.md` 화면 표, `docs/design-notes.md`, 로드맵 — 선행: T5, T6

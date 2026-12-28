@@ -25,7 +25,7 @@
 .cards {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: var(--space-4);
+  gap: var(--space-3);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -33,28 +33,37 @@
 
 .card,
 .placeholder {
-  padding: var(--space-5);
+  /* 낮은 카드(053): 안쪽 12 · 16px. */
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--color-line);
   border-radius: var(--radius-lg);
   background: var(--color-bg);
   box-shadow: var(--shadow-card);
 }
 
+.cardHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 var(--space-3);
+}
+
 .cardTitle {
   margin: 0;
   color: var(--color-text-sub);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 
 .value {
-  margin: var(--space-2) 0 var(--space-3);
+  margin: var(--space-1) 0 var(--space-2);
   font-variant-numeric: tabular-nums;
 }
 
-/* 큰 숫자 28px: ui-design.md "쿼터 표시"(요약 숫자를 월 합계보다 앞에 둔다). */
+/* 큰 숫자 20px(053, 이전 28px). 월 합계 숫자와 같은 크기. */
 .used {
-  font-size: var(--text-3xl);
+  font-size: var(--text-xl);
   font-weight: 700;
 }
 
@@ -62,14 +71,14 @@
   /* 숫자와 단위("2 vCPU")가 줄바꿈으로 갈라지지 않게 한다. */
   white-space: nowrap;
   color: var(--color-text-sub);
-  font-size: var(--text-lg);
+  font-size: var(--text-sm);
   font-weight: 500;
 }
 
 .message {
-  margin: var(--space-3) 0 0;
+  margin: 0;
   color: var(--color-text-sub);
-  font-size: var(--text-sm);
+  font-size: var(--text-xs);
 }
 
 .value[data-reached='true'] .used,
@@ -82,14 +91,17 @@
   font-weight: 700;
 }
 
-/* 값이 오기 전·실패에도 카드 한 줄 높이를 지켜 아래 월 합계가 밀리지 않게 한다(SPEC "높이 유지"). */
+/*
+ * 값이 오기 전·실패에도 카드 한 줄 높이를 지켜 아래 월 합계가 밀리지 않게 한다(SPEC "높이 유지").
+ * 94px은 053의 값 카드 높이(머리 · 20px 숫자 · 막대)를 브라우저에서 잰 값이다.
+ */
 .placeholder {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: var(--space-3);
-  min-height: 150px;
+  gap: var(--space-2);
+  min-height: 94px;
 }
 
 .placeholderText {

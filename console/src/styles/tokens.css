@@ -9,6 +9,8 @@
   --color-brand-hover: #0b5a4d;
   --color-brand-weak: #e3f1ec;
   --color-brand-line: #bfe0d5;
+  /* 차트·비중 막대(053). 브랜드보다 밝아 막대가 여럿이어도 무겁지 않다. 흰 바탕 3.86:1, 막대 바탕(bg-muted) 3.37:1 */
+  --color-chart: #3d8f7f;
 
   /* 글자 */
   --color-text: #17201e;
