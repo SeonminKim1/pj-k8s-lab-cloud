@@ -1,4 +1,9 @@
-import type { UsageDay, UsageMonth, UsageReport } from '../types/usage';
+import type {
+  UsageDay,
+  UsageMonth,
+  UsageReport,
+  UsageShare,
+} from '../types/usage';
 
 const AMOUNT_PATTERN = /^([0-9]+)\.([0-9]{2})$/;
 const DATE_PATTERN = /^[0-9]{4}-([0-9]{2})-([0-9]{2})$/;
@@ -25,6 +30,32 @@ export function formatAmount(amount: string): string {
   const match = AMOUNT_PATTERN.exec(amount);
   if (match === null) throw new Error('금액 형식이 아니다');
   return `${integerFormat.format(BigInt(match[1]))}.${match[2]}원`;
+}
+
+/** 금액 문자열을 1/100원 정수로("1234.50" → 123450n). 숫자(float)로 바꾸지 않는다. */
+function amountCents(amount: string): bigint {
+  const match = AMOUNT_PATTERN.exec(amount);
+  if (match === null) throw new Error('금액 형식이 아니다');
+  return BigInt(match[1]) * 100n + BigInt(match[2]);
+}
+
+/**
+ * workspace 금액의 그 달 비중(053 SPEC "비중 계산"). `(200·a + t) ÷ (2·t)`의 몫으로 정수 %를 낸다(0.5는 올림).
+ * 0보다 크지만 `200·a < t`(반올림하면 0%)면 `under`. 금액은 서버가 따로 반올림한 값이라 비중의 합은 100%와 다를 수 있다.
+ */
+export function amountShare({
+  amount,
+  total,
+}: {
+  amount: string;
+  total: string;
+}): UsageShare {
+  const t = amountCents(total);
+  if (t === 0n) return { kind: 'none' };
+  const a = amountCents(amount);
+  if (a === 0n) return { kind: 'zero' };
+  if (200n * a < t) return { kind: 'under' };
+  return { kind: 'percent', percent: Number((200n * a + t) / (2n * t)) };
 }
 
 /**
