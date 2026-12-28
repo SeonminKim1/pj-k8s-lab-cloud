@@ -298,7 +298,7 @@ describe('동작', () => {
     expect(toastRegion()).toHaveTextContent('lab1 중지를 요청했어요');
   });
 
-  it('URL 복사·토큰 복사는 클립보드에 쓰고 토스트로 알린다', async () => {
+  it('URL 복사·토큰 복사는 클립보드에 쓰고 성공 토스트는 띄우지 않는다(053)', async () => {
     const written: string[] = [];
     writeTextMock.mockImplementation(async (text) => {
       written.push(text);
@@ -317,8 +317,10 @@ describe('동작', () => {
     );
     await flush();
     expect(written).toEqual(['http://lab1.example/', 'secret']);
-    expect(toastRegion()).toHaveTextContent('lab1 접속 URL을 복사했어요');
-    expect(toastRegion()).toHaveTextContent('lab1 토큰을 복사했어요');
+    // 복사 결과는 접속 카드의 복사됨과 읽기 문장으로 알린다(T5에서 화면 검사).
+    expect(
+      screen.queryByRole('region', { name: '알림' }),
+    ).not.toBeInTheDocument();
     expect(document.body).not.toHaveTextContent('secret');
   });
 

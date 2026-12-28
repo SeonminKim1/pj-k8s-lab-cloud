@@ -5,6 +5,7 @@ import {
   failureToast,
   isRetryable,
   retrySkippedToast,
+  copyAnnouncement,
   successToast,
   toastKey,
   type WorkspaceToastContent,
@@ -49,21 +50,9 @@ describe('successToast', () => {
     expect(successToast('lab1', 'open')).toBeNull();
   });
 
-  it('복사는 다음 동작 없이 알리고 토큰 원문을 싣지 않는다', () => {
-    expect(successToast('lab1', 'copyUrl')).toEqual({
-      key: 'lab1:copyUrl',
-      tone: 'info',
-      title: 'lab1 접속 URL을 복사했어요',
-      detail: null,
-      next: null,
-    });
-    expect(successToast('lab1', 'copyToken')).toEqual({
-      key: 'lab1:copyToken',
-      tone: 'info',
-      title: 'lab1 토큰을 복사했어요',
-      detail: '다른 사람과 공유하지 마세요.',
-      next: null,
-    });
+  it('복사 성공은 토스트를 띄우지 않는다(053)', () => {
+    expect(successToast('lab1', 'copyUrl')).toBeNull();
+    expect(successToast('lab1', 'copyToken')).toBeNull();
   });
 });
 
@@ -165,5 +154,16 @@ describe('isRetryable', () => {
         isRetryable(action),
       ),
     ).toEqual([false, true, true, true, false]);
+  });
+});
+
+describe('copyAnnouncement', () => {
+  it('복사 대상과 이름을 말하고 토큰 원문은 없다(053)', () => {
+    expect(copyAnnouncement('lab1', 'copyUrl')).toBe(
+      'lab1 접속 URL을 복사했어요',
+    );
+    expect(copyAnnouncement('lab1', 'copyToken')).toBe(
+      'lab1 토큰을 복사했어요',
+    );
   });
 });

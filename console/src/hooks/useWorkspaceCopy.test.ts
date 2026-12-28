@@ -80,7 +80,16 @@ async function flush(): Promise<void> {
   await act(async () => {});
 }
 
+/** 가짜 타이머를 `ms`만큼 돌린다(그 사이 풀린 Promise도 처리). */
+async function tick(ms: number): Promise<void> {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
 beforeEach(() => {
+  // 복사됨·문장 타이머만 가짜로 돌린다(Promise는 그대로).
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
   written = [];
   readMock.mockReturnValue({ accessToken: 'tok', expiresAt: Date.now() + 1e6 });
   refreshNow.mockResolvedValue(undefined);
@@ -93,23 +102,22 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
   vi.clearAllMocks();
   getMock.mockReset();
 });
 
 describe('copyUrl', () => {
-  it('URL을 쓰고 성공 토스트', async () => {
+  it('URL을 쓰고 토스트 없이 복사됨과 읽기 문장(053)', async () => {
     const { result } = renderCopy();
     act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
     await flush();
     expect(written).toEqual(['http://lab.example/']);
-    expect(toastShow).toHaveBeenLastCalledWith({
-      key: 'lab1:copyUrl',
-      tone: 'info',
-      title: 'lab1 접속 URL을 복사했어요',
-      detail: null,
-      action: null,
-    });
+    expect(toastShow).not.toHaveBeenCalled();
+    expect(result.current.copied).toEqual({ url: true, token: false });
+    // 문장은 다음 틱에 채운다.
+    await tick(0);
+    expect(result.current.announcement).toBe('lab1 접속 URL을 복사했어요');
   });
 
   it('막히면 실패 토스트', async () => {
@@ -131,7 +139,7 @@ describe('copyUrl', () => {
 });
 
 describe('copyToken', () => {
-  it('상세를 불러 토큰을 쓰고, 토스트에 토큰을 싣지 않는다', async () => {
+  it('상세를 불러 토큰을 쓰고, 토스트 없이 복사됨(문장에 토큰 원문 없음)', async () => {
     getMock.mockResolvedValue(detail('secret-token'));
     const { result } = renderCopy();
     act(() => result.current.copyToken('lab1'));
@@ -144,15 +152,11 @@ describe('copyToken', () => {
     );
     expect(written).toEqual(['secret-token']);
     expect(result.current.copyingToken).toBe(false);
-    const toast = toastShow.mock.calls.at(-1)?.[0];
-    expect(toast).toEqual({
-      key: 'lab1:copyToken',
-      tone: 'info',
-      title: 'lab1 토큰을 복사했어요',
-      detail: '다른 사람과 공유하지 마세요.',
-      action: null,
-    });
-    expect(JSON.stringify(toastShow.mock.calls)).not.toContain('secret-token');
+    expect(toastShow).not.toHaveBeenCalled();
+    expect(result.current.copied).toEqual({ url: false, token: true });
+    await tick(0);
+    expect(result.current.announcement).toBe('lab1 토큰을 복사했어요');
+    expect(result.current.announcement).not.toContain('secret-token');
   });
 
   it('토큰이 null이면 클립보드에 쓰지 않고 준비 안 됨 토스트', async () => {
@@ -275,5 +279,113 @@ describe('copyToken', () => {
     await flush();
     expect(written).toEqual([]);
     expect(toastShow).not.toHaveBeenCalled();
+  });
+});
+
+describe('복사됨과 읽기 문장(053)', () => {
+  it('2초 뒤 복사됨과 문장을 지운다', async () => {
+    const { result } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(1999);
+    expect(result.current.copied.url).toBe(true);
+    expect(result.current.announcement).not.toBeNull();
+    await tick(1);
+    expect(result.current.copied.url).toBe(false);
+    expect(result.current.announcement).toBeNull();
+  });
+
+  it('복사됨인 동안 다시 누르면 2초를 새로 센다', async () => {
+    const { result } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(1500);
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(1999);
+    expect(result.current.copied.url).toBe(true);
+    await tick(1);
+    expect(result.current.copied.url).toBe(false);
+  });
+
+  it('같은 대상을 연달아 복사하면 문장을 비운 뒤 같은 문장으로 다시 채운다', async () => {
+    const { result } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(0);
+    expect(result.current.announcement).toBe('lab1 접속 URL을 복사했어요');
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    expect(result.current.announcement).toBeNull();
+    await tick(0);
+    expect(result.current.announcement).toBe('lab1 접속 URL을 복사했어요');
+  });
+
+  it('URL 복사 뒤 토큰을 복사하면 URL 타이머가 토큰 문장을 지우지 않는다', async () => {
+    getMock.mockResolvedValue(detail('t'));
+    const { result } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(1500);
+    act(() => result.current.copyToken('lab1'));
+    await flush();
+    await tick(0);
+    expect(result.current.copied).toEqual({ url: true, token: true });
+    expect(result.current.announcement).toBe('lab1 토큰을 복사했어요');
+    await tick(600);
+    // URL은 처음 복사에서 2초가 지났고, 문장은 마지막 성공(토큰)에서 센다.
+    expect(result.current.copied).toEqual({ url: false, token: true });
+    expect(result.current.announcement).toBe('lab1 토큰을 복사했어요');
+  });
+
+  it('복사됨인 동안 다시 누른 복사가 실패하면 복사됨과 그 문장을 지우고 실패 토스트', async () => {
+    const { result } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(0);
+    writeTextMock.mockRejectedValueOnce(
+      new AppError(ErrorCode.CLIPBOARD_WRITE_FAILED),
+    );
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(0);
+    expect(result.current.copied.url).toBe(false);
+    expect(result.current.announcement).toBeNull();
+    expect(toastShow).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tone: 'error' }),
+    );
+  });
+
+  it('다른 대상의 실패는 문장을 지우지 않는다', async () => {
+    getMock.mockResolvedValue(detail(null));
+    const { result } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    await tick(0);
+    act(() => result.current.copyToken('lab1'));
+    await flush();
+    expect(result.current.copied).toEqual({ url: true, token: false });
+    expect(result.current.announcement).toBe('lab1 접속 URL을 복사했어요');
+  });
+
+  it('토큰이 복사됨일 때 다시 누르면 바로 복사됨을 끄고 복사 중이 된다', async () => {
+    getMock.mockResolvedValue(detail('t'));
+    const { result } = renderCopy();
+    act(() => result.current.copyToken('lab1'));
+    await flush();
+    expect(result.current.copied.token).toBe(true);
+    getMock.mockReturnValue(new Promise(() => {}));
+    act(() => result.current.copyToken('lab1'));
+    expect(result.current.copyingToken).toBe(true);
+    expect(result.current.copied.token).toBe(false);
+  });
+
+  it('언마운트하면 타이머를 모두 지운다', async () => {
+    const { result, unmount } = renderCopy();
+    act(() => result.current.copyUrl('lab1', 'http://lab.example/'));
+    await flush();
+    expect(vi.getTimerCount()).toBeGreaterThan(0);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
   });
 });

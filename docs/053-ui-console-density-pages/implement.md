@@ -3,6 +3,8 @@
 ## 진행 기록
 - ▶ 1단계 T1 시작 — 상세 view에 로고·짧은 사유를 더하고 사양을 숫자·단위로 나눈다.
 - ✔ T1 완료 — `WorkspaceDetailView`에 `logo`(`logoOf`)·`failureShort`(실패일 때만 `failureShortLabel`)를 더하고, `spec`을 `WorkspaceSpecValues`(숫자·단위, `specValueOf` export)로 바꿨다. `WorkspaceSpecText`는 지웠다. 개요 화면은 컴파일되도록 "숫자 단위" 글자로만 임시로 잇는다(모양은 T4). lint·typecheck·format, 테스트 1549개 통과. 짧은 사유의 실패 조건을 빼면 테스트 2개가 실패함을 확인했다.
+- ▶ T2 시작 — 복사 성공을 토스트 대신 복사됨 상태와 읽기 문장으로 알린다.
+- ✔ T2 완료 — `useWorkspaceCopy`가 `copied`(대상별 2초, 다시 누르면 다시 셈)와 `announcement`(문장 하나, 마지막 성공에서 2초, 비운 뒤 다음 틱에 채움)를 돌려준다. 토큰을 다시 누르면 복사됨을 바로 끄고, 실패하면 그 대상의 복사됨·문장을 지운 뒤 실패 토스트(그대로). 언마운트에 타이머를 모두 지운다. `successToast`의 복사 분기는 null, 문장은 `copyAnnouncement`(lib). hook 테스트 8개 추가·2개 수정, 상세 화면 테스트는 성공 토스트가 없음을 보도록 고쳤다(복사됨 화면 검사는 T5). 문장 비우기와 대상 구분을 각각 빼면 테스트가 실패함을 확인했다. lint·typecheck·format, 테스트 1558개 통과.
 
 ## spec과 달라진 점
 - 없음
