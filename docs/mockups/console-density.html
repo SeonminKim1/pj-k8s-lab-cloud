@@ -1,0 +1,335 @@
+<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>콘솔 밀도 개편 (2026-12-28)</title>
+<style>
+.wrap{color:var(--foreground,#171717);font-family:var(--font-sans,system-ui,sans-serif)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 10px}
+.tabs label{padding:5px 12px;border:1px solid var(--border,#ddd);border-radius:var(--radius,8px);cursor:pointer;font-size:13px;background:var(--card,#fff);color:var(--card-foreground,#171717)}
+input[name=v]{display:none}
+.pane{display:none}
+#v1:checked~.panes .p1,#v2:checked~.panes .p2,#v3:checked~.panes .p3,#v4:checked~.panes .p4,#v5:checked~.panes .p5,#v6:checked~.panes .p6,#v7:checked~.panes .p7{display:block}
+#v1:checked~.tabs label[for=v1],#v2:checked~.tabs label[for=v2],#v3:checked~.tabs label[for=v3],#v4:checked~.tabs label[for=v4],#v5:checked~.tabs label[for=v5],#v6:checked~.tabs label[for=v6],#v7:checked~.tabs label[for=v7]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:var(--primary,#171717)}
+.cap{font-size:13px;color:var(--muted-foreground,#666);margin:0 0 8px}
+.view{overflow:auto;border:1px solid var(--border,#ddd);border-radius:var(--radius,8px)}
+.z{width:1440px}
+.z img{display:block;width:1440px}
+.vh{position:relative}
+.vh::after{content:"900px 화면 끝";position:absolute;left:0;right:0;top:900px;border-top:3px dashed #e0457b;color:#e0457b;font:bold 22px sans-serif;padding:4px 12px}
+
+/* ---- 목업(고정 팔레트, 추천 토큰) ---- */
+.app{--brand:#0e6b5c;--brand-h:#0b5a4d;--brand-weak:#e3f1ec;--text:#17201e;--sub:#636d6a;--dis:#9aa19e;--bg:#fff;--soft:#f7f8f6;--muted:#eef0ee;--line:#e5e7e4;--strong:#808885;
+--ok:#146c4b;--okbg:#e4f5ec;--info:#1f5fae;--infobg:#e6effb;--warn:#8a5200;--warnbg:#fff4df;--danger:#b3261e;--dangerbg:#fcebea;--chart:#3d8f7f;
+background:var(--soft);color:var(--text);font-family:'Pretendard Variable',Pretendard,-apple-system,'Apple SD Gothic Neo','Noto Sans KR',sans-serif;font-size:14px;line-height:1.5;width:1440px;min-height:900px}
+.app *{box-sizing:border-box}
+.top{height:48px;display:flex;align-items:center;gap:12px;padding:0 24px;background:var(--bg);border-bottom:1px solid var(--line)}
+.brand{flex:1;display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px}
+.flask{width:20px;height:20px;fill:none;stroke:var(--brand);stroke-width:1.6;stroke-linejoin:round}
+.money{display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;padding-left:16px;border-left:1px solid var(--line)}
+.money small{font-size:11px;color:var(--sub)}.money b{font-size:15px}
+.person{width:32px;text-align:center;color:var(--sub)}
+.cols{display:flex}
+.side{width:216px;flex-shrink:0;height:852px;position:sticky;top:0;padding:12px;border-right:1px solid var(--line);display:flex;flex-direction:column;justify-content:space-between}
+.grp{margin:12px 12px 4px;font-size:12px;color:var(--sub)}.side .grp:first-child{margin-top:0}
+.mi{display:flex;align-items:center;gap:10px;height:34px;padding:0 12px;border-radius:8px;font-weight:500}
+.mi.on{background:var(--brand-weak);color:var(--brand);font-weight:700}
+.si{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.sum{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:12px;display:flex;flex-direction:column;gap:6px}
+.sumt{margin:0;font-size:12px;color:var(--sub);font-weight:600}
+.q{display:flex;justify-content:space-between;align-items:baseline;font-size:12px;color:var(--sub)}.q b{font-size:15px;color:var(--warn)}
+.q+.pb+.q b,.q+.pb+.q+.pb+.q b{color:var(--text)}
+.pb{height:5px;border-radius:9px;background:var(--muted);overflow:hidden}.pb i{display:block;height:100%;background:var(--brand)}
+.live{margin:4px 0 0;font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px}.ld{width:7px;height:7px;border-radius:9px;background:var(--brand)}
+main{flex:1;max-width:1224px;padding:16px 32px 32px}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px}
+h1{margin:0;font-size:20px;font-weight:700}
+h2{margin:0 0 8px;font-size:16px;font-weight:700}
+.b{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:6px;font:inherit;font-weight:600;white-space:nowrap;cursor:pointer;background:none;color:var(--text)}
+.b.md{height:32px;padding:0 14px;font-size:14px}
+.b.sm{height:28px;padding:0 10px;font-size:13px}
+.b.icon{width:28px;height:28px;color:var(--sub);font-size:16px}
+.b.sm2{width:28px;height:28px;border-color:var(--strong);font-size:15px;color:var(--text)}
+.b.sm2:disabled{border-color:var(--line);color:var(--dis)}
+.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+.secondary{background:var(--bg);border-color:var(--strong)}
+.ghostoff{color:var(--dis);cursor:not-allowed}
+.bi{width:13px;height:13px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.notice{display:flex;align-items:center;gap:8px;height:34px;padding:0 12px;margin-bottom:8px;background:var(--bg);border:1px solid var(--line);border-radius:8px;font-size:13px;color:var(--sub)}
+.notice.n3{height:auto;align-items:flex-start;padding:6px 12px}.n3 ul{margin:0;padding-left:16px;line-height:1.6}
+.chip{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:6px;background:var(--muted);font-size:13px;font-weight:600}
+.u{color:var(--sub);font-size:12px}
+.chip .lv i{background:#c9cecb}.chip .lv i.on{background:var(--text)}
+.date{color:var(--sub);font-size:13px;font-variant-numeric:tabular-nums}
+.act2{display:flex;justify-content:flex-end;align-items:center;gap:4px}
+.notice b{color:var(--text);font-weight:600}.ni{color:var(--sub)}.notice .lnk{margin-left:auto}
+.lnk{color:var(--brand);text-decoration:underline;font-weight:600;font-size:13px}
+.fb{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.in{height:32px;border:1px solid var(--strong);border-radius:6px;padding:0 10px;font:inherit;font-size:14px;background:var(--bg)}
+.search{width:280px}.in::placeholder{color:var(--sub)}
+.sel{height:32px;display:inline-flex;align-items:center;padding:0 10px;border:1px solid var(--strong);border-radius:6px;background:var(--bg);min-width:96px;justify-content:space-between;gap:12px}
+.cnt{color:var(--sub);font-size:13px;margin-left:4px}
+.refresh{margin-left:auto;font-size:12px;color:var(--sub);display:flex;align-items:center;gap:8px}.refresh i{width:60px;height:3px;background:linear-gradient(90deg,var(--brand) 75%,var(--line) 75%);border-radius:3px}
+.tw{background:var(--bg);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:16px}
+table{width:100%;border-collapse:collapse;table-layout:fixed}
+th,td{height:44px;padding:0 14px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+thead th{height:36px;background:var(--soft);font-size:12px;font-weight:600;color:var(--sub)}
+tbody tr:last-child td{border-bottom:0}
+.r{text-align:right}
+.nm{display:flex;align-items:center;gap:8px}.nm a{font-weight:700;color:var(--text)}
+.jl{width:14px;height:14px;fill:none;stroke:#e46e2e;stroke-width:1.8;stroke-linecap:round;flex-shrink:0}
+.st{display:flex;align-items:center;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:5px;min-width:64px;justify-content:center;padding:1px 8px;border-radius:6px;font-size:12px;font-weight:700}
+.dot{width:6px;height:6px;border-radius:9px;background:currentColor}
+.spin{width:9px;height:9px;border:2px solid currentColor;border-right-color:transparent;border-radius:9px}
+.ok{background:var(--okbg);color:var(--ok)}.info{background:var(--infobg);color:var(--info)}.warn{background:var(--warnbg);color:var(--warn)}.danger{background:var(--dangerbg);color:var(--danger)}
+.reason{font-size:12px;color:var(--sub);text-decoration:underline dotted}.reasonF{font-size:12px;color:var(--danger);text-decoration:underline dotted}
+.sz{display:flex;align-items:center;gap:7px}.sz b{font-weight:600}
+.lv{display:inline-flex;align-items:flex-end;gap:1.5px;height:10px}.lv i{width:3px;background:var(--line)}.lv i.on{background:var(--sub)}
+.sub{color:var(--sub);font-size:12px}
+.num{font-variant-numeric:tabular-nums}
+.act{display:flex;align-items:center;gap:4px;height:44px}
+.qcs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:20px}
+.qc,.card{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:14px 16px}
+.qt{margin:0;font-size:12px;color:var(--sub);font-weight:600}
+.qv{margin:2px 0 8px;color:var(--sub)}.qv b{font-size:20px;color:var(--text)}
+.qc:first-child .qv b,.qc:first-child .qm{color:var(--warn)}
+.qm{margin:6px 0 0;font-size:12px;color:var(--sub)}
+.mh{display:flex;justify-content:space-between;align-items:center;padding-top:16px;border-top:1px dashed var(--strong);margin-bottom:8px}.mh h2{margin:0}
+.mnav{display:flex;align-items:center;gap:8px}.mnav b{font-size:15px}
+.chartc{margin-bottom:20px;padding-bottom:8px}
+.ch{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:12px}
+.tot{display:flex;gap:28px}.tot span{display:flex;flex-direction:column}.tot small{font-size:12px;color:var(--sub)}.tot b{font-size:20px}.amt{color:var(--brand)}
+.note{font-size:12px;color:var(--sub)}
+.chart{display:flex;gap:8px;height:160px}
+.ya{display:flex;flex-direction:column;justify-content:space-between;font-size:11px;color:var(--sub);padding-bottom:18px;text-align:right;width:40px}
+.plot{flex:1;display:flex;align-items:flex-end;border-bottom:1px solid var(--strong);position:relative;background:repeating-linear-gradient(to top,transparent 0 69px,var(--line) 69px 70px);margin-bottom:18px}
+.cd{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative}
+.cb{width:12px;background:var(--chart);border-radius:2px 2px 0 0}
+.cd span{position:absolute;bottom:-18px;font-size:11px;color:var(--sub)}
+.dv{margin:4px 0 0;font-size:13px;color:var(--brand);font-weight:600}
+.ut th,.ut td{height:40px}
+.tw.tipok{overflow:visible}
+.tipw{position:relative;display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;color:var(--sub);font-size:15px;cursor:help}
+.tipw.icF{color:var(--danger)}
+.tipw:hover,.tipw:focus-visible{background:var(--muted);outline:none}
+.tip{display:none;position:absolute;left:50%;top:calc(100% + 6px);transform:translateX(-50%);z-index:5;width:260px;white-space:normal;padding:8px 12px;background:var(--bg);border:1px solid var(--line);border-radius:8px;box-shadow:0 12px 30px rgb(20 26 24 / 20%);color:var(--text);font-size:13px;line-height:1.5;text-align:left;font-weight:400;word-break:keep-all}
+.tip b{display:block;margin-bottom:2px}
+.tipw.icF .tip b{color:var(--danger)}
+.tipw:hover .tip,.tipw:focus .tip,.tipw.demo .tip{display:block}
+td:has(.tipw){overflow:visible}
+.ut thead th{height:34px}
+
+.crumbs{margin:0 0 4px;font-size:12px;color:var(--sub);display:flex;gap:6px}.crumbs b{color:var(--text)}
+.tl{display:flex;align-items:center;gap:10px}.acts{display:flex;align-items:center;gap:6px}
+.b.md .bi{width:14px;height:14px}
+.alert{display:flex;gap:10px;align-items:baseline;padding:8px 12px;margin-bottom:12px;border-radius:8px;background:var(--dangerbg);color:var(--danger);font-size:13px}
+.ogrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.acc{display:flex;flex-direction:column;gap:10px}.acc h3{margin:0}
+.how{margin:0;font-size:13px;color:var(--sub)}.how b{color:var(--text)}
+.fld{display:flex;flex-direction:column;gap:4px}.fl{margin:0;font-size:12px;color:var(--sub);font-weight:600}
+.cf{display:flex;align-items:center;gap:8px;height:36px;padding:0 4px 0 12px;border:1px solid var(--line);border-radius:6px;background:var(--soft)}
+.cf .v{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px}
+.cf.secret .v{letter-spacing:1px;color:var(--sub)}.cf.off .v{font-family:inherit;color:var(--dis)}
+.b.cb{flex-shrink:0;min-width:72px;background:var(--bg);border-color:var(--strong)}.b.cb:disabled{color:var(--dis);border-color:var(--line);background:transparent}
+.b.cb.done{color:var(--ok);border-color:var(--ok);background:var(--okbg)}
+.warnline{margin:0;font-size:12px;color:var(--sub)}
+.dgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
+.stack{display:flex;flex-direction:column;gap:12px}
+.card h3{margin:0 0 10px;font-size:15px;font-weight:700}
+.hrow{display:flex;justify-content:space-between;align-items:baseline}.hrow h3{margin-bottom:8px}
+.dl{display:grid;grid-template-columns:96px 1fr;row-gap:6px;column-gap:12px;margin:0}
+.dl dt{color:var(--sub);font-size:13px;line-height:24px}.dl dd{margin:0;line-height:24px;min-width:0;overflow-wrap:anywhere}
+.sidenote{margin-left:8px;color:var(--sub);font-size:12px}
+.mono{font-variant-numeric:tabular-nums}.muted{color:var(--dis)}
+.btns{display:flex;gap:6px;margin-top:10px}
+.b.sm.secondary:disabled{color:var(--dis);border-color:var(--line)}
+.note2{margin:8px 0 0;font-size:12px;color:var(--sub)}
+.qc{padding:12px 16px}.qh{display:flex;justify-content:space-between;align-items:baseline}.qh .qm{margin:0}
+.qv{margin:2px 0 8px}.qwarn .qv b,.qwarn .qm{color:var(--warn)}.qwarn .pb i{background:var(--warn)}
+.qc:first-child .qv b{color:inherit}.qwarn .qv b{color:var(--warn)}
+.ut2 th,.ut2 td{height:44px}.ut2 thead th{height:36px}
+.amtc{display:flex;align-items:center;gap:10px}.amtc .num{width:84px;text-align:right}
+.share{width:120px;height:6px;border-radius:9px;background:var(--muted);overflow:hidden}.share i{display:block;height:100%;background:var(--chart)}
+.pct{font-size:12px;color:var(--sub);width:32px}
+#r1:checked~.panes .r1{display:block}#r1:checked~.tabs label[for=r1]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:var(--primary,#171717)}#r2:checked~.panes .r2{display:block}#r2:checked~.tabs label[for=r2]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:var(--primary,#171717)}#r3:checked~.panes .r3{display:block}#r3:checked~.tabs label[for=r3]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:var(--primary,#171717)}#r4:checked~.panes .r4{display:block}#r4:checked~.tabs label[for=r4]{background:var(--primary,#171717);color:var(--primary-foreground,#fff);border-color:var(--primary,#171717)}</style></head><body style="margin:0"><div class="wrap"><input type="radio" name="v" id="r1" checked><input type="radio" name="v" id="r2"><input type="radio" name="v" id="r3"><input type="radio" name="v" id="r4"><div class="tabs"><label for="r1">목록</label><label for="r2">상세</label><label for="r3">상세 · 실패</label><label for="r4">사용량</label></div><div class="panes"><div class="pane r1"><p class="cap">목록. 행 44px, 열은 이름(200px) · 상태 · 인스턴스 유형 · CPU · 메모리 · 만든 시각 · 동작. 상태 사유는 ⓘ에 마우스를 올리면 풍선. 안내는 세 줄.</p><div class="view"><div class="z"><div class="app">
+<header class="top"><span class="brand"><svg viewBox="0 0 16 16" class="flask"><path d="M6 2h4M6.5 2v4L3 13h10L9.5 6V2"/></svg>K8s Lab Console</span>
+<span class="money"><small>12월 사용</small><b>2,000.00원</b></span><span class="person">◯</span></header>
+<div class="cols">
+<nav class="side"><div>
+<p class="grp">실습 환경</p><a class="mi on"><svg class="si" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4"/></svg>Workspace</a>
+<p class="grp">관리</p><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 14h12M4 12V8M8 12V4M12 12V7"/></svg>사용량</a><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 8.5 8.5 2H14v5.5L7.5 14z"/><circle cx="11" cy="5" r="1"/></svg>요금</a>
+</div>
+<div class="sum"><p class="sumt">실행 현황</p>
+<div class="q"><span>Workspace</span><span><b>10</b> / 10</span></div><div class="pb"><i style="width:100%"></i></div>
+<div class="q"><span>CPU</span><span><b>1.5</b> / 2 vCPU</span></div><div class="pb"><i style="width:75%"></i></div>
+<div class="q"><span>메모리</span><span><b>3</b> / 4 GiB</span></div><div class="pb"><i style="width:75%"></i></div>
+<p class="live"><span class="ld"></span>실행 중 3개 · 시간당 700원</p></div>
+</nav>
+<main><div class="ph"><h1>Workspace</h1><button class="b md primary">만들기</button></div>
+<div class="notice n3"><ul><li>30분 쓰지 않으면 <b>자동으로 중지</b>돼요</li><li>실행 한도를 넘으면 <b>자리가 날 때 자동으로 시작</b>돼요</li><li>중지해도 <b>파일은 남아요</b></li></ul><a class="lnk">요금 보기</a></div><div class="fb"><input class="in search" placeholder="이름으로 검색"><span class="sel">전체 ▾</span><span class="sel">모든 인스턴스 유형 ▾</span>
+<span class="cnt">10개</span><span class="refresh">자동 새로 고침 <i></i></span></div>
+<div class="tw tipok"><table>
+<colgroup><col style="width:200px"><col style="width:140px"><col style="width:140px"><col style="width:100px"><col style="width:90px"><col style="width:150px"><col></colgroup>
+<thead><tr><th>이름 ⇕</th><th>상태 ⇕</th><th>인스턴스 유형</th><th>CPU</th><th>메모리</th><th>만든 시각 ↓</th><th class="r">동작</th></tr></thead>
+<tbody><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>quota-test</a></span></td>
+<td><span class="st"><span class="badge danger"><span class="dot"></span>실패</span><span class="tipw icF" tabindex="0">ⓘ<span class="tip"><b>실행 한도 초과</b>동시 실행 한도를 넘었어요. 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.</span></span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></td>
+<td class="num">0.5<span class="u"> vCPU</span></td><td class="num">1<span class="u"> GiB</span></td>
+<td class="date">2026-12-27 23:12</td>
+<td><span class="act2"><button class="b sm ghostoff" disabled><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>pandas-101</a></span></td>
+<td><span class="st"><span class="badge ok"><span class="dot"></span>실행 중</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="on" style="height:7px"></i><i class="" style="height:10px"></i></span>medium</span></td>
+<td class="num">1<span class="u"> vCPU</span></td><td class="num">2<span class="u"> GiB</span></td>
+<td class="date">2026-12-27 09:40</td>
+<td><span class="act2"><button class="b sm primary"><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>new-one</a></span></td>
+<td><span class="st"><span class="badge info"><span class="spin"></span>준비 중</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></td>
+<td class="num">0.5<span class="u"> vCPU</span></td><td class="num">1<span class="u"> GiB</span></td>
+<td class="date">2026-12-27 08:05</td>
+<td><span class="act2"><button class="b sm ghostoff" disabled><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>ml-practice</a></span></td>
+<td><span class="st"><span class="badge ok"><span class="dot"></span>실행 중</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></td>
+<td class="num">0.5<span class="u"> vCPU</span></td><td class="num">1<span class="u"> GiB</span></td>
+<td class="date">2026-12-26 21:18</td>
+<td><span class="act2"><button class="b sm primary"><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>deep-learn</a></span></td>
+<td><span class="st"><span class="badge warn"><span class="dot"></span>중지됨</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="on" style="height:7px"></i><i class="on" style="height:10px"></i></span>large</span></td>
+<td class="num">2<span class="u"> vCPU</span></td><td class="num">4<span class="u"> GiB</span></td>
+<td class="date">2026-12-26 10:02</td>
+<td><span class="act2"><button class="b sm secondary"><svg class="bi" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>시작</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>stats-lab</a></span></td>
+<td><span class="st"><span class="badge warn"><span class="dot"></span>중지됨</span><span class="tipw" tabindex="0">ⓘ<span class="tip"><b>자동 중지</b>30분 동안 쓰지 않아 자동으로 중지했어요. 시작하면 파일은 그대로예요.</span></span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="on" style="height:7px"></i><i class="" style="height:10px"></i></span>medium</span></td>
+<td class="num">1<span class="u"> vCPU</span></td><td class="num">2<span class="u"> GiB</span></td>
+<td class="date">2026-12-25 16:47</td>
+<td><span class="act2"><button class="b sm secondary"><svg class="bi" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>시작</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>nlp-bert</a></span></td>
+<td><span class="st"><span class="badge ok"><span class="dot"></span>실행 중</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="on" style="height:7px"></i><i class="on" style="height:10px"></i></span>large</span></td>
+<td class="num">2<span class="u"> vCPU</span></td><td class="num">4<span class="u"> GiB</span></td>
+<td class="date">2026-12-25 11:30</td>
+<td><span class="act2"><button class="b sm primary"><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>viz-seaborn</a></span></td>
+<td><span class="st"><span class="badge warn"><span class="dot"></span>중지됨</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></td>
+<td class="num">0.5<span class="u"> vCPU</span></td><td class="num">1<span class="u"> GiB</span></td>
+<td class="date">2026-12-24 14:55</td>
+<td><span class="act2"><button class="b sm secondary"><svg class="bi" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>시작</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>sql-basic</a></span></td>
+<td><span class="st"><span class="badge warn"><span class="dot"></span>중지됨</span><span class="tipw" tabindex="0">ⓘ<span class="tip"><b>자동 중지</b>30분 동안 쓰지 않아 자동으로 중지했어요. 시작하면 파일은 그대로예요.</span></span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></td>
+<td class="num">0.5<span class="u"> vCPU</span></td><td class="num">1<span class="u"> GiB</span></td>
+<td class="date">2026-12-23 09:12</td>
+<td><span class="act2"><button class="b sm secondary"><svg class="bi" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>시작</button><button class="b icon">⋯</button></span></td>
+</tr><tr>
+<td><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg><a>cv-resnet</a></span></td>
+<td><span class="st"><span class="badge warn"><span class="dot"></span>중지됨</span></span></td>
+<td><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="on" style="height:7px"></i><i class="" style="height:10px"></i></span>medium</span></td>
+<td class="num">1<span class="u"> vCPU</span></td><td class="num">2<span class="u"> GiB</span></td>
+<td class="date">2026-12-22 19:26</td>
+<td><span class="act2"><button class="b sm secondary"><svg class="bi" viewBox="0 0 16 16"><path d="M5 3.5v9l7-4.5z" fill="currentColor" stroke="none"/></svg>시작</button><button class="b icon">⋯</button></span></td>
+</tr></tbody></table></div></main></div></div></div></div></div><div class="pane r2"><p class="cap">상세. 배치는 그대로(개요 | 접속, 아래 이번 달 사용). 접속 카드는 쓰는 법 한 줄, URL·토큰 값 칸 + 복사 버튼, 복사 직후 "✓ 복사됨"(2초, 성공 토스트 없음).</p><div class="view"><div class="z"><div class="app">
+<header class="top"><span class="brand"><svg viewBox="0 0 16 16" class="flask"><path d="M6 2h4M6.5 2v4L3 13h10L9.5 6V2"/></svg>K8s Lab Console</span>
+<span class="money"><small>12월 사용</small><b>2,000.00원</b></span><span class="person">◯</span></header>
+<div class="cols">
+<nav class="side"><div>
+<p class="grp">실습 환경</p><a class="mi on"><svg class="si" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4"/></svg>Workspace</a>
+<p class="grp">관리</p><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 14h12M4 12V8M8 12V4M12 12V7"/></svg>사용량</a><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 8.5 8.5 2H14v5.5L7.5 14z"/><circle cx="11" cy="5" r="1"/></svg>요금</a>
+</div>
+<div class="sum"><p class="sumt">실행 현황</p>
+<div class="q"><span>Workspace</span><span><b>10</b> / 10</span></div><div class="pb"><i style="width:100%"></i></div>
+<div class="q"><span>CPU</span><span><b>1.5</b> / 2 vCPU</span></div><div class="pb"><i style="width:75%"></i></div>
+<div class="q"><span>메모리</span><span><b>3</b> / 4 GiB</span></div><div class="pb"><i style="width:75%"></i></div>
+<p class="live"><span class="ld"></span>실행 중 3개 · 시간당 700원</p></div>
+</nav>
+<main><p class="crumbs"><a>Workspace</a><span>/</span><b>ml-practice</b></p>
+<div class="ph"><h1>ml-practice</h1><div class="acts"><span class="badge ok"><span class="dot"></span>실행 중</span><button class="b md primary"><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></div></div>
+
+<div class="ogrid">
+<section class="card"><h3>개요</h3><dl class="dl">
+<dt>타입</dt><dd><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg>notebook</span></dd>
+<dt>인스턴스 유형</dt><dd><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></dd>
+<dt>CPU</dt><dd>0.5<span class="u"> vCPU</span></dd>
+<dt>메모리</dt><dd>1<span class="u"> GiB</span></dd>
+<dt>디스크</dt><dd>5<span class="u"> GiB</span><span class="sidenote">과금하지 않아요</span></dd>
+<dt>요금</dt><dd>시간당 100원</dd>
+<dt>만든 시각</dt><dd class="date">2026-12-26 21:18</dd>
+</dl></section>
+<section class="card acc"><h3>접속</h3>
+<p class="how"><b>열기</b>를 누르면 토큰 없이 바로 들어가요. 다른 브라우저나 기기에서는 URL로 들어가 토큰을 붙여 넣으세요.</p>
+<div class="fld"><p class="fl">접속 URL</p><div class="cf "><span class="v">https://ml-practice-u01.k8slabs.cloud/</span><button class="b sm cb"><svg class="bi" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>복사</button></div></div><div class="fld"><p class="fl">토큰</p><div class="cf secret"><span class="v">••••••••••••••••••••••••</span><button class="b sm cb done"><svg class="bi" viewBox="0 0 16 16"><path d="M3 8.5 6.5 12 13 4.5"/></svg>복사됨</button></div></div>
+<p class="warnline">토큰은 비밀번호와 같아요. 다른 사람과 공유하지 마세요.</p></section>
+<section class="card"><div class="hrow"><h3>이번 달 사용</h3><a class="lnk">사용량 보기</a></div>
+<div class="tot"><span><small>사용 시간</small><b>12시간 30분</b></span><span><small>금액</small><b class="amt">1,250.50원</b></span></div>
+<p class="note2">최근 사용은 몇 분 늦게 반영돼요.</p></section>
+</div></main></div></div></div></div></div><div class="pane r3"><p class="cap">실패일 때. 사유는 제목 아래 띠(목록은 ⓘ). 열기·URL 복사는 꺼지고 토큰 복사는 된다.</p><div class="view"><div class="z"><div class="app">
+<header class="top"><span class="brand"><svg viewBox="0 0 16 16" class="flask"><path d="M6 2h4M6.5 2v4L3 13h10L9.5 6V2"/></svg>K8s Lab Console</span>
+<span class="money"><small>12월 사용</small><b>2,000.00원</b></span><span class="person">◯</span></header>
+<div class="cols">
+<nav class="side"><div>
+<p class="grp">실습 환경</p><a class="mi on"><svg class="si" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4"/></svg>Workspace</a>
+<p class="grp">관리</p><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 14h12M4 12V8M8 12V4M12 12V7"/></svg>사용량</a><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 8.5 8.5 2H14v5.5L7.5 14z"/><circle cx="11" cy="5" r="1"/></svg>요금</a>
+</div>
+<div class="sum"><p class="sumt">실행 현황</p>
+<div class="q"><span>Workspace</span><span><b>10</b> / 10</span></div><div class="pb"><i style="width:100%"></i></div>
+<div class="q"><span>CPU</span><span><b>1.5</b> / 2 vCPU</span></div><div class="pb"><i style="width:75%"></i></div>
+<div class="q"><span>메모리</span><span><b>3</b> / 4 GiB</span></div><div class="pb"><i style="width:75%"></i></div>
+<p class="live"><span class="ld"></span>실행 중 3개 · 시간당 700원</p></div>
+</nav>
+<main><p class="crumbs"><a>Workspace</a><span>/</span><b>quota-test</b></p>
+<div class="ph"><h1>quota-test</h1><div class="acts"><span class="badge danger"><span class="dot"></span>실패</span><button class="b md ghostoff" disabled><svg class="bi" viewBox="0 0 16 16"><path d="M9 3h4v4M13 3 7.5 8.5M11 9.5V13H3V5h3.5"/></svg>열기</button><button class="b icon">⋯</button></div></div>
+<div class="alert"><b>실행 한도 초과</b><span>동시 실행 한도를 넘었어요. 1분마다 다시 확인해서, 다른 workspace를 중지해 자리가 나면 자동으로 시작해요.</span></div>
+<div class="ogrid">
+<section class="card"><h3>개요</h3><dl class="dl">
+<dt>타입</dt><dd><span class="nm"><svg class="jl" viewBox="0 0 16 16"><path d="M3 5.2C4.6 2.6 11.4 2.6 13 5.2" /><path d="M3 10.8C4.6 13.4 11.4 13.4 13 10.8" /></svg>notebook</span></dd>
+<dt>인스턴스 유형</dt><dd><span class="chip"><span class="lv"><i class="on" style="height:4px"></i><i class="" style="height:7px"></i><i class="" style="height:10px"></i></span>small</span></dd>
+<dt>CPU</dt><dd>0.5<span class="u"> vCPU</span></dd>
+<dt>메모리</dt><dd>1<span class="u"> GiB</span></dd>
+<dt>디스크</dt><dd>5<span class="u"> GiB</span><span class="sidenote">과금하지 않아요</span></dd>
+<dt>요금</dt><dd>시간당 100원</dd>
+<dt>만든 시각</dt><dd class="date">2026-12-27 23:12</dd>
+</dl></section>
+<section class="card acc"><h3>접속</h3>
+<p class="how"><b>열기</b>를 누르면 토큰 없이 바로 들어가요. 다른 브라우저나 기기에서는 URL로 들어가 토큰을 붙여 넣으세요.</p>
+<div class="fld"><p class="fl">접속 URL</p><div class="cf off"><span class="v">실행되면 보여요</span><button class="b sm cb" disabled><svg class="bi" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>복사</button></div></div><div class="fld"><p class="fl">토큰</p><div class="cf secret"><span class="v">••••••••••••••••••••••••</span><button class="b sm cb"><svg class="bi" viewBox="0 0 16 16"><rect x="5" y="5" width="8.5" height="8.5" rx="1.5"/><path d="M11 5V3.5A1.5 1.5 0 0 0 9.5 2h-6A1.5 1.5 0 0 0 2 3.5v6A1.5 1.5 0 0 0 3.5 11H5"/></svg>복사</button></div></div>
+<p class="warnline">토큰은 비밀번호와 같아요. 다른 사람과 공유하지 마세요.</p></section>
+<section class="card"><div class="hrow"><h3>이번 달 사용</h3><a class="lnk">사용량 보기</a></div>
+<div class="tot"><span><small>사용 시간</small><b>0분</b></span><span><small>금액</small><b class="amt">0.00원</b></span></div>
+<p class="note2">최근 사용은 몇 분 늦게 반영돼요.</p></section>
+</div></main></div></div></div></div></div><div class="pane r4"><p class="cap">사용량. 쿼터 카드는 남은 양을 오른쪽 위로, 한도에 닿은 카드만 노랑. 월 합계는 차트 카드 머리. 표는 목록과 같은 행 44px·이름 200px, 금액 옆 이번 달 비중.</p><div class="view"><div class="z"><div class="app">
+<header class="top"><span class="brand"><svg viewBox="0 0 16 16" class="flask"><path d="M6 2h4M6.5 2v4L3 13h10L9.5 6V2"/></svg>K8s Lab Console</span>
+<span class="money"><small>12월 사용</small><b>2,000.00원</b></span><span class="person">◯</span></header>
+<div class="cols">
+<nav class="side"><div>
+<p class="grp">실습 환경</p><a class="mi"><svg class="si" viewBox="0 0 16 16"><rect x="2" y="3" width="12" height="8" rx="1.5"/><path d="M6 14h4"/></svg>Workspace</a>
+<p class="grp">관리</p><a class="mi on"><svg class="si" viewBox="0 0 16 16"><path d="M2 14h12M4 12V8M8 12V4M12 12V7"/></svg>사용량</a><a class="mi"><svg class="si" viewBox="0 0 16 16"><path d="M2 8.5 8.5 2H14v5.5L7.5 14z"/><circle cx="11" cy="5" r="1"/></svg>요금</a>
+</div>
+<div class="sum"><p class="sumt">실행 현황</p>
+<div class="q"><span>Workspace</span><span><b>10</b> / 10</span></div><div class="pb"><i style="width:100%"></i></div>
+<div class="q"><span>CPU</span><span><b>1.5</b> / 2 vCPU</span></div><div class="pb"><i style="width:75%"></i></div>
+<div class="q"><span>메모리</span><span><b>3</b> / 4 GiB</span></div><div class="pb"><i style="width:75%"></i></div>
+<p class="live"><span class="ld"></span>실행 중 3개 · 시간당 700원</p></div>
+</nav>
+<main><div class="ph"><h1>사용량</h1></div>
+<h2>지금 실행 중인 자원</h2>
+<div class="qcs"><div class="qc qwarn"><div class="qh"><p class="qt">Workspace</p><p class="qm">더 만들 수 없어요</p></div><p class="qv"><b>10</b> / 10개</p>
+<div class="pb"><i style="width:100%"></i></div></div><div class="qc"><div class="qh"><p class="qt">동시 실행 CPU</p><p class="qm">0.5 vCPU 남음</p></div><p class="qv"><b>1.5</b> / 2 vCPU</p>
+<div class="pb"><i style="width:75%"></i></div></div><div class="qc"><div class="qh"><p class="qt">동시 실행 메모리</p><p class="qm">1 GiB 남음</p></div><p class="qv"><b>3</b> / 4 GiB</p>
+<div class="pb"><i style="width:75%"></i></div></div></div>
+<div class="mh"><h2>월 사용량</h2><span class="mnav"><button class="b icon sm2">‹</button><b>2026년 12월</b><button class="b icon sm2" disabled>›</button><button class="b icon sm2">↻</button></span></div>
+<div class="card chartc"><div class="ch"><div class="tot"><span><small>사용 시간</small><b>20시간</b></span><span><small>금액</small><b class="amt">2,000.00원</b></span></div><span class="note">최근 사용량은 몇 분 늦게 반영돼요.</span></div>
+<div class="chart"><div class="ya"><span>200원</span><span>100원</span><span>0원</span></div><div class="plot"><div class="cd"><div class="cb" style="height:130px"></div><span>1</span></div><div class="cd"><div class="cb" style="height:52px"></div><span>2</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>3</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>4</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>5</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>6</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>7</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>8</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>9</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>10</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>11</span></div><div class="cd"><div class="cb" style="height:52px"></div><span>12</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>13</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>14</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>15</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>16</span></div><div class="cd"><div class="cb" style="height:52px"></div><span>17</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>18</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>19</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>20</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>21</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>22</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>23</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>24</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>25</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>26</span></div><div class="cd"><div class="cb" style="height:52px"></div><span>27</span></div><div class="cd"><div class="cb" style="height:130px"></div><span>28</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>29</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>30</span></div><div class="cd"><div class="cb" style="height:0px"></div><span>31</span></div></div></div>
+<p class="dv">▸ 날짜별 값 보기</p></div>
+<h2>workspace별 합계</h2>
+<div class="tw"><table class="ut2"><colgroup><col style="width:200px"><col style="width:220px"><col style="width:140px"><col></colgroup>
+<thead><tr><th>이름</th><th>기간</th><th class="r">사용 시간</th><th>금액 <span class="sub">· 이번 달 비중</span></th></tr></thead><tbody><tr><td><b>ml-practice</b></td><td class='date'>12월 2일 ~ 12월 28일</td><td class='r num'>12시간 30분</td><td><span class='amtc'><span class='num'>1,250.50원</span><span class='share'><i style='width:62%'></i></span><span class='pct'>62%</span></span></td></tr><tr><td><b>pandas-101</b></td><td class='date'>12월 20일 ~ 12월 27일</td><td class='r num'>2시간 4분</td><td><span class='amtc'><span class='num'>412.00원</span><span class='share'><i style='width:21%'></i></span><span class='pct'>21%</span></span></td></tr><tr><td><b>stats-lab</b></td><td class='date'>12월 25일</td><td class='r num'>36분</td><td><span class='amtc'><span class='num'>120.00원</span><span class='share'><i style='width:6%'></i></span><span class='pct'>6%</span></span></td></tr><tr><td><b>nlp-bert</b></td><td class='date'>12월 25일 ~ 12월 26일</td><td class='r num'>14분</td><td><span class='amtc'><span class='num'>92.20원</span><span class='share'><i style='width:5%'></i></span><span class='pct'>5%</span></span></td></tr><tr><td><b>deep-learn</b></td><td class='date'>12월 26일</td><td class='r num'>13분</td><td><span class='amtc'><span class='num'>86.00원</span><span class='share'><i style='width:4%'></i></span><span class='pct'>4%</span></span></td></tr></tbody></table></div></main></div></div></div></div></div></div></div></body></html>
