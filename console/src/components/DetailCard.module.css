@@ -34,12 +34,6 @@
   overflow-wrap: anywhere;
 }
 
-.sub {
-  display: block;
-  color: var(--color-text-sub);
-  font-size: var(--text-xs);
-}
-
 /* 값 옆의 짧은 보조 글자(디스크 "과금하지 않아요", 053). */
 .aside {
   margin-left: var(--space-2);

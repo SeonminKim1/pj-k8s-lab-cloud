@@ -9,9 +9,12 @@
 - ✔ T3 완료 — `UsageShare`(none·zero·under·percent)와 `amountShare`(금액 문자열 → 1/100원 `BigInt`, `(200·a + t) ÷ (2·t)`, `200·a < t`면 under)를 더했다. 052에서 지운 `amountCents`는 모듈 안 함수로 되살렸다. 테스트 6개(합계 0원, 0원, 0.5% 경계 두 쌍, 49.5%·49.4%·62.525%, 100%, 2^53을 넘는 값). 버림으로 바꾸면 2개, 경계를 `<=`로 바꾸면 1개가 실패함을 확인했다. lint·typecheck·format, 테스트 1564개 통과.
 - ▶ T4 시작 — 상세 카드 여백, 개요(로고·단위·디스크 안내), 이번 달 사용, 실패·자동 중지 띠.
 - ✔ T4 완료 — `SpecText`(숫자 + 12px 단위)를 뽑아 목록 표의 `SpecCell`을 대신하고 개요의 CPU·메모리·디스크에도 쓴다. 타입 앞 Jupyter 로고(`alt=""`), 디스크 "과금하지 않아요"는 같은 줄 오른쪽 보조 글자. 이번 달 사용은 머리 오른쪽 "사용량 보기" 링크와 20px 숫자(금액은 브랜드색) `dl`. 카드 안쪽 16px·카드 사이 12px·행 간격 6px. 실패·자동 중지 띠는 안쪽 8 · 12px로 맞추고 앞에 굵은 짧은 사유·"자동 중지"를 둔다. 테스트 3개 추가(`SpecText` 2, 이번 달 사용 이름-값 쌍), 상세 화면 테스트 3개 보강(로고 alt, 띠의 굵은 말). 굵은 말을 빼면 2개, 로고 alt를 채우면 1개가 실패함을 확인했다. 1440·360px 상세(실행 중·실패·자동 중지)에서 넘침 없음. lint·typecheck·format, 테스트 1567개 통과.
+- ▶ T5 시작 — 접속 카드: 값 칸 둘, 복사됨, 쓰는 법, 경고, 숨긴 status.
+- ✔ T5 완료 — `CopyField`(라벨 `dt` + 36px 값 칸 `dd`: 글자는 고정폭·말줄임·잘렸을 때만 `Tooltip`, 없음 안내, 가린 점 24개 `aria-hidden` + 숨긴 "화면에 보이지 않아요", 오른쪽 복사 버튼 최소 72px)를 새로 두고 `WorkspaceAccessPanel`을 쓰는 법 · URL · 토큰 · 경고 · 늘 그린 숨긴 `role="status"`로 바꿨다. `useWorkspaceDetail`이 `copied`·`copyAnnouncement`를 넘긴다. URL이 없으면 "실행되면 보여요". 안 쓰게 된 `DetailCard`의 `.sub`는 지웠다. 테스트: `CopyField` 5개, 상세 화면은 쓰는 법·경고·빈 status, 복사 뒤 두 버튼 "복사됨"(이름 그대로)과 status 문장. 꺼진 버튼의 복사됨 숨김, 점의 `aria-hidden`, status 연결을 각각 빼면 테스트가 실패함을 확인했다. 1440·360px에서 실행 중·복사됨·실패 화면, 잘린 URL 툴팁, status 문장("ml-practice 토큰을 복사했어요")을 확인했고 넘침·콘솔 에러는 없다. lint·typecheck·format, 테스트 1572개 통과.
 
 ## spec과 달라진 점
 - 실패 띠는 이미 띠 모양이었다(SPEC의 "지금 붉은 글자"는 틀린 표현). SPEC을 "안쪽 여백을 줄인다"로 고쳤다. 자동 중지 띠는 테두리·`--color-bg-soft`·보조 글자색에서 SPEC대로 `--color-bg-muted`·본문색으로 바꿨다.
+- 복사됨 성공색은 `Button`에 `success` 종류를 더해 그린다(`className`으로 색을 덮지 않는 규칙). 고정폭 글꼴은 토큰 `--font-mono`(시스템 글꼴)로 더했다. PLAN의 변경 파일에 없던 `Button.tsx`·`.module.css`·`tokens.css`가 바뀌었고, 024 SPEC의 Button 표·토큰 표는 T7에서 고친다.
 
 ## 완료 체크리스트
 - [ ] `npm run lint`, `npm run format` 통과

@@ -1,0 +1,73 @@
+/* 라벨 위, 값 칸 아래(053 SPEC "접속 카드"). */
+.field {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.label {
+  color: var(--color-text-sub);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+
+/* 높이 36px: 버튼(28px) 위아래 3px + 선 1px. */
+.box {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  padding: 0 3px 0 var(--space-3);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-sm);
+  background: var(--color-bg-soft);
+}
+
+.value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.empty,
+.masked {
+  color: var(--color-text-sub);
+}
+
+/* 숨긴 글자의 위치 기준을 칸 안에 둔다(Table.module.css 주의와 같다). */
+.masked {
+  position: relative;
+}
+
+/* 글자가 "복사"↔"복사됨"으로 바뀌어도 폭이 같다. */
+.copy {
+  min-width: 72px;
+}
+
+.icon {
+  width: 14px;
+  height: 14px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

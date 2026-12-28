@@ -79,6 +79,13 @@
   background: var(--color-danger-bg);
 }
 
+/* 복사됨(053): 성공색. hover에도 그대로 둔다(2초 뒤 기본으로 돌아간다). */
+.success {
+  border-color: var(--color-ok-text);
+  background: var(--color-ok-bg);
+  color: var(--color-ok-text);
+}
+
 .ghost {
   background: transparent;
   color: var(--color-text-sub);

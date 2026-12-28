@@ -71,4 +71,6 @@
   --font-sans:
     'Pretendard Variable', Pretendard, system-ui, -apple-system,
     'Apple SD Gothic Neo', 'Noto Sans KR', sans-serif;
+  /* 고정폭(접속 URL 값 칸, 053). 받는 글꼴 없이 시스템 글꼴을 쓴다. */
+  --font-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
 }

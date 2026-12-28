@@ -1,4 +1,4 @@
-import { act, render, screen, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useEffect, type ReactElement } from 'react';
 import {
@@ -203,6 +203,12 @@ describe('상세 화면', () => {
 
     const access = screen.getByRole('region', { name: '접속' });
     expect(access).toHaveTextContent('http://lab1.example/');
+    expect(access).toHaveTextContent('열기를 누르면 토큰 없이 바로 들어가요.');
+    expect(access).toHaveTextContent(
+      '토큰은 비밀번호와 같아요. 다른 사람과 공유하지 마세요.',
+    );
+    // 읽기 영역은 복사 전에도 늘 있다(새로 붙인 live region은 잘 읽히지 않는다).
+    expect(within(access).getByRole('status')).toBeEmptyDOMElement();
 
     const usage = screen.getByRole('region', { name: '이번 달 사용' });
     expect(usage).toHaveTextContent('1시간 30분');
@@ -280,7 +286,7 @@ describe('상세 화면', () => {
     listMock.mockResolvedValue([ws('lab1', 'pending', { url: null })]);
     renderPage();
     await flush();
-    expect(screen.getByText('아직 준비 중이에요.')).toBeInTheDocument();
+    expect(screen.getByText('실행되면 보여요')).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: 'lab1 접속 URL 복사' }),
     ).toBeDisabled();
@@ -322,7 +328,19 @@ describe('동작', () => {
     );
     await flush();
     expect(written).toEqual(['http://lab1.example/', 'secret']);
-    // 복사 결과는 접속 카드의 복사됨과 읽기 문장으로 알린다(T5에서 화면 검사).
+    // 복사 결과는 접속 카드의 복사됨과 읽기 문장으로 알린다. 버튼 이름은 그대로다.
+    const access = screen.getByRole('region', { name: '접속' });
+    expect(
+      within(access).getByRole('button', { name: 'lab1 접속 URL 복사' }),
+    ).toHaveTextContent('복사됨');
+    expect(
+      within(access).getByRole('button', { name: 'lab1 토큰 복사' }),
+    ).toHaveTextContent('복사됨');
+    await waitFor(() =>
+      expect(within(access).getByRole('status')).toHaveTextContent(
+        'lab1 토큰을 복사했어요',
+      ),
+    );
     expect(
       screen.queryByRole('region', { name: '알림' }),
     ).not.toBeInTheDocument();

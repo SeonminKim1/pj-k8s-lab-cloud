@@ -109,6 +109,8 @@ function WorkspaceDetailContent(): ReactElement {
               url={screen.view.url}
               canCopyUrl={screen.view.canCopyUrl}
               canCopyToken={screen.view.canCopyToken}
+              copied={detail.copied}
+              announcement={detail.copyAnnouncement}
               // await 없이 부른다: 클립보드 쓰기는 클릭 안에서 시작해야 한다(Safari).
               onCopyUrl={detail.copyUrl}
               onCopyToken={detail.copyToken}
