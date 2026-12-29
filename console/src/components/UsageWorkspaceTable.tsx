@@ -20,7 +20,7 @@ export type UsageWorkspaceTableProps = {
 
 /**
  * workspace별 합계 표(053): 이름, 쓴 기간, 사용 시간, 금액, 비중. 목록 표와 같은 공통 표 모양
- * (행 44px, 이 영역만 가로 스크롤, 첫 열 고정)이고 열 폭은 `<colgroup>`으로 고정한다.
+ * (행 44px, 이 영역만 가로 스크롤, 첫 열 고정)이고 열 폭은 `<colgroup>`의 비율이다(054).
  */
 export function UsageWorkspaceTable({
   workspaces,
@@ -115,7 +115,7 @@ function ShareCell({ share }: { share: UsageShare }): ReactElement {
           <span className={styles.fill} style={{ width }} />
         </span>
       )}
-      {formatShare(share)}
+      <span className={styles.shareText}>{formatShare(share)}</span>
     </span>
   );
 }

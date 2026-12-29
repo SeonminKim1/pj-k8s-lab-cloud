@@ -12,3 +12,9 @@
 - ▶ T4 확인과 문서
 - ✔ T4 확인과 문서: 로컬 k3d에 다시 배포해 `npm run e2e` 2개 통과. `npm run build` 뒤 preview에서 1440 · 360px 목록·사용량 실측이 dev와 같고 넘침·콘솔 에러 없음. 문서: `docs/ui-design.md`, 024 색 표, 029 · 052 · 053 SPEC 한 줄씩, `console/CLAUDE.md`(Table·QuotaBar 줄), design-notes(52.3 줄, 54절, "한눈에 보기"), 로드맵 완료.
   - 화면 점검(`web-design-guidelines`): 바뀐 것은 CSS 열 폭과 색뿐이다. 한도 닿음은 색과 함께 문장도 바뀌고(색만으로 구분하지 않음), 새 색은 본문 4.5:1 · UI 요소 3:1을 넘는다. 고칠 지적 없음.
+
+## 코드 리뷰
+- 지적 4개(모두 nit)를 모두 고쳤다.
+  - `WorkspaceTable.tsx`·`UsageWorkspaceTable.tsx`의 열 폭 주석이 옛 배분(동작 열이 남는 폭, 고정 폭)을 말했다. 054 배분으로 고쳤다.
+  - 합계 0원이면 막대 없이 "—"만 있어 grid의 막대 칸에 놓였다. % 글자를 `.shareText`(2번째 칸)로 감싸, 실측에서 "—"가 다른 행의 % 글자와 같은 자리(칸 왼쪽에서 224px)에 놓임을 확인했다.
+  - `AppSidebar.tsx`·`lib/quota.ts` 주석의 "주의색"을 한도 닿음 색(`--color-limit-*`)으로 고쳤다.

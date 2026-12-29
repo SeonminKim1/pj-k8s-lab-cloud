@@ -55,6 +55,11 @@
   white-space: nowrap;
 }
 
+/* 막대가 없는 "—"(합계 0원)도 글자 칸에 둔다. */
+.shareText {
+  grid-column: 2;
+}
+
 .bar {
   height: 6px;
   overflow: hidden;

@@ -83,7 +83,7 @@ function TagIcon(): ReactElement {
 
 /**
  * 쿼터 줄(043 SPEC "사이드바 요약 카드", 049에서 셋으로): 왼쪽 라벨, 오른쪽 큰 숫자와 "/ 한도", 아래 작은 막대.
- * 화면 읽기에는 "CPU 0.5 / 2 vCPU"로 읽힌다. 한도에 닿으면 숫자·"/ 한도"·막대가 주의색이다(라벨은 그대로).
+ * 화면 읽기에는 "CPU 0.5 / 2 vCPU"로 읽힌다. 한도에 닿으면 숫자·"/ 한도"·막대가 한도 닿음 색(`--color-limit-*`, 054)이다(라벨은 그대로).
  */
 function QuotaLine({ line }: { line: SidebarQuotaLine }): ReactElement {
   return (

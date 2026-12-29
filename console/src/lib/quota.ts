@@ -87,7 +87,7 @@ export type QuotaCardView = {
   limit: string;
   /** 진행 바 비율 0~1. `limit`이 0이면 1, 넘치면 1에서 자른다. */
   ratio: number;
-  /** `used ≥ limit`(`limit` 0 포함). 주의색과 문장이 바뀐다. */
+  /** `used ≥ limit`(`limit` 0 포함). 한도 닿음 색(`--color-limit-*`)과 문장이 바뀐다. */
   reached: boolean;
   /** 남은 양 문장. */
   message: string;

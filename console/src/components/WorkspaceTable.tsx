@@ -267,7 +267,7 @@ export function WorkspaceTable({
     >
       <table className={`${table.table} ${styles.fixed}`}>
         <caption className={table.caption}>workspace 목록</caption>
-        {/* 열 폭 고정(049, 050, 052). 동작 열만 폭을 두지 않아 남는 폭을 받는다. */}
+        {/* 열 폭(049, 052, 054): 값 열은 비율, 동작 열만 150px 고정. */}
         <colgroup>
           <col className={styles.colName} />
           <col className={styles.colStatus} />
