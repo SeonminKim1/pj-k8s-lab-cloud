@@ -26,10 +26,12 @@ CSS 변수로 한 곳에 둔다. 화면·컴포넌트 CSS와 TSX는 이 변수�
 | `--color-line-strong` | `#808885` | 입력칸·보통 버튼 테두리, 사용량 화면 영역 사이 점선(044) | 흰 위 3.63, `--color-bg-soft` 위 3.41 |
 | `--color-ok-text` / `--color-ok-bg` | `#146c4b` / `#e4f5ec` | 실행 중 배지, 복사됨 버튼(053) | 5.67 |
 | `--color-info-text` / `--color-info-bg` | `#1f5fae` / `#e6effb` | 준비 중·시작 중·중지 중 배지(041), 안내 글의 핵심 숫자·낱말 강조(글자만 굵게, 044) | 5.48 |
-| `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 중지됨 배지(041), 한도에 닿은 쿼터 | 5.86 |
+| `--color-warn-text` / `--color-warn-bg` | `#8a5200` / `#fff4df` | 중지됨 배지(041) | 5.86 |
 | `--color-danger` / `--color-danger-bg` | `#b3261e` / `#fcebea` | 실패 배지, 에러 글자·알림, 위험 버튼 글자·테두리 | 흰 위 6.54, 배경 위 5.67 |
 | `--color-muted-text` | `#5c6461` | 삭제 중·알 수 없음 배지 글자 | `--color-bg-muted` 위 5.31 |
-| `--color-level` | `#3d4f9a` | 크기 단계 막대의 채운 칸(042, 장식) | 흰 위 7.54, `--color-bg-soft` 위 7.08 |
+| `--color-level` | `#3d4f9a` | 인스턴스 유형 단계 막대의 채운 칸(042, 052에서 뺐다가 054에서 다시, 장식) | 흰 위 7.54, `--color-bg-soft` 위 7.08, 칩 바탕 `--color-bg-muted` 위 6.59 |
+| `--color-limit-text` | `#b93815` | 한도에 닿은 쿼터의 숫자·문장(054) | 흰 위 5.77, `--color-bg-soft` 위 5.42 |
+| `--color-limit-bar` | `#e04f16` | 한도에 닿은 쿼터 진행 바의 채움(054) | 흰 위 3.96, `--color-bg-soft` 위 3.72, 바탕 `--color-bg-muted` 위 3.46 |
 | `--color-overlay` | `rgb(20 26 24 / 35%)` | 대화상자 뒤 배경 | |
 
 ### 그 밖의 값

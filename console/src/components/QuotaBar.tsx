@@ -4,7 +4,7 @@ import styles from './QuotaBar.module.css';
 export type QuotaBarProps = {
   /** 채운 비율 0~1(`lib/quota.ts`의 `quotaRatio`). 범위를 벗어나면 잘라 그린다. */
   ratio: number;
-  /** 한도에 닿았는지. 채움 색이 주의색이 된다. */
+  /** 한도에 닿았는지. 채움 색이 한도 닿음 색(`--color-limit-bar`)이 된다. */
   reached: boolean;
   /** 두께: `sm` 6px(사이드바), `md` 8px(카드). */
   size?: 'sm' | 'md';

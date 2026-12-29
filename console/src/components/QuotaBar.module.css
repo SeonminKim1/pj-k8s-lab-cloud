@@ -19,5 +19,5 @@
 }
 
 .track[data-reached='true'] .fill {
-  background: var(--color-warn-text);
+  background: var(--color-limit-bar);
 }

@@ -179,7 +179,7 @@
 
 .countText[data-reached='true'] .countUsed,
 .countText[data-reached='true'] .countRest {
-  color: var(--color-warn-text);
+  color: var(--color-limit-text);
 }
 
 .dot {
