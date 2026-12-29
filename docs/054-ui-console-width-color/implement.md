@@ -9,3 +9,6 @@
   - 시안의 flex 막대는 % 글자 폭("50%"와 "1% 미만")에 따라 같은 화면에서도 행마다 막대가 165~203px로 달랐다. 비중을 견줄 수 없어 grid(막대 최대 240px + 글자 4.5em 고정)로 바꿨다. SPEC·PLAN을 함께 고쳤다.
 - ▶ T3 색 토큰
 - ✔ T3 색 토큰: `--color-level`(유형 막대 채운 칸), `--color-limit-text`·`--color-limit-bar`(쿼터 카드·진행 바·사이드바의 한도 닿음). 중지됨 배지는 `--color-warn-text` 그대로. 1440px 목록·사용량·요금 화면에서 시안과 같은 색, 콘솔 에러 없음. 색 검사 통과.
+- ▶ T4 확인과 문서
+- ✔ T4 확인과 문서: 로컬 k3d에 다시 배포해 `npm run e2e` 2개 통과. `npm run build` 뒤 preview에서 1440 · 360px 목록·사용량 실측이 dev와 같고 넘침·콘솔 에러 없음. 문서: `docs/ui-design.md`, 024 색 표, 029 · 052 · 053 SPEC 한 줄씩, `console/CLAUDE.md`(Table·QuotaBar 줄), design-notes(52.3 줄, 54절, "한눈에 보기"), 로드맵 완료.
+  - 화면 점검(`web-design-guidelines`): 바뀐 것은 CSS 열 폭과 색뿐이다. 한도 닿음은 색과 함께 문장도 바뀌고(색만으로 구분하지 않음), 새 색은 본문 4.5:1 · UI 요소 3:1을 넘는다. 고칠 지적 없음.

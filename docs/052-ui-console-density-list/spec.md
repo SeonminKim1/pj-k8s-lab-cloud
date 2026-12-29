@@ -2,6 +2,8 @@
 
 PRD: `docs/052-ui-console-density-list/prd.md`. 시안: `docs/mockups/console-density.html` "목록" 탭(1440×900).
 
+> 054에서 바뀜: 목록 값 열은 비율 폭, 동작 열은 150px다(남는 폭을 동작 열에 주던 배분을 바꿨다). 유형 단계 막대의 채운 칸은 `--color-level` 남색이다(`docs/054-ui-console-width-color/spec.md`).
+
 # UI: 공통 크기
 - **진입 경로**: 로그인 필요 화면 모두와 로그인·가입 화면(공통 컴포넌트).
 - **설명**: 컨트롤 높이를 28 · 32px(넓은 화면)로 맞추고, 상단바·제목·본문 여백을 줄인다.

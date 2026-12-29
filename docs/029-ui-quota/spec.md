@@ -8,6 +8,8 @@ PRD: `docs/029-ui-quota/prd.md`. 이 기능은 다음 두 가지를 바꾼다.
 
 > 053에서 바뀜: 쿼터 카드는 머리 한 줄(제목 · 남은 양 12px) → 20px 숫자 → 진행 바로 낮췄다(28px 큰 숫자 예외는 없어졌다, `docs/053-ui-console-density-pages/spec.md`).
 
+> 054에서 바뀜: 한도에 닿음의 색은 `--color-warn-text`가 아니라 글자 `--color-limit-text`, 진행 바 `--color-limit-bar`다(`docs/054-ui-console-width-color/spec.md`).
+
 ## 쿼터 불러오기 (레이아웃)
 - **출처**: `GET /api/v1/quota`(`docs/028-api-quota/spec.md`). 레이아웃이 하나만 갖고 사이드바와 사용량 화면이 같은 값을 쓴다(목록·크기 목록과 같은 방식, `docs/025-ui-console-layout/spec.md` "목록 데이터 공유").
 

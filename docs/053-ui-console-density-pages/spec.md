@@ -2,6 +2,8 @@
 
 PRD: `docs/053-ui-console-density-pages/prd.md`. 시안: `docs/mockups/console-density.html` "상세", "상세 · 실패", "사용량" 탭(1440×900). 공통 크기·유형 태그는 `docs/052-ui-console-density-list/spec.md`를 그대로 쓴다. 새 경로·API·에러 식별자는 없다.
 
+> 054에서 바뀜: workspace별 합계는 비율 열 폭(표 최소 960px)이고, 비중 막대는 칸을 채우며 최대 240px다. 한도에 닿은 쿼터는 `--color-limit-*` 색이다(`docs/054-ui-console-width-color/spec.md`).
+
 # UI: 상세 카드 (`/workspaces/:name`)
 - **진입 경로**: 그대로(목록 이름 링크).
 - **설명**: 배치는 그대로 두고 카드 여백을 줄이며, 개요와 이번 달 사용의 값 모양을 목록과 맞춘다.
