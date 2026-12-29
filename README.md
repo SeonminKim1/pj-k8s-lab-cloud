@@ -176,9 +176,9 @@ erDiagram
 
 | 순서 (기간) | 한 일 | 문서 |
 |:---:|---|:---:|
-| 1. 설계<br>(12/9 · 1일) | • 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정함(설계 개요)<br>• 기능 순서를 정함(로드맵)<br>• [`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로 백엔드 · 프론트 뼈대를 만듦<br>• 서비스 요구사항을 `CLAUDE.md` 한 곳에 모아 사람과 AI가 같은 규칙으로 작업 | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
-| 2. 기능 구현<br>(12/10 ~ 12/27) | • [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행(기능 하나 = 문서 폴더 · 브랜치 · PR 하나)<br>• 기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드)<br>&nbsp;&nbsp;&nbsp;→ TASK(작업 순서) → IMPLEMENT(구현 기록)를 씀<br>• TASK 단위로 구현 · 커밋<br>• **단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰하고, 사람이 확인한 뒤 넘어감**<br>• 마일스톤이 끝날 때마다 실제 화면 · API · DB로 확인하고 다음으로 넘어감 | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
-| 3. 배포 · 공개<br>(12/23 ~ 12/27) | • 엘리스 클라우드 VM 한 대의 k3s에 배포(12/23)<br>• 체험 계정 · 시도 제한 등 공개 준비를 마치고 시연 영상과 함께 공개(12/27) | [`deploy.md`](docs/deploy.md) |
+| 1. 설계<br>(12/9 · 1일) | • 범위 · 핵심 결정 · 아키텍처 · 데이터 모델을 먼저 정함(설계 개요)<br>• 기능 순서를 정함(로드맵)<br>• [`/sdd-init-fastapi`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-fastapi) · [`/sdd-init-react`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-init-react)로<br>&nbsp;&nbsp;&nbsp;백엔드 · 프론트 뼈대를 만듦<br>• 서비스 요구사항을 `CLAUDE.md` 한 곳에 모음<br>&nbsp;&nbsp;&nbsp;(사람과 AI가 같은 규칙으로 작업) | [`overview.md`](docs/overview.md)<br>[`roadmap.md`](docs/roadmap.md)<br>[`CLAUDE.md`](CLAUDE.md) |
+| 2. 기능 구현<br>(12/10~12/27) | • [`/sdd-feat`](https://github.com/SeonminKim1/ai-shared-dev-toolkit/tree/main/skills/sdd-feat)로 기능을 하나씩 진행<br>&nbsp;&nbsp;&nbsp;(기능 하나 = 문서 폴더 · 브랜치 · PR 하나)<br>• 기능마다 PRD(왜 · 무엇을) → SPEC(동작) → PLAN(바꿀 코드)<br>&nbsp;&nbsp;&nbsp;→ TASK(작업 순서) → IMPLEMENT(구현 기록)를 씀<br>• TASK 단위로 구현 · 커밋<br>• **단계마다 맥락 없는 AI 서브에이전트가 독립 리뷰**<br>&nbsp;&nbsp;&nbsp;**→ 사람이 확인한 뒤 넘어감**<br>• 마일스톤마다 실제 화면 · API · DB로 확인하고 넘어감 | [`018-api-usage/`](docs/018-api-usage/)<br>(기능 문서 예시) |
+| 3. 배포 · 공개<br>(12/23~12/27) | • 엘리스 클라우드 VM 한 대의 k3s에 배포(12/23)<br>• 체험 계정 · 시도 제한 등 공개 준비를 마치고<br>&nbsp;&nbsp;&nbsp;시연 영상과 함께 공개(12/27) | [`deploy.md`](docs/deploy.md) |
 | 4. 기록<br>(기능마다) | • 어려웠던 문제를 남김(설계 고민 기록)<br>&nbsp;&nbsp;&nbsp;문제 → 선택지 → 결정 → 대가 → 검증 순서<br>• 개발 방식과 방향을 바꾼 결정도 남김(만든 과정) | [`design-notes.md`](docs/design-notes.md)<br>[`process-notes.md`](docs/process-notes.md) |
 
 <br>
