@@ -6,17 +6,13 @@
 **실제로 쓸 수 있었던 시간만큼 초 단위로 과금**됩니다.<br>
 원하는 상태는 쿠버네티스 CR에 두고, 별도 프로세스인 operator가 클러스터를 그 상태로 맞춥니다.
 
-| 항목 | 내용 |
-|:---:|---|
-| 기간 · 인원 | 2026.12.09 ~ 2026.12.27 (약 3주) · 1인 |
-| 담당 | 설계, 백엔드(API · operator), 프론트(콘솔), 클러스터 구성 전체 |
-| 기술 스택 | • 백엔드: Python 3.11, FastAPI, PostgreSQL 17(SQLAlchemy · Alembic)<br>• 쿠버네티스: k3s, CRD, kopf operator<br>• 프론트: React 19, TypeScript |
-| 상태 | 완료 · 공개 중: [k8slabs.cloud](https://k8slabs.cloud) (엘리스 클라우드 VM 한 대의 k3s)<br>서버 비용 때문에 꺼져 있을 수 있습니다. 접속되지 않으면 [🎬 시연](#-시연) 영상을 봐 주세요 |
-
-**개발 방식**: SDD(Spec-Driven Development)로 기능마다 문서로 먼저 합의한 뒤 구현했습니다.<br>
-직접 만들고 관리하는 Claude Code 스킬 모음 [ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit)을 `.claude/` 서브모듈로 붙여 썼습니다<br>
-(이 프로젝트에서 찾은 개선점은 툴킷에 다시 반영).<br>
-👉 실제로 어떻게 개발했는지는 [🧭 개발 흐름과 문서](#-개발-흐름과-문서)에 있습니다.
+| 항목 | 내용                                                                                                                                                                                                                        |
+|:---:|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| 기간 · 인원 | 2026.12.09 ~ 2026.12.27 (약 3주) · 1인                                                                                                                                                                                       |
+| 담당 | 설계, 백엔드(API · operator), 프론트(콘솔), 클러스터 구성 전체                                                                                                                                                                              |
+| 기술 스택 | • 백엔드: Python 3.11, FastAPI, PostgreSQL 17(SQLAlchemy · Alembic)<br>• 쿠버네티스: k3s, CRD, kopf operator<br>• 프론트: React 19, TypeScript                                                                                       |
+| 상태 | • 완료 · 공개 중: [k8slabs.cloud](https://k8slabs.cloud) (엘리스 클라우드 VM 1대의 k3s)<br>• 만약 서버가 접속되지 않으면 [🎬 시연](#-시연) 영상을 참고해 주세요                                                                                                  |
+| 개발 방식 | • SDD(Spec-Driven Development): 기능마다 문서로 먼저 합의한 뒤 구현<br>• 직접 만들어 관리하는 Claude Code 스킬 모음([ai-shared-dev-toolkit](https://github.com/SeonminKim1/ai-shared-dev-toolkit))을 서브모듈로 사용<br>• 자세한 흐름: [🧭 개발 흐름과 문서](#-개발-흐름과-문서) |
 
 <br>
 
@@ -25,9 +21,9 @@
 
 **직접 써 보기: https://k8slabs.cloud**<br>
 로그인 화면의 "체험하기"로 가입 없이 들어갑니다.<br>
-운영 비용 때문에 서버를 켜 둔 동안만 열립니다. **접속되지 않으면 아래 시연 영상을 봐 주세요.**
+(운영 비용 때문에 서버를 켜 둔 동안만 열립니다. **접속되지 않으면 아래 시연 영상을 봐 주세요.)**
 
-https://github.com/user-attachments/assets/b680d285-0bef-4d75-9a1e-0e18a90ce8f9
+https://github.com/user-attachments/assets/a5a9b87c-7084-4053-a6cf-21efd8e53428
 
 **흐름**: 체험 로그인 → workspace 만들기 → JupyterLab에서 코드 실행 → 중지 → 사용량 · 요금 확인 → 삭제<br>
 <sub>운영 VM에서 녹화 · 1.2배속 · 주황 테두리는 지금 볼 곳</sub>
