@@ -23,7 +23,7 @@
 로그인 화면의 "체험하기"로 가입 없이 들어갑니다.<br>
 (운영 비용 때문에 서버를 켜 둔 동안만 열립니다. **접속되지 않으면 아래 시연 영상을 봐 주세요.)**
 
-https://github.com/user-attachments/assets/b680d285-0bef-4d75-9a1e-0e18a90ce8f9
+https://github.com/user-attachments/assets/a5a9b87c-7084-4053-a6cf-21efd8e53428
 
 **흐름**: 체험 로그인 → workspace 만들기 → JupyterLab에서 코드 실행 → 중지 → 사용량 · 요금 확인 → 삭제<br>
 <sub>운영 VM에서 녹화 · 1.2배속 · 주황 테두리는 지금 볼 곳</sub>
