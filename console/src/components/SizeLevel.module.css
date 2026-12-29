@@ -1,4 +1,4 @@
-/* 단계 막대(장식, 대비 기준 밖): 채운 칸은 본문색, 빈 칸은 흐린 글자색(052).: 폭 4px, 높이는 차례로 커지고 아래를 맞춘다. 높이는 컴포넌트가 막대 수로 정한다. */
+/* 단계 막대(장식, 대비 기준 밖): 채운 칸은 남색 `--color-level`(054), 빈 칸은 흐린 글자색(052). 폭 4px, 높이는 차례로 커지고 아래를 맞춘다. 높이는 컴포넌트가 막대 수로 정한다. */
 .bars {
   display: inline-flex;
   flex: none;
@@ -18,5 +18,5 @@
 }
 
 .filled {
-  background: var(--color-text);
+  background: var(--color-level);
 }

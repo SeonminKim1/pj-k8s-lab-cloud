@@ -35,6 +35,12 @@
   --color-danger: #b3261e;
   --color-danger-bg: #fcebea;
   --color-muted-text: #5c6461;
+  /* 한도에 닿은 쿼터(054, 중지됨 배지의 갈색과 따로). 글자: 흰 위 5.77, --color-bg-soft 위 5.42.
+     막대 채움: 흰 위 3.96, --color-bg-soft 위 3.72, 바탕 --color-bg-muted 위 3.46. */
+  --color-limit-text: #b93815;
+  --color-limit-bar: #e04f16;
+  /* 인스턴스 유형 단계 막대의 채운 칸(054): 흰 위 7.54, 칩 바탕 --color-bg-muted 위 6.59. */
+  --color-level: #3d4f9a;
 
   --color-overlay: rgb(20 26 24 / 35%);
 

@@ -83,7 +83,7 @@
 
 .value[data-reached='true'] .used,
 .message[data-reached='true'] {
-  color: var(--color-warn-text);
+  color: var(--color-limit-text);
   font-weight: 600;
 }
 
